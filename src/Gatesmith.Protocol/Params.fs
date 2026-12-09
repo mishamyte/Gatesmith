@@ -173,3 +173,128 @@ type ParamBlock(data: byte[]) =
             Frame.build FrameType.WriteParams Command.WriteParams [| d1 &&& 0x1Fuy; d2 &&& 0x13uy; 0uy |]
 
         | _ -> invalidOp "unknown model: V15 blocks writing, and so does Gatesmith"
+
+/// One parameter field that differs between two blocks, as display text.
+type ParamChange =
+    {
+        Field: string
+        Before: string
+        After: string
+    }
+
+/// What a Write param (1C) does to the stored block, and whether a read-back shows it (A §4).
+[<RequireQualifiedAccess>]
+module ParamWrite =
+
+    /// Every bit of the 2A data, by field. Bytes the reader did not send show as "absent".
+    let private fields: (string * int list * (byte[] -> string)) list =
+        let at i (raw: byte[]) f =
+            if raw.Length > i then f raw[i] else "absent"
+
+        let flag i (mask: byte) =
+            fun (raw: byte[]) -> at i raw (fun b -> if b &&& mask <> 0uy then "on" else "off")
+
+        let number i (mask: byte) (shift: int) =
+            fun (raw: byte[]) -> at i raw (fun b -> string (int ((b &&& mask) >>> shift)))
+
+        let bits i (mask: byte) =
+            fun (raw: byte[]) -> at i raw (fun b -> (b &&& mask).ToString("X2"))
+
+        [
+            "Mode", [ 0 ], number 0 0x7Fuy 0
+            "Master key", [ 0 ], flag 0 0x80uy
+            "Protocol", [ 1 ], number 1 0x07uy 0
+            "Interface", [ 1 ], number 1 0x18uy 3
+            "d1.5 (unused)", [ 1 ], flag 1 0x20uy
+            "Lock", [ 1 ], flag 1 0x40uy
+            "Lock polarity", [ 1 ], flag 1 0x80uy
+            "Restrict TM", [ 2 ], flag 2 0x01uy
+            "HID analysis", [ 2 ], flag 2 0x02uy
+            "Reverse code", [ 2 ], flag 2 0x04uy
+            "Wiegand no parity", [ 2 ], flag 2 0x08uy
+            "RS-485", [ 2 ], flag 2 0x10uy
+            "d2.5-7 (unused)", [ 2 ], bits 2 0xE0uy
+            "Code type", [ 3 ], number 3 0x03uy 0
+            "Convert for Z5000", [ 3 ], flag 3 0x04uy
+            "d3.3-7 (unused)", [ 3 ], bits 3 0xF8uy
+            "d4 (unknown)", [ 4 ], bits 4 0xFFuy
+            "Open time",
+            [ 5; 6 ],
+            fun raw ->
+                if raw.Length > 6 then
+                    $"{(int raw[5] ||| (int raw[6] <<< 8)) * 100} ms"
+                else
+                    "absent"
+            "d7 (unknown)", [ 7 ], bits 7 0xFFuy
+            "d8 (unknown)", [ 8 ], bits 8 0xFFuy
+        ]
+
+    let private compare (include': int list -> bool) (a: ParamBlock) (b: ParamBlock) =
+        let ra, rb = a.Raw, b.Raw
+
+        [
+            for name, bytes, show in fields do
+                if include' bytes then
+                    let before, after = show ra, show rb
+
+                    if before <> after then
+                        {
+                            Field = name
+                            Before = before
+                            After = after
+                        }
+        ]
+
+    /// The 1C data bytes of a write frame.
+    let private payload (frame: byte[]) =
+        if isNull (box frame) || frame.Length < 7 || frame[3] <> Command.WriteParams then
+            invalidArg (nameof frame) "not a Write param (1C) frame"
+
+        frame[4 .. frame.Length - 3]
+
+    /// The 2A data indexes a frame writes: its data bytes land on d1, d2, … in order.
+    [<CompiledName("WrittenIndexes")>]
+    let writtenIndexes (before: ParamBlock) (frame: byte[]) =
+        [ 1 .. min (payload frame).Length (before.Length - 1) ]
+
+    /// The block the reader should hold after accepting `frame`. The mode byte d0 is not written.
+    [<CompiledName("ExpectedAfter")>]
+    let expectedAfter (before: ParamBlock) (frame: byte[]) =
+        let raw = before.Raw
+        let data = payload frame
+        let n = min data.Length (raw.Length - 1)
+        Array.blit data 0 raw 1 n
+        ParamBlock raw
+
+    /// Every field the write changes, including what V15's rebuild drops without being asked
+    /// (a hidden Convert for Z5000, the HID-analysis bit, unused bits).
+    [<CompiledName("Changes")>]
+    let changes (before: ParamBlock) (frame: byte[]) =
+        compare (fun _ -> true) before (expectedAfter before frame)
+
+    /// Fields in the written bytes where the read-back is not what was written.
+    [<CompiledName("Mismatches")>]
+    let mismatches (before: ParamBlock) (frame: byte[]) (readBack: ParamBlock) =
+        let written = set (writtenIndexes before frame)
+
+        let mutable result =
+            compare (List.forall written.Contains) (expectedAfter before frame) readBack
+
+        if readBack.Length <> before.Length then
+            result <-
+                result
+                @ [
+                    {
+                        Field = "2A length"
+                        Before = string before.Length
+                        After = string readBack.Length
+                    }
+                ]
+
+        result
+
+    /// Fields outside the written bytes that changed anyway (d0, d4 on short frames, …).
+    [<CompiledName("ChangedElsewhere")>]
+    let changedElsewhere (before: ParamBlock) (frame: byte[]) (readBack: ParamBlock) =
+        let written = set (writtenIndexes before frame)
+        compare (List.exists (written.Contains >> not)) before readBack

@@ -3,10 +3,10 @@
 Open-source configurator for Iron Logic readers (Matrix-II, CP-Z-2 and related models). It replaces the
 abandoned `Matrix_config_v15` tool. Not affiliated with Iron Logic.
 
-Status: **early work, read-only**. M1 (protocol core), M2 reads (device layer, serial transport, CLI) and H
-(V15 harness) are done. The core reproduces every frame V15 sends in 31 harness runs across 13 models, and
-reads a real CP-Z-2 and Matrix-II exactly as V15 does.
-Nothing here writes to a reader yet.
+Status: **early work**. M1 (protocol core), M2 (device layer, serial transport, CLI), H (V15 harness) and
+parameter writes are done. The core reproduces every frame V15 sends in 31 harness runs across 13 models, and
+reads a real CP-Z-2 and Matrix-II exactly as V15 does. Filter writes, firmware flashing and the desktop UI are
+not done yet.
 
 ## Use
 
@@ -16,9 +16,18 @@ dotnet run --project src/Gatesmith.Cli -- ports            # FTDI converters are
 dotnet run --project src/Gatesmith.Cli -- read             # what V15's "Read param" shows
 dotnet run --project src/Gatesmith.Cli -- read --probe-filters
 dotnet run --project src/Gatesmith.Cli -- keys             # 5E key table, masked unless --reveal
+dotnet run --project src/Gatesmith.Cli -- write --reverse-code on --dry-run   # diff + exact frame, sends nothing
+dotnet run --project src/Gatesmith.Cli -- write --reverse-code on             # backup, confirm, write, verify
+dotnet run --project src/Gatesmith.Cli -- restore <backup.json>
 ```
 
 Every run writes a JSONL traffic log (path printed at the end). Key bytes never reach the log.
+
+`write` sends exactly the bytes V15's Write param would send for the same edits, and only lets you set what V15
+offers on the connected reader. Before sending it shows every field the write changes (including what V15's
+write drops without asking), saves a backup to `%LOCALAPPDATA%/Gatesmith/backups`, and asks for confirmation.
+It sends the frame once, never retries it, reads the parameters back and says whether the reader holds what was
+written. Filter writes are not in this version.
 
 ## Layout
 

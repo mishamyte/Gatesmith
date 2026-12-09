@@ -31,6 +31,28 @@ type KeySlotResult =
 
     member r.Refused = r.Status <> Status.Ok || r.Key.Length = 0
 
+/// What one Write param did. `After` is null when the read-back was refused.
+type ParamWriteResult =
+    {
+        /// The 1C frame sent, exactly once.
+        Frame: byte[]
+        ReplyStatus: byte
+        /// The reply's frame type byte: a Matrix-II echoes 0B (hardware).
+        ReplyFrameType: byte
+        Before: ParamBlock
+        Expected: ParamBlock
+        After: ParamBlock | null
+        /// Written fields the read-back does not show.
+        Mismatches: ParamChange list
+        /// Fields outside the written bytes that changed anyway.
+        ChangedElsewhere: ParamChange list
+    }
+
+    member r.Accepted = r.ReplyStatus = Status.Ok
+
+    member r.Verified =
+        r.Accepted && not (isNull (box r.After)) && List.isEmpty r.Mismatches
+
 /// Operations built from the protocol core. Each holds the session lock for its whole run.
 [<Sealed>]
 type Reader(session: Session) =
@@ -129,4 +151,85 @@ type Reader(session: Session) =
                     go <- false
 
             return results.ToArray()
+        }
+
+    /// Write param (1C) under one lock: read 28 and 2A again and refuse if either differs from what the edit
+    /// was based on; send the frame V15 would send for `edited` exactly once (never retried); read 2A back and
+    /// compare it with what was written.
+    member _.WriteParamsAsync
+        (device: DeviceInfo, before: ParamBlock, edited: ParamBlock, policy: WritePolicy, ct: CancellationToken)
+        : Task<ParamWriteResult> =
+        task {
+            if edited.Length <> before.Length then
+                invalidArg (nameof edited) "the edited block must come from the same 2A reply"
+
+            use! _lock = session.LockAsync ct
+
+            let changed what =
+                DeviceException(ErrorCode.ReaderChanged, $"{what} changed since it was read: read the reader again")
+
+            let! v = session.TransactAsync(Requests.version (), ct)
+
+            if not v.IsOk || Hex.format v.Data <> Hex.format device.Raw then
+                raise (changed "the reader's model or firmware")
+
+            let caps = Capabilities.ofDevice device
+            // Throws for models V15 never reads parameters from, and for unknown models.
+            let frame = edited.ToWriteFrame(caps, policy)
+
+            let! p = session.TransactAsync(Requests.readParams (), ct)
+
+            if not p.IsOk || Hex.format p.Data <> Hex.format before.Raw then
+                raise (changed "the stored parameter block")
+
+            session.Note $"Write param: {Hex.format frame}"
+
+            let! w =
+                task {
+                    try
+                        return! session.TransactAsync(frame, ct)
+                    with :? DeviceException as e when e.Code = ErrorCode.NoReply || e.Code = ErrorCode.Incomplete ->
+                        return
+                            raise (
+                                DeviceException(
+                                    ErrorCode.WriteUnconfirmed,
+                                    "no complete reply to Write param: the reader may or may not have stored it. "
+                                    + "Read it again before anything else; the write is not repeated.",
+                                    e
+                                )
+                            )
+                }
+
+            // The write already happened: a failed read-back must not hide that, so it leaves After null.
+            let! after =
+                task {
+                    try
+                        let! r = session.TransactAsync(Requests.readParams (), ct)
+
+                        return
+                            if r.IsOk && r.Data.Length >= 4 then
+                                (ParamBlock r.Data: ParamBlock | null)
+                            else
+                                null
+                    with :? DeviceException as e when e.Code <> ErrorCode.LinkLost ->
+                        session.Note $"read-back after the write failed: {e.Message}"
+                        return null
+                }
+
+            let mismatches, elsewhere =
+                match after with
+                | null -> [], []
+                | a -> ParamWrite.mismatches before frame a, ParamWrite.changedElsewhere before frame a
+
+            return
+                {
+                    Frame = frame
+                    ReplyStatus = w.Status
+                    ReplyFrameType = w.FrameType
+                    Before = before
+                    Expected = ParamWrite.expectedAfter before frame
+                    After = after
+                    Mismatches = mismatches
+                    ChangedElsewhere = elsewhere
+                }
         }

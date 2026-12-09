@@ -22,6 +22,7 @@
         <Compile Include="FakeLink.fs"/>
         <Compile Include="SessionTests.fs"/>
         <Compile Include="ReaderTests.fs"/>
+        <Compile Include="WriteTests.fs"/>
         <Compile Include="TrafficLogTests.fs"/>
     </ItemGroup>
 

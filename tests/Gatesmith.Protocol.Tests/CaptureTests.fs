@@ -234,3 +234,7 @@ let ``Matrix-II Write param: V15 sent what the core predicts and the reader kept
     test <@ sent = [ predicted ] @>
     test <@ paramsHex.Length = 2 && paramsHex[1] = paramsHex[0] @>
     test <@ filters.Length = 2 && filters[1] = filters[0] @>
+    let before, after = ParamBlock paramsData[0], ParamBlock paramsData[1]
+    let frame = hex predicted
+    test <@ ParamWrite.mismatches before frame after = [] @>
+    test <@ ParamWrite.changedElsewhere before frame after = [] @>

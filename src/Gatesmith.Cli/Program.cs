@@ -27,10 +27,17 @@ try
         "ports" => Commands.Ports(),
         "read" => await Commands.ReadAsync(options, cancel.Token),
         "keys" => await Commands.KeysAsync(options, cancel.Token),
+        "write" => await Commands.WriteAsync(options, cancel.Token),
+        "restore" => await Commands.RestoreAsync(options, cancel.Token),
         _ => Commands.Help(),
     };
 }
 catch (ArgumentException ex)
+{
+    Console.Error.WriteLine($"gatesmith: {ex.Message}");
+    return 2;
+}
+catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException)
 {
     Console.Error.WriteLine($"gatesmith: {ex.Message}");
     return 2;

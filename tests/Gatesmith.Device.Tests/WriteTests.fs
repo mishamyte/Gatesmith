@@ -1,0 +1,274 @@
+/// Write param: re-read guard, one 1C and never a retry, read-back verification, backups.
+module Gatesmith.Device.Tests.WriteTests
+
+open System
+open System.Threading
+open Microsoft.Extensions.Time.Testing
+open Xunit
+open Swensen.Unquote
+open Gatesmith.Protocol
+open Gatesmith.Device
+open Gatesmith.Device.Tests.FakeLink
+
+let private ct = CancellationToken.None
+
+/// Matrix-II MF-I 0.0.15, as captured on hardware (tests/fixtures/captures/matrix2-mfi-0.0.15).
+module Matrix2 =
+    let version = hex "02 07 0B 28 55 0F 00 00 01 A1 00"
+    let parameters = hex "02 07 0C 2A 55 01 00 00 00 A6 3B 01"
+    let writeOk = hex "02 0B 07 1C 55 85 00"
+    let info = (DeviceInfo.tryDecode (hex "0F 00 00 01")).Value
+    let block = ParamBlock(hex "01 00 00 00 A6")
+
+/// A reader that stores what 1C writes into d1.. and answers like the Matrix-II did.
+/// `store` can bend what it keeps, `writeStatus` overrides its answer.
+let private reader (store: byte[] -> byte[] -> byte[]) (writeStatus: byte option) =
+    let mutable data = hex "01 00 00 00 A6"
+
+    fun (request: byte[]) ->
+        match request[3] with
+        | Command.Version -> [ Matrix2.version ]
+        | Command.ReadParams -> [ replyFrame Command.ReadParams 0x55uy data ]
+        | Command.WriteParams ->
+            match writeStatus with
+            | Some s -> [ Frame.build FrameType.WriteParams Command.WriteParams [| s |] ]
+            | None ->
+                let payload = request[4 .. request.Length - 3]
+                let next = Array.copy data
+                Array.blit payload 0 next 1 (min payload.Length (next.Length - 1))
+                data <- store data next
+                [ Matrix2.writeOk ]
+        | _ -> []
+
+let private honest = reader (fun _ next -> next) None
+
+let private writes (link: FakeLink) =
+    link.Written |> List.filter (fun f -> f.StartsWith "02 0B")
+
+let private present (x: obj | null) = not (isNull x)
+
+[<Fact>]
+let ``unchanged Matrix-II block: V15's frame, reply type 0B, verified (hardware replies)`` () =
+    task {
+        let s, link, _, _ =
+            session (
+                byCommand
+                    [
+                        Command.Version, [ Matrix2.version ]
+                        Command.ReadParams, [ Matrix2.parameters ]
+                        Command.WriteParams, [ Matrix2.writeOk ]
+                    ]
+            )
+
+        let! r =
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.V15, ct)
+
+        test
+            <@
+                link.Written =
+                    [
+                        "02 07 07 28 00 38 00"
+                        "02 07 07 2A 00 3A 00"
+                        "02 0B 09 1C 00 00 00 32 00"
+                        "02 07 07 2A 00 3A 00"
+                    ]
+            @>
+
+        test <@ r.Verified && r.ReplyFrameType = 0x0Buy @>
+        test <@ r.Mismatches = [] && r.ChangedElsewhere = [] @>
+    }
+
+[<Fact>]
+let ``an edit is written once and shows in the read-back`` () =
+    task {
+        let s, link, _, _ = session honest
+        let edited = Matrix2.block.WithReverseCode(true).WithProtocol(1)
+
+        let! r =
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, edited, WritePolicy.V15, ct)
+
+        test <@ writes link = [ "02 0B 09 1C 01 04 00 37 00" ] @>
+
+        test
+            <@
+                ParamWrite.changes Matrix2.block r.Frame =
+                    [
+                        {
+                            Field = "Protocol"
+                            Before = "0"
+                            After = "1"
+                        }
+                        {
+                            Field = "Reverse code"
+                            Before = "off"
+                            After = "on"
+                        }
+                    ]
+            @>
+
+        let after =
+            match box r.After with
+            | :? ParamBlock as a -> Hex.format a.Raw
+            | _ -> "none"
+
+        test <@ r.Verified && after = "01 01 04 00 A6" @>
+    }
+
+[<Fact>]
+let ``a changed parameter block stops the write before 1C`` () =
+    task {
+        let s, link, _, _ = session honest
+        let stale = ParamBlock(hex "01 03 00 00 A6")
+
+        let! e =
+            Assert.ThrowsAsync<DeviceException>(fun () ->
+                Reader(s).WriteParamsAsync(Matrix2.info, stale, stale.WithProtocol 0, WritePolicy.V15, ct) :> _)
+
+        test <@ e.Code = ErrorCode.ReaderChanged @>
+        test <@ writes link = [] @>
+    }
+
+[<Fact>]
+let ``another reader on the port stops the write after 28`` () =
+    task {
+        let s, link, _, _ = session honest
+        let cpz2 = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
+
+        let! e =
+            Assert.ThrowsAsync<DeviceException>(fun () ->
+                Reader(s).WriteParamsAsync(cpz2, Matrix2.block, Matrix2.block, WritePolicy.V15, ct) :> _)
+
+        test <@ e.Code = ErrorCode.ReaderChanged && link.Written = [ "02 07 07 28 00 38 00" ] @>
+    }
+
+[<Fact>]
+let ``a refused write is reported, not repeated`` () =
+    task {
+        let s, link, _, _ = session (reader (fun _ next -> next) (Some 0x02uy))
+
+        let! r =
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.V15, ct)
+
+        test <@ not r.Accepted && not r.Verified && (writes link).Length = 1 @>
+    }
+
+[<Fact>]
+let ``no reply to the write: WriteUnconfirmed, sent once even with read retries on`` () =
+    task {
+        let respond =
+            byCommand
+                [
+                    Command.Version, [ Matrix2.version ]
+                    Command.ReadParams, [ Matrix2.parameters ]
+                ]
+
+        let time = FakeTimeProvider()
+        let link = FakeLink(time, respond)
+        let s = Session(link, MemoryTrafficLog(), time, SessionOptions.Default)
+
+        let! e =
+            Assert.ThrowsAsync<DeviceException>(fun () ->
+                Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.V15, ct) :> _)
+
+        test <@ e.Code = ErrorCode.WriteUnconfirmed && (writes link).Length = 1 @>
+    }
+
+[<Fact>]
+let ``a read-back that lost a written bit is a mismatch`` () =
+    task {
+        let ignoresReverse =
+            reader
+                (fun _ next ->
+                    let n = Array.copy next
+                    n[2] <- n[2] &&& ~~~0x04uy
+                    n)
+                None
+
+        let s, _, _, _ = session ignoresReverse
+        let edited = Matrix2.block.WithReverseCode(true)
+
+        let! r =
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, edited, WritePolicy.V15, ct)
+
+        test
+            <@
+                r.Accepted
+                && not r.Verified
+                && r.Mismatches =
+                    [
+                        {
+                            Field = "Reverse code"
+                            Before = "on"
+                            After = "off"
+                        }
+                    ]
+            @>
+    }
+
+[<Fact>]
+let ``a byte the write does not cover that changes anyway is reported`` () =
+    task {
+        let movesD4 =
+            reader
+                (fun _ next ->
+                    let n = Array.copy next
+                    n[4] <- 0x00uy
+                    n)
+                None
+
+        let s, _, _, _ = session movesD4
+
+        let! r =
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.V15, ct)
+
+        test
+            <@
+                r.Verified
+                && r.ChangedElsewhere =
+                    [
+                        {
+                            Field = "d4 (unknown)"
+                            Before = "A6"
+                            After = "00"
+                        }
+                    ]
+            @>
+    }
+
+[<Fact>]
+let ``an unknown model is never written`` () =
+    task {
+        let unknown = (DeviceInfo.tryDecode (hex "01 00 01 03")).Value
+
+        let s, link, _, _ =
+            session (byCommand [ Command.Version, [ replyFrame Command.Version 0x55uy (hex "01 00 01 03") ] ])
+
+        let! _ =
+            Assert.ThrowsAsync<InvalidOperationException>(fun () ->
+                Reader(s).WriteParamsAsync(unknown, Matrix2.block, Matrix2.block, WritePolicy.V15, ct) :> _)
+
+        test <@ writes link = [] @>
+    }
+
+[<Fact>]
+let ``backup round-trips and is refused on another model`` () =
+    let filters = FilterBlock(Array.init 32 byte)
+    let created = DateTimeOffset(2026, 12, 9, 20, 0, 0, TimeSpan.Zero)
+    let b = Backup.create Matrix2.info Matrix2.block filters "gatesmith test" created
+    let back = Backup.ofJson (Backup.toJson b)
+    test <@ back = b @>
+    test <@ Backup.refusal back Matrix2.info = None @>
+    let cpz2 = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
+    let refusal = Backup.refusal back cpz2 |> Option.defaultValue ""
+    test <@ refusal.Contains "model 1 (MatrixII_MFI)" && refusal.Contains "model 4" @>
+    let newer = (DeviceInfo.tryDecode (hex "10 00 00 01")).Value
+    test <@ Backup.refusal back newer = None && Backup.firmwareDiffers back newer @>
+
+[<Fact>]
+let ``a backup from a newer format or with broken hex is refused`` () =
+    let json =
+        Backup.toJson (Backup.create Matrix2.info Matrix2.block null "t" DateTimeOffset.UnixEpoch)
+
+    raises<FormatException> <@ Backup.ofJson (json.Replace("\"format\": 1", "\"format\": 2")) @>
+    raises<FormatException> <@ Backup.ofJson (json.Replace("01 00 00 00 A6", "01 00 ZZ")) @>
+    raises<FormatException> <@ Backup.ofJson "{" @>

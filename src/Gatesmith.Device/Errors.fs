@@ -18,6 +18,10 @@ type ErrorCode =
     | PortBusy = 6
     /// The port could not be opened for another reason.
     | PortError = 7
+    /// The reader is not the one, or not in the state, an edit was based on: read it again.
+    | ReaderChanged = 8
+    /// A write got no reply: the reader may or may not have stored it. Read it again before anything else.
+    | WriteUnconfirmed = 9
 
 /// The one exception type Gatesmith's device layer and transports throw.
 type DeviceException =

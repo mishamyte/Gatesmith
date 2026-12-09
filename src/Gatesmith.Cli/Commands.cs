@@ -23,7 +23,7 @@ public static class Commands
 
     public static int Help()
     {
-        Console.WriteLine($"gatesmith {Version}: Iron Logic reader configuration (read-only build)");
+        Console.WriteLine($"gatesmith {Version}: Iron Logic reader configuration");
         Console.WriteLine(CliOptions.Usage);
         return 0;
     }
@@ -51,11 +51,8 @@ public static class Commands
     {
         await using var run = Run.Start(options, ct);
         var r = await new Reader(run.Session).ReadAllAsync(options.ProbeFilters, ct);
-        var d = r.Device;
         var c = r.Capabilities;
-
-        var model = d.IsKnownModel ? ModelName.V15(d.Model) : $"unknown model byte {d.ModelByte:X2}";
-        Row("Reader", $"{model} (model {d.ModelByte}), firmware {d.Firmware}    V15 log: VERSION {d.V15VersionText}");
+        PrintReader(r.Device);
 
         if (!c.ReadsParams)
         {
@@ -67,7 +64,7 @@ public static class Commands
         }
         else
         {
-            PrintParams(p, c, r.ParamsStatus);
+            PrintParams(p, c, r.ParamsStatus, preview: true);
         }
 
         PrintFilters(r);
@@ -97,7 +94,221 @@ public static class Commands
         return 0;
     }
 
-    private static void PrintParams(ParamBlock p, Capabilities c, byte? status)
+    public static async Task<int> WriteAsync(CliOptions options, CancellationToken ct)
+    {
+        await using var run = Run.Start(options, ct);
+        try
+        {
+            var reader = new Reader(run.Session);
+            var r = await reader.ReadAllAsync(false, ct);
+            PrintReader(r.Device);
+            if (Writable(r) is not { } before)
+            {
+                return 1;
+            }
+
+            var edited = ParamEdits.Apply(before, r.Capabilities, r.Device, options.Edits);
+            var asked = options.Edits.Select(e => ParamEdits.Fields[e.Option]).ToHashSet();
+            return await ApplyAsync(run, reader, r, before, edited, asked, options, ct);
+        }
+        finally
+        {
+            run.Finish();
+        }
+    }
+
+    public static async Task<int> RestoreAsync(CliOptions options, CancellationToken ct)
+    {
+        var file = options.BackupFile ?? throw new ArgumentException("restore needs a backup file");
+        var backup = Backup.OfJson(await File.ReadAllTextAsync(file, ct));
+        await using var run = Run.Start(options, ct);
+        try
+        {
+            Row("Backup", $"{file}  (saved {backup.Created.ToLocalTime():yyyy-MM-dd HH:mm} by {backup.Tool})");
+            var reader = new Reader(run.Session);
+            var r = await reader.ReadAllAsync(false, ct);
+            PrintReader(r.Device);
+            if (Writable(r) is not { } before)
+            {
+                return 1;
+            }
+
+            if (backup.RefusalFor(r.Device) is { } refusal)
+            {
+                Row("Restore", $"refused: {refusal}");
+                return 1;
+            }
+
+            if (backup.Params.Length != before.Length)
+            {
+                Row("Restore", $"refused: the backup has {backup.Params.Length} parameter bytes, the reader sends {before.Length}");
+                return 1;
+            }
+
+            if (backup.FirmwareDiffers(r.Device))
+            {
+                Row("Warning", $"the backup comes from firmware {backup.Device.Firmware}, the reader runs {r.Device.Firmware}");
+            }
+
+            if (backup.Filters.Length > 0)
+            {
+                Row("Filters", "saved in the backup, not restored: Gatesmith does not write filters yet");
+            }
+
+            return await ApplyAsync(run, reader, r, before, new ParamBlock(backup.Params), null, options, ct);
+        }
+        finally
+        {
+            run.Finish();
+        }
+    }
+
+    /// <summary>The parameter block to edit, or null (after saying why) when Gatesmith does not write this reader.</summary>
+    private static ParamBlock? Writable(ReadResult r)
+    {
+        if (!r.Device.IsKnownModel || r.Capabilities.WritePath == WritePath.Blocked)
+        {
+            Row("Write", "refused: unknown model. V15 does not write it either");
+            return null;
+        }
+
+        if (!r.Capabilities.ReadsParams)
+        {
+            Row("Write", "refused: Z-2 desktop readers are read-only in Gatesmith (V15 writes them from UI defaults)");
+            return null;
+        }
+
+        if (r.Params is not { } p)
+        {
+            Row("Write", $"refused: the reader did not give its parameters (status {r.ParamsStatus:X2})");
+            return null;
+        }
+
+        PrintParams(p, r.Capabilities, r.ParamsStatus, preview: false);
+        return p;
+    }
+
+    /// <summary>Diff, frame, backup, confirmation, then one write and its read-back.</summary>
+    private static async Task<int> ApplyAsync(
+        Run run,
+        Reader reader,
+        ReadResult r,
+        ParamBlock before,
+        ParamBlock edited,
+        HashSet<string>? asked,
+        CliOptions options,
+        CancellationToken ct)
+    {
+        var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.V15);
+        var changes = ParamWrite.Changes(before, frame).ToList();
+        if (changes.Count == 0)
+        {
+            Row("Changes", "none: the reader already holds these values. Nothing sent");
+            return 0;
+        }
+
+        Row("Changes", string.Empty);
+        foreach (var x in changes)
+        {
+            var note = asked is null || asked.Contains(x.Field) ? string.Empty : "   (not asked: V15's write does this)";
+            Field(x.Field, $"{x.Before} -> {x.After}{note}");
+        }
+
+        Row("Frame", Hex.Format(frame));
+        if (options.DryRun)
+        {
+            Row("Dry run", "nothing sent");
+            return 0;
+        }
+
+        var backupPath = SaveBackup(r, before);
+        Row("Backup", backupPath);
+        var model = ModelName.V15(r.Device.Model);
+        if (!Confirm(options, $"Write {changes.Count} change(s) to {model} on {run.Session.Name}?"))
+        {
+            Row("Cancelled", "nothing sent");
+            return 130;
+        }
+
+        run.Session.Note($"write confirmed; backup {Path.GetFileName(backupPath)}");
+        var w = await reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.V15, ct);
+        return PrintWriteResult(w);
+    }
+
+    private static int PrintWriteResult(ParamWriteResult w)
+    {
+        Row("Sent", Hex.Format(w.Frame));
+        if (!w.Accepted)
+        {
+            Row("Reply", $"status {w.ReplyStatus:X2}: the reader refused the write. Read it again; it may need master mode");
+            return 1;
+        }
+
+        Row("Reply", $"status 55, accepted (frame type {w.ReplyFrameType:X2})");
+        if (w.After is not { } after)
+        {
+            Row("Read back", "failed: run 'gatesmith read' to see what the reader holds");
+            return 3;
+        }
+
+        Row("Read back", Hex.Format(after.Raw));
+        foreach (var m in w.Mismatches)
+        {
+            Field(m.Field, $"wrote {m.Before}, the reader holds {m.After}");
+        }
+
+        foreach (var e in w.ChangedElsewhere)
+        {
+            Field(e.Field, $"{e.Before} -> {e.After}   (outside the write)");
+        }
+
+        if (w.Verified)
+        {
+            Row("Result", "verified: the reader holds what was written");
+            return 0;
+        }
+
+        Row("Result", "NOT verified: see the fields above. 'gatesmith restore <backup>' writes the old values back");
+        return 3;
+    }
+
+    private static string SaveBackup(ReadResult r, ParamBlock p)
+    {
+        var dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Gatesmith", "backups");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss}-model{r.Device.ModelByte}.json");
+        var tool = $"gatesmith {Version}";
+        var backup = r.Filters is { } f
+            ? Backup.Create(r.Device, p, f, tool, DateTimeOffset.Now)
+            : Backup.Create(r.Device, p, tool, DateTimeOffset.Now);
+        File.WriteAllText(path, backup.ToJson());
+        return path;
+    }
+
+    private static bool Confirm(CliOptions options, string question)
+    {
+        if (options.Yes)
+        {
+            return true;
+        }
+
+        if (Console.IsInputRedirected)
+        {
+            throw new ArgumentException("no terminal to confirm on: pass --yes, or --dry-run to only look");
+        }
+
+        Console.Write($"{question} Type 'yes' to write: ");
+        return string.Equals(Console.ReadLine()?.Trim(), "yes", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void PrintReader(DeviceInfo d)
+    {
+        var model = d.IsKnownModel ? ModelName.V15(d.Model) : $"unknown model byte {d.ModelByte:X2}";
+        Row("Reader", $"{model} (model {d.ModelByte}), firmware {d.Firmware}    V15 log: VERSION {d.V15VersionText}");
+    }
+
+    private static void PrintParams(ParamBlock p, Capabilities c, byte? status, bool preview)
     {
         Row("Params", $"{Hex.Format(p.Raw)}  (status {status:X2}, {p.Length} data bytes)");
         var mode = p.Mode switch
@@ -129,7 +340,7 @@ public static class Commands
         Optional(p.D4.HasValue, "d4 (unknown)", $"{p.D4:X2}");
         Optional(p.UnusedBitsSet.Length > 0, "Unused bits set", string.Join(", ", p.UnusedBitsSet));
 
-        if (c.WritePath != WritePath.Blocked)
+        if (preview && c.ReadsParams && c.WritePath != WritePath.Blocked)
         {
             Row("V15 write", $"{Hex.Format(p.ToWriteFrame(c, WritePolicy.V15))}   (preview only, not sent)");
         }

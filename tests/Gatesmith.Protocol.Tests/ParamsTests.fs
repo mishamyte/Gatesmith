@@ -102,3 +102,45 @@ let ``unknown model bytes`` () =
     let d = device 3uy 0uy 0uy
     test <@ not d.IsKnownModel && ModelName.v15 d.Model = "unknown" @>
     test <@ not (device 0x11uy 0uy 0uy).IsKnownModel @>
+
+let private change field before after =
+    {
+        Field = field
+        Before = before
+        After = after
+    }
+
+[<Fact>]
+let ``the write diff shows what V15's rebuild drops without being asked`` () =
+    // v15-traffic (harness m4-1.6.22-ones-write): Bcc7 hidden on 1.6.22, so V15 writes d3 = 03
+    let p = ParamBlock [| 1uy; 0uy; 0x02uy; 0x07uy |]
+    let frame = p.ToWriteFrame(caps 4uy 22uy 6uy, WritePolicy.V15)
+
+    test <@ ParamWrite.changes p frame = [ change "HID analysis" "on" "off"; change "Convert for Z5000" "on" "off" ] @>
+
+[<Fact>]
+let ``long frame: written bytes cover d1..d7, and V15's 0 -> 1 open time shows in the diff`` () =
+    // v15-traffic (harness m15-1.0.1-zero-write): t = 0 is sent as 1
+    let p = ParamBlock(Array.zeroCreate 9)
+    let frame = p.ToWriteFrame(caps 15uy 1uy 0uy, WritePolicy.V15)
+    test <@ ParamWrite.writtenIndexes p frame = [ 1..7 ] @>
+    test <@ ParamWrite.changes p frame = [ change "Open time" "0 ms" "100 ms" ] @>
+
+[<Fact>]
+let ``short frame on a 5-byte block writes d1..d3 and leaves d4 alone`` () =
+    let p = ParamBlock(hex "01 00 00 00 A6")
+    let frame = p.WithRestrictTm(true).ToWriteFrame(caps 1uy 15uy 0uy, WritePolicy.V15)
+    test <@ ParamWrite.writtenIndexes p frame = [ 1; 2; 3 ] @>
+    test <@ Hex.format (ParamWrite.expectedAfter p frame).Raw = "01 00 01 00 A6" @>
+    test <@ ParamWrite.changes p frame = [ change "Restrict TM" "off" "on" ] @>
+
+[<Fact>]
+let ``read-back checks split into written fields and everything else`` () =
+    let p = ParamBlock(hex "01 00 00 00 A6")
+    let frame = p.WithRestrictTm(true).ToWriteFrame(caps 1uy 15uy 0uy, WritePolicy.V15)
+    let lost = ParamBlock(hex "00 00 00 00 A7")
+    test <@ ParamWrite.mismatches p frame lost = [ change "Restrict TM" "on" "off" ] @>
+
+    test <@ ParamWrite.changedElsewhere p frame lost = [ change "Mode" "1" "0"; change "d4 (unknown)" "A6" "A7" ] @>
+
+    test <@ ParamWrite.mismatches p frame (ParamBlock(hex "01 00 01 00")) = [ change "2A length" "5" "4" ] @>

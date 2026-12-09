@@ -29,10 +29,12 @@ dotnet tool restore && dotnet fantomas src tests                                
 1. `Gatesmith.Protocol` (F#, pure, `--reflectionfree`): `Bytes` → `Frame` → `Commands` → `Model` →
    `Params` → `Filters` → `Keys`. Compile order is the dependency graph.
 2. `Gatesmith.Device` (F#): `ILink` (a byte pipe), `Session` (one exchange at a time, owns all timeouts,
-   resync, logging, read-only retry), `Reader` (operations that hold the session lock).
+   resync, logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys,
+   `WriteParamsAsync`), `Backup` (versioned JSON restore point, no reflection).
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a channel, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
-4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`. Refuses non-FTDI ports unless `--any-port`.
+4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`. Refuses non-FTDI ports unless
+   `--any-port`. `ParamEdits` allows only the fields V15 shows for the connected model and firmware.
 5. `tools/v15-harness` (Python + Frida + PowerShell, Windows): runs V15 against a simulated reader and records
    its frames and screen into `tests/fixtures/captures/v15-sim`. `V15SimTests.predict` must model every
    scenario; add a scenario before changing write logic. See its README.
@@ -44,7 +46,12 @@ dotnet tool restore && dotnet fantomas src tests                                
   deliberate deviation that needs a capture proving it safe.
 - **Key bytes (5E replies) never reach a log**: `Redaction.forLog` and `Session` mask them, including in
   partial or broken frames. `--reveal` shows keys on screen only.
-- **Never retry a write.** Only `Risk.Read` requests are retried on NoReply.
+- **Never retry a write.** Only `Risk.Read` requests are retried on NoReply. No reply to a write is
+  `WriteUnconfirmed`: read again, never resend.
+- **Every write: re-read and refuse if the reader changed, backup, diff, confirmation, read-back.** `ParamWrite`
+  computes the diff and the checks; `WriteParamsAsync` holds one lock from the re-read to the read-back.
+- **Hardware write tests run behind the TX allowlist** (`frida_v15.py --allow` for V15) and only with the
+  user's OK for that test.
 - Z-2 desktop readers (models 10–12) are read-only in v1. `2C 00` after a flash and filter writes on
   models V15 does not support stay out until a capture proves them.
 - Never commit vendor binaries, `.rom` images, the V15 exe or USB serial numbers. Fixtures redact the
