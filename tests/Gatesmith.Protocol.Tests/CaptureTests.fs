@@ -7,14 +7,50 @@ open System.Text.RegularExpressions
 open Gatesmith.Protocol
 open Gatesmith.Protocol.Tests.Fixtures
 
-let private dir = "captures/cpz2-mfi-1.7.28"
-let private expectedFile = "expected/cpz2-mfi-1.7.28.json"
+/// A real reader's captures: captures/<Name>/ and expected/<Name>.json.
+type private RealReader =
+    {
+        Name: string
+        ReadLog: string
+        KeysLog: string
+    }
+
+let private readers =
+    [
+        {
+            Name = "cpz2-mfi-1.7.28"
+            ReadLog = "probe-read.jsonl"
+            KeysLog = "probe-keys.jsonl"
+        }
+        {
+            Name = "matrix2-mfi-0.0.15"
+            ReadLog = "gatesmith-read.jsonl"
+            KeysLog = "gatesmith-keys.jsonl"
+        }
+    ]
+
+let private reader name =
+    readers |> List.find (fun r -> r.Name = name)
+
+let private dir (r: RealReader) = $"captures/{r.Name}"
+
+let readerNames () : obj[] seq =
+    readers |> Seq.map (fun r -> [| r.Name :> obj |])
 
 let private b (v: bool) = if v then "true" else "false"
 
+/// Status byte of the first 5E reply. Key bytes are masked in every log, the status byte is not.
+let private keyStatus (r: RealReader) =
+    jsonl $"{dir r}/{r.KeysLog}"
+    |> Array.tryPick (fun e ->
+        match str e "dir", str e "cmd", str e "hex" with
+        | Some "rx", Some "5E", Some h -> Some(h.Split(' ')[4])
+        | _ -> None)
+    |> Option.defaultValue "missing"
+
 /// Decodes the captured replies and returns the value for an expected-field name.
-let private decoded () : Map<string, string> =
-    let replies = probeReplies $"{dir}/probe-read.jsonl"
+let private decoded (r: RealReader) : Map<string, string> =
+    let replies = probeReplies $"{dir r}/{r.ReadLog}"
     let version = reply replies["28"]
     let info = (DeviceInfo.tryDecode version.Data).Value
     let caps = Capabilities.ofDevice info
@@ -59,6 +95,7 @@ let private decoded () : Map<string, string> =
             "params.restrictTm", b p.RestrictTm
             "params.reverseCode", b p.ReverseCode
             "params.bcc7Uid", b p.Bcc7Uid
+            "params.wiegandNoParity", b p.WiegandNoParity
             "params.pulseOnlyTm", b (caps.PulseOnlyTmVisible && p.Interface = 1)
             "params.dataLength", string p.Length
             "params.d4",
@@ -82,36 +119,65 @@ let private decoded () : Map<string, string> =
             "filters.status", filterReply.Status.ToString("X2")
             "filters.header", b filters.HasValidHeader
             "filters.on", on
-            "keys.slot0.status", defaultArg (probeField $"{dir}/probe-keys.jsonl" "5E" "status") "missing"
+            "filters.zeroBit", b (filterReply.Data[0x10] &&& 0x10uy <> 0uy)
+            "keys.slot0.status", keyStatus r
         ]
 
 let cases () : obj[] seq =
-    expectations expectedFile
-    |> Seq.map (fun e -> [| e.Field :> obj; e.Value :> obj; e.Source :> obj |])
+    readers
+    |> Seq.collect (fun r ->
+        expectations $"expected/{r.Name}.json"
+        |> Seq.map (fun e -> [| r.Name :> obj; e.Field :> obj; e.Value :> obj; e.Source :> obj |]))
 
 [<Theory>]
 [<MemberData(nameof cases)>]
-let ``CP-Z-2 1.7.28 capture decodes to the expected value`` (field: string, value: string, source: string) =
-    let d = decoded ()
+let ``real capture decodes to the expected value`` (readerName: string, field: string, value: string, source: string) =
+    let d = decoded (reader readerName)
     test <@ knownSources.Contains source @>
     test <@ d.ContainsKey field @>
     test <@ d[field] = value @>
 
-[<Fact>]
-let ``our request frames are byte-identical to V15's (v15-traffic)`` () =
-    let exchanges = v15Exchanges $"{dir}/v15-traffic.jsonl"
-    let sent = exchanges |> List.map (fst >> Hex.format)
-    test <@ sent = [ Hex.format (Requests.version ()); Hex.format (Requests.readParams ()) ] @>
+/// The reads V15's Read param makes (A §2, B §1): 28, 2A, then 2B in protected mode where the model has filters.
+let private v15Reads (replies: Map<string, byte[]>) =
+    let caps =
+        Capabilities.ofDevice (DeviceInfo.tryDecode (reply replies["28"]).Data).Value
 
-[<Fact>]
-let ``V15 and the probe got the same replies from the reader`` () =
-    let probe = probeReplies $"{dir}/probe-read.jsonl"
-    let v15 = v15Exchanges $"{dir}/v15-traffic.jsonl" |> List.map (snd >> Hex.format)
-    test <@ v15 = [ Hex.format probe["28"]; Hex.format probe["2A"] ] @>
+    let p = ParamBlock (reply replies["2A"]).Data
 
-[<Fact>]
-let ``no key bytes in the key capture`` () =
-    for e in jsonl $"{dir}/probe-keys.jsonl" do
+    [
+        Requests.version ()
+        Requests.readParams ()
+        if caps.V15ReadsFilters && p.Mode = 1 then
+            Requests.readFilters ()
+    ]
+
+[<Theory>]
+[<MemberData(nameof readerNames)>]
+let ``our request frames are byte-identical to V15's (v15-traffic)`` (readerName: string) =
+    let r = reader readerName
+    let sent = v15Exchanges $"{dir r}/v15-traffic.jsonl" |> List.map (fst >> Hex.format)
+    let expected = v15Reads (probeReplies $"{dir r}/{r.ReadLog}") |> List.map Hex.format
+    test <@ sent = expected @>
+
+[<Theory>]
+[<MemberData(nameof readerNames)>]
+let ``V15 and Gatesmith got the same replies from the reader`` (readerName: string) =
+    let r = reader readerName
+    let ours = probeReplies $"{dir r}/{r.ReadLog}"
+    let v15 = v15Exchanges $"{dir r}/v15-traffic.jsonl"
+
+    let pairs =
+        v15
+        |> List.map (fun (tx, rx) -> Hex.format rx, Hex.format ours[tx[3].ToString("X2")])
+
+    test <@ pairs |> List.forall (fun (a, b) -> a = b) @>
+
+[<Theory>]
+[<MemberData(nameof readerNames)>]
+let ``no key bytes in the key capture`` (readerName: string) =
+    let r = reader readerName
+
+    for e in jsonl $"{dir r}/{r.KeysLog}" do
         match str e "dir", str e "cmd", str e "hex" with
         | Some "rx", Some "5E", Some h -> test <@ Regex.IsMatch(h, @"^02 07 [0-9A-F]{2} 5E [0-9A-F]{2}( \*\*)*\s*$") @>
         | _ -> ()

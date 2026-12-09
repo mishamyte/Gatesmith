@@ -4,7 +4,8 @@ Open-source configurator for Iron Logic readers (Matrix-II, CP-Z-2 and related m
 abandoned `Matrix_config_v15` tool. Not affiliated with Iron Logic.
 
 Status: **early work, read-only**. M1 (protocol core), M2 reads (device layer, serial transport, CLI) and H
-(V15 harness) are done. The core reproduces every frame V15 sends in 31 harness runs across 13 models.
+(V15 harness) are done. The core reproduces every frame V15 sends in 31 harness runs across 13 models, and
+reads a real CP-Z-2 and Matrix-II exactly as V15 does.
 Nothing here writes to a reader yet.
 
 ## Use

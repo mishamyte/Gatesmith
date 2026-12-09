@@ -33,7 +33,7 @@ let str (e: JsonElement) (name: string) =
     | true, v when v.ValueKind = JsonValueKind.String -> v.GetString() |> Option.ofObj
     | _ -> None
 
-/// probe.py captures: the first received frame for each command, as raw bytes.
+/// probe.py or gatesmith traffic logs: the first received frame for each command, as raw bytes.
 let probeReplies (rel: string) : Map<string, byte[]> =
     jsonl rel
     |> Array.choose (fun e ->
@@ -42,14 +42,6 @@ let probeReplies (rel: string) : Map<string, byte[]> =
         | _ -> None)
     |> Array.rev
     |> Map.ofArray
-
-/// probe.py captures: a logged field of the first received frame for a command (works for masked frames).
-let probeField (rel: string) (cmd: string) (field: string) =
-    jsonl rel
-    |> Array.tryPick (fun e ->
-        match str e "dir", str e "cmd" with
-        | Some "rx", Some c when c = cmd -> str e field
-        | _ -> None)
 
 /// Frida captures of V15: each TX frame followed by the bytes V15 read back (header + rest, joined).
 let v15Exchanges (rel: string) : (byte[] * byte[]) list =
