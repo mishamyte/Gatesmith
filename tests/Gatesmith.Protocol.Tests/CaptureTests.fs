@@ -48,6 +48,23 @@ let private keyStatus (r: RealReader) =
         | _ -> None)
     |> Option.defaultValue "missing"
 
+/// The reader's reply to V15's Write param, where a write was captured.
+let private writeReply (r: RealReader) =
+    let file = $"{dir r}/v15-write-traffic.jsonl"
+
+    if System.IO.File.Exists(path file) then
+        match v15Exchanges file |> List.filter (fun (tx, _) -> tx[3] = Command.WriteParams) with
+        | [ (_, rx) ] ->
+            let w = reply rx
+
+            [
+                "write.replyType", w.FrameType.ToString("X2")
+                "write.replyStatus", w.Status.ToString("X2")
+            ]
+        | many -> failwith $"{file}: {many.Length} writes"
+    else
+        []
+
 /// Decodes the captured replies and returns the value for an expected-field name.
 let private decoded (r: RealReader) : Map<string, string> =
     let replies = probeReplies $"{dir r}/{r.ReadLog}"
@@ -121,6 +138,7 @@ let private decoded (r: RealReader) : Map<string, string> =
             "filters.on", on
             "filters.zeroBit", b (filterReply.Data[0x10] &&& 0x10uy <> 0uy)
             "keys.slot0.status", keyStatus r
+            yield! writeReply r
         ]
 
 let cases () : obj[] seq =
@@ -181,3 +199,38 @@ let ``no key bytes in the key capture`` (readerName: string) =
         match str e "dir", str e "cmd", str e "hex" with
         | Some "rx", Some "5E", Some h -> test <@ Regex.IsMatch(h, @"^02 07 [0-9A-F]{2} 5E [0-9A-F]{2}( \*\*)*\s*$") @>
         | _ -> ()
+
+[<Fact>]
+let ``Matrix-II Write param: V15 sent what the core predicts and the reader kept every byte (v15-traffic, hardware)``
+    ()
+    =
+    let file = "captures/matrix2-mfi-0.0.15/v15-write-traffic.jsonl"
+
+    let blocked =
+        jsonl file
+        |> Array.filter (fun e -> str e "ev" = Some "blocked")
+        |> Array.length
+
+    let exchanges = v15Exchanges file
+
+    let at cmd =
+        exchanges |> List.filter (fun (tx, _) -> tx[3] = cmd) |> List.map snd
+
+    let version = at Command.Version |> List.head |> reply
+    let caps = Capabilities.ofDevice (DeviceInfo.tryDecode version.Data).Value
+    let paramsData = at Command.ReadParams |> List.map (fun rx -> (reply rx).Data)
+    let filters = at Command.ReadFilters |> List.map Hex.format
+
+    let predicted =
+        Hex.format ((ParamBlock paramsData.Head).ToWriteFrame(caps, WritePolicy.V15))
+
+    let sent =
+        exchanges
+        |> List.filter (fun (tx, _) -> tx[3] = Command.WriteParams)
+        |> List.map (fst >> Hex.format)
+
+    let paramsHex = paramsData |> List.map Hex.format
+    test <@ blocked = 0 @>
+    test <@ sent = [ predicted ] @>
+    test <@ paramsHex.Length = 2 && paramsHex[1] = paramsHex[0] @>
+    test <@ filters.Length = 2 && filters[1] = filters[0] @>

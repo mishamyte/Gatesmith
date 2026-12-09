@@ -5,7 +5,7 @@
   "sources": {
     "v15-screen": "V15 itself after Read param: log memo (v15-log.txt), control dump (v15-ui.json), tab screenshots (v15-tab*.png)",
     "v15-traffic": "V15's own bytes on the wire, recorded with Frida (v15-traffic.jsonl)",
-    "hardware": "the reader's reply bytes themselves (gatesmith-read.jsonl, gatesmith-keys.jsonl)",
+    "hardware": "the reader's reply bytes themselves (gatesmith-read.jsonl, gatesmith-keys.jsonl); the reply to V15's Write param (v15-write-traffic.jsonl)",
     "spec-only": "derived from the V15 disassembly; not yet confirmed by V15 or the reader"
   },
   "expect": [
@@ -100,8 +100,8 @@
     {
       "field": "params.v15WriteFrame",
       "value": "02 0B 09 1C 00 00 00 32 00",
-      "source": "spec-only",
-      "note": "never sent to this reader; V15 sends these bytes for the same block in the harness (m1-1.0.11-zero-write)"
+      "source": "v15-traffic",
+      "note": "V15 sent it on 2026-12-09 (v15-write-traffic.jsonl); the reader answered 02 0B 07 1C 55 85 00 and read back unchanged"
     },
     {
       "field": "caps.bcc7UidVisible",
@@ -165,6 +165,17 @@
       "value": "02",
       "source": "hardware",
       "note": "5E refused in normal operation, as on the CP-Z-2"
+    },
+    {
+      "field": "write.replyType",
+      "value": "0B",
+      "source": "hardware",
+      "note": "the 1C reply echoes frame type 0B, not 07"
+    },
+    {
+      "field": "write.replyStatus",
+      "value": "55",
+      "source": "hardware"
     }
   ]
 }
