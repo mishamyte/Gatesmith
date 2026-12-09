@@ -1,0 +1,208 @@
+namespace Gatesmith.Transport.Serial;
+
+using System.IO.Ports;
+using System.Threading.Channels;
+using Gatesmith.Device;
+
+/// <summary>
+/// A reader on a serial port, with V15's settings: 9600 8N1, no flow control, DTR and RTS off.
+/// One background thread reads the port into a queue, so <see cref="ReadAsync"/> keeps its timeout on
+/// every OS (SerialStream ignores cancellation on Windows).
+/// </summary>
+public sealed class SerialLink : ILink
+{
+    private const int BaudRate = 9600;
+
+    private readonly SerialPort port;
+    private readonly Channel<byte[]> received = Channel.CreateUnbounded<byte[]>(
+        new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+
+    private readonly Thread readerThread;
+    private byte[] pending = [];
+    private int pendingOffset;
+    private volatile bool disposed;
+
+    private SerialLink(SerialPort port)
+    {
+        this.port = port;
+        readerThread = new Thread(ReadLoop) { IsBackground = true, Name = $"Gatesmith serial {port.PortName}" };
+        readerThread.Start();
+    }
+
+    public string Name => port.PortName;
+
+    /// <summary>Opens a port. Throws <see cref="DeviceException"/> with PortBusy or PortError.</summary>
+    public static SerialLink Open(string portName)
+    {
+        var port = new SerialPort(portName, BaudRate, Parity.None, 8, StopBits.One)
+        {
+            Handshake = Handshake.None,
+            DtrEnable = false,
+            RtsEnable = false,
+            ReadTimeout = 100,
+            WriteTimeout = 1000,
+        };
+
+        try
+        {
+            port.Open();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            port.Dispose();
+            throw new DeviceException(ErrorCode.PortBusy, $"{portName} is in use by another program", ex);
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException)
+        {
+            port.Dispose();
+            throw new DeviceException(ErrorCode.PortError, $"cannot open {portName}: {ex.Message}", ex);
+        }
+
+        port.DiscardInBuffer();
+        return new SerialLink(port);
+    }
+
+    public async Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        ThrowIfLost();
+        try
+        {
+            await port.BaseStream.WriteAsync(data, ct).ConfigureAwait(false);
+            await port.BaseStream.FlushAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
+        {
+            throw new DeviceException(ErrorCode.LinkLost, $"{Name}: write failed: {ex.Message}", ex);
+        }
+    }
+
+    public async Task<int> ReadAsync(Memory<byte> buffer, TimeSpan timeout, CancellationToken ct)
+    {
+        if (buffer.IsEmpty)
+        {
+            return 0;
+        }
+
+        var copied = CopyAvailable(buffer.Span);
+        if (copied > 0)
+        {
+            return copied;
+        }
+
+        if (timeout <= TimeSpan.Zero)
+        {
+            ThrowIfLost();
+            return 0;
+        }
+
+        using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timer.CancelAfter(timeout);
+        try
+        {
+            if (!await received.Reader.WaitToReadAsync(timer.Token).ConfigureAwait(false))
+            {
+                ThrowIfLost();
+                return 0;
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return 0;
+        }
+        catch (DeviceException)
+        {
+            throw;
+        }
+
+        return CopyAvailable(buffer.Span);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        disposed = true;
+        try
+        {
+            port.Close();
+        }
+        catch (IOException)
+        {
+            // The device may already be gone; closing is best effort.
+        }
+
+        readerThread.Join(TimeSpan.FromSeconds(1));
+        port.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    private int CopyAvailable(Span<byte> target)
+    {
+        var copied = 0;
+        while (copied < target.Length)
+        {
+            if (pendingOffset >= pending.Length)
+            {
+                if (!received.Reader.TryRead(out var chunk))
+                {
+                    break;
+                }
+
+                pending = chunk;
+                pendingOffset = 0;
+            }
+
+            var n = Math.Min(target.Length - copied, pending.Length - pendingOffset);
+            pending.AsSpan(pendingOffset, n).CopyTo(target[copied..]);
+            pendingOffset += n;
+            copied += n;
+        }
+
+        return copied;
+    }
+
+    private void ThrowIfLost()
+    {
+        if (received.Reader.Completion.IsCompleted)
+        {
+            throw received.Reader.Completion.Exception?.InnerException as DeviceException
+                ?? new DeviceException(ErrorCode.LinkLost, $"{Name} is closed");
+        }
+    }
+
+    private void ReadLoop()
+    {
+        var buffer = new byte[256];
+        while (!disposed)
+        {
+            int n;
+            try
+            {
+                n = port.BaseStream.Read(buffer, 0, buffer.Length);
+            }
+            catch (TimeoutException)
+            {
+                continue;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException
+                                           or UnauthorizedAccessException or ObjectDisposedException)
+            {
+                received.Writer.TryComplete(disposed
+                    ? null
+                    : new DeviceException(ErrorCode.LinkLost, $"{port.PortName} was disconnected", ex));
+                return;
+            }
+
+            if (n > 0)
+            {
+                received.Writer.TryWrite(buffer.AsSpan(0, n).ToArray());
+            }
+        }
+
+        received.Writer.TryComplete();
+    }
+}

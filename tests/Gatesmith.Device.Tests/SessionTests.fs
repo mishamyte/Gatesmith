@@ -1,0 +1,190 @@
+/// One request, one reply: framing over chunks, timeouts, resync, logging and masking.
+module Gatesmith.Device.Tests.SessionTests
+
+open System
+open System.Threading
+open System.Threading.Tasks
+open Xunit
+open Swensen.Unquote
+open Gatesmith.Protocol
+open Gatesmith.Device
+open Gatesmith.Device.Tests.FakeLink
+
+let private ct = CancellationToken.None
+
+/// Runs a transaction expected to fail and returns its error code.
+let private failure (s: Session) request =
+    task {
+        try
+            let! _ = s.TransactAsync(request, ct)
+            return None
+        with :? DeviceException as e ->
+            return Some e.Code
+    }
+
+let private notes (log: MemoryTrafficLog) =
+    log.Entries |> Array.map (fun e -> e.Direction, e.Note) |> List.ofArray
+
+[<Fact>]
+let ``a whole reply comes back, and the log has tx then rx`` () =
+    task {
+        let s, link, log, _ = session (byCommand [ Command.Version, [ Cpz2.version ] ])
+        let! r = s.TransactAsync(Requests.version (), ct)
+        test <@ r.IsOk && Hex.format r.Data = "1C 07 01 04" @>
+        test <@ link.Written = [ "02 07 07 28 00 38 00" ] @>
+        test <@ notes log = [ "tx", ""; "rx", "" ] @>
+    }
+
+[<Fact>]
+let ``a reply split into single bytes is reassembled`` () =
+    task {
+        let bytes = Cpz2.version |> Array.map (fun b -> [| b |]) |> List.ofArray
+        let s, _, _, _ = session (byCommand [ Command.Version, bytes ])
+        let! r = s.TransactAsync(Requests.version (), ct)
+        test <@ r.Raw = Cpz2.version @>
+    }
+
+[<Fact>]
+let ``garbage before the reply is skipped and logged`` () =
+    task {
+        let s, _, log, _ =
+            session (byCommand [ Command.Version, [ hex "FF 00"; Cpz2.version ] ])
+
+        let! r = s.TransactAsync(Requests.version (), ct)
+        test <@ r.IsOk @>
+        test <@ notes log = [ "tx", ""; "rx", "not a frame, skipped"; "rx", "" ] @>
+    }
+
+[<Fact>]
+let ``silence gives NoReply after V15's 2 s, then a drain`` () =
+    task {
+        let s, _, _, time = session (fun _ -> [])
+        let start = time.GetUtcNow()
+        let! code = failure s (Requests.version ())
+        test <@ code = Some ErrorCode.NoReply @>
+        test <@ time.GetUtcNow() - start = TimeSpan.FromMilliseconds 2150. @>
+    }
+
+[<Fact>]
+let ``a reply that stops halfway is Incomplete`` () =
+    task {
+        let s, _, log, _ = session (byCommand [ Command.Version, [ Cpz2.version[0..5] ] ])
+        let! code = failure s (Requests.version ())
+        test <@ code = Some ErrorCode.Incomplete @>
+        test <@ notes log |> List.last = ("rx", "partial, discarded") @>
+    }
+
+[<Fact>]
+let ``a bad checksum fails the exchange and is logged once`` () =
+    task {
+        let broken = Array.copy Cpz2.version
+        broken[broken.Length - 1] <- 0x01uy
+        let s, _, log, _ = session (byCommand [ Command.Version, [ broken ] ])
+        let! code = failure s (Requests.version ())
+        test <@ code = Some ErrorCode.BadChecksum @>
+        test <@ notes log = [ "tx", ""; "rx", "bad checksum" ] @>
+    }
+
+[<Fact>]
+let ``stale bytes are discarded before sending, as V15's PurgeComm does`` () =
+    task {
+        let s, link, log, _ = session (byCommand [ Command.Version, [ Cpz2.version ] ])
+        link.Push(hex "55 AA")
+        let! r = s.TransactAsync(Requests.version (), ct)
+        test <@ r.IsOk @>
+        test <@ notes log = [ "rx", "discarded"; "tx", ""; "rx", "" ] @>
+    }
+
+[<Fact>]
+let ``a mismatched echo is accepted with a note (V15 does not check it)`` () =
+    task {
+        let s, _, log, _ = session (fun _ -> [ Cpz2.version ])
+        let! r = s.TransactAsync(Requests.readParams (), ct)
+        test <@ r.Command = Command.Version @>
+        test <@ notes log |> List.last = ("rx", "echo 28 differs from 2A") @>
+    }
+
+[<Fact>]
+let ``5E key bytes never reach the log, even in a broken reply`` () =
+    task {
+        let key = hex "A0 A1 A2 A3 A4 A5"
+        let good = replyFrame Command.ReadKeySlot 0x55uy key
+        let s, _, log, _ = session (byCommand [ Command.ReadKeySlot, [ good ] ])
+        let! r = s.TransactAsync(Requests.readKeySlot 0, ct)
+        test <@ r.Data = key @>
+
+        let broken = Array.copy good
+        broken[broken.Length - 1] <- broken[broken.Length - 1] ^^^ 0xFFuy
+        let s2, _, log2, _ = session (byCommand [ Command.ReadKeySlot, [ broken ] ])
+        let! _ = failure s2 (Requests.readKeySlot 0)
+
+        let logged =
+            Array.append log.Entries log2.Entries
+            |> Array.filter (fun e -> e.Direction = "rx")
+            |> Array.map _.Hex
+
+        test <@ logged.Length = 2 && logged |> Array.forall (fun h -> not (h.Contains "A0")) @>
+    }
+
+[<Fact>]
+let ``an unplugged converter surfaces as LinkLost`` () =
+    task {
+        let s, link, _, _ = session (fun _ -> [])
+        link.Unplug()
+        let! code = failure s (Requests.version ())
+        test <@ code = Some ErrorCode.LinkLost @>
+    }
+
+[<Fact>]
+let ``two exchanges at once are refused`` () =
+    task {
+        let gate = TaskCompletionSource()
+
+        let slow =
+            { new ILink with
+                member _.Name = "slow"
+                member _.WriteAsync(_, _) = gate.Task
+                member _.ReadAsync(_, _, _) = Task.FromResult 0
+                member _.DisposeAsync() = ValueTask.CompletedTask
+            }
+
+        let s = Session(slow, NullTrafficLog())
+        let first = s.TransactAsync(Requests.version (), ct)
+        raises<InvalidOperationException> <@ s.TransactAsync(Requests.version (), ct) @>
+        gate.SetException(DeviceException(ErrorCode.LinkLost, "done"))
+        let! _ = Assert.ThrowsAsync<DeviceException>(fun () -> first :> Task)
+        ()
+    }
+
+[<Fact>]
+let ``a read with no reply is sent once more under the default options`` () =
+    task {
+        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
+        let mutable calls = 0
+
+        let respond (_: byte[]) =
+            calls <- calls + 1
+            if calls = 1 then [] else [ Cpz2.version ]
+
+        let link = FakeLink(time, respond)
+        let log = MemoryTrafficLog()
+        let s = Session(link, log, time, SessionOptions.Default)
+        let! r = s.TransactAsync(Requests.version (), ct)
+        test <@ r.IsOk && link.Written.Length = 2 @>
+
+        test
+            <@
+                notes log
+                |> List.contains ("note", "no reply; read-only request, sending it again")
+            @>
+    }
+
+[<Fact>]
+let ``a write with no reply is never sent again`` () =
+    task {
+        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
+        let link = FakeLink(time, (fun _ -> []))
+        let s = Session(link, NullTrafficLog(), time, SessionOptions.Default)
+        let! code = failure s (Requests.restart ())
+        test <@ code = Some ErrorCode.NoReply && link.Written.Length = 1 @>
+    }

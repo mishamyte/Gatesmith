@@ -1,0 +1,219 @@
+namespace Gatesmith.Device
+
+open System
+open System.Threading
+open System.Threading.Tasks
+open Gatesmith.Protocol
+
+/// Timeouts the session owns, the same on every transport. V15's values by default (00_core §2).
+type SessionOptions =
+    {
+        /// From sending a request to the last byte of its reply.
+        ReplyTimeout: TimeSpan
+        /// Longest gap between two bytes of one reply.
+        InterByteTimeout: TimeSpan
+        /// After a failure: read and discard until this much silence.
+        DrainSilence: TimeSpan
+        /// Extra attempts after NoReply, for read-only requests only. Writes are never repeated:
+        /// a lost reply does not mean a lost write.
+        ReadRetries: int
+    }
+
+    /// V15's timeouts, no retries.
+    static member V15 =
+        {
+            ReplyTimeout = TimeSpan.FromMilliseconds 2000.
+            InterByteTimeout = TimeSpan.FromMilliseconds 100.
+            DrainSilence = TimeSpan.FromMilliseconds 150.
+            ReadRetries = 0
+        }
+
+    /// V15's timeouts plus one retry of a read that got no reply. A CP-Z-2 once ignored a 28 sent
+    /// ~0.2 s after another program closed the port (1 run in 6, 2026-12-09).
+    static member Default =
+        { SessionOptions.V15 with
+            ReadRetries = 1
+        }
+
+[<Sealed>]
+type internal Releaser(gate: SemaphoreSlim) =
+    interface IDisposable with
+        member _.Dispose() = gate.Release() |> ignore
+
+/// Request/reply over one link, one request at a time, as V15 does.
+/// Rejects a reply only for a bad checksum; an unexpected echo byte is logged and accepted (V15 checks neither).
+[<Sealed>]
+type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: SessionOptions) =
+    let buffer = Array.zeroCreate<byte> 1024
+    let mutable count = 0
+    let mutable lastCommand = 0uy
+    let gate = new SemaphoreSlim(1, 1)
+    let mutable inFlight = 0
+
+    let entry dir cmd hex note =
+        log.Write
+            {
+                Time = time.GetUtcNow()
+                Direction = dir
+                Command = cmd
+                Hex = hex
+                Note = note
+            }
+
+    /// Bytes that are not a parsed frame. After a 5E request they may hold key bytes: mask them all.
+    let loose (cmd: byte) (raw: byte[]) =
+        if cmd = Command.ReadKeySlot then
+            String.Join(" ", Array.create raw.Length "**")
+        else
+            Hex.format raw
+
+    let drop n =
+        Array.blit buffer n buffer 0 (count - n)
+        count <- count - n
+
+    let drain (silence: TimeSpan) (ct: CancellationToken) : Task =
+        task {
+            let tmp = Array.zeroCreate<byte> 256
+            let mutable go = true
+
+            while go do
+                let! n = link.ReadAsync(tmp.AsMemory(), silence, ct)
+
+                if n = 0 then
+                    go <- false
+                else
+                    entry "rx" lastCommand (loose lastCommand tmp[0 .. n - 1]) "discarded"
+        }
+
+    let fail code (message: string) = DeviceException(code, message)
+
+    new(link: ILink, log: ITrafficLog) = Session(link, log, TimeProvider.System, SessionOptions.Default)
+
+    member _.Name = link.Name
+    member _.Options = options
+
+    /// Holds the link for a whole operation, so the requests of a read-modify-write cannot interleave.
+    member _.LockAsync(ct: CancellationToken) : Task<IDisposable> =
+        task {
+            do! gate.WaitAsync ct
+            return new Releaser(gate) :> IDisposable
+        }
+
+    /// Writes a note line into the traffic log.
+    member _.Note(text: string) = entry "note" 0uy "" text
+
+    /// Sends one request frame and returns the reply. Cancellation is honoured before sending and while
+    /// waiting. One exchange at a time: a second concurrent call throws. Multi-request operations hold
+    /// LockAsync so no other operation's requests land between theirs.
+    member this.TransactAsync(request: byte[], ct: CancellationToken) : Task<Reply> =
+        if isNull (box request) || request.Length < 6 || request[0] <> Frame.Start then
+            invalidArg (nameof request) "not a request frame"
+
+        if Interlocked.Exchange(&inFlight, 1) = 1 then
+            invalidOp "another exchange is in progress on this session"
+
+        let retries =
+            if Requests.riskOf request[3] = Risk.Read then
+                max 0 options.ReadRetries
+            else
+                0
+
+        task {
+            try
+                let mutable attempt = 0
+                let mutable result = None
+
+                while result.IsNone do
+                    try
+                        let! reply = this.Exchange(request, ct)
+                        result <- Some reply
+                    with :? DeviceException as e when e.Code = ErrorCode.NoReply && attempt < retries ->
+                        attempt <- attempt + 1
+                        entry "note" request[3] "" "no reply; read-only request, sending it again"
+
+                return result.Value
+            finally
+                Volatile.Write(&inFlight, 0)
+        }
+
+    member private _.Exchange(request: byte[], ct: CancellationToken) : Task<Reply> =
+        task {
+            let cmd = request[3]
+
+            // V15 purges the receive buffer before every write.
+            if count > 0 then
+                entry "rx" lastCommand (loose lastCommand buffer[0 .. count - 1]) "stale, discarded"
+                count <- 0
+
+            do! drain TimeSpan.Zero ct
+            lastCommand <- cmd
+            entry "tx" cmd (Hex.format request) ""
+            do! link.WriteAsync(ReadOnlyMemory request, ct)
+            let start = time.GetTimestamp()
+            let mutable outcome: Result<Reply, DeviceException> option = None
+
+            while outcome.IsNone do
+                match Frame.parse buffer count with
+                | ParseResult.Frame(reply, len) ->
+                    let note =
+                        if reply.Command <> cmd then
+                            $"echo {reply.Command:X2} differs from {cmd:X2}"
+                        else
+                            ""
+
+                    entry "rx" cmd (Redaction.forLog cmd true reply.Raw) note
+                    drop len
+                    outcome <- Some(Ok reply)
+                | ParseResult.Skip n ->
+                    entry "rx" cmd (loose cmd buffer[0 .. n - 1]) "not a frame, skipped"
+                    drop n
+                | ParseResult.BadChecksum _ ->
+                    // The whole buffer goes: a broken reply is not resynced inside one exchange.
+                    entry "rx" cmd (loose cmd buffer[0 .. count - 1]) "bad checksum"
+                    count <- 0
+                    outcome <- Some(Error(fail ErrorCode.BadChecksum $"the reply to {cmd:X2} has a bad checksum"))
+                | ParseResult.NeedMore ->
+                    let remaining = options.ReplyTimeout - time.GetElapsedTime start
+
+                    if remaining <= TimeSpan.Zero then
+                        outcome <-
+                            Some(
+                                Error(
+                                    if count = 0 then
+                                        fail
+                                            ErrorCode.NoReply
+                                            $"no reply to {cmd:X2}: check the reader's 12 V supply, wiring and port"
+                                    else
+                                        fail ErrorCode.Incomplete $"the reply to {cmd:X2} stopped after {count} bytes"
+                                )
+                            )
+                    else
+                        let wait =
+                            if count > 0 then
+                                min remaining options.InterByteTimeout
+                            else
+                                remaining
+
+                        let! n = link.ReadAsync(buffer.AsMemory(count), wait, ct)
+
+                        if n = 0 && count > 0 then
+                            outcome <-
+                                Some(
+                                    Error(
+                                        fail ErrorCode.Incomplete $"the reply to {cmd:X2} stopped after {count} bytes"
+                                    )
+                                )
+                        else
+                            count <- count + n
+
+            match outcome with
+            | Some(Ok reply) -> return reply
+            | Some(Error e) ->
+                if count > 0 then
+                    entry "rx" cmd (loose cmd buffer[0 .. count - 1]) "partial, discarded"
+                    count <- 0
+
+                do! drain options.DrainSilence ct
+                return raise e
+            | None -> return invalidOp "unreachable"
+        }

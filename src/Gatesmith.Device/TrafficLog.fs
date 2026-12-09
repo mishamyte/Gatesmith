@@ -1,0 +1,85 @@
+namespace Gatesmith.Device
+
+open System
+open System.Collections.Generic
+open System.IO
+open System.Text.Json
+
+/// One logged event. `Hex` is already redacted by the session (5E key bytes never get here).
+type TrafficEntry =
+    {
+        Time: DateTimeOffset
+        /// "tx", "rx" or "note".
+        Direction: string
+        Command: byte
+        Hex: string
+        Note: string
+    }
+
+type ITrafficLog =
+    abstract Write: entry: TrafficEntry -> unit
+
+[<Sealed>]
+type NullTrafficLog() =
+    interface ITrafficLog with
+        member _.Write _ = ()
+
+/// Keeps entries in memory (tests, UI log view).
+[<Sealed>]
+type MemoryTrafficLog() =
+    let items = ResizeArray<TrafficEntry>()
+    member _.Entries = lock items (fun () -> items.ToArray())
+
+    interface ITrafficLog with
+        member _.Write e = lock items (fun () -> items.Add e)
+
+/// Appends one JSON object per line: {"t","dir","cmd","hex","note"}. The first line holds `meta`.
+[<Sealed>]
+type JsonlTrafficLog(path: string, meta: IReadOnlyDictionary<string, string>) =
+    let stream =
+        match Path.GetDirectoryName(Path.GetFullPath path) with
+        | null -> ()
+        | dir -> Directory.CreateDirectory dir |> ignore
+
+        new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read)
+
+    let gate = obj ()
+
+    let line (body: Utf8JsonWriter -> unit) =
+        use ms = new MemoryStream()
+        let w = new Utf8JsonWriter(ms)
+        w.WriteStartObject()
+        body w
+        w.WriteEndObject()
+        w.Flush()
+        w.Dispose()
+        ms.WriteByte 10uy
+
+        lock gate (fun () ->
+            stream.Write(ms.ToArray())
+            stream.Flush())
+
+    do
+        line (fun w ->
+            w.WriteStartObject "meta"
+
+            for kv in meta do
+                w.WriteString(kv.Key, kv.Value)
+
+            w.WriteEndObject())
+
+    member _.Path = path
+
+    interface ITrafficLog with
+        member _.Write e =
+            line (fun w ->
+                w.WriteString("t", e.Time.UtcDateTime.ToString "O")
+                w.WriteString("dir", e.Direction)
+                w.WriteString("cmd", e.Command.ToString "X2")
+                w.WriteString("hex", e.Hex)
+
+                if e.Note <> "" then
+                    w.WriteString("note", e.Note))
+
+    interface IDisposable with
+        member _.Dispose() = lock gate (fun () -> stream.Dispose())

@@ -1,0 +1,24 @@
+<Solution>
+    <Folder Name="/Solution Items/">
+        <File Path=".editorconfig"/>
+        <File Path=".gitattributes"/>
+        <File Path=".gitignore"/>
+        <File Path="CLAUDE.md"/>
+        <File Path="README.md"/>
+        <File Path="Directory.Build.props"/>
+        <File Path="Directory.Build.targets"/>
+        <File Path="Directory.Packages.props"/>
+        <File Path="global.json"/>
+        <File Path=".config/dotnet-tools.json"/>
+    </Folder>
+    <Folder Name="/src/">
+        <Project Path="src/Gatesmith.Protocol/Gatesmith.Protocol.fsproj"/>
+        <Project Path="src/Gatesmith.Device/Gatesmith.Device.fsproj"/>
+        <Project Path="src/Gatesmith.Transport.Serial/Gatesmith.Transport.Serial.csproj"/>
+        <Project Path="src/Gatesmith.Cli/Gatesmith.Cli.csproj"/>
+    </Folder>
+    <Folder Name="/tests/">
+        <Project Path="tests/Gatesmith.Protocol.Tests/Gatesmith.Protocol.Tests.fsproj"/>
+        <Project Path="tests/Gatesmith.Device.Tests/Gatesmith.Device.Tests.fsproj"/>
+    </Folder>
+</Solution>

@@ -1,0 +1,122 @@
+/// Read operations: which requests go out, in V15's order, and what comes back.
+module Gatesmith.Device.Tests.ReaderTests
+
+open System.Threading
+open Xunit
+open Swensen.Unquote
+open Gatesmith.Protocol
+open Gatesmith.Device
+open Gatesmith.Device.Tests.FakeLink
+
+let private ct = CancellationToken.None
+
+/// A result field that the F# type marks `| null`; quotations lose that mark, so test it outside them.
+let private present (x: obj | null) = not (isNull x)
+
+let private paramsOf (r: ReadResult) =
+    match box r.Params with
+    | :? ParamBlock as p -> p
+    | _ -> failwith "2A data missing"
+
+let private filtersOf (r: ReadResult) =
+    match box r.Filters with
+    | :? FilterBlock as f -> f
+    | _ -> failwith "2B data missing"
+
+let private cpz2 =
+    byCommand
+        [
+            Command.Version, [ Cpz2.version ]
+            Command.ReadParams, [ Cpz2.parameters ]
+            Command.ReadFilters, [ Cpz2.filters ]
+            Command.ReadKeySlot, [ Cpz2.keyRefused ]
+        ]
+
+[<Fact>]
+let ``CP-Z-2: V15's Read param sends 28 and 2A only (v15-traffic)`` () =
+    task {
+        let s, link, _, _ = session cpz2
+        let! r = Reader(s).ReadAllAsync(false, ct)
+        test <@ link.Written = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00" ] @>
+        test <@ r.Device.Model = Model.Cpz2Mfi && not r.V15WouldReadFilters @>
+        let filtersStatus = Option.ofNullable r.FiltersStatus
+        let hasFilters = present r.Filters
+        test <@ filtersStatus = None && not hasFilters @>
+        test <@ (paramsOf r).Mode = 1 @>
+    }
+
+[<Fact>]
+let ``CP-Z-2 with probeFilters also reads 2B (hardware)`` () =
+    task {
+        let s, link, _, _ = session cpz2
+        let! r = Reader(s).ReadAllAsync(true, ct)
+        test <@ link.Written |> List.last = "02 07 07 2B 00 3B 00" @>
+        test <@ (filtersOf r).HasValidHeader @>
+    }
+
+[<Fact>]
+let ``Matrix-II in protected mode: V15 reads 2B itself`` () =
+    task {
+        let matrix2 = replyFrame Command.Version 0x55uy (hex "0B 00 01 01") // model 1, fw 1.0.11
+
+        let s, link, _, _ =
+            session (
+                byCommand
+                    [
+                        Command.Version, [ matrix2 ]
+                        Command.ReadParams, [ Cpz2.parameters ]
+                        Command.ReadFilters, [ Cpz2.filters ]
+                    ]
+            )
+
+        let! r = Reader(s).ReadAllAsync(false, ct)
+        test <@ link.Written.Length = 3 && r.V15WouldReadFilters @>
+        test <@ r.Capabilities.ZeroInverted @>
+    }
+
+[<Fact>]
+let ``a refused 2A leaves Params empty and keeps the status`` () =
+    task {
+        let s, _, _, _ =
+            session (
+                byCommand
+                    [
+                        Command.Version, [ Cpz2.version ]
+                        Command.ReadParams, [ replyFrame Command.ReadParams 0x02uy [||] ]
+                    ]
+            )
+
+        let! r = Reader(s).ReadAllAsync(false, ct)
+        let status = Option.ofNullable r.ParamsStatus
+        let hasParams = present r.Params
+        test <@ not hasParams && status = Some 0x02uy @>
+    }
+
+[<Fact>]
+let ``key read stops at the first refusal, as V15's test does (hardware: 5E refused)`` () =
+    task {
+        let s, link, _, _ = session cpz2
+        let! slots = Reader(s).ReadKeysAsync(ct)
+        test <@ slots.Length = 1 && slots[0].Refused && slots[0].Status = 0x02uy @>
+        test <@ link.Written.Length = 1 @>
+    }
+
+[<Fact>]
+let ``key read classifies keys and continues while they come`` () =
+    task {
+        let mutable n = 0
+
+        let respond (request: byte[]) =
+            n <- n + 1
+
+            if n <= 2 then
+                [ replyFrame Command.ReadKeySlot 0x55uy (hex "FF FF FF FF FF FF") ]
+            else
+                [ Cpz2.keyRefused ]
+
+        let s, _, _, _ = session respond
+        let! slots = Reader(s).ReadKeysAsync(ct)
+        test <@ slots.Length = 3 @>
+        let kind = Option.ofNullable slots[0].Kind
+        test <@ kind = Some KeyKind.Default && slots[2].Refused @>
+    }

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>Gatesmith.Transport.Serial</RootNamespace>
+        <IsTrimmable>true</IsTrimmable>
+        <IsAotCompatible>true</IsAotCompatible>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="System.IO.Ports"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Gatesmith.Device\Gatesmith.Device.fsproj"/>
+    </ItemGroup>
+
+</Project>

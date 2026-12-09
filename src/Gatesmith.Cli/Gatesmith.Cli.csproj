@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>Gatesmith.Cli</RootNamespace>
+        <AssemblyName>gatesmith</AssemblyName>
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Gatesmith.Device\Gatesmith.Device.fsproj"/>
+        <ProjectReference Include="..\Gatesmith.Transport.Serial\Gatesmith.Transport.Serial.csproj"/>
+    </ItemGroup>
+
+</Project>

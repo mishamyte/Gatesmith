@@ -1,0 +1,97 @@
+namespace Gatesmith.Cli;
+
+using Gatesmith.Device;
+using Gatesmith.Transport.Serial;
+
+/// <summary>One CLI run: the chosen port, its session and the traffic log.</summary>
+public sealed class Run : IAsyncDisposable
+{
+    private readonly SerialLink link;
+    private readonly JsonlTrafficLog? log;
+
+    private Run(SerialLink link, JsonlTrafficLog? log)
+    {
+        this.link = link;
+        this.log = log;
+        Session = new Session(link, log is null ? new NullTrafficLog() : log);
+    }
+
+    public Session Session { get; }
+
+    public static Run Start(CliOptions options, CancellationToken ct)
+    {
+        var port = PickPort(options);
+        Console.WriteLine($"{"Port",-9} {port.Name}  {port.Description} {port.UsbId}".TrimEnd());
+
+        JsonlTrafficLog? log = null;
+        if (!options.NoLog)
+        {
+            var path = options.LogPath ?? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Gatesmith",
+                "logs",
+                $"{DateTime.Now:yyyyMMdd-HHmmss}-{options.Command}.jsonl");
+
+            // The USB serial number stays out of the log: logs get shared, fixtures get published.
+            log = new JsonlTrafficLog(path, new Dictionary<string, string>
+            {
+                ["tool"] = "gatesmith",
+                ["command"] = options.Command,
+                ["port"] = port.Name,
+                ["usb"] = port.UsbId,
+                ["os"] = Environment.OSVersion.Platform.ToString(),
+            });
+        }
+
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            var link = SerialLink.Open(port.Name);
+            return new Run(link, log);
+        }
+        catch
+        {
+            (log as IDisposable)?.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Prints where the log went.</summary>
+    public void Finish()
+    {
+        if (log is not null)
+        {
+            Console.WriteLine($"{"Log",-9} {log.Path}");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await link.DisposeAsync();
+        (log as IDisposable)?.Dispose();
+    }
+
+    private static SerialPortInfo PickPort(CliOptions options)
+    {
+        var ports = SerialPorts.List();
+        if (options.Port is null)
+        {
+            return SerialPorts.SingleCandidate(ports) ?? throw new ArgumentException(
+                ports.Count(p => p.IsCandidate) == 0
+                    ? "no FTDI converter found: plug in the Z-397 or pass --port"
+                    : "more than one FTDI converter: pass --port (see 'gatesmith ports')");
+        }
+
+        var chosen = ports.FirstOrDefault(p => string.Equals(p.Name, options.Port, StringComparison.OrdinalIgnoreCase))
+            ?? new SerialPortInfo(options.Port, null, null);
+
+        if (!chosen.IsCandidate && !options.AnyPort)
+        {
+            throw new ArgumentException(
+                $"{chosen.Name} is not an FTDI converter{(chosen.UsbId.Length > 0 ? $" (USB {chosen.UsbId})" : string.Empty)}. "
+                + "Frames sent to another device can confuse it; pass --any-port if you are sure.");
+        }
+
+        return chosen;
+    }
+}

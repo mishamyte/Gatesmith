@@ -1,0 +1,93 @@
+/// A scripted link on fake time: replies come from a function of the request, silence advances the clock.
+module Gatesmith.Device.Tests.FakeLink
+
+open System
+open System.Collections.Generic
+open System.Threading.Tasks
+open Microsoft.Extensions.Time.Testing
+open Gatesmith.Protocol
+open Gatesmith.Device
+
+let hex (s: string) = Hex.parse s
+
+/// A reply frame: 02 07 LEN CMD STATUS DATA… SUM16.
+let replyFrame (cmd: byte) (status: byte) (data: byte[]) =
+    Frame.build FrameType.Normal cmd (Array.append [| status |] data)
+
+/// CP-Z-2 MF-I 1.7.28, as captured on hardware (tests/fixtures/captures/cpz2-mfi-1.7.28).
+module Cpz2 =
+    let version = hex "02 07 0B 28 55 1C 07 01 04 B9 00"
+    let parameters = replyFrame Command.ReadParams 0x55uy (hex "01 00 00 00 A6")
+
+    let filters =
+        replyFrame
+            Command.ReadFilters
+            0x55uy
+            (hex "AA 55 01 04 00 00 60 54 02 02 FE 7F FE 7F 22 CE 20 36 00 00 00 00 00 00 00 00 00 00 00 00 00 50")
+
+    let keyRefused = hex "02 07 07 5E 02 70 00"
+
+[<Sealed>]
+type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
+    let incoming = Queue<byte[]>()
+    let written = ResizeArray<byte[]>()
+    let mutable lost = false
+
+    member _.Written = written |> Seq.map Hex.format |> List.ofSeq
+
+    /// Bytes that arrive before the next request (stale data).
+    member _.Push(chunk: byte[]) = incoming.Enqueue chunk
+
+    /// From now on every read throws LinkLost (the converter was unplugged).
+    member _.Unplug() = lost <- true
+
+    interface ILink with
+        member _.Name = "fake"
+
+        member _.WriteAsync(data, _ct) =
+            let request = data.ToArray()
+            written.Add request
+
+            for chunk in respond request do
+                incoming.Enqueue chunk
+
+            Task.CompletedTask
+
+        member _.ReadAsync(buffer, timeout, _ct) =
+            if lost then
+                raise (DeviceException(ErrorCode.LinkLost, "fake was disconnected"))
+
+            if incoming.Count = 0 then
+                time.Advance timeout
+                Task.FromResult 0
+            else
+                let chunk = incoming.Peek()
+                let n = min chunk.Length buffer.Length
+                chunk.AsSpan(0, n).CopyTo(buffer.Span)
+
+                if n = chunk.Length then
+                    incoming.Dequeue() |> ignore
+                else
+                    incoming.Dequeue() |> ignore
+                    let rest = Queue(Seq.append [ chunk[n..] ] incoming)
+                    incoming.Clear()
+
+                    for c in rest do
+                        incoming.Enqueue c
+
+                Task.FromResult n
+
+        member _.DisposeAsync() = ValueTask.CompletedTask
+
+/// A session over a fake link, with a memory log and fake time.
+let session (respond: byte[] -> byte[] list) =
+    let time = FakeTimeProvider()
+    let link = FakeLink(time, respond)
+    let log = MemoryTrafficLog()
+    let s = Session(link, log, time, SessionOptions.V15)
+    s, link, log, time
+
+/// Replies by command byte; a command not in the table gets silence.
+let byCommand (table: (byte * byte[] list) list) =
+    let m = Map.ofList table
+    fun (request: byte[]) -> m |> Map.tryFind request[3] |> Option.defaultValue []
