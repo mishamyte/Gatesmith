@@ -36,3 +36,65 @@ let ``header check`` () =
 let ``V15 all-installed mask`` () =
     test <@ (blockWith [ 8, 0x02uy; 9, 0x02uy; 0x10, 0x30uy; 0x11, 0x36uy ]).V15AllInstalled @>
     test <@ not (blockWith [ 8, 0x02uy; 9, 0x02uy; 0x10, 0x20uy; 0x11, 0x36uy ]).V15AllInstalled @>
+
+[<Fact>]
+let ``Z-2 op-codes for V15's forced Z-2 state (v15-traffic, harness)`` () =
+    test <@ FilterWrite.z2OpCodes FilterSet.V15Default = [ 0x01uy; 0x08uy; 0x0Duy; 0x13uy; 0x19uy; 0x17uy ] @>
+
+[<Fact>]
+let ``Z-2 op-codes: Filter 2 with exception, counter, everything off (spec-only)`` () =
+    let s =
+        { FilterSet.V15Default with
+            Filter1 = false
+            Filter2 = true
+            Filter2Exception = true
+            Counter = true
+            CounterMake = true
+            SmKey = false
+            SmKeyPlus = false
+        }
+
+    test
+        <@
+            FilterWrite.z2OpCodes s =
+                [
+                    0x02uy
+                    0x05uy
+                    0x11uy
+                    0x07uy
+                    0x06uy
+                    0x0Euy
+                    0x10uy
+                    0x0Auy
+                    0x0Buy
+                    0x0Duy
+                    0x13uy
+                    0x19uy
+                    0x17uy
+                ]
+        @>
+
+[<Fact>]
+let ``V15 interlock: Filter 2 clears Filter 1, Filter 1 clears Filter 2 Exc (v15-screen, harness)`` () =
+    let both =
+        { FilterSet.V15Default with
+            Filter2 = true
+            Filter2Exception = true
+        }
+
+    let f1Exc =
+        { FilterSet.V15Default with
+            Filter2Exception = true
+        }
+
+    test
+        <@
+            not (both.WithV15Interlocks()).Filter1
+            && (both.WithV15Interlocks()).Filter2Exception
+        @>
+
+    test
+        <@
+            (f1Exc.WithV15Interlocks()).Filter1
+            && not (f1Exc.WithV15Interlocks()).Filter2Exception
+        @>

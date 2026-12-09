@@ -22,6 +22,14 @@ type FilterSet =
         AllowAllLocalFilterWork: bool
     }
 
+    /// V15's interlock (logickFilter, B §5.3), which runs after every filter read and decides what the UI shows
+    /// and the TLV write sends: Filter 2 on clears Filter 1; otherwise Filter 1 on clears Filter 2 Exc.
+    /// Only checked states change; which boxes are enabled is the UI's business.
+    member s.WithV15Interlocks() =
+        if s.Filter2 then { s with Filter1 = false }
+        elif s.Filter1 then { s with Filter2Exception = false }
+        else s
+
     /// V15 FilterDefault (B §5.2).
     static member V15Default =
         {
@@ -122,6 +130,62 @@ module FilterWrite =
             |> Array.collect (fun (tag, on) -> [| tag; 1uy; (if on then 1uy else 0uy) |])
 
         Frame.request Command.WriteFilters (Array.append [| 0x02uy; 0xEBuy; byte items.Length |] items)
+
+    /// V15's Z-2 op-code list (getFilterCmd, B §4), in send order. After Read param V15 forces the Z-2 UI to
+    /// FilterSet.V15Default, so an unedited Set filter sends 01 08 0D 13 19 17 (v15-traffic, harness).
+    [<CompiledName("Z2OpCodes")>]
+    let z2OpCodes (s: FilterSet) : byte list =
+        [
+            if s.Filter1 then
+                0x01uy
+
+                if not s.Zero then
+                    0x03uy
+
+                if not s.Otp1 then
+                    0x04uy
+
+                if not s.Otp2 then
+                    0x05uy
+
+                if not s.Mf3 then
+                    0x11uy
+
+                if not s.Otp2Plus then
+                    0x07uy
+            elif s.Filter2 then
+                yield! [ 0x02uy; 0x05uy; 0x11uy; 0x07uy ]
+
+                if s.Filter2Exception then
+                    0x06uy
+            else
+                yield! [ 0x01uy; 0x03uy; 0x04uy; 0x05uy; 0x11uy; 0x07uy ]
+
+            if s.Counter then
+                0x0Euy
+
+                if s.CounterDelete then
+                    0x0Fuy
+
+                if s.CounterMake then
+                    0x10uy
+
+            if s.SmKey then 0x08uy else 0x0Auy
+
+            if not s.SmKeyPlus then
+                0x0Buy
+
+            if s.ILogic then 0x0Cuy else 0x0Duy
+            if s.MPlus then 0x12uy else 0x13uy
+            if s.AllowAllLocalFilterWork then 0x18uy else 0x19uy
+            if s.LocalFilterEn then 0x16uy else 0x17uy
+        ]
+
+    /// One 1F frame per op-code: 02 07 07 1F code SUM16.
+    [<CompiledName("Z2Frames")>]
+    let z2Frames (s: FilterSet) =
+        z2OpCodes s
+        |> List.map (fun code -> Frame.request Command.Z2FilterCode [| code |])
 
     /// 2C 00: "Avto set filter". Its effect is unknown (B §7.1).
     [<CompiledName("AutoSet")>]
