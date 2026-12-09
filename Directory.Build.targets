@@ -1,0 +1,19 @@
+<Project>
+    <!--
+      Installs the Husky git hooks before restore, so contributors get them with no manual step.
+      Runs only inside a git repository; set HUSKY=0 to opt out (CI should).
+    -->
+    <Target Name="HuskyInstall"
+            BeforeTargets="Restore;CollectPackageReferences"
+            Condition="Exists('$(MSBuildThisFileDirectory).git') AND '$(HUSKY)' != '0'">
+        <Exec Command="dotnet tool restore"
+              StandardOutputImportance="Low"
+              StandardErrorImportance="High"
+              IgnoreExitCode="true"/>
+        <Exec Command="dotnet husky install"
+              WorkingDirectory="$(MSBuildThisFileDirectory)"
+              StandardOutputImportance="Low"
+              StandardErrorImportance="High"
+              IgnoreExitCode="true"/>
+    </Target>
+</Project>

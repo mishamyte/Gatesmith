@@ -1,0 +1,67 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Gatesmith: an open-source rewrite of Iron Logic's abandoned `Matrix_config_v15.exe` (Delphi), which configures
+Matrix-II / CP-Z-2 family readers through a Z-397 USB-serial converter. **F# for the protocol core and device
+layer, C# for transports, CLI and (later) the Avalonia UI.** Targets `net11.0`, desktop and Android.
+
+The protocol spec, V15 disassembly notes, architecture and hardware test plan live outside this repo in
+`C:\Projects\matrix_config_re` (`SPEC.md`, `spec/A..E`, `ARCHITECTURE.md`, `TESTPLAN.md`). Section references
+in code comments (`A §4`, `B §3.1`, `00_core §2`) point there.
+
+## Commands
+
+```sh
+dotnet build Gatesmith.slnx
+dotnet test Gatesmith.slnx
+dotnet test tests/Gatesmith.Protocol.Tests --filter "FullyQualifiedName~Capture"   # one class
+dotnet run --project src/Gatesmith.Cli -- read                                     # needs a reader on COM
+dotnet tool restore && dotnet fantomas src tests                                    # format F#
+```
+
+## Architecture
+
+"F# knows the protocol, C# knows a platform."
+
+1. `Gatesmith.Protocol` (F#, pure, `--reflectionfree`): `Bytes` → `Frame` → `Commands` → `Model` →
+   `Params` → `Filters` → `Keys`. Compile order is the dependency graph.
+2. `Gatesmith.Device` (F#): `ILink` (a byte pipe), `Session` (one exchange at a time, owns all timeouts,
+   resync, logging, read-only retry), `Reader` (operations that hold the session lock).
+3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a channel, because
+   SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
+4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`. Refuses non-FTDI ports unless `--any-port`.
+
+## Safety rules (do not relax without the user)
+
+- **Never send 5F** (key-table write). It has no builder on purpose.
+- **Writes are byte-identical to V15 by default.** `WritePolicy.V15` is the default; each `Keep…` flag is a
+  deliberate deviation that needs a capture proving it safe.
+- **Key bytes (5E replies) never reach a log**: `Redaction.forLog` and `Session` mask them, including in
+  partial or broken frames. `--reveal` shows keys on screen only.
+- **Never retry a write.** Only `Risk.Read` requests are retried on NoReply.
+- Z-2 desktop readers (models 10–12) are read-only in v1. `2C 00` after a flash and filter writes on
+  models V15 does not support stay out until a capture proves them.
+- Never commit vendor binaries, `.rom` images, the V15 exe or USB serial numbers. Fixtures redact the
+  converter's serial number.
+
+## Tests and fixtures
+
+- xUnit + **Unquote** (`test <@ … @>`, `raises<…>`), FsCheck for invariants.
+- Unquote cannot evaluate `Nullable` members or struct locals (`JsonElement`) inside a quotation, and
+  quotations lose F# `| null` annotations: bind such values outside the quotation first.
+- `tests/fixtures/captures/<reader>/` holds raw bytes only. `tests/fixtures/expected/<reader>.json` holds
+  decoded values, each tagged with its source: `v15-screen`, `v15-traffic`, `hardware` or `spec-only`.
+  Do not promote a `spec-only` value without a capture.
+- Device tests use `FakeLink` on `FakeTimeProvider`: silence advances the clock, so timeouts run instantly.
+
+## Conventions
+
+- Central Package Management (`Directory.Packages.props`, labelled groups): no `Version=` on references.
+- `TreatWarningsAsErrors`, F# `WarnLevel 5`, nullness on (`<Nullable>enable</Nullable>`).
+- C#: StyleCop.Analyzers.Unstable, rules in `.editorconfig`; one type per file.
+- F#: Fantomas (aligned brackets, 120 columns), formatted by the Husky pre-commit hook.
+- LF line endings (`.gitattributes`), 4-space indent, BOM-less UTF-8.
+- No MinVer and no FAKE: the version is `<Version>` in `Directory.Build.props`.

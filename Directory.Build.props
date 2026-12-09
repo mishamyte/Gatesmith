@@ -1,0 +1,34 @@
+<Project>
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <Authors>Gatesmith contributors</Authors>
+        <Product>Gatesmith</Product>
+        <Version>0.1.0</Version>
+
+        <!-- Compiler strictness, applied to every project in the repo -->
+        <LangVersion>latest</LangVersion>
+        <Nullable>enable</Nullable>
+        <WarnLevel>5</WarnLevel>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    </PropertyGroup>
+
+    <!-- $(Language) is not set yet while this file's properties are read, so property
+         conditions use the project extension. Item conditions can use $(Language). -->
+    <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+        <ImplicitUsings>enable</ImplicitUsings>
+    </PropertyGroup>
+
+    <!-- F#: reference FSharp.Core as an explicit package (version from Directory.Packages.props),
+         so it flows to C# projects and no package can drag in an older one. -->
+    <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.fsproj'">
+        <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(Language)' == 'F#'">
+        <PackageReference Include="FSharp.Core"/>
+    </ItemGroup>
+
+    <!-- StyleCop: C# projects only. Rule severity lives in .editorconfig. -->
+    <ItemGroup Condition="'$(Language)' == 'C#'">
+        <PackageReference Include="StyleCop.Analyzers.Unstable" PrivateAssets="All"/>
+    </ItemGroup>
+</Project>
