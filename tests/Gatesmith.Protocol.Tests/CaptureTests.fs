@@ -291,18 +291,18 @@ let ``Matrix-II round trip by Gatesmith: Reverse code on, then restore (hardware
     test <@ Hex.format (lastParams restore).Raw = Hex.format original.Raw @>
 
 [<Fact>]
-let ``Matrix-II check byte d4: d0..d4 sum to A7 after every write (hardware, SPEC §8 row 16)`` () =
-    let dir = "captures/matrix2-mfi-0.0.15"
-
+let ``check byte d4: d0..d4 sum to A7 after every write on both readers (hardware, SPEC §8 rows 16-17)`` () =
     let blocks =
         [
-            "gatesmith-L2-write.jsonl"
-            "gatesmith-L2-restore.jsonl"
-            "gatesmith-d4-write.jsonl"
-            "gatesmith-d4-restore.jsonl"
+            "matrix2-mfi-0.0.15/gatesmith-L2-write.jsonl"
+            "matrix2-mfi-0.0.15/gatesmith-L2-restore.jsonl"
+            "matrix2-mfi-0.0.15/gatesmith-d4-write.jsonl"
+            "matrix2-mfi-0.0.15/gatesmith-d4-restore.jsonl"
+            "cpz2-mfi-1.7.28/gatesmith-L3-write.jsonl"
+            "cpz2-mfi-1.7.28/gatesmith-L3-restore.jsonl"
         ]
         |> List.collect (fun f ->
-            traffic $"{dir}/{f}"
+            traffic $"captures/{f}"
             |> List.filter (fun (d, h) -> d = "rx" && h.Contains " 2A 55 ")
             |> List.map (fun (_, h) -> (reply (hex h)).Data))
 
@@ -319,3 +319,86 @@ let ``Matrix-II check byte d4: d0..d4 sum to A7 after every write (hardware, SPE
     let caps = Capabilities.ofDevice (DeviceInfo.tryDecode (hex "0F 00 00 01")).Value
     let frame = original.WithRestrictTm(true).ToWriteFrame(caps, WritePolicy.V15)
     test <@ Hex.format (ParamWrite.expectedAfter original frame).Raw = "01 00 01 00 A5" @>
+
+[<Fact>]
+let ``CP-Z-2 round trip by Gatesmith: Restrict TM on, then restore (hardware, TESTPLAN L3)`` () =
+    let dir = "captures/cpz2-mfi-1.7.28"
+
+    let write, restore =
+        traffic $"{dir}/gatesmith-L3-write.jsonl", traffic $"{dir}/gatesmith-L3-restore.jsonl"
+
+    let replies cmd (t: (string * string) list) =
+        t
+        |> List.filter (fun (d, h) -> d = "rx" && h.Split(' ')[3] = cmd)
+        |> List.map (snd >> hex >> reply)
+
+    let original = ParamBlock(hex "01 00 00 00 A6")
+    let caps = Capabilities.ofDevice (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
+    let frame = original.WithRestrictTm(true).ToWriteFrame(caps, WritePolicy.V15)
+    let afterWrite = ParamBlock (replies "2A" write |> List.last).Data
+    let writeReply = replies "1C" write |> List.exactlyOne
+    let restored = Hex.format (replies "2A" restore |> List.last).Data
+    test <@ Hex.format frame = "02 0B 09 1C 00 01 00 33 00" @>
+    test <@ writeReply.Status = 0x55uy && writeReply.FrameType = 0x0Buy @>
+    test <@ Hex.format afterWrite.Raw = Hex.format (ParamWrite.expectedAfter original frame).Raw @>
+    test <@ ParamWrite.changedElsewhere original frame afterWrite = [] @>
+    test <@ restored = "01 00 00 00 A6" @>
+
+[<Fact>]
+let ``CP-Z-2 refuses 2C 00 in protected mode and its filter block stays the same (hardware, TESTPLAN L1)`` () =
+    let t = traffic "captures/cpz2-mfi-1.7.28/gatesmith-L1-autoset.jsonl"
+
+    let rx cmd =
+        t
+        |> List.filter (fun (d, h) -> d = "rx" && h.Split(' ')[3] = cmd)
+        |> List.map snd
+
+    let sent2C =
+        t
+        |> List.filter (fun (d, h) -> d = "tx" && h.Split(' ')[3] = "2C")
+        |> List.map snd
+
+    let blocks = rx "2B"
+    test <@ sent2C = [ "02 07 07 2C 00 3C 00" ] @>
+    // The reply echoes the request's frame type: 07 here, 0B after a 1C.
+    test <@ rx "2C" = [ "02 07 07 2C 02 3E 00" ] @>
+    test <@ blocks.Length = 3 && (blocks |> List.distinct).Length = 1 @>
+
+[<Fact>]
+let ``CP-Z-2 in master mode accepts 2C 00: it sets 0x11 bit 0x40 and its check byte (hardware, TESTPLAN L1)`` () =
+    let t = traffic "captures/cpz2-mfi-1.7.28/gatesmith-L1-master-autoset.jsonl"
+
+    let rx cmd =
+        t
+        |> List.filter (fun (d, h) -> d = "rx" && h.Split(' ')[3] = cmd)
+        |> List.map snd
+
+    let blocks = rx "2B" |> List.map (fun h -> (reply (hex h)).Data)
+    let before, after = blocks[1], List.last blocks
+
+    let changed =
+        [
+            for i in 0..31 do
+                if before[i] <> after[i] then
+                    i, before[i], after[i]
+        ]
+
+    let halfSums (b: byte[]) =
+        Array.sumBy int b[0..15] &&& 0xFF, Array.sumBy int b[16..31] &&& 0xFF
+
+    let params2A = rx "2A" |> List.map (fun h -> Hex.format (reply (hex h)).Data)
+    // Master mode does not show in 2A: d0 stays 01 (protected).
+    test <@ params2A = [ "01 00 00 00 A6" ] @>
+    test <@ rx "2C" = [ "02 07 07 2C 55 91 00" ] @>
+    test <@ changed = [ 0x11, 0x36uy, 0x76uy; 0x1F, 0x50uy, 0x10uy ] @>
+    // Each 16-byte half of the CP-Z-2 block sums to A6, before and after: 0x1F is a check byte.
+    test <@ halfSums before = (0xA6, 0xA6) && halfSums after = (0xA6, 0xA6) @>
+    // No switch V15 shows changed.
+    test <@ FilterPlan.changes ((FilterBlock before).Decode false) ((FilterBlock after).Decode false) = [] @>
+
+[<Fact>]
+let ``CP-Z-2 refuses 5E right after the user entered master mode, and the log holds no key bytes (hardware, TESTPLAN L4)``
+    ()
+    =
+    let t = traffic "captures/cpz2-mfi-1.7.28/gatesmith-L4-keys-master.jsonl"
+    test <@ t = [ "tx", "02 07 08 5E 00 00 6F 00"; "rx", "02 07 07 5E 02 ** **" ] @>

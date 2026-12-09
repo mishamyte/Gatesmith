@@ -182,7 +182,7 @@ public static class FilterCommands
         run.Session.Note($"2C 00 confirmed; backup {Path.GetFileName(backupPath)}");
         var a = await reader.AutoSetFiltersAsync(r.Device, ct);
         Row("Sent", Hex.Format(a.Frame));
-        Row("Reply", a.Accepted ? "status 55, accepted" : $"status {a.ReplyStatus:X2}: refused");
+        Row("Reply", a.Accepted ? "status 55, accepted" : $"status {a.ReplyStatus:X2}: refused. It may need master mode");
         if (a.Before is { } b && a.After is { } f)
         {
             if (Hex.Format(b.Raw) == Hex.Format(f.Raw))
@@ -194,9 +194,24 @@ public static class FilterCommands
                 Row("2B before", Hex.Format(b.Raw));
                 Row("2B after", Hex.Format(f.Raw));
                 var zero = r.Capabilities.ZeroInverted;
-                foreach (var x in FilterPlan.Changes(b.Decode(zero), f.Decode(zero)))
+                var switches = FilterPlan.Changes(b.Decode(zero), f.Decode(zero)).ToList();
+                foreach (var x in switches)
                 {
                     Field(x.Field, $"{x.Before} -> {x.After}");
+                }
+
+                var before = b.Raw;
+                var after = f.Raw;
+                var bytes = Enumerable.Range(0, 32).Where(i => before[i] != after[i])
+                    .Select(i => $"0x{i:X2} {before[i]:X2}->{after[i]:X2}");
+                var list = string.Join(", ", bytes);
+                if (switches.Count == 0)
+                {
+                    Field("No switch", $"V15 shows changed; bytes changed: {list}");
+                }
+                else
+                {
+                    Field("Bytes", list);
                 }
             }
         }
