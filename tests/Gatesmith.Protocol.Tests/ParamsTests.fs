@@ -127,11 +127,11 @@ let ``long frame: written bytes cover d1..d7, and V15's 0 -> 1 open time shows i
     test <@ ParamWrite.changes p frame = [ change "Open time" "0 ms" "100 ms" ] @>
 
 [<Fact>]
-let ``short frame on a 5-byte block writes d1..d3 and leaves d4 alone`` () =
+let ``short frame on a 5-byte block writes d1..d3 and predicts the check byte d4 (hardware: A6 -> A5)`` () =
     let p = ParamBlock(hex "01 00 00 00 A6")
     let frame = p.WithRestrictTm(true).ToWriteFrame(caps 1uy 15uy 0uy, WritePolicy.V15)
     test <@ ParamWrite.writtenIndexes p frame = [ 1; 2; 3 ] @>
-    test <@ Hex.format (ParamWrite.expectedAfter p frame).Raw = "01 00 01 00 A6" @>
+    test <@ Hex.format (ParamWrite.expectedAfter p frame).Raw = "01 00 01 00 A5" @>
     test <@ ParamWrite.changes p frame = [ change "Restrict TM" "off" "on" ] @>
 
 [<Fact>]
@@ -141,6 +141,6 @@ let ``read-back checks split into written fields and everything else`` () =
     let lost = ParamBlock(hex "00 00 00 00 A7")
     test <@ ParamWrite.mismatches p frame lost = [ change "Restrict TM" "on" "off" ] @>
 
-    test <@ ParamWrite.changedElsewhere p frame lost = [ change "Mode" "1" "0"; change "d4 (unknown)" "A6" "A7" ] @>
+    test <@ ParamWrite.changedElsewhere p frame lost = [ change "Mode" "1" "0"; change "d4" "A5" "A7" ] @>
 
     test <@ ParamWrite.mismatches p frame (ParamBlock(hex "01 00 01 00")) = [ change "2A length" "5" "4" ] @>

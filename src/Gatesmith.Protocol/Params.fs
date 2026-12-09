@@ -78,7 +78,8 @@ type ParamBlock(data: byte[]) =
     /// "Convert for Z5000".
     member _.Bcc7Uid = bit 3 0x04uy
 
-    /// d4, meaning unknown (CP-Z-2 1.7.28: A6).
+    /// d4. On 5-byte replies a check byte the reader recomputes: d0..d4 sum to A7 on a Matrix-II 0.0.15
+    /// (00 00 00 → A6, 00 04 00 → A2, 00 01 00 → A5, hardware) and on a CP-Z-2 1.7.28 (A6). Unknown on 9-byte replies.
     member _.D4 = if raw.Length > 4 then Nullable raw[4] else Nullable()
 
     /// d5 | d6 << 8 in 100 ms steps; meaningful on models 13–16 only.
@@ -217,7 +218,7 @@ module ParamWrite =
             "Code type", [ 3 ], number 3 0x03uy 0
             "Convert for Z5000", [ 3 ], flag 3 0x04uy
             "d3.3-7 (unused)", [ 3 ], bits 3 0xF8uy
-            "d4 (unknown)", [ 4 ], bits 4 0xFFuy
+            "d4", [ 4 ], bits 4 0xFFuy
             "Open time",
             [ 5; 6 ],
             fun raw ->
@@ -257,20 +258,34 @@ module ParamWrite =
     let writtenIndexes (before: ParamBlock) (frame: byte[]) =
         [ 1 .. min (payload frame).Length (before.Length - 1) ]
 
-    /// The block the reader should hold after accepting `frame`. The mode byte d0 is not written.
+    /// On a 5-byte reply d4 is a check byte the reader keeps so that d0..d4 sum to the same value (hardware:
+    /// Matrix-II 0.0.15, three writes). A 1C frame never writes it there.
+    let private derivedCheckByte (before: ParamBlock) = before.Length = 5
+
+    /// The block the reader should hold after accepting `frame`: the frame's bytes on d1.., d0 unchanged, and
+    /// on 5-byte replies d4 moved so the block sum stays the same.
     [<CompiledName("ExpectedAfter")>]
     let expectedAfter (before: ParamBlock) (frame: byte[]) =
+        let old = before.Raw
         let raw = before.Raw
         let data = payload frame
         let n = min data.Length (raw.Length - 1)
         Array.blit data 0 raw 1 n
+
+        if derivedCheckByte before then
+            let sum (b: byte[]) = int b[1] + int b[2] + int b[3]
+            raw[4] <- byte ((int old[4] + sum old - sum raw) &&& 0xFF)
+
         ParamBlock raw
 
     /// Every field the write changes, including what V15's rebuild drops without being asked
-    /// (a hidden Convert for Z5000, the HID-analysis bit, unused bits).
+    /// (a hidden Convert for Z5000, the HID-analysis bit, unused bits). A derived check byte is not listed.
     [<CompiledName("Changes")>]
     let changes (before: ParamBlock) (frame: byte[]) =
-        compare (fun _ -> true) before (expectedAfter before frame)
+        let derived bytes =
+            derivedCheckByte before && bytes = [ 4 ]
+
+        compare (derived >> not) before (expectedAfter before frame)
 
     /// Fields in the written bytes where the read-back is not what was written.
     [<CompiledName("Mismatches")>]
@@ -293,8 +308,9 @@ module ParamWrite =
 
         result
 
-    /// Fields outside the written bytes that changed anyway (d0, d4 on short frames, …).
+    /// Fields outside the written bytes that the read-back shows differently from what was expected
+    /// (d0, a check byte that broke its rule, …). Before = expected, After = read back.
     [<CompiledName("ChangedElsewhere")>]
     let changedElsewhere (before: ParamBlock) (frame: byte[]) (readBack: ParamBlock) =
         let written = set (writtenIndexes before frame)
-        compare (List.exists (written.Contains >> not)) before readBack
+        compare (List.exists (written.Contains >> not)) (expectedAfter before frame) readBack

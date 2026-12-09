@@ -344,7 +344,7 @@ public static class Commands
         Optional(c.HidAnalysisVisible, "HID analysis", OnOff(p.HidAnalysis));
         Optional(c.LockVisible, "Lock", $"{OnOff(p.Lock)}, polarity {OnOff(p.LockPolarity)}");
         Optional(c.OpenTimeVisible && p.OpenTime100ms.HasValue, "Open time", $"{p.OpenTime100ms * 100} ms");
-        Optional(p.D4.HasValue, "d4 (unknown)", $"{p.D4:X2}");
+        Optional(p.D4.HasValue, p.Length == 5 ? "d4 (check byte)" : "d4 (unknown)", $"{p.D4:X2}");
         Optional(p.UnusedBitsSet.Length > 0, "Unused bits set", string.Join(", ", p.UnusedBitsSet));
 
         if (preview && c.ReadsParams && c.WritePath != WritePath.Blocked)

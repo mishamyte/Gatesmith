@@ -36,6 +36,8 @@ let private reader (store: byte[] -> byte[] -> byte[]) (writeStatus: byte option
                 let payload = request[4 .. request.Length - 3]
                 let next = Array.copy data
                 Array.blit payload 0 next 1 (min payload.Length (next.Length - 1))
+                // The Matrix-II keeps d0..d4 summing to A7 (hardware).
+                next[4] <- byte ((0xA7 - int next[0] - int next[1] - int next[2] - int next[3]) &&& 0xFF)
                 data <- store data next
                 [ Matrix2.writeOk ]
         | _ -> []
@@ -111,7 +113,7 @@ let ``an edit is written once and shows in the read-back`` () =
             | :? ParamBlock as a -> Hex.format a.Raw
             | _ -> "none"
 
-        test <@ r.Verified && after = "01 01 04 00 A6" @>
+        test <@ r.Verified && after = "01 01 04 00 A1" && r.ChangedElsewhere = [] @>
     }
 
 [<Fact>]
@@ -227,7 +229,7 @@ let ``a byte the write does not cover that changes anyway is reported`` () =
                 && r.ChangedElsewhere =
                     [
                         {
-                            Field = "d4 (unknown)"
+                            Field = "d4"
                             Before = "A6"
                             After = "00"
                         }
