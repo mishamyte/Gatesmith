@@ -31,6 +31,7 @@ public sealed class CliOptions
         options:
           --port <name>        COM11, /dev/ttyUSB0 (default: the only FTDI converter)
           --any-port           allow a port that is not an FTDI converter
+          --probe-params       read: also read the parameters (2A) where V15 would not (Z-2 desktop readers)
           --probe-filters      read: also read the filter block (2B) where V15 would not
           --reveal             keys: show key bytes on screen (never written to the log)
           --log <file>         traffic log path (default: logs folder, printed at the end)
@@ -49,6 +50,8 @@ public sealed class CliOptions
     public bool AnyPort { get; private init; }
 
     public bool ProbeFilters { get; private init; }
+
+    public bool ProbeParams { get; private init; }
 
     public bool Reveal { get; private init; }
 
@@ -83,7 +86,7 @@ public sealed class CliOptions
         }
 
         string? port = null, log = null, backup = null;
-        bool anyPort = false, probe = false, reveal = false, noLog = false, dryRun = false, yes = false, auto = false;
+        bool anyPort = false, probe = false, probeParams = false, reveal = false, noLog = false, dryRun = false, yes = false, auto = false;
         var edits = new List<ParamEdit>();
         var writes = command is "write" or "restore" or "filters";
         for (var i = 1; i < args.Count; i++)
@@ -122,6 +125,9 @@ public sealed class CliOptions
                     break;
                 case "--probe-filters" when command == "read":
                     probe = true;
+                    break;
+                case "--probe-params" when command == "read":
+                    probeParams = true;
                     break;
                 case "--reveal" when command == "keys":
                     reveal = true;
@@ -170,6 +176,7 @@ public sealed class CliOptions
             Port = port,
             AnyPort = anyPort,
             ProbeFilters = probe,
+            ProbeParams = probeParams,
             Reveal = reveal,
             LogPath = log,
             NoLog = noLog,

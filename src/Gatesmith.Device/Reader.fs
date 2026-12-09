@@ -89,7 +89,11 @@ type Reader(session: Session) =
     member _.Session = session
 
     /// 28 → 2A (status checked, unlike V15) → 2B where V15 would read it, or always with `probeFilters`.
-    member _.ReadAllAsync(probeFilters: bool, ct: CancellationToken) : Task<ReadResult> =
+    member this.ReadAllAsync(probeFilters: bool, ct: CancellationToken) : Task<ReadResult> =
+        this.ReadAllAsync(false, probeFilters, ct)
+
+    /// As above; `probeParams` also sends 2A to models V15 never reads it from (Z-2 desktop readers).
+    member _.ReadAllAsync(probeParams: bool, probeFilters: bool, ct: CancellationToken) : Task<ReadResult> =
         task {
             use! _lock = session.LockAsync ct
             let! v = session.TransactAsync(Requests.version (), ct)
@@ -111,7 +115,7 @@ type Reader(session: Session) =
             let mutable paramsStatus = Nullable()
             let mutable block: ParamBlock | null = null
 
-            if caps.ReadsParams then
+            if caps.ReadsParams || probeParams then
                 let! r = session.TransactAsync(Requests.readParams (), ct)
                 paramsStatus <- Nullable r.Status
 

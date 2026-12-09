@@ -120,3 +120,34 @@ let ``key read classifies keys and continues while they come`` () =
         let kind = Option.ofNullable slots[0].Kind
         test <@ kind = Some KeyKind.Default && slots[2].Refused @>
     }
+
+[<Fact>]
+let ``Z2USB-MF: V15's Read param sends 28 only; probeParams and probeFilters add 2A and 2B (hardware)`` () =
+    task {
+        let refused cmd = replyFrame cmd 0x02uy [||]
+
+        let z2 =
+            byCommand
+                [
+                    Command.Version, [ replyFrame Command.Version 0x55uy (hex "05 06 00 0A") ]
+                    Command.ReadParams, [ refused Command.ReadParams ]
+                    Command.ReadFilters, [ refused Command.ReadFilters ]
+                ]
+
+        let s, link, _, _ = session z2
+        let! plain = Reader(s).ReadAllAsync(false, ct)
+        test <@ link.Written = [ "02 07 07 28 00 38 00" ] @>
+
+        test
+            <@
+                plain.Device.Model = Model.Z2UsbMf
+                && Option.ofNullable plain.ParamsStatus = None
+            @>
+
+        let s, link, _, _ = session z2
+        let! probed = Reader(s).ReadAllAsync(true, true, ct)
+        let hasParams, hasFilters = present probed.Params, present probed.Filters
+        test <@ link.Written = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00"; "02 07 07 2B 00 3B 00" ] @>
+        test <@ Option.ofNullable probed.ParamsStatus = Some 0x02uy && not hasParams @>
+        test <@ Option.ofNullable probed.FiltersStatus = Some 0x02uy && not hasFilters @>
+    }

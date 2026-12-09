@@ -402,3 +402,52 @@ let ``CP-Z-2 refuses 5E right after the user entered master mode, and the log ho
     =
     let t = traffic "captures/cpz2-mfi-1.7.28/gatesmith-L4-keys-master.jsonl"
     test <@ t = [ "tx", "02 07 08 5E 00 00 6F 00"; "rx", "02 07 07 5E 02 ** **" ] @>
+
+[<Fact>]
+let ``Z2USB-MF desktop reader: V15 and Gatesmith send only 28, and V15's screen equals the harness run (hardware)`` () =
+    let dir = "captures/z2usb-mf-0.6.5"
+    let ours = traffic $"{dir}/gatesmith-read.jsonl"
+    let v15 = v15Exchanges $"{dir}/v15-traffic.jsonl"
+    let version = reply (hex (ours |> List.find (fst >> (=) "rx") |> snd))
+    let info = (DeviceInfo.tryDecode version.Data).Value
+    let caps = Capabilities.ofDevice info
+
+    test
+        <@
+            info.Model = Model.Z2UsbMf
+            && string info.Firmware = "0.6.5"
+            && info.V15VersionText = "10.0.6.5"
+        @>
+
+    test <@ not caps.ReadsParams && caps.V15FilterWrite = FilterWriteKind.OpCodes @>
+    test <@ ours |> List.filter (fst >> (=) "tx") |> List.map snd = [ Hex.format (Requests.version ()) ] @>
+    test <@ v15 |> List.map (fst >> Hex.format) = [ Hex.format (Requests.version ()) ] @>
+    test <@ v15 |> List.map (snd >> Hex.format) = [ Hex.format (hex (ours |> List.find (fst >> (=) "rx") |> snd)) ] @>
+
+    let boxes (file: string) =
+        let doc =
+            System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(path file)).RootElement
+
+        [
+            for c in doc.GetProperty("controls").EnumerateArray() do
+                if c.GetProperty("cls").GetString() = "TCheckBox" then
+                    let isChecked =
+                        match c.TryGetProperty "checked" with
+                        | true, v -> v.ValueKind = System.Text.Json.JsonValueKind.True
+                        | _ -> false
+
+                    c.GetProperty("text").GetString() |> string, c.GetProperty("visible").GetBoolean(), isChecked
+        ]
+        |> List.sort
+
+    let real = boxes $"{dir}/v15-ui.json"
+    let simulated = boxes "captures/v15-sim/m10-1.0.1-write-ui.json"
+    test <@ real = simulated @>
+
+[<Fact>]
+let ``Z2USB-MF refuses 2A and 2B, which V15 never sends it (hardware, gatesmith read --probe-params --probe-filters)``
+    ()
+    =
+    let t = traffic "captures/z2usb-mf-0.6.5/gatesmith-probe.jsonl"
+    let rx = t |> List.filter (fst >> (=) "rx") |> List.map snd
+    test <@ rx |> List.tail = [ "02 07 07 2A 02 3C 00"; "02 07 07 2B 02 3D 00" ] @>

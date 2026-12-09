@@ -50,13 +50,18 @@ public static class Commands
     public static async Task<int> ReadAsync(CliOptions options, CancellationToken ct)
     {
         await using var run = Run.Start(options, ct);
-        var r = await new Reader(run.Session).ReadAllAsync(options.ProbeFilters, ct);
+        var r = await new Reader(run.Session).ReadAllAsync(options.ProbeParams, options.ProbeFilters, ct);
         var c = r.Capabilities;
         PrintReader(r.Device);
 
-        if (!c.ReadsParams)
+        if (!c.ReadsParams && r.ParamsStatus is null)
         {
-            Row("Params", "not read: V15 never reads parameters from Z-2 desktop readers");
+            Row("Params", "not read: V15 never reads parameters from Z-2 desktop readers (--probe-params)");
+        }
+        else if (!c.ReadsParams)
+        {
+            var data = r.Params is { } raw ? Hex.Format(raw.Raw) : "no data";
+            Row("Params", $"{data}  (status {r.ParamsStatus:X2}; V15 never reads 2A here, so it is not decoded)");
         }
         else if (r.Params is not { } p)
         {
