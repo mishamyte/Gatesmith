@@ -1,0 +1,156 @@
+﻿[
+    {
+        "cls":  "TCheckBox",
+        "text":  "Avto set filter",
+        "visible":  true,
+        "enabled":  true,
+        "checked":  false
+    },
+    {
+        "cls":  "TPageControl",
+        "text":  "",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TTabSheet",
+        "text":  "Filters",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TTabSheet",
+        "text":  "Output protocol",
+        "visible":  false,
+        "enabled":  true
+    },
+    {
+        "cls":  "TComboBox",
+        "text":  "Avto",
+        "visible":  false,
+        "enabled":  true,
+        "sel":  0,
+        "selText":  "Avto"
+    },
+    {
+        "cls":  "Edit",
+        "text":  "Avto",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TComboBox",
+        "text":  "Direct transmission",
+        "visible":  false,
+        "enabled":  true,
+        "sel":  0,
+        "selText":  "Direct transmission"
+    },
+    {
+        "cls":  "Edit",
+        "text":  "Direct transmission",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TComboBox",
+        "text":  "Factory settings",
+        "visible":  false,
+        "enabled":  true,
+        "sel":  0,
+        "selText":  "Factory settings"
+    },
+    {
+        "cls":  "Edit",
+        "text":  "Factory settings",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TCheckBox",
+        "text":  "PROG pgm",
+        "visible":  true,
+        "enabled":  true,
+        "checked":  false
+    },
+    {
+        "cls":  "TButton",
+        "text":  "Set filter",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TButton",
+        "text":  "Factory Settings",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TButton",
+        "text":  "Read param",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TButton",
+        "text":  "Write param",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TButton",
+        "text":  "Open File",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TButton",
+        "text":  "Stop",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TButton",
+        "text":  "Go to the BOOT",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TMemo",
+        "text":  "",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TProgressBar",
+        "text":  "",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TButton",
+        "text":  "PGM",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TPanel",
+        "text":  "СОМ port selected",
+        "visible":  true,
+        "enabled":  true
+    },
+    {
+        "cls":  "TComboBox",
+        "text":  "COM11",
+        "visible":  true,
+        "enabled":  true,
+        "sel":  1,
+        "selText":  "COM11"
+    },
+    {
+        "cls":  "Edit",
+        "text":  "COM11",
+        "visible":  true,
+        "enabled":  true
+    }
+]

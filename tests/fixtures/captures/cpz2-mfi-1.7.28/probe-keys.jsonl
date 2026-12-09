@@ -1,0 +1,7 @@
+{"t": "2026-12-09T17:48:20.199", "meta": {"tool": "probe.py", "what": "keys", "port": "COM11", "note": "CP-Z-2 MF-I, run 1 (T1)", "usb": {"vid": 1027, "pid": 4663, "desc": "Z397-Guard USB<->485 [Serial port] (COM11)", "serial": "(redacted)"}}}
+{"t": "2026-12-09T17:48:20.199", "dir": "tx", "cmd": "28", "hex": "02 07 07 28 00 38 00"}
+{"t": "2026-12-09T17:48:20.705", "dir": "rx", "cmd": "28", "n": 11, "ms": 514, "type": "07", "status": "55", "cs_ok": true, "skipped": 0, "trailing": 0, "hex": "02 07 0B 28 55 1C 07 01 04 B9 00"}
+{"t": "2026-12-09T17:48:20.705", "decoded": "version", "model": 4, "model_name": "CPZ2MFI", "ver": "1C 07 01"}
+{"t": "2026-12-09T17:48:20.705", "dir": "tx", "cmd": "5E", "hex": "02 07 08 5E 00 00 6F 00"}
+{"t": "2026-12-09T17:48:21.131", "dir": "rx", "cmd": "5E", "n": 7, "ms": 421, "type": "07", "status": "02", "cs_ok": true, "skipped": 0, "trailing": 0, "hex": "02 07 07 5E 02 ** ** "}
+{"t": "2026-12-09T17:48:21.131", "decoded": "key", "slot": 0, "result": "refused"}

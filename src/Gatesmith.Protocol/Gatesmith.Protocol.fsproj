@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Gatesmith.Protocol</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- No reflection-based printing (%A, generated ToString): keeps Android/AOT trimming clean. -->
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Bytes.fs" />
+    <Compile Include="Frame.fs" />
+    <Compile Include="Commands.fs" />
+    <Compile Include="Model.fs" />
+    <Compile Include="Params.fs" />
+    <Compile Include="Filters.fs" />
+    <Compile Include="Keys.fs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,39 @@
+{
+  "reader": "CP-Z-2 (mod. MF-I), firmware 1.7.28, through a Z-397 Guard (0403:1237)",
+  "captured": "2026-12-09",
+  "captures": "fixtures/captures/cpz2-mfi-1.7.28",
+  "sources": {
+    "v15-screen": "V15 itself after Read param: log memo (v15-log.txt), control dump (v15-ui.json), tab screenshots (v15-tab*.png)",
+    "v15-traffic": "V15's own bytes on the wire, recorded with Frida (v15-traffic.jsonl)",
+    "hardware": "the reader's reply bytes themselves (probe-read.jsonl, probe-keys.jsonl)",
+    "spec-only": "derived from the V15 disassembly; not yet confirmed by V15 or the reader"
+  },
+  "expect": [
+    { "field": "device.model", "value": "Cpz2Mfi", "source": "v15-screen", "note": "Device: CPZ2MFI / model: CPZ2MFI" },
+    { "field": "device.v15VersionText", "value": "4.1.7.28", "source": "v15-screen", "note": "log: VERSION  4.1.7.28" },
+    { "field": "device.firmware", "value": "1.7.28", "source": "v15-screen" },
+    { "field": "params.mode", "value": "1", "source": "v15-screen", "note": "log: Mode: protected." },
+    { "field": "params.protocol", "value": "0", "source": "v15-screen", "note": "Type protocol: Factory settings" },
+    { "field": "params.interface", "value": "0", "source": "v15-screen", "note": "Avto, Tm, Wg, Uart: Avto" },
+    { "field": "params.codeType", "value": "0", "source": "v15-screen", "note": "Type code: Direct transmission" },
+    { "field": "params.restrictTm", "value": "false", "source": "v15-screen", "note": "Format tab, unticked" },
+    { "field": "params.reverseCode", "value": "false", "source": "v15-screen", "note": "Format tab, unticked" },
+    { "field": "params.bcc7Uid", "value": "false", "source": "v15-screen", "note": "Convert for Z5000, unticked" },
+    { "field": "params.pulseOnlyTm", "value": "false", "source": "v15-screen", "note": "Pulse + only TM, unticked" },
+    { "field": "params.dataLength", "value": "5", "source": "hardware", "note": "2A reply LEN 0C: 5 data bytes, not 9" },
+    { "field": "params.d4", "value": "A6", "source": "hardware", "note": "meaning unknown" },
+    { "field": "params.openTime", "value": "absent", "source": "hardware" },
+    { "field": "params.unusedBits", "value": "", "source": "hardware" },
+    { "field": "params.v15WriteFrame", "value": "02 0B 09 1C 00 00 00 32 00", "source": "spec-only", "note": "never sent" },
+    { "field": "caps.bcc7UidVisible", "value": "true", "source": "v15-screen", "note": "tab 0 shows Convert for Z5000" },
+    { "field": "caps.pulseOnlyTmVisible", "value": "true", "source": "v15-screen", "note": "tab 0 shows Pulse + only TM" },
+    { "field": "caps.wiegandNoParityVisible", "value": "false", "source": "v15-screen", "note": "Format tab has no parity box" },
+    { "field": "caps.lockVisible", "value": "false", "source": "v15-screen" },
+    { "field": "caps.openTimeVisible", "value": "false", "source": "v15-screen" },
+    { "field": "caps.v15ReadsFilters", "value": "false", "source": "v15-traffic", "note": "V15 sent 28 and 2A only; Filters tab empty" },
+    { "field": "filters.status", "value": "55", "source": "hardware", "note": "V15 never asks model 4 for 2B" },
+    { "field": "filters.header", "value": "true", "source": "hardware" },
+    { "field": "filters.on", "value": "Otp1 Otp2 Otp2Plus Mf3 SmKey", "source": "spec-only", "note": "V15's bit map applied to model 4: unverified" },
+    { "field": "keys.slot0.status", "value": "02", "source": "hardware", "note": "5E refused in normal operation" }
+  ]
+}
