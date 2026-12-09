@@ -30,11 +30,13 @@ dotnet tool restore && dotnet fantomas src tests                                
    `Params` → `Filters` → `Keys`. Compile order is the dependency graph.
 2. `Gatesmith.Device` (F#): `ILink` (a byte pipe), `Session` (one exchange at a time, owns all timeouts,
    resync, logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys,
-   `WriteParamsAsync`), `Backup` (versioned JSON restore point, no reflection).
+   `WriteParamsAsync`, `WriteFiltersAsync`, `AutoSetFiltersAsync`), `Backup` (versioned JSON restore point,
+   no reflection).
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a channel, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
-4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`. Refuses non-FTDI ports unless
-   `--any-port`. `ParamEdits` allows only the fields V15 shows for the connected model and firmware.
+4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`, `filters`. Refuses non-FTDI ports unless
+   `--any-port`. `ParamEdits` allows only the fields V15 shows for the connected model and firmware;
+   `FilterPlan.decide` is V15's Set filter decision table (checked against every harness run).
 5. `tools/v15-harness` (Python + Frida + PowerShell, Windows): runs V15 against a simulated reader and records
    its frames and screen into `tests/fixtures/captures/v15-sim`. `V15SimTests.predict` must model every
    scenario; add a scenario before changing write logic. See its README.

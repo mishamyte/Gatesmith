@@ -11,6 +11,8 @@ public sealed class CliOptions
           gatesmith write [fields] [options]    Write param (1C) with V15's exact bytes: backup, diff, confirm,
                                                 write once, read back and verify
           gatesmith restore <backup.json>       write a backup's parameters back (same model only)
+          gatesmith filters [switches] [options]  Set filter as V15 does it: the TLV frame on Matrix3-NFC /
+                                                CPZ3NFC in protected mode, 2C 00 with --auto (CP-Z-2, NFC models)
 
         fields (write; only what V15 offers on the connected reader):
           --protocol <n>       Wiegand protocol index (0 = factory settings)
@@ -20,6 +22,12 @@ public sealed class CliOptions
           --lock, --lock-polarity <on|off>
           --open-time <ms>     0..6553500 in steps of 100 (NFC models)
 
+        switches (filters; models 15/16): --mode <1|2>, and <on|off> for
+          --zero --otp1 --otp2 --otp2-plus --mf3 --smk --smk-plus --filter2-exc --counter --counter-make
+          --counter-delete --ilogic --mplus --local-filter --allow-all-local
+          --auto               send 2C 00 ("Avto set filter"): the reader picks the switches itself
+          --from <backup>      write the filter block saved in a backup
+
         options:
           --port <name>        COM11, /dev/ttyUSB0 (default: the only FTDI converter)
           --any-port           allow a port that is not an FTDI converter
@@ -27,8 +35,8 @@ public sealed class CliOptions
           --reveal             keys: show key bytes on screen (never written to the log)
           --log <file>         traffic log path (default: logs folder, printed at the end)
           --no-log             do not write a traffic log
-          --dry-run            write, restore: show the diff and the frame, send nothing
-          --yes                write, restore: do not ask for confirmation
+          --dry-run            write, restore, filters: show the diff and the frame, send nothing
+          --yes                write, restore, filters: do not ask for confirmation
 
         exit codes: 0 done (writes: verified), 1 reader error or refusal, 2 usage, 3 written but not verified,
         130 cancelled
@@ -55,7 +63,10 @@ public sealed class CliOptions
     /// <summary>Gets the field edits for <c>write</c>, in the order given.</summary>
     public IReadOnlyList<ParamEdit> Edits { get; private init; } = [];
 
-    /// <summary>Gets the backup file for <c>restore</c>.</summary>
+    /// <summary>Gets a value indicating whether <c>filters</c> sends 2C 00.</summary>
+    public bool Auto { get; private init; }
+
+    /// <summary>Gets the backup file for <c>restore</c> and <c>filters --from</c>.</summary>
     public string? BackupFile { get; private init; }
 
     public static CliOptions Parse(IReadOnlyList<string> args)
@@ -66,21 +77,30 @@ public sealed class CliOptions
         }
 
         var command = args[0];
-        if (command is not ("ports" or "read" or "keys" or "write" or "restore"))
+        if (command is not ("ports" or "read" or "keys" or "write" or "restore" or "filters"))
         {
             throw new ArgumentException($"unknown command '{command}'");
         }
 
         string? port = null, log = null, backup = null;
-        bool anyPort = false, probe = false, reveal = false, noLog = false, dryRun = false, yes = false;
+        bool anyPort = false, probe = false, reveal = false, noLog = false, dryRun = false, yes = false, auto = false;
         var edits = new List<ParamEdit>();
-        var writes = command is "write" or "restore";
+        var writes = command is "write" or "restore" or "filters";
         for (var i = 1; i < args.Count; i++)
         {
             switch (args[i])
             {
                 case var field when command == "write" && ParamEdits.Fields.ContainsKey(field):
                     edits.Add(new ParamEdit(field, Value(args, ref i)));
+                    break;
+                case var field when command == "filters" && FilterEdits.IsOption(field):
+                    edits.Add(new ParamEdit(field, Value(args, ref i)));
+                    break;
+                case "--auto" when command == "filters":
+                    auto = true;
+                    break;
+                case "--from" when command == "filters":
+                    backup = Value(args, ref i);
                     break;
                 case "--dry-run" when writes:
                     dryRun = true;
@@ -129,6 +149,16 @@ public sealed class CliOptions
             throw new ArgumentException("restore needs a backup file");
         }
 
+        if (auto && (edits.Count > 0 || backup is not null))
+        {
+            throw new ArgumentException("--auto sends 2C 00, which carries no switches: drop the switches and --from");
+        }
+
+        if (command == "filters" && backup is not null && edits.Count > 0)
+        {
+            throw new ArgumentException("--from writes the backup's switches: drop the other switches");
+        }
+
         if (dryRun && yes)
         {
             throw new ArgumentException("--dry-run and --yes exclude each other");
@@ -145,6 +175,7 @@ public sealed class CliOptions
             NoLog = noLog,
             DryRun = dryRun,
             Yes = yes,
+            Auto = auto,
             Edits = edits,
             BackupFile = backup,
         };

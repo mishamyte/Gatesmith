@@ -23,6 +23,7 @@
         <Compile Include="SessionTests.fs"/>
         <Compile Include="ReaderTests.fs"/>
         <Compile Include="WriteTests.fs"/>
+        <Compile Include="FilterWriteTests.fs"/>
         <Compile Include="TrafficLogTests.fs"/>
     </ItemGroup>
 

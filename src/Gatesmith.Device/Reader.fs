@@ -53,6 +53,35 @@ type ParamWriteResult =
     member r.Verified =
         r.Accepted && not (isNull (box r.After)) && List.isEmpty r.Mismatches
 
+/// What one TLV filter write did. `After` is null when the read-back was refused.
+type FilterWriteResult =
+    {
+        Frame: byte[]
+        ReplyStatus: byte
+        Before: FilterBlock
+        /// The switches sent: the edit after V15's interlocks.
+        Expected: FilterSet
+        After: FilterBlock | null
+        /// Switches the read-back does not show as sent.
+        Mismatches: ParamChange list
+    }
+
+    member r.Accepted = r.ReplyStatus = Status.Ok
+
+    member r.Verified =
+        r.Accepted && not (isNull (box r.After)) && List.isEmpty r.Mismatches
+
+/// What 2C 00 did. Before/After are 2B reads around it; null where the reader refused 2B.
+type AutoSetResult =
+    {
+        Frame: byte[]
+        ReplyStatus: byte
+        Before: FilterBlock | null
+        After: FilterBlock | null
+    }
+
+    member r.Accepted = r.ReplyStatus = Status.Ok
+
 /// Operations built from the protocol core. Each holds the session lock for its whole run.
 [<Sealed>]
 type Reader(session: Session) =
@@ -156,7 +185,7 @@ type Reader(session: Session) =
     /// Write param (1C) under one lock: read 28 and 2A again and refuse if either differs from what the edit
     /// was based on; send the frame V15 would send for `edited` exactly once (never retried); read 2A back and
     /// compare it with what was written.
-    member _.WriteParamsAsync
+    member this.WriteParamsAsync
         (device: DeviceInfo, before: ParamBlock, edited: ParamBlock, policy: WritePolicy, ct: CancellationToken)
         : Task<ParamWriteResult> =
         task {
@@ -184,21 +213,7 @@ type Reader(session: Session) =
 
             session.Note $"Write param: {Hex.format frame}"
 
-            let! w =
-                task {
-                    try
-                        return! session.TransactAsync(frame, ct)
-                    with :? DeviceException as e when e.Code = ErrorCode.NoReply || e.Code = ErrorCode.Incomplete ->
-                        return
-                            raise (
-                                DeviceException(
-                                    ErrorCode.WriteUnconfirmed,
-                                    "no complete reply to Write param: the reader may or may not have stored it. "
-                                    + "Read it again before anything else; the write is not repeated.",
-                                    e
-                                )
-                            )
-                }
+            let! w = this.SendWriteAsync(frame, "Write param", ct)
 
             // The write already happened: a failed read-back must not hide that, so it leaves After null.
             let! after =
@@ -231,5 +246,126 @@ type Reader(session: Session) =
                     After = after
                     Mismatches = mismatches
                     ChangedElsewhere = elsewhere
+                }
+        }
+
+    /// One write (never retried): no complete reply becomes WriteUnconfirmed.
+    member private _.SendWriteAsync(frame: byte[], what: string, ct: CancellationToken) : Task<Reply> =
+        task {
+            try
+                return! session.TransactAsync(frame, ct)
+            with :? DeviceException as e when e.Code = ErrorCode.NoReply || e.Code = ErrorCode.Incomplete ->
+                return
+                    raise (
+                        DeviceException(
+                            ErrorCode.WriteUnconfirmed,
+                            $"no complete reply to {what}: the reader may or may not have stored it. "
+                            + "Read it again before anything else; the write is not repeated.",
+                            e
+                        )
+                    )
+        }
+
+    /// A 2B read that returns null instead of throwing, for read-backs after a write already happened.
+    member private _.TryReadFiltersAsync(ct: CancellationToken) : Task<FilterBlock | null> =
+        task {
+            try
+                let! r = session.TransactAsync(Requests.readFilters (), ct)
+
+                return
+                    if r.IsOk && r.Data.Length >= 32 then
+                        (FilterBlock r.Data: FilterBlock | null)
+                    else
+                        null
+            with :? DeviceException as e when e.Code <> ErrorCode.LinkLost ->
+                session.Note $"2B read failed: {e.Message}"
+                return null
+        }
+
+    /// Set filter with the TLV frame (models 15/16, B §3): read 28, 2A, 2B again as V15's Read param does and
+    /// refuse if the reader or its filter block changed; send V15's TLV for `edited` after its interlocks,
+    /// once; read 2B back and compare the switches.
+    member this.WriteFiltersAsync
+        (device: DeviceInfo, before: FilterBlock, edited: FilterSet, ct: CancellationToken)
+        : Task<FilterWriteResult> =
+        task {
+            use! _lock = session.LockAsync ct
+
+            let changed what =
+                DeviceException(ErrorCode.ReaderChanged, $"{what} changed since it was read: read the reader again")
+
+            let! v = session.TransactAsync(Requests.version (), ct)
+
+            if not v.IsOk || Hex.format v.Data <> Hex.format device.Raw then
+                raise (changed "the reader's model or firmware")
+
+            let caps = Capabilities.ofDevice device
+            let! p = session.TransactAsync(Requests.readParams (), ct)
+            let protectedMode = p.IsOk && p.Data.Length >= 4 && (ParamBlock p.Data).Mode = 1
+            let! f = session.TransactAsync(Requests.readFilters (), ct)
+            let readBlock = f.IsOk && f.Data.Length >= 32 && (FilterBlock f.Data).HasValidHeader
+
+            let plan = FilterPlan.decide device caps false (protectedMode && readBlock)
+
+            if plan.Path <> FilterWritePath.Tlv then
+                invalidOp $"no TLV filter write here: {plan.Reason}"
+
+            if Hex.format f.Data[0..31] <> Hex.format before.Raw then
+                raise (changed "the filter block")
+
+            let expected = edited.WithV15Interlocks()
+            let frame = FilterWrite.tlv expected
+            session.Note $"Set filter: {Hex.format frame}"
+            let! w = this.SendWriteAsync(frame, "Set filter", ct)
+            let! after = this.TryReadFiltersAsync ct
+
+            let mismatches =
+                match after with
+                | null -> []
+                | a -> FilterPlan.changes expected (a.Decode caps.ZeroInverted)
+
+            return
+                {
+                    Frame = frame
+                    ReplyStatus = w.Status
+                    Before = before
+                    Expected = expected
+                    After = after
+                    Mismatches = mismatches
+                }
+        }
+
+    /// "Avto set filter" (2C 00, B §3): model 4's Set filter, or 13–16 with the box ticked. Reads 2B before and
+    /// after (read-only, refused on some models) so the effect, still unknown (TESTPLAN L1), shows.
+    member this.AutoSetFiltersAsync(device: DeviceInfo, ct: CancellationToken) : Task<AutoSetResult> =
+        task {
+            use! _lock = session.LockAsync ct
+            let! v = session.TransactAsync(Requests.version (), ct)
+
+            if not v.IsOk || Hex.format v.Data <> Hex.format device.Raw then
+                raise (
+                    DeviceException(
+                        ErrorCode.ReaderChanged,
+                        "the reader's model or firmware changed since it was read: read the reader again"
+                    )
+                )
+
+            let plan = FilterPlan.decide device (Capabilities.ofDevice device) true false
+
+            if plan.Path <> FilterWritePath.AutoSet then
+                invalidOp $"no 2C 00 here: {plan.Reason}"
+
+            let! before = this.TryReadFiltersAsync ct
+            let frame = Requests.filterAutoSet ()
+            session.Note "Avto set filter: 2C 00"
+            let! w = this.SendWriteAsync(frame, "Avto set filter", ct)
+            let! after = this.TryReadFiltersAsync ct
+
+            return
+                {
+                    Frame = frame
+                    ReplyStatus = w.Status
+                    Before = before
+                    After = after
                 }
         }

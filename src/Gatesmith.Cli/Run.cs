@@ -30,7 +30,7 @@ public sealed class Run : IAsyncDisposable
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Gatesmith",
                 "logs",
-                $"{DateTime.Now:yyyyMMdd-HHmmss}-{options.Command}.jsonl");
+                $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{options.Command}.jsonl");
 
             // The USB serial number stays out of the log: logs get shared, fixtures get published.
             log = new JsonlTrafficLog(path, new Dictionary<string, string>

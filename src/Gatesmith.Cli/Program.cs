@@ -29,6 +29,7 @@ try
         "keys" => await Commands.KeysAsync(options, cancel.Token),
         "write" => await Commands.WriteAsync(options, cancel.Token),
         "restore" => await Commands.RestoreAsync(options, cancel.Token),
+        "filters" => await FilterCommands.FiltersAsync(options, cancel.Token),
         _ => Commands.Help(),
     };
 }

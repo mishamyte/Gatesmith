@@ -1,5 +1,25 @@
 namespace Gatesmith.Protocol
 
+/// One filter switch, for edits and diffs.
+type FilterField =
+    | Filter1 = 0
+    | Filter2 = 1
+    | Filter2Exception = 2
+    | Zero = 3
+    | Otp1 = 4
+    | Otp2 = 5
+    | Otp2Plus = 6
+    | Mf3 = 7
+    | SmKey = 8
+    | SmKeyPlus = 9
+    | Counter = 10
+    | CounterMake = 11
+    | CounterDelete = 12
+    | ILogic = 13
+    | MPlus = 14
+    | LocalFilterEn = 15
+    | AllowAllLocalFilterWork = 16
+
 /// The filter switches V15 shows (B §2.1). Zero is "on" in the UI sense, after model polarity.
 type FilterSet =
     {
@@ -29,6 +49,50 @@ type FilterSet =
         if s.Filter2 then { s with Filter1 = false }
         elif s.Filter1 then { s with Filter2Exception = false }
         else s
+
+    /// One switch's state.
+    member s.Get(field: FilterField) =
+        match field with
+        | FilterField.Filter1 -> s.Filter1
+        | FilterField.Filter2 -> s.Filter2
+        | FilterField.Filter2Exception -> s.Filter2Exception
+        | FilterField.Zero -> s.Zero
+        | FilterField.Otp1 -> s.Otp1
+        | FilterField.Otp2 -> s.Otp2
+        | FilterField.Otp2Plus -> s.Otp2Plus
+        | FilterField.Mf3 -> s.Mf3
+        | FilterField.SmKey -> s.SmKey
+        | FilterField.SmKeyPlus -> s.SmKeyPlus
+        | FilterField.Counter -> s.Counter
+        | FilterField.CounterMake -> s.CounterMake
+        | FilterField.CounterDelete -> s.CounterDelete
+        | FilterField.ILogic -> s.ILogic
+        | FilterField.MPlus -> s.MPlus
+        | FilterField.LocalFilterEn -> s.LocalFilterEn
+        | FilterField.AllowAllLocalFilterWork -> s.AllowAllLocalFilterWork
+        | _ -> invalidArg (nameof field) "not a filter field"
+
+    /// A copy with one switch changed. Interlocks are not applied: see WithV15Interlocks.
+    member s.With(field: FilterField, on: bool) =
+        match field with
+        | FilterField.Filter1 -> { s with Filter1 = on }
+        | FilterField.Filter2 -> { s with Filter2 = on }
+        | FilterField.Filter2Exception -> { s with Filter2Exception = on }
+        | FilterField.Zero -> { s with Zero = on }
+        | FilterField.Otp1 -> { s with Otp1 = on }
+        | FilterField.Otp2 -> { s with Otp2 = on }
+        | FilterField.Otp2Plus -> { s with Otp2Plus = on }
+        | FilterField.Mf3 -> { s with Mf3 = on }
+        | FilterField.SmKey -> { s with SmKey = on }
+        | FilterField.SmKeyPlus -> { s with SmKeyPlus = on }
+        | FilterField.Counter -> { s with Counter = on }
+        | FilterField.CounterMake -> { s with CounterMake = on }
+        | FilterField.CounterDelete -> { s with CounterDelete = on }
+        | FilterField.ILogic -> { s with ILogic = on }
+        | FilterField.MPlus -> { s with MPlus = on }
+        | FilterField.LocalFilterEn -> { s with LocalFilterEn = on }
+        | FilterField.AllowAllLocalFilterWork -> { s with AllowAllLocalFilterWork = on }
+        | _ -> invalidArg (nameof field) "not a filter field"
 
     /// V15 FilterDefault (B §5.2).
     static member V15Default =
@@ -190,3 +254,82 @@ module FilterWrite =
     /// 2C 00: "Avto set filter". Its effect is unknown (B §7.1).
     [<CompiledName("AutoSet")>]
     let autoSet () = Requests.filterAutoSet ()
+
+/// What Gatesmith does for "Set filter" on a reader, following V15 (B §3).
+type FilterWritePath =
+    /// Refused; the plan's Reason says why.
+    | Refused = 0
+    /// The 17-tag TLV frame with the edited switches.
+    | Tlv = 1
+    /// The parameterless 2C 00 ("Avto set filter"): the reader picks the set itself.
+    | AutoSet = 2
+
+type FilterWritePlan =
+    {
+        Path: FilterWritePath
+        Reason: string
+    }
+
+[<RequireQualifiedAccess>]
+module FilterPlan =
+
+    /// V15's captions, for diffs and messages.
+    [<CompiledName("Caption")>]
+    let caption (field: FilterField) =
+        match field with
+        | FilterField.Filter1 -> "Filter 1"
+        | FilterField.Filter2 -> "Filter 2"
+        | FilterField.Filter2Exception -> "Filter 2 Exc"
+        | FilterField.Zero -> "Zero"
+        | FilterField.Otp1 -> "OTP 1"
+        | FilterField.Otp2 -> "OTP 2"
+        | FilterField.Otp2Plus -> "OTP 2 Plus"
+        | FilterField.Mf3 -> "MF3"
+        | FilterField.SmKey -> "SMK"
+        | FilterField.SmKeyPlus -> "SMK Plus"
+        | FilterField.Counter -> "Counter"
+        | FilterField.CounterMake -> "cMake"
+        | FilterField.CounterDelete -> "cDelete"
+        | FilterField.ILogic -> "Only ILogic"
+        | FilterField.MPlus -> "Only MPlus"
+        | FilterField.LocalFilterEn -> "Local filter EN"
+        | FilterField.AllowAllLocalFilterWork -> "Allow all local filters"
+        | _ -> invalidArg (nameof field) "not a filter field"
+
+    /// Every switch, in V15's order.
+    [<CompiledName("Fields")>]
+    let fields: FilterField list = [ for i in 0..16 -> enum<FilterField> i ]
+
+    /// The switches that differ, as on/off text.
+    [<CompiledName("Changes")>]
+    let changes (before: FilterSet) (after: FilterSet) : ParamChange list =
+        [
+            for f in fields do
+                let a, b = before.Get f, after.Get f
+
+                if a <> b then
+                    {
+                        Field = caption f
+                        Before = (if a then "on" else "off")
+                        After = (if b then "on" else "off")
+                    }
+        ]
+
+    let private plan path reason = { Path = path; Reason = reason }
+
+    /// btSetFilterClick's decision tree (B §3): model 4 always gets 2C 00, models 13–16 get it when "Avto set
+    /// filter" is ticked (`auto`); otherwise only 15/16 get the TLV, and only after a filter read
+    /// (`filtersRead`: 2B answered with an AA 55 block in protected mode).
+    [<CompiledName("Decide")>]
+    let decide (device: DeviceInfo) (caps: Capabilities) (auto: bool) (filtersRead: bool) =
+        match caps.V15FilterWrite with
+        | FilterWriteKind.OpCodes ->
+            plan FilterWritePath.Refused "Z-2 desktop readers are read-only in Gatesmith (V15 sends inferred 1F codes)"
+        | FilterWriteKind.NotSupported ->
+            plan FilterWritePath.Refused "V15: \"This command is not supported by this device.\""
+        | _ when device.Model = Model.Cpz2Mfi ->
+            plan FilterWritePath.AutoSet "on CP-Z-2 V15's Set filter always sends 2C 00"
+        | _ when auto -> plan FilterWritePath.AutoSet "\"Avto set filter\" ticked: V15 sends 2C 00"
+        | FilterWriteKind.AutoOnly -> plan FilterWritePath.Refused "V15 sends only 2C 00 to this model: pass --auto"
+        | FilterWriteKind.Tlv when filtersRead -> plan FilterWritePath.Tlv "V15 sends the 17-tag TLV frame"
+        | _ -> plan FilterWritePath.Refused "V15: \"The filter parameters were not read.\" (needs protected mode)"

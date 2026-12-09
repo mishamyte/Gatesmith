@@ -17,7 +17,7 @@ public static class Commands
     private static readonly string[] WiegandNoParity =
         ["Factory settings", "Wiegand 24", "Wiegand 32", "Wiegand 40", "Wiegand 48", "Wiegand 56", "Wiegand 34/58"];
 
-    private static string Version =>
+    internal static string Version =>
         typeof(Commands).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? "?";
 
@@ -152,7 +152,7 @@ public static class Commands
 
             if (backup.Filters.Length > 0)
             {
-                Row("Filters", "saved in the backup, not restored: Gatesmith does not write filters yet");
+                Row("Filters", "saved in the backup, not restored here: 'gatesmith filters --from <backup>' (models 15/16)");
             }
 
             return await ApplyAsync(run, reader, r, before, new ParamBlock(backup.Params), null, options, ct);
@@ -164,7 +164,7 @@ public static class Commands
     }
 
     /// <summary>The parameter block to edit, or null (after saying why) when Gatesmith does not write this reader.</summary>
-    private static ParamBlock? Writable(ReadResult r)
+    internal static ParamBlock? Writable(ReadResult r)
     {
         if (!r.Device.IsKnownModel || r.Capabilities.WritePath == WritePath.Blocked)
         {
@@ -189,7 +189,7 @@ public static class Commands
     }
 
     /// <summary>Diff, frame, backup, confirmation, then one write and its read-back.</summary>
-    private static async Task<int> ApplyAsync(
+    internal static async Task<int> ApplyAsync(
         Run run,
         Reader reader,
         ReadResult r,
@@ -235,7 +235,7 @@ public static class Commands
         return PrintWriteResult(w);
     }
 
-    private static int PrintWriteResult(ParamWriteResult w)
+    internal static int PrintWriteResult(ParamWriteResult w)
     {
         Row("Sent", Hex.Format(w.Frame));
         if (!w.Accepted)
@@ -272,21 +272,28 @@ public static class Commands
         return 3;
     }
 
-    private static string SaveBackup(ReadResult r, ParamBlock p)
+    internal static string SaveBackup(ReadResult r, ParamBlock p)
     {
         var dir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Gatesmith", "backups");
         Directory.CreateDirectory(dir);
-        var path = Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss}-model{r.Device.ModelByte}.json");
+        var path = Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-model{r.Device.ModelByte}.json");
         var tool = $"gatesmith {Version}";
         var backup = r.Filters is { } f
             ? Backup.Create(r.Device, p, f, tool, DateTimeOffset.Now)
             : Backup.Create(r.Device, p, tool, DateTimeOffset.Now);
-        File.WriteAllText(path, backup.ToJson());
+
+        // CreateNew: a backup is never overwritten.
+        using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+        using (var writer = new StreamWriter(stream))
+        {
+            writer.Write(backup.ToJson());
+        }
+
         return path;
     }
 
-    private static bool Confirm(CliOptions options, string question)
+    internal static bool Confirm(CliOptions options, string question)
     {
         if (options.Yes)
         {
@@ -302,13 +309,13 @@ public static class Commands
         return string.Equals(Console.ReadLine()?.Trim(), "yes", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void PrintReader(DeviceInfo d)
+    internal static void PrintReader(DeviceInfo d)
     {
         var model = d.IsKnownModel ? ModelName.V15(d.Model) : $"unknown model byte {d.ModelByte:X2}";
         Row("Reader", $"{model} (model {d.ModelByte}), firmware {d.Firmware}    V15 log: VERSION {d.V15VersionText}");
     }
 
-    private static void PrintParams(ParamBlock p, Capabilities c, byte? status, bool preview)
+    internal static void PrintParams(ParamBlock p, Capabilities c, byte? status, bool preview)
     {
         Row("Params", $"{Hex.Format(p.Raw)}  (status {status:X2}, {p.Length} data bytes)");
         var mode = p.Mode switch
@@ -346,7 +353,7 @@ public static class Commands
         }
     }
 
-    private static void PrintFilters(ReadResult r)
+    internal static void PrintFilters(ReadResult r)
     {
         if (r.FiltersStatus is not { } status)
         {
@@ -386,13 +393,13 @@ public static class Commands
         }
     }
 
-    private static string OnOff(bool on) => on ? "on" : "off";
+    internal static string OnOff(bool on) => on ? "on" : "off";
 
-    private static void Row(string label, string text) => Console.WriteLine($"{label,-9} {text}");
+    internal static void Row(string label, string text) => Console.WriteLine($"{label,-9} {text}");
 
-    private static void Field(string label, string text) => Console.WriteLine($"  {label,-18} {text}");
+    internal static void Field(string label, string text) => Console.WriteLine($"  {label,-18} {text}");
 
-    private static void Optional(bool show, string label, string text)
+    internal static void Optional(bool show, string label, string text)
     {
         if (show)
         {

@@ -112,12 +112,16 @@ let predict (r: SimRun) : string list option =
         | "check:Avto set filter" -> avto <- true
         | "click:Set filter" ->
             match caps.V15FilterWrite with
+            // V15 sends inferred 1F codes; Gatesmith refuses Z-2 writes, so the codes are modelled here only.
             | FilterWriteKind.OpCodes -> sent.AddRange(FilterWrite.z2Frames FilterSet.V15Default)
-            | FilterWriteKind.NotSupported -> ()
-            | _ when info.Model = Model.Cpz2Mfi || avto -> sent.Add(FilterWrite.autoSet ())
-            | FilterWriteKind.Tlv when filters.IsSome ->
-                sent.Add(FilterWrite.tlv ((filters.Value.Decode caps.ZeroInverted).WithV15Interlocks()))
-            | _ -> () // "The filter parameters were not read."
+            | _ ->
+                let filtersRead = filters |> Option.exists _.HasValidHeader
+
+                match (FilterPlan.decide info caps avto filtersRead).Path with
+                | FilterWritePath.AutoSet -> sent.Add(FilterWrite.autoSet ())
+                | FilterWritePath.Tlv ->
+                    sent.Add(FilterWrite.tlv ((filters.Value.Decode caps.ZeroInverted).WithV15Interlocks()))
+                | _ -> () // "not supported" / "The filter parameters were not read."
         | other -> failwith $"no prediction for step '{other}'"
 
     if modelled then
