@@ -1,0 +1,43 @@
+{"meta": {"tool": "gatesmith v15-harness", "scenario": "m11-1.0.1-setfilter", "note": "", "reader": {"version": "01 00 01 0B", "params": null, "filters": null}, "steps": ["click:Read param", "click:Set filter"], "v15": {"sha256": "24dde48685a10184e4cfe618ad88ca53d68be820739b975a2dae6fbfac095240"}, "frida": "17.31.1", "ui": "OK: 2 steps, 0 dialogs"}}
+{"t": 1796846241.37, "ev": "ready", "arch": "ia32", "pid": 36284}
+{"t": 1796846241.407, "ev": "open", "path": "COM99", "ok": true, "h": "0x368"}
+{"t": 1796846241.415, "ev": "close", "h": "0x368"}
+{"t": 1796846242.265, "ev": "open", "path": "COM99", "ok": true, "h": "0x3cc"}
+{"t": 1796846242.265, "ev": "dcb", "baud": 9600, "flags": "0x1", "byteSize": 8, "parity": 0, "stopBits": 0}
+{"t": 1796846242.265, "ev": "timeouts", "readInterval": 100, "readTotalMul": 1, "readTotalConst": 2000, "writeTotalMul": 1, "writeTotalConst": 10}
+{"t": 1796846243.111, "ev": "purge", "flags": 8}
+{"t": 1796846243.111, "ev": "purge", "flags": 8}
+{"t": 1796846243.115, "ev": "tx", "n": 7, "hex": "02 07 07 28 00 38 00"}
+{"t": 1796846243.115, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 0B"}
+{"t": 1796846243.115, "ev": "rx", "want": 8, "n": 8, "ok": true, "hex": "28 55 01 00 01 0B 9E 00"}
+{"t": 1796846243.335, "ev": "purge", "flags": 8}
+{"t": 1796846243.335, "ev": "purge", "flags": 8}
+{"t": 1796846243.335, "ev": "tx", "n": 7, "hex": "02 07 07 1F 01 30 00"}
+{"t": 1796846243.335, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846243.335, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "1F 55 84 00"}
+{"t": 1796846243.335, "ev": "purge", "flags": 8}
+{"t": 1796846243.335, "ev": "purge", "flags": 8}
+{"t": 1796846243.335, "ev": "tx", "n": 7, "hex": "02 07 07 1F 08 37 00"}
+{"t": 1796846243.335, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846243.335, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "1F 55 84 00"}
+{"t": 1796846243.335, "ev": "purge", "flags": 8}
+{"t": 1796846243.335, "ev": "purge", "flags": 8}
+{"t": 1796846243.335, "ev": "tx", "n": 7, "hex": "02 07 07 1F 0D 3C 00"}
+{"t": 1796846243.335, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846243.335, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "1F 55 84 00"}
+{"t": 1796846243.339, "ev": "purge", "flags": 8}
+{"t": 1796846243.339, "ev": "purge", "flags": 8}
+{"t": 1796846243.339, "ev": "tx", "n": 7, "hex": "02 07 07 1F 13 42 00"}
+{"t": 1796846243.339, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846243.339, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "1F 55 84 00"}
+{"t": 1796846243.339, "ev": "purge", "flags": 8}
+{"t": 1796846243.339, "ev": "purge", "flags": 8}
+{"t": 1796846243.339, "ev": "tx", "n": 7, "hex": "02 07 07 1F 19 48 00"}
+{"t": 1796846243.339, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846243.339, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "1F 55 84 00"}
+{"t": 1796846243.339, "ev": "purge", "flags": 8}
+{"t": 1796846243.339, "ev": "purge", "flags": 8}
+{"t": 1796846243.339, "ev": "tx", "n": 7, "hex": "02 07 07 1F 17 46 00"}
+{"t": 1796846243.339, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846243.339, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "1F 55 84 00"}
+{"t": 1796846244.205, "ev": "close", "h": "0x3cc"}

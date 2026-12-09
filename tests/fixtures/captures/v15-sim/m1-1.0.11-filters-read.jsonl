@@ -1,0 +1,23 @@
+{"meta": {"tool": "gatesmith v15-harness", "scenario": "m1-1.0.11-filters-read", "note": "Matrix-II in protected mode: V15 reads 2B. Zero bit set: V15 should show Zero off (inverted on 1/2).", "reader": {"version": "0B 00 01 01", "params": "01 00 00 00 00 00 00 00 00", "filters": "AA 55 00 00 10 00 00 00 02 02 00 00 00 00 00 00 30 36 00 00 00 00 00 00 00 00 00 00 00 00 00 00"}, "steps": ["click:Read param"], "v15": {"sha256": "24dde48685a10184e4cfe618ad88ca53d68be820739b975a2dae6fbfac095240"}, "frida": "17.31.1", "ui": "OK: 1 steps, 0 dialogs"}}
+{"t": 1796846217.45, "ev": "ready", "arch": "ia32", "pid": 16664}
+{"t": 1796846217.488, "ev": "open", "path": "COM99", "ok": true, "h": "0x368"}
+{"t": 1796846217.496, "ev": "close", "h": "0x368"}
+{"t": 1796846218.333, "ev": "open", "path": "COM99", "ok": true, "h": "0x3c8"}
+{"t": 1796846218.333, "ev": "dcb", "baud": 9600, "flags": "0x1", "byteSize": 8, "parity": 0, "stopBits": 0}
+{"t": 1796846218.333, "ev": "timeouts", "readInterval": 100, "readTotalMul": 1, "readTotalConst": 2000, "writeTotalMul": 1, "writeTotalConst": 10}
+{"t": 1796846219.169, "ev": "purge", "flags": 8}
+{"t": 1796846219.169, "ev": "purge", "flags": 8}
+{"t": 1796846219.169, "ev": "tx", "n": 7, "hex": "02 07 07 28 00 38 00"}
+{"t": 1796846219.169, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 0B"}
+{"t": 1796846219.169, "ev": "rx", "want": 8, "n": 8, "ok": true, "hex": "28 55 0B 00 01 01 9E 00"}
+{"t": 1796846219.191, "ev": "purge", "flags": 8}
+{"t": 1796846219.191, "ev": "purge", "flags": 8}
+{"t": 1796846219.191, "ev": "tx", "n": 7, "hex": "02 07 07 2A 00 3A 00"}
+{"t": 1796846219.191, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 10"}
+{"t": 1796846219.191, "ev": "rx", "want": 13, "n": 13, "ok": true, "hex": "2A 55 01 00 00 00 00 00 00 00 00 99 00"}
+{"t": 1796846219.195, "ev": "purge", "flags": 8}
+{"t": 1796846219.195, "ev": "purge", "flags": 8}
+{"t": 1796846219.195, "ev": "tx", "n": 7, "hex": "02 07 07 2B 00 3B 00"}
+{"t": 1796846219.195, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 27"}
+{"t": 1796846219.195, "ev": "rx", "want": 36, "n": 36, "ok": true, "hex": "2B 55 AA 55 00 00 10 00 00 00 02 02 00 00 00 00 00 00 30 36 00 00 00 00 00 00 00 00 00 00 00 00 00 00 29 02"}
+{"t": 1796846220.143, "ev": "close", "h": "0x3c8"}

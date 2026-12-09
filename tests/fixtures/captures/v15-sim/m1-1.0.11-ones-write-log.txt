@@ -1,0 +1,12 @@
+
+OK
+VERSION  1.1.0.11
+model: MatrixII_MFI
+OK
+PARAM  FFFFFFFFFF01
+Mode: protected.
+The Protocol is not defined
+The Protocol is not defined
+The filter not read. It is necessary to enter the master mode.
+OK
+

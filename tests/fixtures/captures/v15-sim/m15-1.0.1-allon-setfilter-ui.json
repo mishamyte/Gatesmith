@@ -1,0 +1,348 @@
+{
+    "port":  "COM99",
+    "steps":  [
+                  "click:Read param",
+                  "click:Set filter"
+              ],
+    "dialogs":  [
+
+                ],
+    "controls":  [
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Avto set filter",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  false
+                     },
+                     {
+                         "cls":  "TPageControl",
+                         "text":  "",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TTabSheet",
+                         "text":  "Output protocol",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TComboBox",
+                         "text":  "Avto",
+                         "visible":  true,
+                         "enabled":  true,
+                         "sel":  0,
+                         "selText":  "Avto",
+                         "items":  [
+                                       "Avto",
+                                       "One TM",
+                                       "------",
+                                       "Wiegand"
+                                   ]
+                     },
+                     {
+                         "cls":  "Edit",
+                         "text":  "Avto",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TEdit",
+                         "text":  "0",
+                         "visible":  false,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Polarity lock",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  false
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Lock",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  false
+                     },
+                     {
+                         "cls":  "TComboBox",
+                         "text":  "Direct transmission",
+                         "visible":  true,
+                         "enabled":  true,
+                         "sel":  0,
+                         "selText":  "Direct transmission",
+                         "items":  [
+                                       "Direct transmission",
+                                       "RdAll format",
+                                       "7UID to 6UID",
+                                       "7UID reverse"
+                                   ]
+                     },
+                     {
+                         "cls":  "Edit",
+                         "text":  "Direct transmission",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TComboBox",
+                         "text":  "Factory settings",
+                         "visible":  true,
+                         "enabled":  true,
+                         "sel":  0,
+                         "selText":  "Factory settings",
+                         "items":  [
+                                       "Factory settings",
+                                       "Wiegand 26",
+                                       "Wiegand 34",
+                                       "Wiegand 42",
+                                       "Wiegand 50",
+                                       "Wiegand 58"
+                                   ]
+                     },
+                     {
+                         "cls":  "Edit",
+                         "text":  "Factory settings",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TTabSheet",
+                         "text":  "Format",
+                         "visible":  false,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Reverse code",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  false
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "restriction TM: size TM = size Wiegand",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  false
+                     },
+                     {
+                         "cls":  "TTabSheet",
+                         "text":  "Filters",
+                         "visible":  false,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Local filter EN",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Allow all local filers to work independently",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Only MPlus",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "SMK Plus",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "SMK",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "MF3",
+                         "visible":  true,
+                         "enabled":  false,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "OTP 2 Plus",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "OTP 2",
+                         "visible":  true,
+                         "enabled":  false,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "OTP 1",
+                         "visible":  true,
+                         "enabled":  false,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Zero",
+                         "visible":  true,
+                         "enabled":  false,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Filter 2",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Filter 2 Exc",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Filter 1",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  false
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "cMake",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "cDelete",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Counter",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "Only ILogic",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TCheckBox",
+                         "text":  "PROG pgm",
+                         "visible":  true,
+                         "enabled":  true,
+                         "checked":  true
+                     },
+                     {
+                         "cls":  "TButton",
+                         "text":  "Set filter",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TButton",
+                         "text":  "Factory Settings",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TButton",
+                         "text":  "Read param",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TButton",
+                         "text":  "Write param",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TButton",
+                         "text":  "Open File",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TButton",
+                         "text":  "Stop",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TButton",
+                         "text":  "Go to the BOOT",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TMemo",
+                         "text":  "",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TProgressBar",
+                         "text":  "",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TButton",
+                         "text":  "PGM",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TPanel",
+                         "text":  "СОМ port selected",
+                         "visible":  true,
+                         "enabled":  true
+                     },
+                     {
+                         "cls":  "TComboBox",
+                         "text":  "COM99",
+                         "visible":  true,
+                         "enabled":  true,
+                         "sel":  0,
+                         "selText":  "COM99",
+                         "items":  [
+                                       "COM99"
+                                   ]
+                     },
+                     {
+                         "cls":  "Edit",
+                         "text":  "COM99",
+                         "visible":  true,
+                         "enabled":  true
+                     }
+                 ]
+}

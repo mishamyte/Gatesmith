@@ -1,0 +1,18 @@
+{"meta": {"tool": "gatesmith v15-harness", "scenario": "m10-1.0.1-write", "note": "", "reader": {"version": "01 00 01 0A", "params": "01 00 00 00 00 00 00 00 00", "filters": null}, "steps": ["click:Read param", "click:Write param"], "v15": {"sha256": "24dde48685a10184e4cfe618ad88ca53d68be820739b975a2dae6fbfac095240"}, "frida": "17.31.1", "ui": "OK: 2 steps, 0 dialogs"}}
+{"t": 1796846181.422, "ev": "ready", "arch": "ia32", "pid": 32152}
+{"t": 1796846181.458, "ev": "open", "path": "COM99", "ok": true, "h": "0x364"}
+{"t": 1796846181.47, "ev": "close", "h": "0x364"}
+{"t": 1796846182.315, "ev": "open", "path": "COM99", "ok": true, "h": "0x3cc"}
+{"t": 1796846182.315, "ev": "dcb", "baud": 9600, "flags": "0x1", "byteSize": 8, "parity": 0, "stopBits": 0}
+{"t": 1796846182.315, "ev": "timeouts", "readInterval": 100, "readTotalMul": 1, "readTotalConst": 2000, "writeTotalMul": 1, "writeTotalConst": 10}
+{"t": 1796846183.158, "ev": "purge", "flags": 8}
+{"t": 1796846183.158, "ev": "purge", "flags": 8}
+{"t": 1796846183.158, "ev": "tx", "n": 7, "hex": "02 07 07 28 00 38 00"}
+{"t": 1796846183.158, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 0B"}
+{"t": 1796846183.158, "ev": "rx", "want": 8, "n": 8, "ok": true, "hex": "28 55 01 00 01 0A 9D 00"}
+{"t": 1796846183.387, "ev": "purge", "flags": 8}
+{"t": 1796846183.387, "ev": "purge", "flags": 8}
+{"t": 1796846183.387, "ev": "tx", "n": 9, "hex": "02 0B 09 1C 00 00 00 32 00"}
+{"t": 1796846183.387, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846183.387, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "1C 55 81 00"}
+{"t": 1796846184.235, "ev": "close", "h": "0x3cc"}

@@ -1,0 +1,23 @@
+{"meta": {"tool": "gatesmith v15-harness", "scenario": "m6-1.0.1-zero-write", "note": "", "reader": {"version": "01 00 01 06", "params": "01 00 00 00 00 00 00 00 00", "filters": null}, "steps": ["click:Read param", "click:Write param"], "v15": {"sha256": "24dde48685a10184e4cfe618ad88ca53d68be820739b975a2dae6fbfac095240"}, "frida": "17.31.1", "ui": "OK: 2 steps, 0 dialogs"}}
+{"t": 1796846175.527, "ev": "ready", "arch": "ia32", "pid": 35888}
+{"t": 1796846175.576, "ev": "open", "path": "COM99", "ok": true, "h": "0x374"}
+{"t": 1796846175.584, "ev": "close", "h": "0x374"}
+{"t": 1796846176.435, "ev": "open", "path": "COM99", "ok": true, "h": "0x38c"}
+{"t": 1796846176.435, "ev": "dcb", "baud": 9600, "flags": "0x1", "byteSize": 8, "parity": 0, "stopBits": 0}
+{"t": 1796846176.435, "ev": "timeouts", "readInterval": 100, "readTotalMul": 1, "readTotalConst": 2000, "writeTotalMul": 1, "writeTotalConst": 10}
+{"t": 1796846177.252, "ev": "purge", "flags": 8}
+{"t": 1796846177.252, "ev": "purge", "flags": 8}
+{"t": 1796846177.252, "ev": "tx", "n": 7, "hex": "02 07 07 28 00 38 00"}
+{"t": 1796846177.252, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 0B"}
+{"t": 1796846177.252, "ev": "rx", "want": 8, "n": 8, "ok": true, "hex": "28 55 01 00 01 06 99 00"}
+{"t": 1796846177.281, "ev": "purge", "flags": 8}
+{"t": 1796846177.281, "ev": "purge", "flags": 8}
+{"t": 1796846177.281, "ev": "tx", "n": 7, "hex": "02 07 07 2A 00 3A 00"}
+{"t": 1796846177.281, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 10"}
+{"t": 1796846177.281, "ev": "rx", "want": 13, "n": 13, "ok": true, "hex": "2A 55 01 00 00 00 00 00 00 00 00 99 00"}
+{"t": 1796846177.503, "ev": "purge", "flags": 8}
+{"t": 1796846177.503, "ev": "purge", "flags": 8}
+{"t": 1796846177.503, "ev": "tx", "n": 9, "hex": "02 0B 09 1C 00 00 00 32 00"}
+{"t": 1796846177.503, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846177.503, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "1C 55 81 00"}
+{"t": 1796846178.291, "ev": "close", "h": "0x38c"}

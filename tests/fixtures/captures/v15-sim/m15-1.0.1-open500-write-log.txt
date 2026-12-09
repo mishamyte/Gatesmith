@@ -1,0 +1,12 @@
+
+OK
+VERSION  15.1.0.1
+model: Matrix3-NFC
+OK
+PARAM  057E00000001
+Mode: protected.
+Factory settings
+Direct transmission
+The filter not read. It is necessary to enter the master mode.
+OK
+

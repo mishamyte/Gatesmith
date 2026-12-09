@@ -1,0 +1,11 @@
+
+OK
+VERSION  14.1.0.1
+model: Matrix2-MFK
+OK
+PARAM  000000000001
+Mode: protected.
+Factory settings
+Direct transmission
+OK
+

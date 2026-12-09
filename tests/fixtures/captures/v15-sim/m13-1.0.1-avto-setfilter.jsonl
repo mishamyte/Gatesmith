@@ -1,0 +1,23 @@
+{"meta": {"tool": "gatesmith v15-harness", "scenario": "m13-1.0.1-avto-setfilter", "note": "", "reader": {"version": "01 00 01 0D", "params": "01 00 00 00 00 00 00 00 00", "filters": null}, "steps": ["click:Read param", "check:Avto set filter", "click:Set filter"], "v15": {"sha256": "24dde48685a10184e4cfe618ad88ca53d68be820739b975a2dae6fbfac095240"}, "frida": "17.31.1", "ui": "OK: 3 steps, 0 dialogs"}}
+{"t": 1796846229.267, "ev": "ready", "arch": "ia32", "pid": 24840}
+{"t": 1796846229.307, "ev": "open", "path": "COM99", "ok": true, "h": "0x360"}
+{"t": 1796846229.315, "ev": "close", "h": "0x360"}
+{"t": 1796846230.166, "ev": "open", "path": "COM99", "ok": true, "h": "0x384"}
+{"t": 1796846230.166, "ev": "dcb", "baud": 9600, "flags": "0x1", "byteSize": 8, "parity": 0, "stopBits": 0}
+{"t": 1796846230.166, "ev": "timeouts", "readInterval": 100, "readTotalMul": 1, "readTotalConst": 2000, "writeTotalMul": 1, "writeTotalConst": 10}
+{"t": 1796846230.995, "ev": "purge", "flags": 8}
+{"t": 1796846230.995, "ev": "purge", "flags": 8}
+{"t": 1796846230.995, "ev": "tx", "n": 7, "hex": "02 07 07 28 00 38 00"}
+{"t": 1796846230.995, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 0B"}
+{"t": 1796846230.995, "ev": "rx", "want": 8, "n": 8, "ok": true, "hex": "28 55 01 00 01 0D A0 00"}
+{"t": 1796846231.017, "ev": "purge", "flags": 8}
+{"t": 1796846231.017, "ev": "purge", "flags": 8}
+{"t": 1796846231.017, "ev": "tx", "n": 7, "hex": "02 07 07 2A 00 3A 00"}
+{"t": 1796846231.017, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 10"}
+{"t": 1796846231.017, "ev": "rx", "want": 13, "n": 13, "ok": true, "hex": "2A 55 01 00 00 00 00 00 00 00 00 99 00"}
+{"t": 1796846231.457, "ev": "purge", "flags": 8}
+{"t": 1796846231.457, "ev": "purge", "flags": 8}
+{"t": 1796846231.457, "ev": "tx", "n": 7, "hex": "02 07 07 2C 00 3C 00"}
+{"t": 1796846231.457, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846231.457, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "2C 55 91 00"}
+{"t": 1796846232.264, "ev": "close", "h": "0x384"}

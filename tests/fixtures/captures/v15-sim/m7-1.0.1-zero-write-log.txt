@@ -1,0 +1,8 @@
+
+OK
+VERSION  7.1.0.1
+model: Matrix6EH
+OK
+Factory settings
+OK
+

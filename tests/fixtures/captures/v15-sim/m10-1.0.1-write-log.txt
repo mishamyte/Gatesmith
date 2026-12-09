@@ -1,0 +1,6 @@
+
+OK
+VERSION  10.1.0.1
+model: Z2USB-MF
+OK
+

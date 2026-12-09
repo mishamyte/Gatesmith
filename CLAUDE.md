@@ -33,6 +33,9 @@ dotnet tool restore && dotnet fantomas src tests                                
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a channel, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
 4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`. Refuses non-FTDI ports unless `--any-port`.
+5. `tools/v15-harness` (Python + Frida + PowerShell, Windows): runs V15 against a simulated reader and records
+   its frames and screen into `tests/fixtures/captures/v15-sim`. `V15SimTests.predict` must model every
+   scenario; add a scenario before changing write logic. See its README.
 
 ## Safety rules (do not relax without the user)
 
@@ -54,7 +57,8 @@ dotnet tool restore && dotnet fantomas src tests                                
   quotations lose F# `| null` annotations: bind such values outside the quotation first.
 - `tests/fixtures/captures/<reader>/` holds raw bytes only. `tests/fixtures/expected/<reader>.json` holds
   decoded values, each tagged with its source: `v15-screen`, `v15-traffic`, `hardware` or `spec-only`.
-  Do not promote a `spec-only` value without a capture.
+  Do not promote a `spec-only` value without a capture. Harness captures (`v15-sim`) count as `v15-traffic` /
+  `v15-screen`: they show what V15 does, not what a reader accepts.
 - Device tests use `FakeLink` on `FakeTimeProvider`: silence advances the clock, so timeouts run instantly.
 
 ## Conventions

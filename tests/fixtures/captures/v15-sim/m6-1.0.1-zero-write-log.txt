@@ -1,0 +1,8 @@
+
+OK
+VERSION  6.1.0.1
+model: CPZ2EH
+OK
+Factory settings
+OK
+

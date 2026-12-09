@@ -1,0 +1,11 @@
+
+OK
+VERSION  11.1.0.1
+model: Z2-MFI
+OK
+OK
+OK
+OK
+OK
+OK
+

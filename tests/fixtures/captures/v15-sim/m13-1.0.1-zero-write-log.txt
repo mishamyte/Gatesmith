@@ -1,0 +1,11 @@
+
+OK
+VERSION  13.1.0.1
+model: CPZ2NFC
+OK
+PARAM  000000000001
+Mode: protected.
+Factory settings
+Direct transmission
+OK
+

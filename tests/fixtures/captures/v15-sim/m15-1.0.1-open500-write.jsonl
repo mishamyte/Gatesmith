@@ -1,0 +1,28 @@
+{"meta": {"tool": "gatesmith v15-harness", "scenario": "m15-1.0.1-open500-write", "note": "", "reader": {"version": "01 00 01 0F", "params": "01 00 00 00 7E 05 00 7F 00", "filters": null}, "steps": ["click:Read param", "click:Write param"], "v15": {"sha256": "24dde48685a10184e4cfe618ad88ca53d68be820739b975a2dae6fbfac095240"}, "frida": "17.31.1", "ui": "OK: 2 steps, 0 dialogs"}}
+{"t": 1796846211.307, "ev": "ready", "arch": "ia32", "pid": 38012}
+{"t": 1796846211.35, "ev": "open", "path": "COM99", "ok": true, "h": "0x35c"}
+{"t": 1796846211.354, "ev": "close", "h": "0x35c"}
+{"t": 1796846212.205, "ev": "open", "path": "COM99", "ok": true, "h": "0x35c"}
+{"t": 1796846212.205, "ev": "dcb", "baud": 9600, "flags": "0x1", "byteSize": 8, "parity": 0, "stopBits": 0}
+{"t": 1796846212.205, "ev": "timeouts", "readInterval": 100, "readTotalMul": 1, "readTotalConst": 2000, "writeTotalMul": 1, "writeTotalConst": 10}
+{"t": 1796846213.058, "ev": "purge", "flags": 8}
+{"t": 1796846213.058, "ev": "purge", "flags": 8}
+{"t": 1796846213.058, "ev": "tx", "n": 7, "hex": "02 07 07 28 00 38 00"}
+{"t": 1796846213.058, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 0B"}
+{"t": 1796846213.058, "ev": "rx", "want": 8, "n": 8, "ok": true, "hex": "28 55 01 00 01 0F A2 00"}
+{"t": 1796846213.08, "ev": "purge", "flags": 8}
+{"t": 1796846213.08, "ev": "purge", "flags": 8}
+{"t": 1796846213.08, "ev": "tx", "n": 7, "hex": "02 07 07 2A 00 3A 00"}
+{"t": 1796846213.08, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 10"}
+{"t": 1796846213.08, "ev": "rx", "want": 13, "n": 13, "ok": true, "hex": "2A 55 01 00 00 00 7E 05 00 7F 00 9B 01"}
+{"t": 1796846213.084, "ev": "purge", "flags": 8}
+{"t": 1796846213.084, "ev": "purge", "flags": 8}
+{"t": 1796846213.084, "ev": "tx", "n": 7, "hex": "02 07 07 2B 00 3B 00"}
+{"t": 1796846213.084, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846213.084, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "2B 02 3D 00"}
+{"t": 1796846213.308, "ev": "purge", "flags": 8}
+{"t": 1796846213.308, "ev": "purge", "flags": 8}
+{"t": 1796846213.308, "ev": "tx", "n": 13, "hex": "02 0B 0D 1C 00 00 00 00 05 00 00 3B 00"}
+{"t": 1796846213.308, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846213.308, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "1C 55 81 00"}
+{"t": 1796846214.099, "ev": "close", "h": "0x35c"}

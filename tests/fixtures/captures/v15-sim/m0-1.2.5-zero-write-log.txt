@@ -1,0 +1,11 @@
+
+OK
+VERSION  0.1.2.5
+model: CPZ2MF
+OK
+PARAM  000000000001
+Mode: protected.
+Factory settings
+Direct transmission
+OK
+

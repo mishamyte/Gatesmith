@@ -1,0 +1,12 @@
+
+OK
+VERSION  16.1.0.1
+model: CPZ3NFC
+OK
+PARAM  000000000001
+Mode: protected.
+Factory settings
+Direct transmission
+The filter not read. It is necessary to enter the master mode.
+OK
+

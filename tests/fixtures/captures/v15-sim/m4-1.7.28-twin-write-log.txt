@@ -1,0 +1,11 @@
+
+OK
+VERSION  4.1.7.28
+model: CPZ2MFI
+OK
+PARAM  3BA600000001
+Mode: protected.
+Factory settings
+Direct transmission
+OK
+

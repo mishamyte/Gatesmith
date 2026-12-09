@@ -3,8 +3,9 @@
 Open-source configurator for Iron Logic readers (Matrix-II, CP-Z-2 and related models). It replaces the
 abandoned `Matrix_config_v15` tool. Not affiliated with Iron Logic.
 
-Status: **early work, read-only**. M1 (protocol core) is done. M2 (device layer, serial transport, CLI) is
-done for reads. Nothing here writes to a reader yet.
+Status: **early work, read-only**. M1 (protocol core), M2 reads (device layer, serial transport, CLI) and H
+(V15 harness) are done. The core reproduces every frame V15 sends in 31 harness runs across 13 models.
+Nothing here writes to a reader yet.
 
 ## Use
 
@@ -29,7 +30,9 @@ Every run writes a JSONL traffic log (path printed at the end). Key bytes never 
 | `tests/Gatesmith.Protocol.Tests` | golden frames, FsCheck properties, real captures |
 | `tests/Gatesmith.Device.Tests` | session and operations over a scripted link on fake time |
 | `tests/fixtures/captures/<reader>` | raw traffic from real readers |
+| `tests/fixtures/captures/v15-sim` | V15 itself against a simulated reader, for every model (`tools/v15-harness`) |
 | `tests/fixtures/expected/<reader>.json` | expected decoded values; each one says where it was confirmed |
+| `tools/v15-harness` | runs V15 under Frida against a simulated reader and records its frames |
 | `assets/` | icons and other non-code files |
 
 ## Develop

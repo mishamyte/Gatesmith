@@ -1,0 +1,18 @@
+{"meta": {"tool": "gatesmith v15-harness", "scenario": "m4-1.7.28-twin-read", "note": "Hardware twin: the CP-Z-2 MF-I 1.7.28 replies captured on 2026-12-09. Must match the real V15 run.", "reader": {"version": "1C 07 01 04", "params": "01 00 00 00 A6", "filters": "AA 55 01 04 00 00 60 54 02 02 FE 7F FE 7F 22 CE 20 36 00 00 00 00 00 00 00 00 00 00 00 00 00 50"}, "steps": ["click:Read param"], "v15": {"sha256": "24dde48685a10184e4cfe618ad88ca53d68be820739b975a2dae6fbfac095240"}, "frida": "17.31.1", "ui": "OK: 1 steps, 0 dialogs"}}
+{"t": 1796846155.081, "ev": "ready", "arch": "ia32", "pid": 32064}
+{"t": 1796846155.121, "ev": "open", "path": "COM99", "ok": true, "h": "0x364"}
+{"t": 1796846155.129, "ev": "close", "h": "0x364"}
+{"t": 1796846155.976, "ev": "open", "path": "COM99", "ok": true, "h": "0x3c4"}
+{"t": 1796846155.976, "ev": "dcb", "baud": 9600, "flags": "0x1", "byteSize": 8, "parity": 0, "stopBits": 0}
+{"t": 1796846155.976, "ev": "timeouts", "readInterval": 100, "readTotalMul": 1, "readTotalConst": 2000, "writeTotalMul": 1, "writeTotalConst": 10}
+{"t": 1796846156.837, "ev": "purge", "flags": 8}
+{"t": 1796846156.837, "ev": "purge", "flags": 8}
+{"t": 1796846156.837, "ev": "tx", "n": 7, "hex": "02 07 07 28 00 38 00"}
+{"t": 1796846156.837, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 0B"}
+{"t": 1796846156.837, "ev": "rx", "want": 8, "n": 8, "ok": true, "hex": "28 55 1C 07 01 04 B9 00"}
+{"t": 1796846156.859, "ev": "purge", "flags": 8}
+{"t": 1796846156.859, "ev": "purge", "flags": 8}
+{"t": 1796846156.859, "ev": "tx", "n": 7, "hex": "02 07 07 2A 00 3A 00"}
+{"t": 1796846156.859, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 0C"}
+{"t": 1796846156.859, "ev": "rx", "want": 9, "n": 9, "ok": true, "hex": "2A 55 01 00 00 00 A6 3B 01"}
+{"t": 1796846157.678, "ev": "close", "h": "0x3c4"}

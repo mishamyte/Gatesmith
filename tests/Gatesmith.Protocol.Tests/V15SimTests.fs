@@ -1,0 +1,230 @@
+/// V15 itself, run against a simulated reader (tools/v15-harness), against Gatesmith's model of V15.
+/// Source of every expectation here: v15-traffic and v15-screen from the harness captures in
+/// tests/fixtures/captures/v15-sim. They show what V15 sends and shows, not what a reader accepts.
+module Gatesmith.Protocol.Tests.V15SimTests
+
+open System.IO
+open System.Text.Json
+open Xunit
+open Swensen.Unquote
+open Gatesmith.Protocol
+open Gatesmith.Protocol.Tests.Fixtures
+
+type SimRun =
+    {
+        Name: string
+        Version: byte[]
+        Params: byte[] option
+        Filters: byte[] option
+        Steps: string list
+        Sent: string list
+        Ui: JsonElement
+    }
+
+let private optHex (e: JsonElement) (name: string) =
+    match e.TryGetProperty name with
+    | true, v when v.ValueKind = JsonValueKind.String -> Some(hex (v.GetString() |> string))
+    | _ -> None
+
+let private load (file: string) =
+    let lines = jsonl file
+    let meta = lines[0].GetProperty("meta")
+    let reader = meta.GetProperty("reader")
+    let name = meta.GetProperty("scenario").GetString() |> string
+
+    {
+        Name = name
+        Version = hex (reader.GetProperty("version").GetString() |> string)
+        Params = optHex reader "params"
+        Filters = optHex reader "filters"
+        Steps =
+            [
+                for s in meta.GetProperty("steps").EnumerateArray() -> s.GetString() |> string
+            ]
+        Sent =
+            [
+                for e in lines[1..] do
+                    match str e "ev", str e "hex" with
+                    | Some "tx", Some h -> yield h
+                    | _ -> ()
+            ]
+        Ui = JsonDocument.Parse(File.ReadAllText(path $"captures/v15-sim/{name}-ui.json")).RootElement
+    }
+
+let private runs =
+    lazy
+        (Directory.GetFiles(path "captures/v15-sim", "*.jsonl")
+         |> Array.map (fun f -> load ("captures/v15-sim/" + Path.GetFileName f))
+         |> Array.sortBy _.Name)
+
+let private run name =
+    runs.Value |> Array.find (fun r -> r.Name = name)
+
+let names () : obj[] seq =
+    runs.Value |> Seq.map (fun r -> [| r.Name :> obj |])
+
+/// Runs Gatesmith does not model on purpose: V15 writes parameters to a Z-2 desktop reader from UI defaults,
+/// without reading them first. Gatesmith keeps Z-2 readers read-only.
+let private notModelled = set [ "m10-1.0.1-write" ]
+
+/// The frames Gatesmith's core says V15 sends for this run, or None where it does not model V15.
+let predict (r: SimRun) : string list option =
+    let info = (DeviceInfo.tryDecode r.Version).Value
+    let caps = Capabilities.ofDevice info
+
+    let mutable block =
+        if caps.ReadsParams then
+            r.Params |> Option.map ParamBlock
+        else
+            None
+
+    let readsFilters =
+        caps.V15ReadsFilters && (block |> Option.exists (fun b -> b.Mode = 1))
+
+    let filters =
+        if readsFilters then
+            r.Filters |> Option.map FilterBlock
+        else
+            None
+
+    let mutable avto = false
+    let mutable modelled = true
+
+    let sent = ResizeArray<byte[]>()
+
+    for step in r.Steps do
+        match step with
+        | "click:Read param" ->
+            sent.Add(Requests.version ())
+
+            if caps.ReadsParams then
+                sent.Add(Requests.readParams ())
+
+            if readsFilters then
+                sent.Add(Requests.readFilters ())
+        | "click:Write param" ->
+            match block with
+            | Some b when caps.WritePath <> WritePath.Blocked -> sent.Add(b.ToWriteFrame(caps, WritePolicy.V15))
+            | _ -> modelled <- false
+        | s when s.StartsWith "text:" ->
+            // V15: t = StrToInt(edTimeOpen.Text) div 100
+            block <- block |> Option.map (fun b -> b.WithOpenTime100ms(int s[5..] / 100))
+        | "check:Avto set filter" -> avto <- true
+        | "click:Set filter" ->
+            match caps.V15FilterWrite with
+            | FilterWriteKind.OpCodes -> sent.AddRange(FilterWrite.z2Frames FilterSet.V15Default)
+            | FilterWriteKind.NotSupported -> ()
+            | _ when info.Model = Model.Cpz2Mfi || avto -> sent.Add(FilterWrite.autoSet ())
+            | FilterWriteKind.Tlv when filters.IsSome ->
+                sent.Add(FilterWrite.tlv ((filters.Value.Decode caps.ZeroInverted).WithV15Interlocks()))
+            | _ -> () // "The filter parameters were not read."
+        | other -> failwith $"no prediction for step '{other}'"
+
+    if modelled then
+        Some [ for f in sent -> Hex.format f ]
+    else
+        None
+
+[<Theory>]
+[<MemberData(nameof names)>]
+let ``Gatesmith predicts every frame V15 sends (v15-traffic)`` (name: string) =
+    let r = run name
+
+    match predict r with
+    | Some expected -> test <@ r.Sent = expected @>
+    | None -> test <@ notModelled.Contains r.Name @>
+
+/// Controls by caption, as V15 left them after the steps.
+let private controls (r: SimRun) =
+    [
+        for c in r.Ui.GetProperty("controls").EnumerateArray() ->
+            let text = c.GetProperty("text").GetString() |> string
+            let cls = c.GetProperty("cls").GetString() |> string
+
+            let isChecked =
+                match c.TryGetProperty "checked" with
+                | true, v -> v.ValueKind = JsonValueKind.True
+                | _ -> false
+
+            cls, text, c.GetProperty("visible").GetBoolean(), isChecked
+    ]
+
+/// (shown, checked). Delphi creates no window for a hidden control, so a missing box is a hidden one.
+let private checkbox (r: SimRun) caption =
+    match
+        controls r
+        |> List.filter (fun (cls, text, _, _) -> cls = "TCheckBox" && text = caption)
+    with
+    | [] -> false, false
+    | [ (_, _, visible, isChecked) ] -> visible, isChecked
+    | many -> failwith $"{r.Name}: {many.Length} check boxes '{caption}'"
+
+[<Theory>]
+[<MemberData(nameof names)>]
+let ``V15 shows the fields that Capabilities says it shows (v15-screen)`` (name: string) =
+    let r = run name
+    let caps = Capabilities.ofDevice (DeviceInfo.tryDecode r.Version).Value
+
+    if caps.ReadsParams then
+        let shown caption = fst (checkbox r caption)
+        let bcc7 = shown "Convert for Z5000"
+        let pulse = shown "Pulse + only TM"
+        let parity = shown "Wiegand without parity"
+        let lock = shown "Lock"
+        let hid = shown "size Hid"
+        test <@ bcc7 = caps.Bcc7UidVisible @>
+        test <@ pulse = caps.PulseOnlyTmVisible @>
+        test <@ parity = caps.WiegandNoParityVisible @>
+        test <@ lock = caps.LockVisible @>
+        test <@ hid = caps.HidAnalysisVisible @>
+
+[<Theory>]
+[<MemberData(nameof names)>]
+let ``V15 pre-selects PROG pgm exactly for new-boot-mode models (v15-screen)`` (name: string) =
+    let r = run name
+    let caps = Capabilities.ofDevice (DeviceInfo.tryDecode r.Version).Value
+    let _, prog = checkbox r "PROG pgm"
+    test <@ prog = (caps.V15BootMode = BootMode.New) @>
+
+/// Filter check boxes. The local-filter twins of Counter, Only ILogic and Only MPlus stay hidden, so every
+/// caption here is unique in the dumps.
+let private filterBoxes (s: FilterSet) =
+    [
+        "Filter 1", s.Filter1
+        "Filter 2", s.Filter2
+        "Filter 2 Exc", s.Filter2Exception
+        "Zero", s.Zero
+        "OTP 1", s.Otp1
+        "OTP 2", s.Otp2
+        "OTP 2 Plus", s.Otp2Plus
+        "MF3", s.Mf3
+        "SMK", s.SmKey
+        "SMK Plus", s.SmKeyPlus
+        "Counter", s.Counter
+        "cMake", s.CounterMake
+        "cDelete", s.CounterDelete
+        "Only ILogic", s.ILogic
+        "Only MPlus", s.MPlus
+        "Local filter EN", s.LocalFilterEn
+        "Allow all local filers to work independently", s.AllowAllLocalFilterWork
+    ]
+
+[<Theory>]
+[<InlineData("m1-1.0.11-filters-read")>]
+[<InlineData("m15-1.0.1-allon-setfilter")>]
+[<InlineData("m15-1.0.1-alloff-setfilter")>]
+[<InlineData("m15-1.0.1-f1-f2exc-setfilter")>]
+let ``filter decode plus V15's interlock matches its check boxes, Zero inverted on Matrix-II (v15-screen)``
+    (name: string)
+    =
+    let r = run name
+    let caps = Capabilities.ofDevice (DeviceInfo.tryDecode r.Version).Value
+
+    let decoded =
+        ((FilterBlock r.Filters.Value).Decode caps.ZeroInverted).WithV15Interlocks()
+
+    let shown =
+        filterBoxes decoded
+        |> List.map (fun (caption, _) -> caption, snd (checkbox r caption))
+
+    test <@ shown = filterBoxes decoded @>

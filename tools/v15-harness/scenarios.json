@@ -1,0 +1,292 @@
+{
+  "comment": "version = 28 reply data: build minor major model. params = 2A reply data: d0 (mode) d1..d8. filters = 2B block (32 bytes) or null (2B refused).",
+  "scenarios": [
+    {
+      "name": "m4-1.7.28-twin-read",
+      "note": "Hardware twin: the CP-Z-2 MF-I 1.7.28 replies captured on 2026-12-09. Must match the real V15 run.",
+      "version": "1C 07 01 04",
+      "params": "01 00 00 00 A6",
+      "filters": "AA 55 01 04 00 00 60 54 02 02 FE 7F FE 7F 22 CE 20 36 00 00 00 00 00 00 00 00 00 00 00 00 00 50",
+      "steps": [
+        "click:Read param"
+      ]
+    },
+    {
+      "name": "m4-1.7.28-twin-write",
+      "note": "Write param right after Read param on the hardware twin: the frame V15 would send to the CP-Z-2.",
+      "version": "1C 07 01 04",
+      "params": "01 00 00 00 A6",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m0-1.2.5-zero-write",
+      "version": "05 02 01 00",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m1-1.0.6-zero-write",
+      "version": "06 00 01 01",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m1-1.0.11-zero-write",
+      "version": "0B 00 01 01",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m2-1.0.11-zero-write",
+      "version": "0B 00 01 02",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m4-1.6.22-zero-write",
+      "version": "16 06 01 04",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m6-1.0.1-zero-write",
+      "version": "01 00 01 06",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m7-1.0.1-zero-write",
+      "version": "01 00 01 07",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m10-1.0.1-write",
+      "version": "01 00 01 0A",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m13-1.0.1-zero-write",
+      "version": "01 00 01 0D",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m14-1.0.1-zero-write",
+      "version": "01 00 01 0E",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m15-1.0.1-zero-write",
+      "version": "01 00 01 0F",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m16-1.0.1-zero-write",
+      "version": "01 00 01 10",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m1-1.0.11-ones-write",
+      "version": "0B 00 01 01",
+      "params": "01 FF FF FF FF FF FF FF FF",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m4-1.7.28-ones-write",
+      "version": "1C 07 01 04",
+      "params": "01 FF FF FF FF FF FF FF FF",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m4-1.6.22-ones-write",
+      "version": "16 06 01 04",
+      "params": "01 FF FF FF FF FF FF FF FF",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m6-1.0.1-ones-write",
+      "version": "01 00 01 06",
+      "params": "01 FF FF FF FF FF FF FF FF",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m15-1.0.1-ones-write",
+      "version": "01 00 01 0F",
+      "params": "01 FF FF FF FF FF FF FF FF",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m15-1.0.1-open500-write",
+      "version": "01 00 01 0F",
+      "params": "01 00 00 00 7E 05 00 7F 00",
+      "steps": [
+        "click:Read param",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m15-1.0.1-edit2500-write",
+      "version": "01 00 01 0F",
+      "params": "01 00 00 00 00 05 00 00 00",
+      "steps": [
+        "click:Read param",
+        "text:2500",
+        "click:Write param"
+      ]
+    },
+    {
+      "name": "m1-1.0.11-filters-read",
+      "note": "Matrix-II in protected mode: V15 reads 2B. Zero bit set: V15 should show Zero off (inverted on 1/2).",
+      "version": "0B 00 01 01",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "filters": "AA 55 00 00 10 00 00 00 02 02 00 00 00 00 00 00 30 36 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param"
+      ]
+    },
+    {
+      "name": "m1-1.0.11-setfilter",
+      "version": "0B 00 01 01",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "filters": "AA 55 00 00 10 00 00 00 02 02 00 00 00 00 00 00 30 36 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m4-1.7.28-setfilter",
+      "version": "1C 07 01 04",
+      "params": "01 00 00 00 A6",
+      "steps": [
+        "click:Read param",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m13-1.0.1-setfilter",
+      "version": "01 00 01 0D",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m13-1.0.1-avto-setfilter",
+      "version": "01 00 01 0D",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "check:Avto set filter",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m15-1.0.1-allon-setfilter",
+      "version": "01 00 01 0F",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "filters": "AA 55 00 00 10 00 00 00 02 02 00 00 00 00 00 00 FF 37 C3 00 00 00 00 00 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m15-1.0.1-alloff-setfilter",
+      "version": "01 00 01 0F",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "filters": "AA 55 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m15-1.0.1-f1-f2exc-setfilter",
+      "note": "Filter 1 on, Filter 2 off, Filter 2 Exc on: V15's interlock should clear Filter 2 Exc before the TLV write.",
+      "version": "01 00 01 0F",
+      "params": "01 00 00 00 00 00 00 00 00",
+      "filters": "AA 55 00 00 10 00 00 00 00 00 00 00 00 00 00 00 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+      "steps": [
+        "click:Read param",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-1.0.1-setfilter",
+      "version": "01 00 01 0A",
+      "steps": [
+        "click:Read param",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m11-1.0.1-setfilter",
+      "version": "01 00 01 0B",
+      "steps": [
+        "click:Read param",
+        "click:Set filter"
+      ]
+    }
+  ]
+}

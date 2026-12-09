@@ -1,0 +1,28 @@
+{"meta": {"tool": "gatesmith v15-harness", "scenario": "m15-1.0.1-f1-f2exc-setfilter", "note": "Filter 1 on, Filter 2 off, Filter 2 Exc on: V15's interlock should clear Filter 2 Exc before the TLV write.", "reader": {"version": "01 00 01 0F", "params": "01 00 00 00 00 00 00 00 00", "filters": "AA 55 00 00 10 00 00 00 00 00 00 00 00 00 00 00 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"}, "steps": ["click:Read param", "click:Set filter"], "v15": {"sha256": "24dde48685a10184e4cfe618ad88ca53d68be820739b975a2dae6fbfac095240"}, "frida": "17.31.1", "ui": "OK: 2 steps, 0 dialogs"}}
+{"t": 1796846376.047, "ev": "ready", "arch": "ia32", "pid": 16436}
+{"t": 1796846376.083, "ev": "open", "path": "COM99", "ok": true, "h": "0x36c"}
+{"t": 1796846376.091, "ev": "close", "h": "0x36c"}
+{"t": 1796846376.967, "ev": "open", "path": "COM99", "ok": true, "h": "0x41c"}
+{"t": 1796846376.967, "ev": "dcb", "baud": 9600, "flags": "0x1", "byteSize": 8, "parity": 0, "stopBits": 0}
+{"t": 1796846376.967, "ev": "timeouts", "readInterval": 100, "readTotalMul": 1, "readTotalConst": 2000, "writeTotalMul": 1, "writeTotalConst": 10}
+{"t": 1796846377.81, "ev": "purge", "flags": 8}
+{"t": 1796846377.81, "ev": "purge", "flags": 8}
+{"t": 1796846377.81, "ev": "tx", "n": 7, "hex": "02 07 07 28 00 38 00"}
+{"t": 1796846377.81, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 0B"}
+{"t": 1796846377.81, "ev": "rx", "want": 8, "n": 8, "ok": true, "hex": "28 55 01 00 01 0F A2 00"}
+{"t": 1796846377.834, "ev": "purge", "flags": 8}
+{"t": 1796846377.834, "ev": "purge", "flags": 8}
+{"t": 1796846377.834, "ev": "tx", "n": 7, "hex": "02 07 07 2A 00 3A 00"}
+{"t": 1796846377.834, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 10"}
+{"t": 1796846377.834, "ev": "rx", "want": 13, "n": 13, "ok": true, "hex": "2A 55 01 00 00 00 00 00 00 00 00 99 00"}
+{"t": 1796846377.838, "ev": "purge", "flags": 8}
+{"t": 1796846377.838, "ev": "purge", "flags": 8}
+{"t": 1796846377.838, "ev": "tx", "n": 7, "hex": "02 07 07 2B 00 3B 00"}
+{"t": 1796846377.838, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 27"}
+{"t": 1796846377.838, "ev": "rx", "want": 36, "n": 36, "ok": true, "hex": "2B 55 AA 55 00 00 10 00 00 00 00 00 00 00 00 00 00 00 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 3F 02"}
+{"t": 1796846378.052, "ev": "purge", "flags": 8}
+{"t": 1796846378.052, "ev": "purge", "flags": 8}
+{"t": 1796846378.052, "ev": "tx", "n": 60, "hex": "02 07 3C 2C 02 EB 33 83 01 00 88 01 00 82 01 00 84 01 00 89 01 00 85 01 00 86 01 00 87 01 00 90 01 00 91 01 00 92 01 00 93 01 00 95 01 00 94 01 00 8A 01 00 8B 01 00 8C 01 00 DE 0A"}
+{"t": 1796846378.052, "ev": "rx", "want": 3, "n": 3, "ok": true, "hex": "02 07 07"}
+{"t": 1796846378.052, "ev": "rx", "want": 4, "n": 4, "ok": true, "hex": "2C 55 91 00"}
+{"t": 1796846378.951, "ev": "close", "h": "0x41c"}
