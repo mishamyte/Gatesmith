@@ -91,7 +91,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     let fail code (message: string) = DeviceException(code, message)
 
-    /// A link failure that is not a DeviceException (an unplugged port can throw UnauthorizedAccessException).
+    /// A failure of the link that is not a DeviceException, after a write frame went out.
     let lost (e: exn) =
         DeviceException(ErrorCode.LinkLost, $"{link.Name}: {e.GetType().Name}: {e.Message}", e)
 
@@ -245,18 +245,16 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
             do! drain TimeSpan.Zero ct
             ct.ThrowIfCancellationRequested()
 
-            // The CLI refuses writes once the log broke; this covers the reads a write operation makes after that
-            // check, so a write never goes out unrecorded.
-            match log with
-            | :? JsonlTrafficLog as j when isWrite && not (isNull j.Failure) ->
-                invalidOp "the traffic log stopped working, so the write was not sent"
-            | _ -> ()
-
             if cmd = Command.ReadKeySlot then
                 keysSent <- true
 
             lastCommand <- cmd
             entry "tx" cmd (Hex.format request) ""
+
+            // A write never goes out unrecorded: once the log has failed, even on the line just above, it is
+            // not sent.
+            if isWrite && not (isNull log.Failure) then
+                invalidOp "the traffic log stopped working, so the write was not sent"
 
             if isWrite then
                 // Once a write frame starts out, cancellation no longer applies: the session's timeouts bound the
@@ -270,15 +268,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                 | :? DeviceException as e -> return raise (unconfirmed cmd e)
                 | e -> return raise (unconfirmed cmd (lost e))
             else
-                try
-                    do! link.WriteAsync(ReadOnlyMemory request, ct)
-                    return! receive cmd ct
-                // Only port failures become LinkLost; anything else is a bug and keeps its type and stack.
-                with e when
-                    e :? System.IO.IOException
-                    || e :? UnauthorizedAccessException
-                    || e :? ObjectDisposedException
-                    || e :? TimeoutException
-                    || (e :? OperationCanceledException && not ct.IsCancellationRequested) ->
-                    return raise (lost e)
+                // The link turns port failures into LinkLost (ILink); anything else is a bug and keeps its type.
+                do! link.WriteAsync(ReadOnlyMemory request, ct)
+                return! receive cmd ct
         }

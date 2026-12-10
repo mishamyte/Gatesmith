@@ -278,20 +278,29 @@ module ParamWrite =
 
         ParamBlock raw
 
-    /// Every field the write changes, including what the rebuild drops without being asked
-    /// (a hidden Convert for Z5000, the HID-analysis bit, unused bits). A derived check byte is not listed.
-    [<CompiledName("Changes")>]
-    let changes (before: ParamBlock) (frame: byte[]) =
-        let derived bytes =
-            derivedCheckByte before && bytes = [ 4 ]
-
-        compare (derived >> not) before (expectedAfter before frame)
-
     /// Every field where two blocks differ. A derived check byte (d4 on 5-byte replies) is not listed: it follows
     /// the other bytes.
     [<CompiledName("Differences")>]
     let differences (a: ParamBlock) (b: ParamBlock) =
         compare (fun bytes -> not (derivedCheckByte a && bytes = [ 4 ])) a b
+
+    /// Every field the write changes, including what the rebuild drops without being asked
+    /// (a hidden Convert for Z5000, the HID-analysis bit, unused bits). A derived check byte is not listed.
+    [<CompiledName("Changes")>]
+    let changes (before: ParamBlock) (frame: byte[]) =
+        differences before (expectedAfter before frame)
+
+    /// Fields where the reader will still differ from `target` after accepting `frame`: what a restore cannot set.
+    [<CompiledName("NotRestorable")>]
+    let notRestorable (before: ParamBlock) (frame: byte[]) (target: ParamBlock) =
+        differences (expectedAfter before frame) target
+
+    /// True when some field the write changes ends as `target` has it. A frame always rewrites some fields (open
+    /// time 0 is sent as 100 ms, dropped bits), so only then is a restore worth sending.
+    [<CompiledName("BringsCloser")>]
+    let bringsCloser (before: ParamBlock) (frame: byte[]) (target: ParamBlock) =
+        let left = notRestorable before frame target |> List.map _.Field |> set
+        changes before frame |> List.exists (fun c -> not (left.Contains c.Field))
 
     /// Fields in the written bytes where the read-back is not what was written.
     [<CompiledName("Mismatches")>]

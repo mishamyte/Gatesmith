@@ -12,6 +12,8 @@ type ILink =
 
     abstract Name: string
 
+    /// Sends the bytes. Throws DeviceException(LinkLost) when the device is gone, whatever the platform raised;
+    /// OperationCanceledException only when `ct` was cancelled.
     abstract WriteAsync: data: ReadOnlyMemory<byte> * ct: CancellationToken -> Task
 
     /// Copies bytes that have arrived, waiting up to `timeout` for the first one.

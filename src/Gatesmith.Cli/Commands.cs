@@ -53,65 +53,68 @@ public static class Commands
     public static async Task<int> ReadAsync(CliOptions options, CancellationToken ct)
     {
         await using var run = Run.Start(options, ct);
-        try
+        var r = await new Reader(run.Session).ReadAllAsync(options.ProbeParams, options.ProbeFilters, ct);
+        var c = r.Capabilities;
+        PrintReader(r.Device);
+
+        if (!c.ReadsParams && r.ParamsStatus is null)
         {
-            return await PrintReadAsync(run, options, ct);
+            Row("Params", "not read on Z-2 desktop readers (--probe-params asks anyway)");
         }
-        finally
+        else if (!c.ReadsParams)
         {
-            run.Finish();
+            var data = r.Params is { } raw ? Hex.Format(raw.Raw) : "no data";
+            Row("Params", $"{data}  (status {r.ParamsStatus:X2}; not decoded: the layout is unknown on this model)");
         }
+        else if (r.Params is not { } p)
+        {
+            Row("Params", r.ParamsStatus == Status.Ok ? "the reply was too short to decode" : "refused");
+            TechField("Status", $"{r.ParamsStatus:X2}");
+        }
+        else
+        {
+            PrintParams(p, c, r.ParamsStatus, preview: true);
+        }
+
+        PrintFilters(r);
+        return 0;
     }
 
     public static async Task<int> KeysAsync(CliOptions options, CancellationToken ct)
     {
         await using var run = Run.Start(options, ct);
-        try
+        var slots = await new Reader(run.Session).ReadKeysAsync(ct);
+        foreach (var s in slots)
         {
-            var slots = await new Reader(run.Session).ReadKeysAsync(ct);
-            foreach (var s in slots)
+            var name = $"slot {s.Slot,2} (sector {KeySlot.Sector(s.Slot),2}, key {KeySlot.KeyLetter(s.Slot)})";
+            if (s.Refused)
             {
-                var name = $"slot {s.Slot,2} (sector {KeySlot.Sector(s.Slot),2}, key {KeySlot.KeyLetter(s.Slot)})";
-                if (s.Refused)
-                {
-                    Console.WriteLine($"{name}: refused, status {s.Status:X2}");
-                    Console.WriteLine("  The reader may give keys only in master mode. Stopped at the first refusal.");
-                    break;
-                }
-
-                var key = options.Reveal ? Hex.Format(s.Key) : "** ** ** ** ** **";
-                Console.WriteLine($"{name}: {key}  {s.Kind}");
+                Console.WriteLine($"{name}: refused, status {s.Status:X2}");
+                Console.WriteLine("  The reader may give keys only in master mode. Stopped at the first refusal.");
+                break;
             }
 
-            return 0;
+            var key = options.Reveal ? Hex.Format(s.Key) : "** ** ** ** ** **";
+            Console.WriteLine($"{name}: {key}  {s.Kind}");
         }
-        finally
-        {
-            run.Finish();
-        }
+
+        return 0;
     }
 
     public static async Task<int> WriteAsync(CliOptions options, CancellationToken ct)
     {
         await using var run = Run.Start(options, ct);
-        try
+        var reader = new Reader(run.Session);
+        var r = await reader.ReadAllAsync(false, ct);
+        PrintReader(r.Device);
+        if (Writable(r) is not { } before)
         {
-            var reader = new Reader(run.Session);
-            var r = await reader.ReadAllAsync(false, ct);
-            PrintReader(r.Device);
-            if (Writable(r) is not { } before)
-            {
-                return 1;
-            }
+            return 1;
+        }
 
-            var edited = ParamEdits.Apply(before, r.Capabilities, r.Device, options.Edits);
-            var asked = options.Edits.Select(e => ParamEdits.Fields[e.Option]).ToHashSet();
-            return await ApplyAsync(run, reader, r, before, edited, asked, options, ct);
-        }
-        finally
-        {
-            run.Finish();
-        }
+        var edited = ParamEdits.Apply(before, r.Capabilities, r.Device, options.Edits);
+        var asked = options.Edits.Select(e => ParamEdits.Fields[e.Option]).ToHashSet();
+        return await ApplyAsync(run, reader, r, before, edited, asked, options, ct);
     }
 
     public static async Task<int> RestoreAsync(CliOptions options, CancellationToken ct)
@@ -119,49 +122,49 @@ public static class Commands
         var file = options.BackupFile ?? throw new ArgumentException("restore needs a backup file");
         var backup = Backup.OfJson(await File.ReadAllTextAsync(file, ct));
         await using var run = Run.Start(options, ct);
-        try
+        Row("Backup", $"{file}  (saved {backup.Created.ToLocalTime():yyyy-MM-dd HH:mm} by {backup.Tool})");
+        var reader = new Reader(run.Session);
+        var r = await reader.ReadAllAsync(false, ct);
+        PrintReader(r.Device);
+        if (Writable(r) is not { } before)
         {
-            Row("Backup", $"{file}  (saved {backup.Created.ToLocalTime():yyyy-MM-dd HH:mm} by {backup.Tool})");
-            var reader = new Reader(run.Session);
-            var r = await reader.ReadAllAsync(false, ct);
-            PrintReader(r.Device);
-            if (Writable(r) is not { } before)
-            {
-                return 1;
-            }
-
-            if (backup.RefusalFor(r.Device) is { } refusal)
-            {
-                Row("Restore", $"refused: {refusal}");
-                return 1;
-            }
-
-            if (backup.Params.Length != before.Length)
-            {
-                Row("Restore", $"refused: the backup has {backup.Params.Length} parameter bytes, the reader sends {before.Length}");
-                return 1;
-            }
-
-            if (backup.FirmwareDiffers(r.Device))
-            {
-                Row("Warning", $"the backup comes from firmware {backup.Device.Firmware}, the reader runs {r.Device.Firmware}");
-            }
-
-            if (backup.Filters.Length > 0)
-            {
-                Row("Filters", "saved in the backup, not restored here: 'gatesmith filters --from <backup>' (models 15/16)");
-            }
-
-            // Only what 'write' could set here is sent; what still differs is listed before the confirmation.
-            var target = new ParamBlock(backup.Params);
-            var edits = ParamEdits.Between(before, target, r.Capabilities, r.Device);
-            var edited = ParamEdits.Apply(before, r.Capabilities, r.Device, edits);
-            return await ApplyAsync(run, reader, r, before, edited, null, options, ct, target);
+            return 1;
         }
-        finally
+
+        if (backup.RefusalFor(r.Device) is { } refusal)
         {
-            run.Finish();
+            Row("Restore", $"refused: {refusal}");
+            return 1;
         }
+
+        if (backup.Params.Length != before.Length)
+        {
+            Row("Restore", $"refused: the backup has {backup.Params.Length} parameter bytes, the reader sends {before.Length}");
+            return 1;
+        }
+
+        if (backup.FirmwareDiffers(r.Device))
+        {
+            Row("Warning", $"the backup comes from firmware {backup.Device.Firmware}, the reader runs {r.Device.Firmware}");
+        }
+
+        if (backup.Filters.Length > 0)
+        {
+            Row("Filters", "saved in the backup, not restored here: 'gatesmith filters --from <backup>' (models 15/16)");
+        }
+
+        // Only what 'write' could set here is sent; what still differs is listed before the confirmation.
+        var target = new ParamBlock(backup.Params);
+        var edits = ParamEdits.Between(before, target, r.Capabilities, r.Device);
+        var edited = ParamEdits.Apply(before, r.Capabilities, r.Device, edits);
+        var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
+        if (NothingToRestore(before, frame, target) is { } done)
+        {
+            return done;
+        }
+
+        var left = ParamWrite.NotRestorable(before, frame, target).ToList();
+        return await ApplyAsync(run, reader, r, before, edited, null, options, ct, left);
     }
 
     /// <summary>The parameter block to edit, or null (after saying why) when Gatesmith does not write this reader.</summary>
@@ -181,7 +184,7 @@ public static class Commands
 
         if (r.Params is not { } p)
         {
-            var why = r.ParamsStatus == 0x55
+            var why = r.ParamsStatus == Status.Ok
                 ? "refused: the parameter reply was too short to decode"
                 : "refused: the reader did not give its parameters";
             Row("Write", why);
@@ -193,7 +196,10 @@ public static class Commands
         return p;
     }
 
-    /// <summary>Diff, frame, backup, confirmation, then one write and its read-back.</summary>
+    /// <summary>
+    /// Diff, frame, backup, confirmation, then one write and its read-back. For a restore, <paramref name="notRestored"/>
+    /// lists the fields that will still differ from the backup after this write.
+    /// </summary>
     internal static async Task<int> ApplyAsync(
         Run run,
         Reader reader,
@@ -203,24 +209,12 @@ public static class Commands
         HashSet<string>? asked,
         CliOptions options,
         CancellationToken ct,
-        ParamBlock? restoring = null)
+        IReadOnlyList<ParamChange>? notRestored = null)
     {
         var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
         var changes = ParamWrite.Changes(before, frame).ToList();
-        List<ParamChange> left = restoring is null ? [] : NotRestorable(before, frame, restoring);
-        if (restoring is not null && NothingToRestore(before, restoring, changes, left) is { } done)
-        {
-            return done;
-        }
-
-        if (left.Count > 0)
-        {
-            Row("Not restored", "after this write these will still differ from the backup:");
-            foreach (var x in left)
-            {
-                Field(x.Field, $"{x.Before}, the backup has {x.After}");
-            }
-        }
+        IReadOnlyList<ParamChange> left = notRestored ?? [];
+        PrintNotRestored("after this write these will still differ from the backup:", left);
 
         if (changes.Count == 0)
         {
@@ -242,22 +236,10 @@ public static class Commands
             return 0;
         }
 
-        if (LogStopped(run) || TrySaveBackup(r, before) is not { } backupPath)
+        var question = $"Write {changes.Count} change(s) to {ModelName.Code(r.Device.Model)} on {run.Session.Name}?";
+        if (ArmWrite(run, r, before, options, question, "write confirmed") is { } stop)
         {
-            return 1;
-        }
-
-        var model = ModelName.Code(r.Device.Model);
-        if (!Confirm(options, $"Write {changes.Count} change(s) to {model} on {run.Session.Name}?"))
-        {
-            Row("Cancelled", "nothing sent");
-            return 130;
-        }
-
-        run.Session.Note($"write confirmed; backup {Path.GetFileName(backupPath)}");
-        if (LogStopped(run))
-        {
-            return 1;
+            return stop;
         }
 
         var w = await reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.Compatible, ct);
@@ -277,10 +259,9 @@ public static class Commands
     /// it moves at least one field to the backup's value. Otherwise this says what the reader holds and returns the
     /// exit code (0: it already matches the backup, 1: it differs where this write cannot help); null means send.
     /// </summary>
-    internal static int? NothingToRestore(
-        ParamBlock before, ParamBlock target, List<ParamChange> changes, List<ParamChange> left)
+    internal static int? NothingToRestore(ParamBlock before, byte[] frame, ParamBlock target)
     {
-        if (BringsCloser(changes, left))
+        if (ParamWrite.BringsCloser(before, frame, target))
         {
             return null;
         }
@@ -292,50 +273,23 @@ public static class Commands
             return 0;
         }
 
-        Row("Not restored", "this reader's write cannot set these, so nothing is sent:");
-        foreach (var x in differs)
-        {
-            Field(x.Field, $"{x.Before}, the backup has {x.After}");
-        }
-
+        PrintNotRestored("this reader's write cannot set these, so nothing is sent:", differs);
         return 1;
     }
-
-    /// <summary>True when some field the write changes ends up as the backup has it.</summary>
-    internal static bool BringsCloser(List<ParamChange> changes, List<ParamChange> left) =>
-        changes.Any(c => left.All(l => l.Field != c.Field));
-
-    /// <summary>Fields where the reader will still differ from <paramref name="target"/> after this frame.</summary>
-    internal static List<ParamChange> NotRestorable(ParamBlock before, byte[] frame, ParamBlock target) =>
-        ParamWrite.Differences(ParamWrite.ExpectedAfter(before, frame), target).ToList();
 
     internal static int PrintWriteResult(ParamWriteResult w)
     {
         TechRow("Sent", Hex.Format(w.Frame));
         if (!w.Accepted)
         {
-            Row("Reply", "refused: the reader did not accept the write. It may need master mode");
-            TechField("Status", $"{w.ReplyStatus:X2}");
-            if (w.After is not { } a)
-            {
-                Row("Read back", $"failed ({w.ReadBackProblem}): cannot confirm nothing changed. Run 'gatesmith read'");
-                return 3;
-            }
-
-            if (Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
-            {
-                Row("Read back", "the parameters changed although the reader refused: run 'gatesmith read'");
-                return 3;
-            }
-
-            return 1;
+            const string changed = "the parameters changed although the reader refused: run 'gatesmith read'";
+            return PrintRefused(w.ReplyStatus, w.After is not null, w.NothingWritten, w.ReadBackProblem, changed);
         }
 
         Row("Reply", Technical ? $"accepted (status 55, frame type {w.ReplyFrameType:X2})" : "accepted");
         if (w.After is not { } after)
         {
-            Row("Read back", $"failed ({w.ReadBackProblem}): run 'gatesmith read' to see what the reader holds");
-            return 3;
+            return ReadBackFailed(w.ReadBackProblem);
         }
 
         TechRow("Read back", Hex.Format(after.Raw));
@@ -357,6 +311,54 @@ public static class Commands
 
         Row("Result", "NOT verified: see the fields above. 'gatesmith restore <backup>' writes back what it can");
         return 3;
+    }
+
+    /// <summary>
+    /// A refused write. Exit 1 ("nothing written") only when the read-back proves nothing changed; otherwise 3.
+    /// </summary>
+    internal static int PrintRefused(byte status, bool readBack, bool nothingWritten, string? problem, string changed)
+    {
+        Row("Reply", "refused: the reader did not accept the write. It may need master mode");
+        TechField("Status", $"{status:X2}");
+        if (!readBack)
+        {
+            Row("Read back", $"failed ({problem}): cannot confirm nothing changed. Run 'gatesmith read'");
+        }
+        else if (!nothingWritten)
+        {
+            Row("Read back", changed);
+        }
+
+        return nothingWritten ? 1 : 3;
+    }
+
+    /// <summary>An accepted write whose read-back failed: written but not verified (exit 3).</summary>
+    internal static int ReadBackFailed(string? problem)
+    {
+        Row("Read back", $"failed ({problem}): run 'gatesmith read' to see what the reader holds");
+        return 3;
+    }
+
+    /// <summary>
+    /// The last steps before a write: a working traffic log, a saved backup, the user's yes, a note in the log.
+    /// Returns the exit code to stop with, or null to send. Once sending starts, the session refuses the write if
+    /// the log fails.
+    /// </summary>
+    internal static int? ArmWrite(Run run, ReadResult r, ParamBlock backup, CliOptions options, string question, string note)
+    {
+        if (LogStopped(run) || TrySaveBackup(r, backup) is not { } backupPath)
+        {
+            return 1;
+        }
+
+        if (!Confirm(options, question))
+        {
+            Row("Cancelled", "nothing sent");
+            return 130;
+        }
+
+        run.Session.Note($"{note}; backup {Path.GetFileName(backupPath)}");
+        return null;
     }
 
     /// <summary>Saves the backup and prints its path, or says why not and returns null: nothing is sent then.</summary>
@@ -467,7 +469,7 @@ public static class Commands
 
         if (r.Filters is not { } f)
         {
-            Row("Filters", status == 0x55 ? Refusal(status) : "refused: enter master mode and read again");
+            Row("Filters", status == Status.Ok ? "the reply was too short to decode" : "refused: enter master mode and read again");
             TechField("Status", $"{status:X2}");
             return;
         }
@@ -499,9 +501,6 @@ public static class Commands
     }
 
     internal static string OnOff(bool on) => on ? "on" : "off";
-
-    /// <summary>Why a read gave no block: a status-55 reply was only too short to decode.</summary>
-    internal static string Refusal(byte? status) => status == 0x55 ? "the reply was too short to decode" : "refused";
 
     /// <summary>Refuses a write while the traffic log is broken: the record of what was sent would be missing.</summary>
     internal static bool LogStopped(Run run)
@@ -537,32 +536,18 @@ public static class Commands
         }
     }
 
-    private static async Task<int> PrintReadAsync(Run run, CliOptions options, CancellationToken ct)
+    /// <summary>Lists fields that differ from the backup under a heading; prints nothing when there are none.</summary>
+    private static void PrintNotRestored(string heading, IReadOnlyCollection<ParamChange> fields)
     {
-        var r = await new Reader(run.Session).ReadAllAsync(options.ProbeParams, options.ProbeFilters, ct);
-        var c = r.Capabilities;
-        PrintReader(r.Device);
-
-        if (!c.ReadsParams && r.ParamsStatus is null)
+        if (fields.Count == 0)
         {
-            Row("Params", "not read on Z-2 desktop readers (--probe-params asks anyway)");
-        }
-        else if (!c.ReadsParams)
-        {
-            var data = r.Params is { } raw ? Hex.Format(raw.Raw) : "no data";
-            Row("Params", $"{data}  (status {r.ParamsStatus:X2}; not decoded: the layout is unknown on this model)");
-        }
-        else if (r.Params is not { } p)
-        {
-            Row("Params", Refusal(r.ParamsStatus));
-            TechField("Status", $"{r.ParamsStatus:X2}");
-        }
-        else
-        {
-            PrintParams(p, c, r.ParamsStatus, preview: true);
+            return;
         }
 
-        PrintFilters(r);
-        return 0;
+        Row("Not restored", heading);
+        foreach (var x in fields)
+        {
+            Field(x.Field, $"{x.Before}, the backup has {x.After}");
+        }
     }
 }

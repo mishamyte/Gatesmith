@@ -40,7 +40,6 @@ public static class ParamEdits
     public static IEnumerable<ParamEdit> Between(
         ParamBlock before, ParamBlock target, Capabilities caps, DeviceInfo device)
     {
-        static string Flag(bool on) => on ? "on" : "off";
         var c = CultureInfo.InvariantCulture;
         var edits = new List<ParamEdit>();
         void Add(bool differs, string option, string value)
@@ -54,13 +53,13 @@ public static class ParamEdits
         Add(target.Protocol != before.Protocol, "--protocol", target.Protocol.ToString(c));
         Add(target.Interface != before.Interface, "--interface", target.Interface.ToString(c));
         Add(target.CodeType != before.CodeType, "--code-type", target.CodeType.ToString(c));
-        Add(target.ReverseCode != before.ReverseCode, "--reverse-code", Flag(target.ReverseCode));
-        Add(target.RestrictTm != before.RestrictTm, "--restrict-tm", Flag(target.RestrictTm));
-        Add(target.WiegandNoParity != before.WiegandNoParity, "--wiegand-no-parity", Flag(target.WiegandNoParity));
-        Add(target.Bcc7Uid != before.Bcc7Uid, "--z5000", Flag(target.Bcc7Uid));
-        Add(target.HidAnalysis != before.HidAnalysis, "--hid-analysis", Flag(target.HidAnalysis));
-        Add(target.Lock != before.Lock, "--lock", Flag(target.Lock));
-        Add(target.LockPolarity != before.LockPolarity, "--lock-polarity", Flag(target.LockPolarity));
+        Add(target.ReverseCode != before.ReverseCode, "--reverse-code", Commands.OnOff(target.ReverseCode));
+        Add(target.RestrictTm != before.RestrictTm, "--restrict-tm", Commands.OnOff(target.RestrictTm));
+        Add(target.WiegandNoParity != before.WiegandNoParity, "--wiegand-no-parity", Commands.OnOff(target.WiegandNoParity));
+        Add(target.Bcc7Uid != before.Bcc7Uid, "--z5000", Commands.OnOff(target.Bcc7Uid));
+        Add(target.HidAnalysis != before.HidAnalysis, "--hid-analysis", Commands.OnOff(target.HidAnalysis));
+        Add(target.Lock != before.Lock, "--lock", Commands.OnOff(target.Lock));
+        Add(target.LockPolarity != before.LockPolarity, "--lock-polarity", Commands.OnOff(target.LockPolarity));
         if (target.OpenTime100ms is { } t && t != before.OpenTime100ms)
         {
             edits.Add(new ParamEdit("--open-time", (t * 100).ToString(c)));

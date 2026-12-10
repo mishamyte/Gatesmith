@@ -113,8 +113,7 @@ let ``5E key bytes never reach the log, even in a broken reply`` () =
         let! r = s.TransactAsync(Requests.readKeySlot 0, ct)
         test <@ r.Data = key @>
 
-        let broken = Array.copy good
-        broken[broken.Length - 1] <- broken[broken.Length - 1] ^^^ 0xFFuy
+        let broken = corrupt good
         let s2, _, log2, _ = session (byCommand [ Command.ReadKeySlot, [ broken ] ])
         let! _ = failure s2 (Requests.readKeySlot 0)
 
@@ -159,16 +158,14 @@ let ``two exchanges at once are refused`` () =
 [<Fact>]
 let ``a read with no reply is sent once more under the default options`` () =
     task {
-        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
         let mutable calls = 0
 
         let respond (_: byte[]) =
             calls <- calls + 1
             if calls = 1 then [] else [ Cpz2.version ]
 
-        let link = FakeLink(time, respond)
         let log = MemoryTrafficLog()
-        let s = Session(link, log, time, SessionOptions.Default)
+        let s, link = sessionWith SessionOptions.Default log respond
         let! r = s.TransactAsync(Requests.version (), ct)
         test <@ r.IsOk && link.Written.Length = 2 @>
 
@@ -182,9 +179,7 @@ let ``a read with no reply is sent once more under the default options`` () =
 [<Fact>]
 let ``a write with no reply is never sent again and is WriteUnconfirmed`` () =
     task {
-        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
-        let link = FakeLink(time, (fun _ -> []))
-        let s = Session(link, NullTrafficLog(), time, SessionOptions.Default)
+        let s, link = sessionWith SessionOptions.Default (NullTrafficLog()) (fun _ -> [])
         let! code = failure s (Requests.restart ())
         test <@ code = Some ErrorCode.WriteUnconfirmed && link.Written.Length = 1 @>
     }
@@ -238,8 +233,7 @@ let ``bytes left over from a 5E exchange are masked in later exchanges`` () =
 [<Fact>]
 let ``a bad checksum on a write's reply is WriteUnconfirmed, sent once`` () =
     task {
-        let bad = replyFrame Command.Restart 0x55uy [||]
-        bad[bad.Length - 1] <- bad[bad.Length - 1] ^^^ 0xFFuy
+        let bad = corrupt (replyFrame Command.Restart 0x55uy [||])
         let s, link, _, _ = session (byCommand [ Command.Restart, [ bad ] ])
         let! code = failure s (Requests.restart ())
         test <@ code = Some ErrorCode.WriteUnconfirmed && link.Written.Length = 1 @>
@@ -274,30 +268,9 @@ let ``a write cancelled before sending sends nothing`` () =
     }
 
 [<Fact>]
-let ``a read that got no reply is tried again once with the default options`` () =
-    task {
-        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
-        let attempts = ref 0
-
-        let link =
-            FakeLink(
-                time,
-                fun _ ->
-                    attempts.Value <- attempts.Value + 1
-                    if attempts.Value = 1 then [] else [ Cpz2.version ]
-            )
-
-        let s = Session(link, NullTrafficLog(), time, SessionOptions.Default)
-        let! r = s.TransactAsync(Requests.version (), ct)
-        test <@ r.IsOk && link.Written.Length = 2 @>
-    }
-
-[<Fact>]
 let ``a read that never answers gives up after its one retry`` () =
     task {
-        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
-        let link = FakeLink(time, (fun _ -> []))
-        let s = Session(link, NullTrafficLog(), time, SessionOptions.Default)
+        let s, link = sessionWith SessionOptions.Default (NullTrafficLog()) (fun _ -> [])
         let! code = failure s (Requests.version ())
         test <@ code = Some ErrorCode.NoReply && link.Written.Length = 2 @>
     }
@@ -306,7 +279,7 @@ let ``a read that never answers gives up after its one retry`` () =
 let ``cancelling after a write went out still waits for its reply`` () =
     task {
         use cts = new CancellationTokenSource()
-        let ok = Frame.build FrameType.Normal Command.Restart [| 0x55uy |]
+        let ok = replyFrame Command.Restart 0x55uy [||]
 
         let s, link, _, _ =
             session (fun _ ->
@@ -327,25 +300,12 @@ let ``a port error that is not a DeviceException while sending a write is WriteU
     }
 
 [<Fact>]
-let ``a port error that is not a DeviceException while sending a read is LinkLost`` () =
-    task {
-        let s, link, _, _ = session (fun _ -> [])
-        link.FailWrites(OperationCanceledException "aborted I/O")
-        let! code = failure s (Requests.version ())
-        test <@ code = Some ErrorCode.LinkLost @>
-    }
-
-[<Fact>]
 let ``a log that stopped working does not stop an exchange`` () =
     task {
-        let link =
-            FakeLink(Microsoft.Extensions.Time.Testing.FakeTimeProvider(), (fun _ -> [ Cpz2.version ]))
-
         use log =
             new JsonlTrafficLog(new TrafficLogTests.FailingStream(1), "x.jsonl", Map.empty)
 
-        let s =
-            Session(link, log, Microsoft.Extensions.Time.Testing.FakeTimeProvider(), SessionOptions.NoRetries)
+        let s, _ = sessionWith SessionOptions.NoRetries log (fun _ -> [ Cpz2.version ])
 
         let! r = s.TransactAsync(Requests.version (), ct)
         let failure = log.Failure
@@ -367,14 +327,27 @@ let ``a bug on the read path keeps its type instead of becoming LinkLost`` () =
 [<Fact>]
 let ``a write is not sent once the JSONL log stopped working`` () =
     task {
-        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
-        let link = FakeLink(time, (fun _ -> [ replyFrame Command.Restart 0x55uy [||] ]))
-
         use log =
             new JsonlTrafficLog(new TrafficLogTests.FailingStream(1), "x.jsonl", Map.empty)
 
-        let s = Session(link, log, time, SessionOptions.NoRetries)
+        let s, link =
+            sessionWith SessionOptions.NoRetries log (fun _ -> [ replyFrame Command.Restart 0x55uy [||] ])
+
         s.Note "this line fails"
+
+        let! _ =
+            Assert.ThrowsAsync<InvalidOperationException>(fun () -> s.TransactAsync(Requests.restart (), ct) :> _)
+
+        test <@ link.Written = [] @>
+    }
+
+[<Fact>]
+let ``a write whose own tx line cannot be logged is not sent`` () =
+    task {
+        use log =
+            new JsonlTrafficLog(new TrafficLogTests.FailingStream(1), "x.jsonl", Map.empty)
+
+        let s, link = sessionWith SessionOptions.NoRetries log (fun _ -> [])
 
         let! _ =
             Assert.ThrowsAsync<InvalidOperationException>(fun () -> s.TransactAsync(Requests.restart (), ct) :> _)

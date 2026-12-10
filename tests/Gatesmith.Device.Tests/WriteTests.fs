@@ -134,7 +134,7 @@ let ``a changed parameter block stops the write before 1C`` () =
 let ``another reader on the port stops the write after 28`` () =
     task {
         let s, link, _, _ = session (honest ())
-        let cpz2 = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
+        let cpz2 = Cpz2.info
 
         let! e =
             Assert.ThrowsAsync<DeviceException>(fun () ->
@@ -164,9 +164,7 @@ let ``no reply to the write: WriteUnconfirmed, sent once even with read retries 
                     Command.ReadParams, [ Matrix2.parameters ]
                 ]
 
-        let time = FakeTimeProvider()
-        let link = FakeLink(time, respond)
-        let s = Session(link, MemoryTrafficLog(), time, SessionOptions.Default)
+        let s, link = sessionWith SessionOptions.Default (MemoryTrafficLog()) respond
 
         let! e =
             Assert.ThrowsAsync<DeviceException>(fun () ->
@@ -260,7 +258,7 @@ let ``backup round-trips and is refused on another model`` () =
     let back = Backup.ofJson (Backup.toJson b)
     test <@ back = b @>
     test <@ Backup.refusal back Matrix2.info = None @>
-    let cpz2 = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
+    let cpz2 = Cpz2.info
     let refusal = Backup.refusal back cpz2 |> Option.defaultValue ""
     test <@ refusal.Contains "model 1 (MatrixII_MFI)" && refusal.Contains "model 4" @>
     let newer = (DeviceInfo.tryDecode (hex "10 00 00 01")).Value
@@ -295,7 +293,7 @@ let ``a link lost during the read-back leaves After null, and the accepted write
     task {
         let reads = ref 0
         let unplug = ref ignore
-        let fresh = reader (fun _ next -> next) None
+        let fresh = honest ()
 
         let s, link, _, _ =
             session (fun request ->

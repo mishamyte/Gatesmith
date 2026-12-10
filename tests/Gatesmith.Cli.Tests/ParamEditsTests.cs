@@ -87,7 +87,7 @@ public class ParamEditsTests
         var frame = Apply(Devices.Matrix3Nfc, Nfc, edits).ToWriteFrame(caps, WritePolicy.Compatible);
 
         Assert.Equal([new ParamEdit("--open-time", "3000")], edits);
-        Assert.Equal([field], Commands.NotRestorable(Nfc, frame, target).Select(x => x.Field));
+        Assert.Equal([field], ParamWrite.NotRestorable(Nfc, frame, target).Select(x => x.Field));
     }
 
     [Fact]
@@ -99,12 +99,9 @@ public class ParamEditsTests
         var edited = Apply(Devices.Matrix3Nfc, zero, [.. Between(zero, zero)]);
         var frame = edited.ToWriteFrame(caps, WritePolicy.Compatible);
 
-        var changes = ParamWrite.Changes(zero, frame).ToList();
-        var left = Commands.NotRestorable(zero, frame, zero);
-
-        Assert.Equal(["Open time"], changes.Select(c => c.Field));
-        Assert.False(Commands.BringsCloser(changes, left));
-        Assert.Equal(0, Commands.NothingToRestore(zero, zero, changes, left));
+        Assert.Equal(["Open time"], ParamWrite.Changes(zero, frame).Select(c => c.Field));
+        Assert.False(ParamWrite.BringsCloser(zero, frame, zero));
+        Assert.Equal(0, Commands.NothingToRestore(zero, frame, zero));
     }
 
     [Fact]
@@ -114,10 +111,7 @@ public class ParamEditsTests
         var target = Devices.Block("02 00 00 00 00 00 00 00 00");
         var frame = zero.ToWriteFrame(CapabilitiesModule.Of(Devices.Matrix3Nfc), WritePolicy.Compatible);
 
-        var changes = ParamWrite.Changes(zero, frame).ToList();
-        var left = Commands.NotRestorable(zero, frame, target);
-
-        Assert.Equal(1, Commands.NothingToRestore(zero, target, changes, left));
+        Assert.Equal(1, Commands.NothingToRestore(zero, frame, target));
     }
 
     [Fact]
@@ -125,11 +119,11 @@ public class ParamEditsTests
     {
         var target = Nfc.WithOpenTime100ms(30);
         var caps = CapabilitiesModule.Of(Devices.Matrix3Nfc);
-        var frame = Apply(Devices.Matrix3Nfc, Nfc, [.. Between(Nfc, target)]).ToWriteFrame(caps, WritePolicy.Compatible);
+        var edited = Apply(Devices.Matrix3Nfc, Nfc, [.. Between(Nfc, target)]);
+        var frame = edited.ToWriteFrame(caps, WritePolicy.Compatible);
 
-        var changes = ParamWrite.Changes(Nfc, frame).ToList();
-
-        Assert.Null(Commands.NothingToRestore(Nfc, target, changes, Commands.NotRestorable(Nfc, frame, target)));
+        Assert.True(ParamWrite.BringsCloser(Nfc, frame, target));
+        Assert.Null(Commands.NothingToRestore(Nfc, frame, target));
     }
 
     [Fact]

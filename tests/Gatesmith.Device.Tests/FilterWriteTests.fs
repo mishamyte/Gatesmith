@@ -218,7 +218,7 @@ let ``2C 00 on CP-Z-2 is framed by 2B reads, sent once`` () =
                     ]
             )
 
-        let cpz2 = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
+        let cpz2 = Cpz2.info
         let! r = Reader(s).AutoSetFiltersAsync(cpz2, ct)
 
         test
@@ -296,7 +296,7 @@ let ``silence on the TLV read-back still reports the accepted write`` () =
         test <@ r.Accepted && isNull after && not (isNull problem) && (writesOf link).Length = 1 @>
     }
 
-let private cpz2 = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
+let private cpz2 = Cpz2.info
 
 let private cpz2Reader =
     byCommand
@@ -319,8 +319,7 @@ let ``2C 00: silence on the read after it leaves After null and says why`` () =
 [<Fact>]
 let ``2C 00: a broken 2B reply before it stops the setup, and 2C 00 is not sent`` () =
     task {
-        let broken = Array.copy Cpz2.filters
-        broken[broken.Length - 1] <- broken[broken.Length - 1] ^^^ 0xFFuy
+        let broken = corrupt Cpz2.filters
         let s, link, _, _ = session (on2B 1 [ broken ] cpz2Reader)
 
         let! e =

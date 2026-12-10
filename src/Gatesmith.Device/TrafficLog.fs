@@ -19,10 +19,14 @@ type TrafficEntry =
 type ITrafficLog =
     abstract Write: entry: TrafficEntry -> unit
 
+    /// Why the log stopped recording, or null while it works. The session never sends a write once it is set.
+    abstract Failure: exn | null
+
 [<Sealed>]
 type NullTrafficLog() =
     interface ITrafficLog with
         member _.Write _ = ()
+        member _.Failure = null
 
 /// Keeps entries in memory (tests, UI log view).
 [<Sealed>]
@@ -32,6 +36,7 @@ type MemoryTrafficLog() =
 
     interface ITrafficLog with
         member _.Write e = lock items (fun () -> items.Add e)
+        member _.Failure = null
 
 /// Appends one JSON object per line: {"t","dir","cmd","hex","note"}. The first line holds `meta`.
 /// The internal constructor takes any stream (tests use one that fails).
@@ -41,26 +46,29 @@ type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDict
     let gate = obj ()
     let mutable failure: exn | null = null
 
-    let line (body: Utf8JsonWriter -> unit) =
-        use ms = new MemoryStream()
-        let w = new Utf8JsonWriter(ms)
-        w.WriteStartObject()
-        body w
-        w.WriteEndObject()
-        w.Flush()
-        w.Dispose()
-        ms.WriteByte 10uy
+    /// Keeps the first failure: a full disk or a pulled stick must not abort an exchange (a write may be in
+    /// flight), so logging stops and Failure says why.
+    let record (e: exn) =
+        if isNull failure then
+            failure <- e
 
-        // A full disk or a pulled stick must not abort an exchange (a write may be in flight): logging stops,
-        // and Failure says why.
-        lock gate (fun () ->
-            if isNull failure then
-                try
-                    stream.Write(ms.ToArray())
-                    stream.Flush()
-                with
-                | :? IOException as e -> failure <- e
-                | :? UnauthorizedAccessException as e -> failure <- e)
+    let line (body: Utf8JsonWriter -> unit) =
+        if isNull failure then
+            use ms = new MemoryStream()
+            let w = new Utf8JsonWriter(ms)
+            w.WriteStartObject()
+            body w
+            w.WriteEndObject()
+            w.Flush()
+            w.Dispose()
+            ms.WriteByte 10uy
+
+            lock gate (fun () ->
+                if isNull failure then
+                    try
+                        stream.Write(ms.GetBuffer(), 0, int ms.Length)
+                    with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+                        record e)
 
     do
         line (fun w ->
@@ -89,6 +97,8 @@ type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDict
     member _.Failure = failure
 
     interface ITrafficLog with
+        member _.Failure = failure
+
         member _.Write e =
             line (fun w ->
                 w.WriteString("t", e.Time.UtcDateTime.ToString "O")
@@ -105,8 +115,5 @@ type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDict
             lock gate (fun () ->
                 try
                     stream.Dispose()
-                with
-                | :? IOException as e when isNull failure -> failure <- e
-                | :? UnauthorizedAccessException as e when isNull failure -> failure <- e
-                | :? IOException
-                | :? UnauthorizedAccessException -> ())
+                with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+                    record e)

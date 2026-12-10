@@ -26,6 +26,7 @@ module Cpz2 =
             (hex "AA 55 01 04 00 00 60 54 02 02 FE 7F FE 7F 22 CE 20 36 00 00 00 00 00 00 00 00 00 00 00 00 00 50")
 
     let keyRefused = hex "02 07 07 5E 02 70 00"
+    let info = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
 
 [<Sealed>]
 type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
@@ -98,6 +99,18 @@ let session (respond: byte[] -> byte[] list) =
     let log = MemoryTrafficLog()
     let s = Session(link, log, time, SessionOptions.NoRetries)
     s, link, log, time
+
+/// A session with other options or another log.
+let sessionWith (options: SessionOptions) (log: ITrafficLog) (respond: byte[] -> byte[] list) =
+    let time = FakeTimeProvider()
+    let link = FakeLink(time, respond)
+    Session(link, log, time, options), link
+
+/// The frame with its checksum broken.
+let corrupt (frame: byte[]) =
+    let b = Array.copy frame
+    b[b.Length - 1] <- b[b.Length - 1] ^^^ 0xFFuy
+    b
 
 /// Replies by command byte; a command not in the table gets silence.
 let byCommand (table: (byte * byte[] list) list) =

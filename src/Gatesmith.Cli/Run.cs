@@ -59,23 +59,20 @@ public sealed class Run : IAsyncDisposable
         }
     }
 
-    /// <summary>Prints where the log went.</summary>
-    public void Finish()
+    /// <summary>Prints where the log went and whether it is complete, then closes the port and the log.</summary>
+    public async ValueTask DisposeAsync()
     {
         if (log is not null)
         {
             Console.WriteLine($"{"Log",-9} {log.Path}");
         }
 
-        if (LogProblem is { } why)
-        {
-            Console.Error.WriteLine($"The traffic log stopped early ({why}): it may be missing frames of this run.");
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
         var reported = LogProblem;
+        if (reported is not null)
+        {
+            Console.Error.WriteLine($"The traffic log stopped early ({reported}): it may be missing frames of this run.");
+        }
+
         try
         {
             await link.DisposeAsync();
@@ -84,7 +81,7 @@ public sealed class Run : IAsyncDisposable
         {
             (log as IDisposable)?.Dispose();
 
-            // Finish ran before this: a failure that only closing the log found is reported here.
+            // A failure that only closing the log found.
             if (reported is null && LogProblem is { } why)
             {
                 Console.Error.WriteLine($"The traffic log could not be closed cleanly: {why}");

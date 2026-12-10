@@ -13,8 +13,9 @@ internal static class ExitCodes
         DeviceException { Code: ErrorCode.WriteUnconfirmed } d => (3, new[]
         {
             $"error ({d.Code}): {d.Message}",
-            "Run 'gatesmith read' (add --probe-filters after a filter write) to see what the reader holds; "
-            + "the backup saved just before the write has what it held before.",
+            "The reader may or may not have stored it, and the write is not repeated. Run 'gatesmith read' (add "
+            + "--probe-filters after a filter write) to see what it holds; the backup saved just before the write has "
+            + "what it held before.",
         }),
         DeviceException d => (1, new[] { $"error ({d.Code}): {d.Message}" }),
 

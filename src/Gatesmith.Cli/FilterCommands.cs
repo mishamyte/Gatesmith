@@ -11,34 +11,27 @@ public static class FilterCommands
     {
         var source = options.BackupFile is { } file ? Backup.OfJson(await File.ReadAllTextAsync(file, ct)) : null;
         await using var run = Run.Start(options, ct);
-        try
-        {
-            var reader = new Reader(run.Session);
+        var reader = new Reader(run.Session);
 
-            // The usual reads; with --auto also 2B (read-only) so the backup and the comparison have the block.
-            var r = await reader.ReadAllAsync(options.Auto, ct);
-            PrintReader(r.Device);
-            PrintFilters(r);
+        // The usual reads; with --auto also 2B (read-only) so the backup and the comparison have the block.
+        var r = await reader.ReadAllAsync(options.Auto, ct);
+        PrintReader(r.Device);
+        PrintFilters(r);
 
-            var filtersRead = r.FiltersReadByDefault && r.Filters is { HasValidHeader: true };
-            var plan = FilterPlan.Decide(r.Device, r.Capabilities, options.Auto, filtersRead);
-            switch (plan.Path)
-            {
-                case FilterWritePath.AutoSet when !options.Auto:
-                    Row("Set filter", $"refused: {plan.Reason}, and what automatic setup changes is not fully known. Pass --auto to run it");
-                    return 1;
-                case FilterWritePath.AutoSet:
-                    return await AutoSetAsync(run, reader, r, plan, options, ct);
-                case FilterWritePath.Tlv when r.Filters is { } before:
-                    return await TlvAsync(run, reader, r, before, source, options, ct);
-                default:
-                    Row("Set filter", $"refused: {plan.Reason}");
-                    return 1;
-            }
-        }
-        finally
+        var filtersRead = r.FiltersReadByDefault && r.Filters is { HasValidHeader: true };
+        var plan = FilterPlan.Decide(r.Device, r.Capabilities, options.Auto, filtersRead);
+        switch (plan.Path)
         {
-            run.Finish();
+            case FilterWritePath.AutoSet when !options.Auto:
+                Row("Set filter", $"refused: {plan.Reason}, and what automatic setup changes is not fully known. Pass --auto to run it");
+                return 1;
+            case FilterWritePath.AutoSet:
+                return await AutoSetAsync(run, reader, r, plan, options, ct);
+            case FilterWritePath.Tlv when r.Filters is { } before:
+                return await TlvAsync(run, reader, r, before, source, options, ct);
+            default:
+                Row("Set filter", $"refused: {plan.Reason}");
+                return 1;
         }
     }
 
@@ -48,28 +41,14 @@ public static class FilterCommands
         TechRow("Sent", Hex.Format(w.Frame));
         if (!w.Accepted)
         {
-            Row("Reply", "refused: the reader did not accept the write. It may need master mode");
-            TechField("Status", $"{w.ReplyStatus:X2}");
-            if (w.After is not { } a)
-            {
-                Row("Read back", $"failed ({w.ReadBackProblem}): cannot confirm nothing changed. Run 'gatesmith read'");
-                return 3;
-            }
-
-            if (Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
-            {
-                Row("Read back", "the filters changed although the reader refused: run 'gatesmith read --probe-filters'");
-                return 3;
-            }
-
-            return 1;
+            const string changed = "the filters changed although the reader refused: run 'gatesmith read --probe-filters'";
+            return PrintRefused(w.ReplyStatus, w.After is not null, w.NothingWritten, w.ReadBackProblem, changed);
         }
 
         Row("Reply", "accepted");
         if (w.After is not { } after)
         {
-            Row("Read back", $"failed ({w.ReadBackProblem}): run 'gatesmith read' to see what the reader holds");
-            return 3;
+            return ReadBackFailed(w.ReadBackProblem);
         }
 
         TechRow("Read back", Hex.Format(after.Raw[..16]));
@@ -97,7 +76,7 @@ public static class FilterCommands
         TechField("Status", $"{a.ReplyStatus:X2}");
         if (a.Before is { } b && a.After is { } f)
         {
-            if (Hex.Format(b.Raw) == Hex.Format(f.Raw))
+            if (b.Raw.AsSpan().SequenceEqual(f.Raw))
             {
                 Row("Filters", "unchanged");
             }
@@ -148,13 +127,11 @@ public static class FilterCommands
             }
         }
 
-        // An accepted setup whose result could not be read is "written but not verified". A refused one is "nothing
-        // written" only when the filters read the same before and after; a failed read after a good one proves nothing.
-        var changed = a.Before is { } was && a.After is { } now && Hex.Format(was.Raw) != Hex.Format(now.Raw);
-        var unconfirmed = a.Before is not null && a.After is null;
+        // An accepted setup whose result could not be read is "written but not verified"; a refused one is "nothing
+        // written" only when nothing shows it changed the filters (AutoSetResult.NothingWritten).
         return a.Accepted
             ? a.After is null ? 3 : 0
-            : changed || unconfirmed ? 3 : 1;
+            : a.NothingWritten ? 1 : 3;
     }
 
     private static async Task<int> TlvAsync(
@@ -220,22 +197,10 @@ public static class FilterCommands
             return 0;
         }
 
-        if (LogStopped(run) || !SaveBackupOrRefuse(r, out var backupPath))
+        var question = $"Write {changes.Count} filter change(s) to {ModelName.Code(r.Device.Model)} on {run.Session.Name}?";
+        if (Arm(run, r, options, question, "filter write confirmed") is { } stop)
         {
-            return 1;
-        }
-
-        var model = ModelName.Code(r.Device.Model);
-        if (!Confirm(options, $"Write {changes.Count} filter change(s) to {model} on {run.Session.Name}?"))
-        {
-            Row("Cancelled", "nothing sent");
-            return 130;
-        }
-
-        run.Session.Note($"filter write confirmed; backup {Path.GetFileName(backupPath)}");
-        if (LogStopped(run))
-        {
-            return 1;
+            return stop;
         }
 
         return PrintFilterWriteResult(await reader.WriteFiltersAsync(r.Device, before, edited, ct));
@@ -263,42 +228,24 @@ public static class FilterCommands
             Row("Note", "no backup can undo automatic setup on this reader: its filters cannot be written back");
         }
 
-        if (LogStopped(run) || !SaveBackupOrRefuse(r, out var backupPath))
+        var question = $"Run automatic filter setup on {ModelName.Code(r.Device.Model)} on {run.Session.Name}?";
+        if (Arm(run, r, options, question, "2C 00 confirmed") is { } stop)
         {
-            return 1;
-        }
-
-        var model = ModelName.Code(r.Device.Model);
-        if (!Confirm(options, $"Run automatic filter setup on {model} on {run.Session.Name}?"))
-        {
-            Row("Cancelled", "nothing sent");
-            return 130;
-        }
-
-        run.Session.Note($"2C 00 confirmed; backup {Path.GetFileName(backupPath)}");
-        if (LogStopped(run))
-        {
-            return 1;
+            return stop;
         }
 
         return PrintAutoSetResult(await reader.AutoSetFiltersAsync(r.Device, ct), r.Capabilities.ZeroInverted);
     }
 
-    private static bool SaveBackupOrRefuse(ReadResult r, out string path)
+    /// <summary><see cref="ArmWrite"/> with the parameter block as the backup; without one the write is refused.</summary>
+    private static int? Arm(Run run, ReadResult r, CliOptions options, string question, string note)
     {
-        path = string.Empty;
         if (r.Params is not { } p)
         {
             Row("Set filter", "refused: no parameter block to back up");
-            return false;
+            return 1;
         }
 
-        if (TrySaveBackup(r, p) is not { } saved)
-        {
-            return false;
-        }
-
-        path = saved;
-        return true;
+        return ArmWrite(run, r, p, options, question, note);
     }
 }
