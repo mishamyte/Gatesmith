@@ -165,6 +165,15 @@ public sealed class ShellTests(UiSession ui)
 
         Assert.Equal(["Русский"], CheckedRadios(window, "language"));
         Assert.Equal(["Тёмная"], CheckedRadios(window, "theme"));
+
+        // Back to earlier options: the radio group unchecks the later one, and that must not pick it again.
+        vm.Preferences.ThemeChoices[1].Pick();
+        vm.Preferences.LanguageChoices[1].Pick();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false), vm.Preferences.Current);
+        Assert.Equal(["Light"], CheckedRadios(window, "theme"));
+        Assert.Equal(["English"], CheckedRadios(window, "language"));
     });
 
     [Fact]
