@@ -8,8 +8,8 @@ using Gatesmith.Protocol;
 /// <summary>
 /// The reader the app works with: the converter ports, the open connection and what was last read from it. Listing,
 /// connecting, reading and disconnecting report a device failure as <see cref="Problem"/> instead of throwing; a
-/// change reports how it went in the <see cref="ParamApply"/> it returns. Anything else is a bug and reaches the crash
-/// handler. One operation runs at a time.
+/// change reports how it went in the <see cref="ChangeApply{TWrite}"/> it returns. Anything else is a bug and reaches
+/// the crash handler. One operation runs at a time.
 /// </summary>
 public sealed partial class ReaderService(SessionStore store, IReaderPorts ports, string tool) : ObservableObject
 {
@@ -40,7 +40,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
 
     /// <summary>
     /// Why the last listing, connect, read or disconnect failed, or the read after a change; null when it worked.
-    /// A change reports its own failures in the <see cref="ParamApply"/> it returns.
+    /// A change reports its own failures in the <see cref="ChangeApply{TWrite}"/> it returns.
     /// </summary>
     [ObservableProperty]
     public partial Problem? Problem { get; private set; }
@@ -91,35 +91,74 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     /// </summary>
     /// <returns>What the change did, or null when another operation was running and nothing started.</returns>
     /// <exception cref="ArgumentException">An edit this reader does not offer or a value it does not take.</exception>
-    public async Task<ParamApply?> ApplyParamsAsync(
+    public Task<ChangeApply<ParamWriteResult>?> ApplyParamsAsync(
         DeviceInfo device, ParamBlock before, IReadOnlyList<ParamEdit> edits)
     {
         var plan = Plan(device, before, edits);
-        ParamApply? applied = null;
-        await Run(async () =>
-        {
-            if (connection is not { } c || !Holds(device, before))
-            {
-                const string why = "the reader was read again since the change was reviewed";
-                connection?.Steps.Refused($"nothing sent: {why}");
-                applied = ParamApply.NotSent(device, before, ApplyStep.Save, new Problem("Error_ReaderChanged", why));
-                return;
-            }
+        return ChangeAsync(
+            device,
+            before,
+            _ => true,
+            c => c.Steps.RecordWriteAsync(
+                WriteKind.Params,
+                plan.Changes,
+                plan.Frame,
+                c.Reader.WriteParamsAsync(device, before, plan.Edited, WritePolicy.Compatible, CancellationToken.None)),
+            w => w.Outcome);
+    }
 
-            var result = await WriteAsync(c, Last!, plan);
-            applied = result;
-            try
-            {
-                await ReadCoreAsync();
-            }
-            catch (DeviceException) when (result.WasSent)
-            {
-                // Until a read works, the last one may not be what the reader holds.
-                IsStale = true;
-                throw;
-            }
-        });
-        return applied;
+    /// <summary>
+    /// Sets the filter switches to <paramref name="edited"/> (after the interlocks), as
+    /// <see cref="ApplyParamsAsync"/> does: refuses unless the last read is still <paramref name="device"/> with
+    /// <paramref name="settings"/> and <paramref name="before"/>, backs up, sends once, reads back, reads again.
+    /// </summary>
+    /// <returns>What the change did, or null when another operation was running and nothing started.</returns>
+    /// <exception cref="ArgumentException">The reader takes no filter switches (models 15 and 16 do).</exception>
+    public Task<ChangeApply<FilterWriteResult>?> ApplyFiltersAsync(
+        DeviceInfo device, ParamBlock settings, FilterBlock before, FilterSet edited)
+    {
+        if (FilterPlan.Decide(new FilterPlanInput(device, false, true)).Path != FilterWritePath.Tlv)
+        {
+            throw new ArgumentException("this reader takes no filter switches", nameof(device));
+        }
+
+        var sent = edited.WithInterlocks();
+        var changes = FilterPlan.Changes(before.Decode(CapabilitiesModule.Of(device).ZeroInverted), sent);
+        var frame = FilterWrite.Tlv(sent);
+        return ChangeAsync(
+            device,
+            settings,
+            r => before.Equals(r.Filters),
+            c => c.Steps.RecordWriteAsync(
+                WriteKind.Filters,
+                changes,
+                frame,
+                c.Reader.WriteFiltersAsync(device, before, edited, CancellationToken.None)),
+            w => w.Outcome);
+    }
+
+    /// <summary>
+    /// Runs automatic filter setup, as <see cref="ApplyParamsAsync"/> runs a change: refuses unless the last read is
+    /// still <paramref name="device"/> with <paramref name="settings"/>, backs up, sends 2C 00 once (the filters are
+    /// read before and after where the reader answers), reads again. What it changes is not fully known, and no
+    /// backup undoes it on a reader whose filters cannot be written.
+    /// </summary>
+    /// <returns>What it did, or null when another operation was running and nothing started.</returns>
+    /// <exception cref="ArgumentException">The reader has no automatic filter setup.</exception>
+    public Task<ChangeApply<AutoSetResult>?> AutoSetFiltersAsync(DeviceInfo device, ParamBlock settings)
+    {
+        if (CapabilitiesModule.Of(device).FilterWrite != FilterWriteKind.AutoOnly)
+        {
+            throw new ArgumentException("this reader sets its filters some other way", nameof(device));
+        }
+
+        return ChangeAsync(
+            device,
+            settings,
+            _ => true,
+            c => c.Steps.RecordWriteAsync(
+                FilterWrite.AutoSet(), c.Reader.AutoSetFiltersAsync(device, CancellationToken.None)),
+            a => a.Outcome);
     }
 
     /// <summary>
@@ -155,15 +194,64 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         },
         e.Message);
 
-    private async Task<ParamApply> WriteAsync(ReaderConnection c, ReadResult r, ParamPlan plan)
+    /// <summary>
+    /// Runs a change: refuses unless the last read is still <paramref name="device"/> with <paramref name="before"/>
+    /// and passes <paramref name="holds"/>, then writes, then reads the reader again (marking the last read stale if
+    /// that fails after a send).
+    /// </summary>
+    private async Task<ChangeApply<T>?> ChangeAsync<T>(
+        DeviceInfo device,
+        ParamBlock before,
+        Func<ReadResult, bool> holds,
+        Func<ReaderConnection, Task<T>> send,
+        Func<T, WriteOutcome> outcome)
+        where T : class
     {
-        var (device, before) = (r.Device, plan.Before);
+        ChangeApply<T>? applied = null;
+        await Run(async () =>
+        {
+            if (connection is not { } c || Last is not { } r || !Holds(device, before) || !holds(r))
+            {
+                const string why = "the reader was read again since the change was reviewed";
+                connection?.Steps.Refused($"nothing sent: {why}");
+                applied = ChangeApply<T>.NotSent(
+                    device, before, ApplyStep.Save, new Problem("Error_ReaderChanged", why));
+                return;
+            }
 
-        // Every stop before sending is recorded (when the record itself still works) and says where it stopped.
-        ParamApply Stopped(ApplyStep step, Problem problem, string why)
+            var result = await WriteAsync(c, r, before, send, outcome);
+            applied = result;
+            try
+            {
+                await ReadCoreAsync();
+            }
+            catch (DeviceException) when (result.WasSent)
+            {
+                // Until a read works, the last one may not be what the reader holds.
+                IsStale = true;
+                throw;
+            }
+        });
+        return applied;
+    }
+
+    /// <summary>
+    /// Saves <paramref name="before"/> (and the filters, when read) as a backup, then sends once: every stop before
+    /// sending is recorded and says where it stopped; any failure after sending is unconfirmed, never resent.
+    /// </summary>
+    private async Task<ChangeApply<T>> WriteAsync<T>(
+        ReaderConnection c,
+        ReadResult r,
+        ParamBlock before,
+        Func<ReaderConnection, Task<T>> send,
+        Func<T, WriteOutcome> outcome)
+        where T : class
+    {
+        var device = r.Device;
+        ChangeApply<T> Stopped(ApplyStep step, Problem problem, string why)
         {
             c.Steps.Refused($"nothing sent: {why}");
-            return ParamApply.NotSent(device, before, step, problem);
+            return ChangeApply<T>.NotSent(device, before, step, problem);
         }
 
         if (c.WriteBlocker is { } blocker)
@@ -187,14 +275,12 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
 
         try
         {
-            var write = c.Reader.WriteParamsAsync(
-                device, before, plan.Edited, WritePolicy.Compatible, CancellationToken.None);
-            var w = await c.Steps.RecordWriteAsync(WriteKind.Params, plan.Changes, plan.Frame, write);
-            return ParamApply.Sent(device, w, c.Steps.Failure is not null);
+            var w = await send(c);
+            return ChangeApply<T>.Sent(device, before, w, outcome(w), c.Steps.Failure is not null);
         }
         catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
         {
-            return ParamApply.Unconfirmed(device, before, Describe(e), c.Steps.Failure is not null);
+            return ChangeApply<T>.Unconfirmed(device, before, Describe(e), c.Steps.Failure is not null);
         }
         catch (DeviceException e)
         {

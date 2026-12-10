@@ -21,7 +21,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     private readonly Dictionary<ParamField, int> edits = [];
     private DeviceInfo? editsFor;
     private ParamReview? review;
-    private ParamApply? applied;
+    private ChangeApply<ParamWriteResult>? applied;
     private bool applying;
     private string? notice;
 
@@ -317,7 +317,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         ? Shown(w.Mismatches.Concat(w.ChangedElsewhere), w.Expected.WiegandNoParity, w.After?.WiegandNoParity ?? false)
         : ([], false);
 
-    private void ShowResult(ParamApply result, ParamEdit[] reviewed)
+    private void ShowResult(ChangeApply<ParamWriteResult> result, ParamEdit[] reviewed)
     {
         applied = result;
         review = null;
@@ -387,7 +387,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         }
 
         applying = true;
-        ParamApply? result;
+        ChangeApply<ParamWriteResult>? result;
         try
         {
             result = await reader.ApplyParamsAsync(rv.Device, rv.Plan.Before, rv.Plan.Edits);

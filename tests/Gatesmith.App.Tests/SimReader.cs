@@ -5,14 +5,26 @@ using Gatesmith.Protocol;
 
 /// <summary>
 /// A reader on a link that answers at once: 28 with its identity, 2A with its parameters, 1C by storing them (a
-/// 5-byte block keeps d0..d4 summing to A7, as the Matrix-II does) and anything else with a refusal. By default a
-/// Matrix-II MF-I 0.0.15 in protected mode, as captured on hardware. Nothing waits unless <see cref="Gate"/> is set,
-/// so a test on the UI thread sees an operation finish.
+/// 5-byte block keeps d0..d4 summing to A7, as the Matrix-II does), 2B with <see cref="Filters"/> when set, 2C by
+/// storing the switches (TLV, as models 15/16 do) or with <see cref="AutoSetsTo"/> (2C 00), and anything else with a
+/// refusal. By default a Matrix-II MF-I 0.0.15 in protected mode, as captured on hardware, that refuses 2B. Nothing
+/// waits unless <see cref="Gate"/> is set, so a test on the UI thread sees an operation finish.
 /// </summary>
 public sealed class SimReader(string identity = "0F 00 00 01", string parameters = "01 00 00 00 A6") : ILink
 {
     private const byte Ok = 0x55;
     private const byte Refused = 0x02;
+
+    /// <summary>Where each TLV tag's switch lives in the 2B block (B §2.1, §3.1), Zero not inverted.</summary>
+    private static readonly Dictionary<byte, (int Index, byte Mask)> Tags = new()
+    {
+        [0x83] = (0x08, 0x02), [0x88] = (0x12, 0x01), [0x82] = (0x10, 0x10), [0x84] = (0x11, 0x10),
+        [0x89] = (0x11, 0x20), [0x85] = (0x10, 0x40), [0x86] = (0x10, 0x80), [0x87] = (0x10, 0x20),
+        [0x90] = (0x11, 0x04), [0x91] = (0x11, 0x04), [0x92] = (0x11, 0x01), [0x93] = (0x10, 0x01),
+        [0x95] = (0x10, 0x08), [0x94] = (0x10, 0x04), [0x8A] = (0x12, 0x02), [0x8B] = (0x12, 0x40),
+        [0x8C] = (0x12, 0x80),
+    };
+
     private readonly Queue<byte[]> incoming = new();
     private byte[] data = Hex.Parse(parameters);
 
@@ -53,6 +65,15 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// reply, and the read settings shape the read-back.
     /// </summary>
     public Action<SimReader>? AfterWrite { get; set; }
+
+    /// <summary>Gets or sets the 32-byte filter block 2B answers with, as hex; null refuses 2B.</summary>
+    public string? Filters { get; set; }
+
+    /// <summary>Gets or sets the status 2C answers with (55 accepts and stores).</summary>
+    public byte FilterWriteStatus { get; set; } = Ok;
+
+    /// <summary>Gets or sets the block an accepted 2C 00 leaves, as hex; null leaves the block as it was.</summary>
+    public string? AutoSetsTo { get; set; }
 
     /// <summary>Gets or sets a task every read waits for: it holds an operation open until it completes.</summary>
     public Task? Gate { get; set; }
@@ -129,9 +150,41 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
 
                 var reply = Frame.Build(FrameType.WriteParams, command, [WriteStatus]);
                 return GarbleWrites ? Garbled(reply) : reply;
+            case Command.ReadFilters:
+                return Filters is { } f
+                    ? Frame.Build(FrameType.Normal, command, [Ok, .. Hex.Parse(f)])
+                    : Frame.Build(FrameType.Normal, command, [Refused]);
+            case Command.WriteFilters:
+                if (FilterWriteStatus == Ok)
+                {
+                    Filters = request is [_, _, _, _, 0x00, _, _] ? AutoSetsTo ?? Filters : SetSwitches(request);
+                }
+
+                return Frame.Build(FrameType.Normal, command, [FilterWriteStatus]);
             default:
                 return Frame.Build(FrameType.Normal, command, [Refused]);
         }
+    }
+
+    /// <summary>The filter block after a TLV write: each tag's switch as sent, and Filter 1 as not Filter 2.</summary>
+    private string? SetSwitches(byte[] request)
+    {
+        if (Filters is not { } f)
+        {
+            return null;
+        }
+
+        var block = Hex.Parse(f);
+        var items = request[7..^2];
+        for (var i = 0; i + 2 < items.Length; i += 3)
+        {
+            var (index, mask) = Tags[items[i]];
+            block[index] = (byte)(items[i + 2] == 1 ? block[index] | mask : block[index] & ~mask);
+        }
+
+        var filter2 = (block[0x10] & 0x40) != 0;
+        block[4] = (byte)(filter2 ? block[4] & ~0x10 : block[4] | 0x10);
+        return Hex.Format(block);
     }
 
     /// <summary>The block after 1C: its payload over d1.., with the check byte of a 5-byte block.</summary>

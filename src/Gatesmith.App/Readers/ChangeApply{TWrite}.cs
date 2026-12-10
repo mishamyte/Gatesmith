@@ -5,18 +5,23 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// What applying a parameter change did: stopped before sending (at <see cref="ApplyStep.Save"/> or
+/// What applying a change did: stopped before sending (at <see cref="ApplyStep.Save"/> or
 /// <see cref="ApplyStep.Check"/>, with a <see cref="Problem"/>), sent and answered (an <see cref="Outcome"/> from the
 /// write), or sent without a confirmed answer (<see cref="WriteOutcome.Unconfirmed"/>, with a problem).
 /// </summary>
-public sealed class ParamApply
+/// <typeparam name="TWrite">
+/// What the write returns: <see cref="ParamWriteResult"/>, <see cref="FilterWriteResult"/> or
+/// <see cref="AutoSetResult"/>.
+/// </typeparam>
+public sealed class ChangeApply<TWrite>
+    where TWrite : class
 {
-    private ParamApply(
+    private ChangeApply(
         DeviceInfo device,
         ParamBlock before,
         ApplyStep? stoppedAt,
         WriteOutcome? outcome,
-        ParamWriteResult? write,
+        TWrite? write,
         Problem? problem,
         bool unrecorded)
     {
@@ -42,7 +47,7 @@ public sealed class ParamApply
     public WriteOutcome? Outcome { get; }
 
     /// <summary>Gets the write's result, or null when it did not return (nothing sent, or unconfirmed).</summary>
-    public ParamWriteResult? Write { get; }
+    public TWrite? Write { get; }
 
     /// <summary>Gets why it stopped before sending, or why the write is unconfirmed; null otherwise.</summary>
     public Problem? Problem { get; }
@@ -54,24 +59,29 @@ public sealed class ParamApply
     public bool WasSent => Outcome is not null;
 
     /// <summary>Nothing was sent: the change stopped at <paramref name="at"/> (Save or Check).</summary>
-    internal static ParamApply NotSent(DeviceInfo device, ParamBlock before, ApplyStep at, Problem why) =>
+    internal static ChangeApply<TWrite> NotSent(DeviceInfo device, ParamBlock before, ApplyStep at, Problem why) =>
         at is ApplyStep.Save or ApplyStep.Check
             ? new(device, before, at, null, null, why, false)
             : throw new ArgumentOutOfRangeException(nameof(at), at, "a change stops before sending at Save or Check");
 
-    /// <summary>The write went out and the reader answered.</summary>
-    internal static ParamApply Sent(DeviceInfo device, ParamWriteResult write, bool unrecorded)
+    /// <summary>
+    /// The write went out and the reader answered: a check that failed stops at Confirm, a refusal at Send. Automatic
+    /// filter setup has nothing to check, so <see cref="WriteOutcome.Applied"/> finishes every step.
+    /// </summary>
+    internal static ChangeApply<TWrite> Sent(
+        DeviceInfo device, ParamBlock before, TWrite write, WriteOutcome outcome, bool unrecorded)
     {
-        ApplyStep? at = write.Outcome switch
+        ApplyStep? at = outcome switch
         {
-            WriteOutcome.Verified => null,
+            WriteOutcome.Verified or WriteOutcome.Applied => null,
             WriteOutcome.NotVerified => ApplyStep.Confirm,
             _ => ApplyStep.Send,
         };
-        return new(device, write.Before, at, write.Outcome, write, null, unrecorded);
+        return new(device, before, at, outcome, write, null, unrecorded);
     }
 
     /// <summary>The write went out and no answer confirmed it.</summary>
-    internal static ParamApply Unconfirmed(DeviceInfo device, ParamBlock before, Problem why, bool unrecorded) =>
+    internal static ChangeApply<TWrite> Unconfirmed(
+        DeviceInfo device, ParamBlock before, Problem why, bool unrecorded) =>
         new(device, before, ApplyStep.Send, WriteOutcome.Unconfirmed, null, why, unrecorded);
 }
