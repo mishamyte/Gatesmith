@@ -84,7 +84,7 @@ let session (respond: byte[] -> byte[] list) =
     let time = FakeTimeProvider()
     let link = FakeLink(time, respond)
     let log = MemoryTrafficLog()
-    let s = Session(link, log, time, SessionOptions.V15)
+    let s = Session(link, log, time, SessionOptions.NoRetries)
     s, link, log, time
 
 /// Replies by command byte; a command not in the table gets silence.

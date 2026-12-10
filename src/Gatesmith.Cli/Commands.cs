@@ -8,7 +8,7 @@ using Gatesmith.Transport.Serial;
 /// <summary>The CLI commands. Each prints a report and returns an exit code.</summary>
 public static class Commands
 {
-    private static readonly string[] Interfaces = ["Avto", "One TM", "UART / RS-485", "Wiegand"];
+    private static readonly string[] Interfaces = ["Auto", "One TM", "UART / RS-485", "Wiegand"];
     private static readonly string[] CodeTypes = ["Direct transmission", "RdAll", "7UID -> 6UID", "7UID reverse"];
 
     private static readonly string[] Wiegand =
@@ -20,6 +20,9 @@ public static class Commands
     internal static string Version =>
         typeof(Commands).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? "?";
+
+    /// <summary>Show raw bytes, frames and status codes (<c>--technical</c>).</summary>
+    internal static bool Technical { get; set; }
 
     public static int Help()
     {
@@ -56,12 +59,12 @@ public static class Commands
 
         if (!c.ReadsParams && r.ParamsStatus is null)
         {
-            Row("Params", "not read: V15 never reads parameters from Z-2 desktop readers (--probe-params)");
+            Row("Params", "not read on Z-2 desktop readers (--probe-params asks anyway)");
         }
         else if (!c.ReadsParams)
         {
             var data = r.Params is { } raw ? Hex.Format(raw.Raw) : "no data";
-            Row("Params", $"{data}  (status {r.ParamsStatus:X2}; V15 never reads 2A here, so it is not decoded)");
+            Row("Params", $"{data}  (status {r.ParamsStatus:X2}; not decoded: the layout is unknown on this model)");
         }
         else if (r.Params is not { } p)
         {
@@ -87,7 +90,7 @@ public static class Commands
             if (s.Refused)
             {
                 Console.WriteLine($"{name}: refused, status {s.Status:X2}");
-                Console.WriteLine("  The reader may only answer 5E in master mode. Stopped, as V15's test does.");
+                Console.WriteLine("  The reader may give keys only in master mode. Stopped at the first refusal.");
                 break;
             }
 
@@ -173,13 +176,13 @@ public static class Commands
     {
         if (!r.Device.IsKnownModel || r.Capabilities.WritePath == WritePath.Blocked)
         {
-            Row("Write", "refused: unknown model. V15 does not write it either");
+            Row("Write", "refused: unknown model, so its parameter layout is unknown");
             return null;
         }
 
         if (!r.Capabilities.ReadsParams)
         {
-            Row("Write", "refused: Z-2 desktop readers are read-only in Gatesmith (V15 writes them from UI defaults)");
+            Row("Write", "refused: Z-2 desktop readers are read-only in Gatesmith");
             return null;
         }
 
@@ -204,7 +207,7 @@ public static class Commands
         CliOptions options,
         CancellationToken ct)
     {
-        var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.V15);
+        var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
         var changes = ParamWrite.Changes(before, frame).ToList();
         if (changes.Count == 0)
         {
@@ -215,11 +218,11 @@ public static class Commands
         Row("Changes", string.Empty);
         foreach (var x in changes)
         {
-            var note = asked is null || asked.Contains(x.Field) ? string.Empty : "   (not asked: V15's write does this)";
+            var note = asked is null || asked.Contains(x.Field) ? string.Empty : "   (not asked: the write always does this)";
             Field(x.Field, $"{x.Before} -> {x.After}{note}");
         }
 
-        Row("Frame", Hex.Format(frame));
+        TechRow("Frame", Hex.Format(frame));
         if (options.DryRun)
         {
             Row("Dry run", "nothing sent");
@@ -228,7 +231,7 @@ public static class Commands
 
         var backupPath = SaveBackup(r, before);
         Row("Backup", backupPath);
-        var model = ModelName.V15(r.Device.Model);
+        var model = ModelName.Code(r.Device.Model);
         if (!Confirm(options, $"Write {changes.Count} change(s) to {model} on {run.Session.Name}?"))
         {
             Row("Cancelled", "nothing sent");
@@ -236,27 +239,28 @@ public static class Commands
         }
 
         run.Session.Note($"write confirmed; backup {Path.GetFileName(backupPath)}");
-        var w = await reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.V15, ct);
+        var w = await reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.Compatible, ct);
         return PrintWriteResult(w);
     }
 
     internal static int PrintWriteResult(ParamWriteResult w)
     {
-        Row("Sent", Hex.Format(w.Frame));
+        TechRow("Sent", Hex.Format(w.Frame));
         if (!w.Accepted)
         {
-            Row("Reply", $"status {w.ReplyStatus:X2}: the reader refused the write. Read it again; it may need master mode");
+            Row("Reply", "refused: the reader did not accept the write. It may need master mode");
+            TechField("Status", $"{w.ReplyStatus:X2}");
             return 1;
         }
 
-        Row("Reply", $"status 55, accepted (frame type {w.ReplyFrameType:X2})");
+        Row("Reply", Technical ? $"accepted (status 55, frame type {w.ReplyFrameType:X2})" : "accepted");
         if (w.After is not { } after)
         {
             Row("Read back", "failed: run 'gatesmith read' to see what the reader holds");
             return 3;
         }
 
-        Row("Read back", Hex.Format(after.Raw));
+        TechRow("Read back", Hex.Format(after.Raw));
         foreach (var m in w.Mismatches)
         {
             Field(m.Field, $"wrote {m.Before}, the reader holds {m.After}");
@@ -316,13 +320,14 @@ public static class Commands
 
     internal static void PrintReader(DeviceInfo d)
     {
-        var model = d.IsKnownModel ? ModelName.V15(d.Model) : $"unknown model byte {d.ModelByte:X2}";
-        Row("Reader", $"{model} (model {d.ModelByte}), firmware {d.Firmware}    V15 log: VERSION {d.V15VersionText}");
+        var model = d.IsKnownModel ? ModelName.Code(d.Model) : $"unknown model {d.ModelByte:X2}";
+        var detail = Technical ? $"  (model {d.ModelByte}, version {d.VersionText})" : string.Empty;
+        Row("Reader", $"{model}, firmware {d.Firmware}{detail}");
     }
 
     internal static void PrintParams(ParamBlock p, Capabilities c, byte? status, bool preview)
     {
-        Row("Params", $"{Hex.Format(p.Raw)}  (status {status:X2}, {p.Length} data bytes)");
+        Row("Params", Technical ? $"{Hex.Format(p.Raw)}  (status {status:X2}, {p.Length} data bytes)" : string.Empty);
         var mode = p.Mode switch
         {
             0 => "reader",
@@ -333,7 +338,7 @@ public static class Commands
         Field("Mode", mode + (p.MasterKey ? ", master key" : string.Empty));
 
         var names = p.WiegandNoParity ? WiegandNoParity : Wiegand;
-        var protocol = p.Protocol < c.WiegandCount ? names[p.Protocol] : "not in V15's list";
+        var protocol = p.Protocol < c.WiegandCount ? names[p.Protocol] : "unknown";
         Field("Protocol", $"{p.Protocol} {protocol}");
         Field("Interface", $"{p.Interface} {Interfaces[p.Interface]}");
 
@@ -349,12 +354,12 @@ public static class Commands
         Optional(c.HidAnalysisVisible, "HID analysis", OnOff(p.HidAnalysis));
         Optional(c.LockVisible, "Lock", $"{OnOff(p.Lock)}, polarity {OnOff(p.LockPolarity)}");
         Optional(c.OpenTimeVisible && p.OpenTime100ms.HasValue, "Open time", $"{p.OpenTime100ms * 100} ms");
-        Optional(p.D4.HasValue, p.Length == 5 ? "d4 (check byte)" : "d4 (unknown)", $"{p.D4:X2}");
-        Optional(p.UnusedBitsSet.Length > 0, "Unused bits set", string.Join(", ", p.UnusedBitsSet));
+        Optional(Technical && p.D4.HasValue, p.Length == 5 ? "d4 (check byte)" : "d4 (unknown)", $"{p.D4:X2}");
+        Optional(Technical && p.UnusedBitsSet.Length > 0, "Unused bits set", string.Join(", ", p.UnusedBitsSet));
 
-        if (preview && c.ReadsParams && c.WritePath != WritePath.Blocked)
+        if (Technical && preview && c.ReadsParams && c.WritePath != WritePath.Blocked)
         {
-            Row("V15 write", $"{Hex.Format(p.ToWriteFrame(c, WritePolicy.V15))}   (preview only, not sent)");
+            Row("Preview", $"{Hex.Format(p.ToWriteFrame(c, WritePolicy.Compatible))}   (the write frame, not sent)");
         }
     }
 
@@ -362,22 +367,23 @@ public static class Commands
     {
         if (r.FiltersStatus is not { } status)
         {
-            Row("Filters", "not read: V15 reads 2B only on models 1, 2, 15, 16 in protected mode (--probe-filters)");
+            Row("Filters", "not read for this model and mode (--probe-filters asks anyway)");
             return;
         }
 
         if (r.Filters is not { } f)
         {
-            Row("Filters", $"refused (status {status:X2}). V15 says: enter the master mode.");
+            Row("Filters", "refused: enter master mode and read again");
+            TechField("Status", $"{status:X2}");
             return;
         }
 
         var raw = f.Raw;
-        Row("Filters", $"{Hex.Format(raw[..16])}");
-        Row(string.Empty, $"{Hex.Format(raw[16..])}");
+        Row("Filters", Technical ? Hex.Format(raw[..16]) : string.Empty);
+        TechRow(string.Empty, Hex.Format(raw[16..]));
         if (!f.HasValidHeader)
         {
-            Field("Header", "not AA 55: V15 would not decode this block");
+            Field("Layout", "unknown header: not decoded");
             return;
         }
 
@@ -392,9 +398,9 @@ public static class Commands
         ];
         Field("On", string.Join(", ", all.Where(x => x.On).Select(x => x.Name)));
         Field("Off", string.Join(", ", all.Where(x => !x.On).Select(x => x.Name)));
-        if (!r.V15WouldReadFilters)
+        if (!r.FiltersReadByDefault)
         {
-            Field("Note", "V15 never decodes 2B for this model: this bit map is unverified here");
+            Field("Note", "the switch layout is unverified on this model");
         }
     }
 
@@ -403,6 +409,16 @@ public static class Commands
     internal static void Row(string label, string text) => Console.WriteLine($"{label,-9} {text}");
 
     internal static void Field(string label, string text) => Console.WriteLine($"  {label,-18} {text}");
+
+    internal static void TechRow(string label, string text)
+    {
+        if (Technical)
+        {
+            Row(label, text);
+        }
+    }
+
+    internal static void TechField(string label, string text) => Optional(Technical, label, text);
 
     internal static void Optional(bool show, string label, string text)
     {

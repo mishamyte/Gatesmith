@@ -1,4 +1,4 @@
-/// Read operations: which requests go out, in V15's order, and what comes back.
+/// Read operations: which requests go out, in the original order, and what comes back.
 module Gatesmith.Device.Tests.ReaderTests
 
 open System.Threading
@@ -33,12 +33,12 @@ let private cpz2 =
         ]
 
 [<Fact>]
-let ``CP-Z-2: V15's Read param sends 28 and 2A only (v15-traffic)`` () =
+let ``CP-Z-2: a read sends 28 and 2A only (reference-traffic)`` () =
     task {
         let s, link, _, _ = session cpz2
         let! r = Reader(s).ReadAllAsync(false, ct)
         test <@ link.Written = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00" ] @>
-        test <@ r.Device.Model = Model.Cpz2Mfi && not r.V15WouldReadFilters @>
+        test <@ r.Device.Model = Model.Cpz2Mfi && not r.FiltersReadByDefault @>
         let filtersStatus = Option.ofNullable r.FiltersStatus
         let hasFilters = present r.Filters
         test <@ filtersStatus = None && not hasFilters @>
@@ -55,7 +55,7 @@ let ``CP-Z-2 with probeFilters also reads 2B (hardware)`` () =
     }
 
 [<Fact>]
-let ``Matrix-II in protected mode: V15 reads 2B itself`` () =
+let ``Matrix-II in protected mode: a read includes 2B`` () =
     task {
         let matrix2 = replyFrame Command.Version 0x55uy (hex "0B 00 01 01") // model 1, fw 1.0.11
 
@@ -70,7 +70,7 @@ let ``Matrix-II in protected mode: V15 reads 2B itself`` () =
             )
 
         let! r = Reader(s).ReadAllAsync(false, ct)
-        test <@ link.Written.Length = 3 && r.V15WouldReadFilters @>
+        test <@ link.Written.Length = 3 && r.FiltersReadByDefault @>
         test <@ r.Capabilities.ZeroInverted @>
     }
 
@@ -93,7 +93,7 @@ let ``a refused 2A leaves Params empty and keeps the status`` () =
     }
 
 [<Fact>]
-let ``key read stops at the first refusal, as V15's test does (hardware: 5E refused)`` () =
+let ``key read stops at the first refusal (hardware: 5E refused)`` () =
     task {
         let s, link, _, _ = session cpz2
         let! slots = Reader(s).ReadKeysAsync(ct)
@@ -122,7 +122,7 @@ let ``key read classifies keys and continues while they come`` () =
     }
 
 [<Fact>]
-let ``Z2USB-MF: V15's Read param sends 28 only; probeParams and probeFilters add 2A and 2B (hardware)`` () =
+let ``Z2USB-MF: a read sends 28 only; probeParams and probeFilters add 2A and 2B (hardware)`` () =
     task {
         let refused cmd = replyFrame cmd 0x02uy [||]
 

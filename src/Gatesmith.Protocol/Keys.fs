@@ -12,11 +12,11 @@ type KeyKind =
 [<RequireQualifiedAccess>]
 module KeySlot =
 
-    /// Sector for slot 0..31 (slot >> 1). Inferred from V15's test loop.
+    /// Sector for slot 0..31 (slot >> 1). Inferred from the original configurator's key test.
     [<CompiledName("Sector")>]
     let sector (slot: int) = slot >>> 1
 
-    /// 'A' for even slots, 'B' for odd ones. Inferred from V15's test loop.
+    /// 'A' for even slots, 'B' for odd ones. Inferred from the original configurator's key test.
     [<CompiledName("KeyLetter")>]
     let keyLetter (slot: int) = if slot &&& 1 = 1 then 'B' else 'A'
 

@@ -47,7 +47,7 @@ let ``full-path write with every Keep flag reproduces d1..d3`` (d1: byte, d2: by
         Capabilities.ofDevice (DeviceInfo.tryDecode [| 0uy; 0uy; 1uy; 4uy |]).Value
 
     let keep =
-        { WritePolicy.V15 with
+        { WritePolicy.Compatible with
             KeepUnusedBits = true
             KeepHidAnalysis = true
             KeepHiddenBcc7Uid = true
@@ -57,11 +57,11 @@ let ``full-path write with every Keep flag reproduces d1..d3`` (d1: byte, d2: by
     f[4] = d1 && f[5] = d2 && f[6] = d3
 
 [<Property>]
-let ``V15 write is the read block with V15's masks`` (d1: byte, d2: byte, d3: byte) =
+let ``the compatible write is the read block with its masks`` (d1: byte, d2: byte, d3: byte) =
     let caps =
         Capabilities.ofDevice (DeviceInfo.tryDecode [| 0uy; 0uy; 1uy; 1uy |]).Value // Bcc7Uid hidden
 
-    let f = (block 0uy d1 d2 d3).ToWriteFrame(caps, WritePolicy.V15)
+    let f = (block 0uy d1 d2 d3).ToWriteFrame(caps, WritePolicy.Compatible)
     f[4] = (d1 &&& 0xDFuy) && f[5] = (d2 &&& 0x1Duy) && f[6] = (d3 &&& 0x03uy)
 
 [<Property>]

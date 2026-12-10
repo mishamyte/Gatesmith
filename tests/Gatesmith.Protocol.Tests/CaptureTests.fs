@@ -48,12 +48,15 @@ let private keyStatus (r: RealReader) =
         | _ -> None)
     |> Option.defaultValue "missing"
 
-/// The reader's reply to V15's Write param, where a write was captured.
+/// The reader's reply to the original's Write param, where a write was captured.
 let private writeReply (r: RealReader) =
-    let file = $"{dir r}/v15-write-traffic.jsonl"
+    let file = $"{dir r}/reference-write-traffic.jsonl"
 
     if System.IO.File.Exists(path file) then
-        match v15Exchanges file |> List.filter (fun (tx, _) -> tx[3] = Command.WriteParams) with
+        match
+            referenceExchanges file
+            |> List.filter (fun (tx, _) -> tx[3] = Command.WriteParams)
+        with
         | [ (_, rx) ] ->
             let w = reply rx
 
@@ -103,7 +106,7 @@ let private decoded (r: RealReader) : Map<string, string> =
     Map.ofList
         [
             "device.model", string info.Model
-            "device.v15VersionText", info.V15VersionText
+            "device.versionText", info.VersionText
             "device.firmware", string info.Firmware
             "params.mode", string p.Mode
             "params.protocol", string p.Protocol
@@ -126,13 +129,13 @@ let private decoded (r: RealReader) : Map<string, string> =
              else
                  "absent")
             "params.unusedBits", String.concat " " p.UnusedBitsSet
-            "params.v15WriteFrame", Hex.format (p.ToWriteFrame(caps, WritePolicy.V15))
+            "params.referenceWriteFrame", Hex.format (p.ToWriteFrame(caps, WritePolicy.Compatible))
             "caps.bcc7UidVisible", b caps.Bcc7UidVisible
             "caps.pulseOnlyTmVisible", b caps.PulseOnlyTmVisible
             "caps.wiegandNoParityVisible", b caps.WiegandNoParityVisible
             "caps.lockVisible", b caps.LockVisible
             "caps.openTimeVisible", b caps.OpenTimeVisible
-            "caps.v15ReadsFilters", b caps.V15ReadsFilters
+            "caps.readsFilters", b caps.ReadsFilters
             "filters.status", filterReply.Status.ToString("X2")
             "filters.header", b filters.HasValidHeader
             "filters.on", on
@@ -155,8 +158,8 @@ let ``real capture decodes to the expected value`` (readerName: string, field: s
     test <@ d.ContainsKey field @>
     test <@ d[field] = value @>
 
-/// The reads V15's Read param makes (A §2, B §1): 28, 2A, then 2B in protected mode where the model has filters.
-let private v15Reads (replies: Map<string, byte[]>) =
+/// The reads of a normal read (A §2, B §1): 28, 2A, then 2B in protected mode where the model has filters.
+let private referenceReads (replies: Map<string, byte[]>) =
     let caps =
         Capabilities.ofDevice (DeviceInfo.tryDecode (reply replies["28"]).Data).Value
 
@@ -165,27 +168,33 @@ let private v15Reads (replies: Map<string, byte[]>) =
     [
         Requests.version ()
         Requests.readParams ()
-        if caps.V15ReadsFilters && p.Mode = 1 then
+        if caps.ReadsFilters && p.Mode = 1 then
             Requests.readFilters ()
     ]
 
 [<Theory>]
 [<MemberData(nameof readerNames)>]
-let ``our request frames are byte-identical to V15's (v15-traffic)`` (readerName: string) =
+let ``our request frames are byte-identical to the original (reference-traffic)`` (readerName: string) =
     let r = reader readerName
-    let sent = v15Exchanges $"{dir r}/v15-traffic.jsonl" |> List.map (fst >> Hex.format)
-    let expected = v15Reads (probeReplies $"{dir r}/{r.ReadLog}") |> List.map Hex.format
+
+    let sent =
+        referenceExchanges $"{dir r}/reference-traffic.jsonl"
+        |> List.map (fst >> Hex.format)
+
+    let expected =
+        referenceReads (probeReplies $"{dir r}/{r.ReadLog}") |> List.map Hex.format
+
     test <@ sent = expected @>
 
 [<Theory>]
 [<MemberData(nameof readerNames)>]
-let ``V15 and Gatesmith got the same replies from the reader`` (readerName: string) =
+let ``the original and Gatesmith got the same replies from the reader`` (readerName: string) =
     let r = reader readerName
     let ours = probeReplies $"{dir r}/{r.ReadLog}"
-    let v15 = v15Exchanges $"{dir r}/v15-traffic.jsonl"
+    let original = referenceExchanges $"{dir r}/reference-traffic.jsonl"
 
     let pairs =
-        v15
+        original
         |> List.map (fun (tx, rx) -> Hex.format rx, Hex.format ours[tx[3].ToString("X2")])
 
     test <@ pairs |> List.forall (fun (a, b) -> a = b) @>
@@ -201,17 +210,17 @@ let ``no key bytes in the key capture`` (readerName: string) =
         | _ -> ()
 
 [<Fact>]
-let ``Matrix-II Write param: V15 sent what the core predicts and the reader kept every byte (v15-traffic, hardware)``
+let ``Matrix-II Write param: the original sent what the core predicts and the reader kept every byte (reference-traffic, hardware)``
     ()
     =
-    let file = "captures/matrix2-mfi-0.0.15/v15-write-traffic.jsonl"
+    let file = "captures/matrix2-mfi-0.0.15/reference-write-traffic.jsonl"
 
     let blocked =
         jsonl file
         |> Array.filter (fun e -> str e "ev" = Some "blocked")
         |> Array.length
 
-    let exchanges = v15Exchanges file
+    let exchanges = referenceExchanges file
 
     let at cmd =
         exchanges |> List.filter (fun (tx, _) -> tx[3] = cmd) |> List.map snd
@@ -222,7 +231,7 @@ let ``Matrix-II Write param: V15 sent what the core predicts and the reader kept
     let filters = at Command.ReadFilters |> List.map Hex.format
 
     let predicted =
-        Hex.format ((ParamBlock paramsData.Head).ToWriteFrame(caps, WritePolicy.V15))
+        Hex.format ((ParamBlock paramsData.Head).ToWriteFrame(caps, WritePolicy.Compatible))
 
     let sent =
         exchanges
@@ -263,10 +272,13 @@ let ``Matrix-II round trip by Gatesmith: Reverse code on, then restore (hardware
 
     let original = ParamBlock(hex "01 00 00 00 A6")
     let caps = Capabilities.ofDevice (DeviceInfo.tryDecode (hex "0F 00 00 01")).Value
-    let frame = original.WithReverseCode(true).ToWriteFrame(caps, WritePolicy.V15)
+
+    let frame =
+        original.WithReverseCode(true).ToWriteFrame(caps, WritePolicy.Compatible)
+
     let afterWrite = lastParams write
 
-    // The write: V15's reads, the re-read guard, one 1C, the read-back.
+    // The write: the reads, the re-read guard, one 1C, the read-back.
     test
         <@
             sent write =
@@ -286,7 +298,7 @@ let ``Matrix-II round trip by Gatesmith: Reverse code on, then restore (hardware
     test <@ Hex.format afterWrite.Raw = "01 00 04 00 A2" @>
     test <@ ParamWrite.changedElsewhere original frame afterWrite = [] @>
 
-    // The restore sends V15's unchanged-block frame and the reader is back to the original bytes.
+    // The restore sends the unchanged-block frame and the reader is back to the original bytes.
     test <@ sent restore |> List.filter (fun f -> f.StartsWith "02 0B") = [ "02 0B 09 1C 00 00 00 32 00" ] @>
     test <@ Hex.format (lastParams restore).Raw = Hex.format original.Raw @>
 
@@ -317,7 +329,7 @@ let ``check byte d4: d0..d4 sum to A7 after every write on both readers (hardwar
 
     let original = ParamBlock(hex "01 00 00 00 A6")
     let caps = Capabilities.ofDevice (DeviceInfo.tryDecode (hex "0F 00 00 01")).Value
-    let frame = original.WithRestrictTm(true).ToWriteFrame(caps, WritePolicy.V15)
+    let frame = original.WithRestrictTm(true).ToWriteFrame(caps, WritePolicy.Compatible)
     test <@ Hex.format (ParamWrite.expectedAfter original frame).Raw = "01 00 01 00 A5" @>
 
 [<Fact>]
@@ -334,7 +346,7 @@ let ``CP-Z-2 round trip by Gatesmith: Restrict TM on, then restore (hardware, TE
 
     let original = ParamBlock(hex "01 00 00 00 A6")
     let caps = Capabilities.ofDevice (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
-    let frame = original.WithRestrictTm(true).ToWriteFrame(caps, WritePolicy.V15)
+    let frame = original.WithRestrictTm(true).ToWriteFrame(caps, WritePolicy.Compatible)
     let afterWrite = ParamBlock (replies "2A" write |> List.last).Data
     let writeReply = replies "1C" write |> List.exactlyOne
     let restored = Hex.format (replies "2A" restore |> List.last).Data
@@ -393,7 +405,7 @@ let ``CP-Z-2 in master mode accepts 2C 00: it sets 0x11 bit 0x40 and its check b
     test <@ changed = [ 0x11, 0x36uy, 0x76uy; 0x1F, 0x50uy, 0x10uy ] @>
     // Each 16-byte half of the CP-Z-2 block sums to A6, before and after: 0x1F is a check byte.
     test <@ halfSums before = (0xA6, 0xA6) && halfSums after = (0xA6, 0xA6) @>
-    // No switch V15 shows changed.
+    // No displayed switch changed.
     test <@ FilterPlan.changes ((FilterBlock before).Decode false) ((FilterBlock after).Decode false) = [] @>
 
 [<Fact>]
@@ -404,10 +416,12 @@ let ``CP-Z-2 refuses 5E right after the user entered master mode, and the log ho
     test <@ t = [ "tx", "02 07 08 5E 00 00 6F 00"; "rx", "02 07 07 5E 02 ** **" ] @>
 
 [<Fact>]
-let ``Z2USB-MF desktop reader: V15 and Gatesmith send only 28, and V15's screen equals the harness run (hardware)`` () =
+let ``Z2USB-MF desktop reader: the original and Gatesmith send only 28, and the original's screen equals the harness run (hardware)``
+    ()
+    =
     let dir = "captures/z2usb-mf-0.6.5"
     let ours = traffic $"{dir}/gatesmith-read.jsonl"
-    let v15 = v15Exchanges $"{dir}/v15-traffic.jsonl"
+    let original = referenceExchanges $"{dir}/reference-traffic.jsonl"
     let version = reply (hex (ours |> List.find (fst >> (=) "rx") |> snd))
     let info = (DeviceInfo.tryDecode version.Data).Value
     let caps = Capabilities.ofDevice info
@@ -416,13 +430,15 @@ let ``Z2USB-MF desktop reader: V15 and Gatesmith send only 28, and V15's screen 
         <@
             info.Model = Model.Z2UsbMf
             && string info.Firmware = "0.6.5"
-            && info.V15VersionText = "10.0.6.5"
+            && info.VersionText = "10.0.6.5"
         @>
 
-    test <@ not caps.ReadsParams && caps.V15FilterWrite = FilterWriteKind.OpCodes @>
+    test <@ not caps.ReadsParams && caps.FilterWrite = FilterWriteKind.OpCodes @>
     test <@ ours |> List.filter (fst >> (=) "tx") |> List.map snd = [ Hex.format (Requests.version ()) ] @>
-    test <@ v15 |> List.map (fst >> Hex.format) = [ Hex.format (Requests.version ()) ] @>
-    test <@ v15 |> List.map (snd >> Hex.format) = [ Hex.format (hex (ours |> List.find (fst >> (=) "rx") |> snd)) ] @>
+    test <@ original |> List.map (fst >> Hex.format) = [ Hex.format (Requests.version ()) ] @>
+
+    test
+        <@ original |> List.map (snd >> Hex.format) = [ Hex.format (hex (ours |> List.find (fst >> (=) "rx") |> snd)) ] @>
 
     let boxes (file: string) =
         let doc =
@@ -440,12 +456,12 @@ let ``Z2USB-MF desktop reader: V15 and Gatesmith send only 28, and V15's screen 
         ]
         |> List.sort
 
-    let real = boxes $"{dir}/v15-ui.json"
-    let simulated = boxes "captures/v15-sim/m10-1.0.1-write-ui.json"
+    let real = boxes $"{dir}/reference-ui.json"
+    let simulated = boxes "captures/reference-sim/m10-1.0.1-write-ui.json"
     test <@ real = simulated @>
 
 [<Fact>]
-let ``Z2USB-MF refuses 2A and 2B, which V15 never sends it (hardware, gatesmith read --probe-params --probe-filters)``
+let ``Z2USB-MF refuses 2A and 2B, which a normal read never sends (hardware, gatesmith read --probe-params --probe-filters)``
     ()
     =
     let t = traffic "captures/z2usb-mf-0.6.5/gatesmith-probe.jsonl"

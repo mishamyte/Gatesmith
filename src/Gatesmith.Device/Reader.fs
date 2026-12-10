@@ -13,8 +13,8 @@ type ReadResult =
         /// Status of the 2A reply; null if 2A was not sent (Z-2 desktop readers).
         ParamsStatus: Nullable<byte>
         Params: ParamBlock | null
-        /// V15 itself would have sent 2B here (models 1/2/15/16 in protected mode).
-        V15WouldReadFilters: bool
+        /// 2B is part of the normal read here (models 1/2/15/16 in protected mode), not a probe.
+        FiltersReadByDefault: bool
         /// Status of the 2B reply; null if 2B was not sent.
         FiltersStatus: Nullable<byte>
         Filters: FilterBlock | null
@@ -59,7 +59,7 @@ type FilterWriteResult =
         Frame: byte[]
         ReplyStatus: byte
         Before: FilterBlock
-        /// The switches sent: the edit after V15's interlocks.
+        /// The switches sent: the edit after the interlocks.
         Expected: FilterSet
         After: FilterBlock | null
         /// Switches the read-back does not show as sent.
@@ -88,11 +88,11 @@ type Reader(session: Session) =
 
     member _.Session = session
 
-    /// 28 → 2A (status checked, unlike V15) → 2B where V15 would read it, or always with `probeFilters`.
+    /// 28 → 2A (status checked) → 2B where the model shows filters, or always with `probeFilters`.
     member this.ReadAllAsync(probeFilters: bool, ct: CancellationToken) : Task<ReadResult> =
         this.ReadAllAsync(false, probeFilters, ct)
 
-    /// As above; `probeParams` also sends 2A to models V15 never reads it from (Z-2 desktop readers).
+    /// As above; `probeParams` also sends 2A to models whose parameters are not read (Z-2 desktop readers).
     member _.ReadAllAsync(probeParams: bool, probeFilters: bool, ct: CancellationToken) : Task<ReadResult> =
         task {
             use! _lock = session.LockAsync ct
@@ -122,15 +122,15 @@ type Reader(session: Session) =
                 if r.IsOk && r.Data.Length >= 4 then
                     block <- ParamBlock r.Data
 
-            let v15Filters =
+            let filtersByDefault =
                 match block with
                 | null -> false
-                | b -> caps.V15ReadsFilters && b.Mode = 1
+                | b -> caps.ReadsFilters && b.Mode = 1
 
             let mutable filtersStatus = Nullable()
             let mutable filters: FilterBlock | null = null
 
-            if v15Filters || probeFilters then
+            if filtersByDefault || probeFilters then
                 let! r = session.TransactAsync(Requests.readFilters (), ct)
                 filtersStatus <- Nullable r.Status
 
@@ -143,13 +143,13 @@ type Reader(session: Session) =
                     Capabilities = caps
                     ParamsStatus = paramsStatus
                     Params = block
-                    V15WouldReadFilters = v15Filters
+                    FiltersReadByDefault = filtersByDefault
                     FiltersStatus = filtersStatus
                     Filters = filters
                 }
         }
 
-    /// 5E slots 0..31, stopping at the first refusal as V15's test loop does. Read-only.
+    /// 5E slots 0..31, stopping at the first refusal. Read-only.
     member _.ReadKeysAsync(ct: CancellationToken) : Task<KeySlotResult[]> =
         task {
             use! _lock = session.LockAsync ct
@@ -187,7 +187,7 @@ type Reader(session: Session) =
         }
 
     /// Write param (1C) under one lock: read 28 and 2A again and refuse if either differs from what the edit
-    /// was based on; send the frame V15 would send for `edited` exactly once (never retried); read 2A back and
+    /// was based on; send `edited`'s frame under `policy` exactly once (never retried); read 2A back and
     /// compare it with what was written.
     member this.WriteParamsAsync
         (device: DeviceInfo, before: ParamBlock, edited: ParamBlock, policy: WritePolicy, ct: CancellationToken)
@@ -207,7 +207,7 @@ type Reader(session: Session) =
                 raise (changed "the reader's model or firmware")
 
             let caps = Capabilities.ofDevice device
-            // Throws for models V15 never reads parameters from, and for unknown models.
+            // Throws for Z-2 desktop readers and unknown models.
             let frame = edited.ToWriteFrame(caps, policy)
 
             let! p = session.TransactAsync(Requests.readParams (), ct)
@@ -286,8 +286,8 @@ type Reader(session: Session) =
                 return null
         }
 
-    /// Set filter with the TLV frame (models 15/16, B §3): read 28, 2A, 2B again as V15's Read param does and
-    /// refuse if the reader or its filter block changed; send V15's TLV for `edited` after its interlocks,
+    /// Set filter with the TLV frame (models 15/16, B §3): read 28, 2A, 2B again and
+    /// refuse if the reader or its filter block changed; send the TLV for `edited` after the interlocks,
     /// once; read 2B back and compare the switches.
     member this.WriteFiltersAsync
         (device: DeviceInfo, before: FilterBlock, edited: FilterSet, ct: CancellationToken)
@@ -317,7 +317,7 @@ type Reader(session: Session) =
             if Hex.format f.Data[0..31] <> Hex.format before.Raw then
                 raise (changed "the filter block")
 
-            let expected = edited.WithV15Interlocks()
+            let expected = edited.WithInterlocks()
             let frame = FilterWrite.tlv expected
             session.Note $"Set filter: {Hex.format frame}"
             let! w = this.SendWriteAsync(frame, "Set filter", ct)
@@ -339,7 +339,7 @@ type Reader(session: Session) =
                 }
         }
 
-    /// "Avto set filter" (2C 00, B §3): model 4's Set filter, or 13–16 with the box ticked. Reads 2B before and
+    /// Automatic filter setup (2C 00, B §3): model 4's Set filter, or 13–16 when asked for. Reads 2B before and
     /// after (read-only, refused on some models) so the effect, still unknown (TESTPLAN L1), shows.
     member this.AutoSetFiltersAsync(device: DeviceInfo, ct: CancellationToken) : Task<AutoSetResult> =
         task {
@@ -361,8 +361,8 @@ type Reader(session: Session) =
 
             let! before = this.TryReadFiltersAsync ct
             let frame = Requests.filterAutoSet ()
-            session.Note "Avto set filter: 2C 00"
-            let! w = this.SendWriteAsync(frame, "Avto set filter", ct)
+            session.Note "automatic filter setup: 2C 00"
+            let! w = this.SendWriteAsync(frame, "automatic filter setup", ct)
             let! after = this.TryReadFiltersAsync ct
 
             return

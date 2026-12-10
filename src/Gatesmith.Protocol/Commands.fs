@@ -64,7 +64,7 @@ module Requests =
     let readMode () =
         Frame.request Command.ReadMode [| 0uy |]
 
-    /// Key-table slot 0..31: data = slot&1 (key A/B?), slot>>1 (sector?). Test-only command in V15.
+    /// Key-table slot 0..31: data = slot&1 (key A/B?), slot>>1 (sector?). A test-only command in the original configurator.
     [<CompiledName("ReadKeySlot")>]
     let readKeySlot (slot: int) =
         if slot < 0 || slot > 31 then
@@ -72,7 +72,7 @@ module Requests =
 
         Frame.request Command.ReadKeySlot [| byte (slot &&& 1); byte (slot >>> 1) |]
 
-    /// "Avto set filter": 2C 00, no payload.
+    /// Automatic filter setup: 2C 00, no payload.
     [<CompiledName("FilterAutoSet")>]
     let filterAutoSet () =
         Frame.request Command.WriteFilters [| 0uy |]

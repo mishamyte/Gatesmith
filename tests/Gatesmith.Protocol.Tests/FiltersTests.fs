@@ -14,13 +14,13 @@ let private blockWith (bytes: (int * byte) list) =
     FilterBlock block
 
 [<Fact>]
-let ``TLV for V15's FilterDefault matches the spec example`` () =
+let ``TLV for the default switches matches the spec example`` () =
     // spec-only: B §3.1 example
     let expected =
         "02 07 3C 2C 02 EB 33 83 01 01 88 01 00 82 01 01 84 01 01 89 01 01 85 01 00 86 01 00 "
         + "87 01 01 90 01 01 91 01 01 92 01 01 93 01 00 95 01 00 94 01 00 8A 01 00 8B 01 00 8C 01 00 E6 0A"
 
-    test <@ Hex.format (FilterWrite.tlv FilterSet.V15Default) = expected @>
+    test <@ Hex.format (FilterWrite.tlv FilterSet.Default) = expected @>
 
 [<Fact>]
 let ``Zero polarity flips on models 1 and 2`` () =
@@ -33,18 +33,18 @@ let ``header check`` () =
     test <@ not (blockWith []).HasValidHeader @>
 
 [<Fact>]
-let ``V15 all-installed mask`` () =
-    test <@ (blockWith [ 8, 0x02uy; 9, 0x02uy; 0x10, 0x30uy; 0x11, 0x36uy ]).V15AllInstalled @>
-    test <@ not (blockWith [ 8, 0x02uy; 9, 0x02uy; 0x10, 0x20uy; 0x11, 0x36uy ]).V15AllInstalled @>
+let ``all-installed mask`` () =
+    test <@ (blockWith [ 8, 0x02uy; 9, 0x02uy; 0x10, 0x30uy; 0x11, 0x36uy ]).AllInstalled @>
+    test <@ not (blockWith [ 8, 0x02uy; 9, 0x02uy; 0x10, 0x20uy; 0x11, 0x36uy ]).AllInstalled @>
 
 [<Fact>]
-let ``Z-2 op-codes for V15's forced Z-2 state (v15-traffic, harness)`` () =
-    test <@ FilterWrite.z2OpCodes FilterSet.V15Default = [ 0x01uy; 0x08uy; 0x0Duy; 0x13uy; 0x19uy; 0x17uy ] @>
+let ``Z-2 op-codes for the default Z-2 state (reference-traffic, harness)`` () =
+    test <@ FilterWrite.z2OpCodes FilterSet.Default = [ 0x01uy; 0x08uy; 0x0Duy; 0x13uy; 0x19uy; 0x17uy ] @>
 
 [<Fact>]
 let ``Z-2 op-codes: Filter 2 with exception, counter, everything off (spec-only)`` () =
     let s =
-        { FilterSet.V15Default with
+        { FilterSet.Default with
             Filter1 = false
             Filter2 = true
             Filter2Exception = true
@@ -75,28 +75,24 @@ let ``Z-2 op-codes: Filter 2 with exception, counter, everything off (spec-only)
         @>
 
 [<Fact>]
-let ``V15 interlock: Filter 2 clears Filter 1, Filter 1 clears Filter 2 Exc (v15-screen, harness)`` () =
+let ``interlock: Filter 2 clears Filter 1, Filter 1 clears Filter 2 Exc (reference-screen, harness)`` () =
     let both =
-        { FilterSet.V15Default with
+        { FilterSet.Default with
             Filter2 = true
             Filter2Exception = true
         }
 
     let f1Exc =
-        { FilterSet.V15Default with
+        { FilterSet.Default with
             Filter2Exception = true
         }
 
-    test
-        <@
-            not (both.WithV15Interlocks()).Filter1
-            && (both.WithV15Interlocks()).Filter2Exception
-        @>
+    test <@ not (both.WithInterlocks()).Filter1 && (both.WithInterlocks()).Filter2Exception @>
 
     test
         <@
-            (f1Exc.WithV15Interlocks()).Filter1
-            && not (f1Exc.WithV15Interlocks()).Filter2Exception
+            (f1Exc.WithInterlocks()).Filter1
+            && not (f1Exc.WithInterlocks()).Filter2Exception
         @>
 
 let private plan modelByte (build: byte) auto filtersRead =
@@ -104,7 +100,7 @@ let private plan modelByte (build: byte) auto filtersRead =
     (FilterPlan.decide d (Capabilities.ofDevice d) auto filtersRead).Path
 
 [<Fact>]
-let ``Set filter decision table follows V15 (B §3; v15-traffic, harness)`` () =
+let ``Set filter decision table matches the original (B §3; reference-traffic, harness)`` () =
     test <@ plan 1uy 15uy false true = FilterWritePath.Refused @> // Matrix-II: "not supported"
     test <@ plan 1uy 15uy true true = FilterWritePath.Refused @> // the box does not help on 1/2
     test <@ plan 4uy 28uy false false = FilterWritePath.AutoSet @> // CP-Z-2: always 2C 00
@@ -118,13 +114,13 @@ let ``Set filter decision table follows V15 (B §3; v15-traffic, harness)`` () =
     test <@ plan 3uy 1uy true true = FilterWritePath.Refused @> // unknown model
 
 [<Fact>]
-let ``filter diff uses V15's captions`` () =
+let ``filter diff uses the display captions`` () =
     let after =
-        FilterSet.V15Default.With(FilterField.Counter, true).With(FilterField.Zero, false)
+        FilterSet.Default.With(FilterField.Counter, true).With(FilterField.Zero, false)
 
     test
         <@
-            FilterPlan.changes FilterSet.V15Default after =
+            FilterPlan.changes FilterSet.Default after =
                 [
                     {
                         Field = "Zero"
@@ -142,6 +138,6 @@ let ``filter diff uses V15's captions`` () =
 [<Fact>]
 let ``With and Get cover every field`` () =
     for f in FilterPlan.fields do
-        let off = FilterSet.V15Default.With(f, false)
+        let off = FilterSet.Default.With(f, false)
         let on = off.With(f, true)
         test <@ not (off.Get f) && on.Get f @>

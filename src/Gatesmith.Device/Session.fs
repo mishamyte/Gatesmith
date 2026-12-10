@@ -5,7 +5,7 @@ open System.Threading
 open System.Threading.Tasks
 open Gatesmith.Protocol
 
-/// Timeouts the session owns, the same on every transport. V15's values by default (00_core §2).
+/// Timeouts the session owns, the same on every transport. The original configurator's values by default (00_core §2).
 type SessionOptions =
     {
         /// From sending a request to the last byte of its reply.
@@ -19,8 +19,8 @@ type SessionOptions =
         ReadRetries: int
     }
 
-    /// V15's timeouts, no retries.
-    static member V15 =
+    /// The original configurator's timeouts, no retries.
+    static member NoRetries =
         {
             ReplyTimeout = TimeSpan.FromMilliseconds 2000.
             InterByteTimeout = TimeSpan.FromMilliseconds 100.
@@ -28,10 +28,10 @@ type SessionOptions =
             ReadRetries = 0
         }
 
-    /// V15's timeouts plus one retry of a read that got no reply. A CP-Z-2 once ignored a 28 sent
+    /// The same timeouts plus one retry of a read that got no reply. A CP-Z-2 once ignored a 28 sent
     /// ~0.2 s after another program closed the port (1 run in 6, 2026-12-09).
     static member Default =
-        { SessionOptions.V15 with
+        { SessionOptions.NoRetries with
             ReadRetries = 1
         }
 
@@ -40,8 +40,8 @@ type internal Releaser(gate: SemaphoreSlim) =
     interface IDisposable with
         member _.Dispose() = gate.Release() |> ignore
 
-/// Request/reply over one link, one request at a time, as V15 does.
-/// Rejects a reply only for a bad checksum; an unexpected echo byte is logged and accepted (V15 checks neither).
+/// Request/reply over one link, one request at a time.
+/// Rejects a reply only for a bad checksum; an unexpected echo byte is logged and accepted (the original configurator checks neither).
 [<Sealed>]
 type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: SessionOptions) =
     let buffer = Array.zeroCreate<byte> 1024
@@ -140,7 +140,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
         task {
             let cmd = request[3]
 
-            // V15 purges the receive buffer before every write.
+            // Purge the receive buffer before every write, as the original configurator does.
             if count > 0 then
                 entry "rx" lastCommand (loose lastCommand buffer[0 .. count - 1]) "stale, discarded"
                 count <- 0

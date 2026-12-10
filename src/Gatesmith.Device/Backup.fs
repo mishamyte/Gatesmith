@@ -29,7 +29,7 @@ module Backup =
     let CurrentFormat = 1
 
     let private name (d: DeviceInfo) =
-        if d.IsKnownModel then ModelName.v15 d.Model else "unknown"
+        if d.IsKnownModel then ModelName.code d.Model else "unknown"
 
     [<CompiledName("Create")>]
     let create (device: DeviceInfo) (p: ParamBlock) (filters: FilterBlock | null) (tool: string) (now: DateTimeOffset) =

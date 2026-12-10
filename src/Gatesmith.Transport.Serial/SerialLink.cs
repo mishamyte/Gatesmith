@@ -5,7 +5,7 @@ using System.Threading.Channels;
 using Gatesmith.Device;
 
 /// <summary>
-/// A reader on a serial port, with V15's settings: 9600 8N1, no flow control, DTR and RTS off.
+/// A reader on a serial port, at the readers' settings: 9600 8N1, no flow control, DTR and RTS off.
 /// One background thread reads the port into a queue, so <see cref="ReadAsync"/> keeps its timeout on
 /// every OS (SerialStream ignores cancellation on Windows).
 /// </summary>

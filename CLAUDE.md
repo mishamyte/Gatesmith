@@ -4,11 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Gatesmith: an open-source rewrite of Iron Logic's abandoned `Matrix_config_v15.exe` (Delphi), which configures
-Matrix-II / CP-Z-2 family readers through a Z-397 USB-serial converter. **F# for the protocol core and device
-layer, C# for transports, CLI and (later) the Avalonia UI.** Targets `net11.0`, desktop and Android.
+Gatesmith: an open-source rewrite of Iron Logic's abandoned Matrix Configurator (v15) (`Matrix_config_v15.exe`,
+Delphi), which configures Matrix-II / CP-Z-2 family readers through a Z-397 USB-serial converter.
+**F# for the protocol core and device layer, C# for transports, CLI and (later) the Avalonia UI.**
+Targets `net11.0`, desktop and Android.
 
-The protocol spec, V15 disassembly notes, architecture and hardware test plan live outside this repo in
+The protocol spec, the original's disassembly notes, architecture and hardware test plan live outside this repo in
 `C:\Projects\matrix_config_re` (`SPEC.md`, `spec/A..E`, `ARCHITECTURE.md`, `TESTPLAN.md`). Section references
 in code comments (`A §4`, `B §3.1`, `00_core §2`) point there.
 
@@ -35,28 +36,28 @@ dotnet tool restore && dotnet fantomas src tests                                
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a channel, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
 4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`, `filters`. Refuses non-FTDI ports unless
-   `--any-port`. `ParamEdits` allows only the fields V15 shows for the connected model and firmware;
-   `FilterPlan.decide` is V15's Set filter decision table (checked against every harness run).
-5. `tools/v15-harness` (Python + Frida + PowerShell, Windows): runs V15 against a simulated reader and records
-   its frames and screen into `tests/fixtures/captures/v15-sim`. `V15SimTests.predict` must model every
-   scenario; add a scenario before changing write logic. See its README.
+   `--any-port`. `ParamEdits` allows only the fields the original shows for the connected model and firmware;
+   `FilterPlan.decide` is the original's Set filter decision table (checked against every harness run).
+5. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
+   records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
+   model every scenario; add a scenario before changing write logic. See its README.
 
 ## Safety rules (do not relax without the user)
 
 - **Never send 5F** (key-table write). It has no builder on purpose.
-- **Writes are byte-identical to V15 by default.** `WritePolicy.V15` is the default; each `Keep…` flag is a
-  deliberate deviation that needs a capture proving it safe.
+- **Writes are byte-identical to the original by default.** `WritePolicy.Compatible` is the default; each `Keep…`
+  flag is a deliberate deviation that needs a capture proving it safe.
 - **Key bytes (5E replies) never reach a log**: `Redaction.forLog` and `Session` mask them, including in
   partial or broken frames. `--reveal` shows keys on screen only.
 - **Never retry a write.** Only `Risk.Read` requests are retried on NoReply. No reply to a write is
   `WriteUnconfirmed`: read again, never resend.
 - **Every write: re-read and refuse if the reader changed, backup, diff, confirmation, read-back.** `ParamWrite`
   computes the diff and the checks; `WriteParamsAsync` holds one lock from the re-read to the read-back.
-- **Hardware write tests run behind the TX allowlist** (`frida_v15.py --allow` for V15) and only with the
-  user's OK for that test.
+- **Hardware write tests run behind the TX allowlist** (`frida_v15.py --allow` for the original) and only with
+  the user's OK for that test.
 - Z-2 desktop readers (models 10–12) are read-only in v1. `2C 00` after a flash and filter writes on
-  models V15 does not support stay out until a capture proves them.
-- Never commit vendor binaries, `.rom` images, the V15 exe or USB serial numbers. Fixtures redact the
+  models the original does not support stay out until a capture proves them.
+- Never commit vendor binaries, `.rom` images, the original's exe or USB serial numbers. Fixtures redact the
   converter's serial number.
 
 ## Tests and fixtures
@@ -65,10 +66,20 @@ dotnet tool restore && dotnet fantomas src tests                                
 - Unquote cannot evaluate `Nullable` members or struct locals (`JsonElement`) inside a quotation, and
   quotations lose F# `| null` annotations: bind such values outside the quotation first.
 - `tests/fixtures/captures/<reader>/` holds raw bytes only. `tests/fixtures/expected/<reader>.json` holds
-  decoded values, each tagged with its source: `v15-screen`, `v15-traffic`, `hardware` or `spec-only`.
-  Do not promote a `spec-only` value without a capture. Harness captures (`v15-sim`) count as `v15-traffic` /
-  `v15-screen`: they show what V15 does, not what a reader accepts.
+  decoded values, each tagged with its source: `reference-screen`, `reference-traffic`, `hardware` or `spec-only`.
+  Do not promote a `spec-only` value without a capture. Harness captures (`reference-sim`) count as
+  `reference-traffic` / `reference-screen`: they show what the original does, not what a reader accepts.
 - Device tests use `FakeLink` on `FakeTimeProvider`: silence advances the clock, so timeouts run instantly.
+
+## Naming the original
+
+- Code, CLI output and the UI never say "V15". Names say what a thing does (`WritePolicy.Compatible`,
+  `WithInterlocks`, `ReadsFilters`). A comment says "the original configurator" only where a choice exists for
+  compatibility; otherwise it cites the spec (`A §4`).
+- `reference-*` names (`tools/reference-harness`, `reference-sim`, `reference-traffic`, `reference-screen`) mark
+  recordings of the original. Its exe name and UI captions appear only where the harness must find or click them.
+- Never copy the original's typos into names, output or options: "Avto" is "Auto".
+- CLI output: raw bytes, frames and status codes go behind `--technical` (`Commands.TechRow` / `TechField`).
 
 ## Conventions
 

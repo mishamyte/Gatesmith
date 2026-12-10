@@ -16,3 +16,6 @@ TestResults/
 # Never commit vendor binaries, firmware images or converter drivers
 *.rom
 *.exe
+
+# Python bytecode
+__pycache__/

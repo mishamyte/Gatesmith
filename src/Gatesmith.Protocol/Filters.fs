@@ -20,7 +20,7 @@ type FilterField =
     | LocalFilterEn = 15
     | AllowAllLocalFilterWork = 16
 
-/// The filter switches V15 shows (B §2.1). Zero is "on" in the UI sense, after model polarity.
+/// The filter switches (B §2.1). Zero is "on" in the UI sense, after model polarity.
 type FilterSet =
     {
         Filter1: bool
@@ -42,10 +42,10 @@ type FilterSet =
         AllowAllLocalFilterWork: bool
     }
 
-    /// V15's interlock (logickFilter, B §5.3), which runs after every filter read and decides what the UI shows
+    /// The interlock (B §5.3), applied after every filter read: it decides what the UI shows
     /// and the TLV write sends: Filter 2 on clears Filter 1; otherwise Filter 1 on clears Filter 2 Exc.
     /// Only checked states change; which boxes are enabled is the UI's business.
-    member s.WithV15Interlocks() =
+    member s.WithInterlocks() =
         if s.Filter2 then { s with Filter1 = false }
         elif s.Filter1 then { s with Filter2Exception = false }
         else s
@@ -72,7 +72,7 @@ type FilterSet =
         | FilterField.AllowAllLocalFilterWork -> s.AllowAllLocalFilterWork
         | _ -> invalidArg (nameof field) "not a filter field"
 
-    /// A copy with one switch changed. Interlocks are not applied: see WithV15Interlocks.
+    /// A copy with one switch changed. Interlocks are not applied: see WithInterlocks.
     member s.With(field: FilterField, on: bool) =
         match field with
         | FilterField.Filter1 -> { s with Filter1 = on }
@@ -94,8 +94,8 @@ type FilterSet =
         | FilterField.AllowAllLocalFilterWork -> { s with AllowAllLocalFilterWork = on }
         | _ -> invalidArg (nameof field) "not a filter field"
 
-    /// V15 FilterDefault (B §5.2).
-    static member V15Default =
+    /// The default switches (B §5.2).
+    static member Default =
         {
             Filter1 = true
             Filter2 = false
@@ -116,8 +116,8 @@ type FilterSet =
             AllowAllLocalFilterWork = false
         }
 
-/// The 32-byte block from the 2B reply. V15's bit map is confirmed only for the models V15 reads it on
-/// (1, 2, 15, 16); on others, e.g. CP-Z-2, it is a working assumption.
+/// The 32-byte block from the 2B reply. The bit map is confirmed only for the models whose filters are read
+/// normally (1, 2, 15, 16); on others, e.g. CP-Z-2, it is a working assumption.
 [<Sealed>]
 type FilterBlock(data: byte[]) =
     do
@@ -127,12 +127,12 @@ type FilterBlock(data: byte[]) =
     let raw = data[0..31]
     let bit i (mask: byte) = raw[i] &&& mask <> 0uy
 
-    /// V15's "all filters installed" mask, checked only for firmware 0x010701 (B §2).
+    /// The "all filters installed" mask, checked only for firmware 0x010701 (B §2).
     static let allInstalledMask = [ 8, 0x02uy; 9, 0x02uy; 0x10, 0x30uy; 0x11, 0x36uy ]
 
     member _.Raw = Array.copy raw
 
-    /// V15 parses the block only after an AA 55 header.
+    /// The block is decoded only after an AA 55 header.
     member _.HasValidHeader = raw[0] = 0xAAuy && raw[1] = 0x55uy
 
     member _.Decode(zeroInverted: bool) : FilterSet =
@@ -156,15 +156,15 @@ type FilterBlock(data: byte[]) =
             AllowAllLocalFilterWork = bit 0x12 0x80uy
         }
 
-    /// V15 logs "All filters are installed." when this holds and the firmware is 1.7.1.
-    member _.V15AllInstalled =
+    /// Every filter is installed. Meaningful on firmware 1.7.1 only.
+    member _.AllInstalled =
         allInstalledMask |> List.forall (fun (i, m) -> raw[i] &&& m = m)
 
 /// Filter write frames (B §3).
 [<RequireQualifiedAccess>]
 module FilterWrite =
 
-    /// Tag order exactly as V15 sends it. SmKey goes twice (tags 90 and 91); Filter1 is not sent.
+    /// Tag order exactly as in the reference recordings. SmKey goes twice (tags 90 and 91); Filter1 is not sent.
     let private tags (s: FilterSet) =
         [|
             0x83uy, s.Otp1
@@ -195,8 +195,8 @@ module FilterWrite =
 
         Frame.request Command.WriteFilters (Array.append [| 0x02uy; 0xEBuy; byte items.Length |] items)
 
-    /// V15's Z-2 op-code list (getFilterCmd, B §4), in send order. After Read param V15 forces the Z-2 UI to
-    /// FilterSet.V15Default, so an unedited Set filter sends 01 08 0D 13 19 17 (v15-traffic, harness).
+    /// The Z-2 op-code list (B §4), in send order. FilterSet.Default gives 01 08 0D 13 19 17, which the original
+    /// configurator sends for an unedited Set filter (reference-traffic, harness).
     [<CompiledName("Z2OpCodes")>]
     let z2OpCodes (s: FilterSet) : byte list =
         [
@@ -251,17 +251,17 @@ module FilterWrite =
         z2OpCodes s
         |> List.map (fun code -> Frame.request Command.Z2FilterCode [| code |])
 
-    /// 2C 00: "Avto set filter". Its effect is unknown (B §7.1).
+    /// 2C 00: automatic setup. Its effect is only partly known (B §7.1).
     [<CompiledName("AutoSet")>]
     let autoSet () = Requests.filterAutoSet ()
 
-/// What Gatesmith does for "Set filter" on a reader, following V15 (B §3).
+/// What Gatesmith does for "Set filter" on a reader (B §3).
 type FilterWritePath =
     /// Refused; the plan's Reason says why.
     | Refused = 0
     /// The 17-tag TLV frame with the edited switches.
     | Tlv = 1
-    /// The parameterless 2C 00 ("Avto set filter"): the reader picks the set itself.
+    /// The parameterless 2C 00 (automatic setup): the reader picks the set itself.
     | AutoSet = 2
 
 type FilterWritePlan =
@@ -273,7 +273,7 @@ type FilterWritePlan =
 [<RequireQualifiedAccess>]
 module FilterPlan =
 
-    /// V15's captions, for diffs and messages.
+    /// Captions for diffs and messages.
     [<CompiledName("Caption")>]
     let caption (field: FilterField) =
         match field with
@@ -296,7 +296,7 @@ module FilterPlan =
         | FilterField.AllowAllLocalFilterWork -> "Allow all local filters"
         | _ -> invalidArg (nameof field) "not a filter field"
 
-    /// Every switch, in V15's order.
+    /// Every switch, in display order.
     [<CompiledName("Fields")>]
     let fields: FilterField list = [ for i in 0..16 -> enum<FilterField> i ]
 
@@ -317,19 +317,18 @@ module FilterPlan =
 
     let private plan path reason = { Path = path; Reason = reason }
 
-    /// btSetFilterClick's decision tree (B §3): model 4 always gets 2C 00, models 13–16 get it when "Avto set
-    /// filter" is ticked (`auto`); otherwise only 15/16 get the TLV, and only after a filter read
+    /// The Set filter decision tree (B §3): model 4 always gets 2C 00, models 13–16 get it when automatic setup
+    /// is asked for (`auto`); otherwise only 15/16 get the TLV, and only after a filter read
     /// (`filtersRead`: 2B answered with an AA 55 block in protected mode).
     [<CompiledName("Decide")>]
     let decide (device: DeviceInfo) (caps: Capabilities) (auto: bool) (filtersRead: bool) =
-        match caps.V15FilterWrite with
-        | FilterWriteKind.OpCodes ->
-            plan FilterWritePath.Refused "Z-2 desktop readers are read-only in Gatesmith (V15 sends inferred 1F codes)"
-        | FilterWriteKind.NotSupported ->
-            plan FilterWritePath.Refused "V15: \"This command is not supported by this device.\""
+        match caps.FilterWrite with
+        | FilterWriteKind.OpCodes -> plan FilterWritePath.Refused "Z-2 desktop readers are read-only in Gatesmith"
+        | FilterWriteKind.NotSupported -> plan FilterWritePath.Refused "this reader has no filter settings"
         | _ when device.Model = Model.Cpz2Mfi ->
-            plan FilterWritePath.AutoSet "on CP-Z-2 V15's Set filter always sends 2C 00"
-        | _ when auto -> plan FilterWritePath.AutoSet "\"Avto set filter\" ticked: V15 sends 2C 00"
-        | FilterWriteKind.AutoOnly -> plan FilterWritePath.Refused "V15 sends only 2C 00 to this model: pass --auto"
-        | FilterWriteKind.Tlv when filtersRead -> plan FilterWritePath.Tlv "V15 sends the 17-tag TLV frame"
-        | _ -> plan FilterWritePath.Refused "V15: \"The filter parameters were not read.\" (needs protected mode)"
+            plan FilterWritePath.AutoSet "CP-Z-2 sets its filters only automatically"
+        | _ when auto -> plan FilterWritePath.AutoSet "automatic setup asked for"
+        | FilterWriteKind.AutoOnly ->
+            plan FilterWritePath.Refused "this model sets its filters only automatically: pass --auto"
+        | FilterWriteKind.Tlv when filtersRead -> plan FilterWritePath.Tlv "every switch is sent in one frame"
+        | _ -> plan FilterWritePath.Refused "the filter settings were not read: the reader must be in protected mode"

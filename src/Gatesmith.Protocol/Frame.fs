@@ -82,7 +82,7 @@ module Frame =
     let request (command: byte) (data: byte[]) = build FrameType.Normal command data
 
     /// Looks for a reply at buffer[0..count-1]. Rejects only on a bad checksum: type, echo and length
-    /// are the caller's to judge (V15 checks none of them).
+    /// are the caller's to judge.
     [<CompiledName("Parse")>]
     let parse (buffer: byte[]) (count: int) : ParseResult =
         if count <= 0 then

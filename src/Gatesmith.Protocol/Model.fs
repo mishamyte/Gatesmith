@@ -36,8 +36,8 @@ type DeviceInfo =
         Raw: byte[]
     }
 
-    /// V15's log line after "VERSION": d3.d2.d1.d0 in decimal, e.g. "4.1.7.28".
-    member d.V15VersionText =
+    /// Model byte and firmware as one dotted string, d3.d2.d1.d0 in decimal, e.g. "4.1.7.28".
+    member d.VersionText =
         $"{d.ModelByte}.{d.Firmware.Major}.{d.Firmware.Minor}.{d.Firmware.Build}"
 
 [<RequireQualifiedAccess>]
@@ -70,9 +70,9 @@ module DeviceInfo =
 [<RequireQualifiedAccess>]
 module ModelName =
 
-    /// The name V15 shows ("Device: CPZ2MFI").
-    [<CompiledName("V15")>]
-    let v15 (m: Model) =
+    /// The model's code name, e.g. "CPZ2MFI".
+    [<CompiledName("Code")>]
+    let code (m: Model) =
         match m with
         | Model.Cpz2Mf -> "CPZ2MF"
         | Model.Matrix2Mfi -> "MatrixII_MFI"
@@ -89,16 +89,16 @@ module ModelName =
         | Model.Cpz3Nfc -> "CPZ3NFC"
         | _ -> "unknown"
 
-/// How V15 builds the Write param frame (A §4).
+/// How the Write param frame is built (A §4).
 type WritePath =
     /// Models 0, 1, 2, 4, 13–16: lock bits, reverse, parity, code type, Bcc7Uid; 13–16 add the open time.
     | Full = 0
     /// Models 6, 7, 10, 11, 12: protocol, interface, RestrictTm, HidAnalysis, Rs485; b2 = 0.
     | Short = 1
-    /// Unknown models: V15 blocks writing.
+    /// Unknown models: no write.
     | Blocked = 2
 
-/// How V15 writes filters (B §3).
+/// How filters are written (B §3).
 type FilterWriteKind =
     | NotSupported = 0
     /// Only the parameterless 2C 00.
@@ -108,27 +108,28 @@ type FilterWriteKind =
     /// Z-2 op-code list (1F frames).
     | OpCodes = 3
 
-/// The flashing mode V15 pre-selects with "PROG pgm" (C §3).
+/// The boot mode used for flashing (C §3).
 type BootMode =
     | Old = 0
     | New = 1
 
-/// What V15 does for a model + firmware. These are V15's rules, not proof of what a reader accepts:
-/// read-only probes (e.g. 2B on CP-Z-2) can show more.
+/// What Gatesmith does for a model + firmware: the original configurator's rules, checked against every
+/// reference run. They are not proof of what a reader accepts: read-only probes (e.g. 2B on CP-Z-2) can show
+/// more.
 type Capabilities =
     {
-        /// V15 reads 2A. False for Z-2 desktop readers (10, 11, 12).
+        /// Parameters (2A) are read. False for Z-2 desktop readers (10, 11, 12).
         ReadsParams: bool
         WritePath: WritePath
         /// 13-byte Write param frame with the open time (models 13–16).
         LongWriteFrame: bool
-        /// V15 reads 2B, and only in protected mode (models 1, 2, 15, 16).
-        V15ReadsFilters: bool
+        /// Filters (2B) are read, and only in protected mode (models 1, 2, 15, 16).
+        ReadsFilters: bool
         /// The Zero filter bit means "off" (models 1, 2).
         ZeroInverted: bool
-        V15FilterWrite: FilterWriteKind
-        V15BootMode: BootMode
-        /// Number of entries in V15's Wiegand protocol list.
+        FilterWrite: FilterWriteKind
+        BootMode: BootMode
+        /// Number of entries in the Wiegand protocol list.
         WiegandCount: int
         Bcc7UidVisible: bool
         PulseOnlyTmVisible: bool
@@ -141,7 +142,7 @@ type Capabilities =
 [<RequireQualifiedAccess>]
 module Capabilities =
 
-    /// V15's per-model rules and version gates (A §3, B §2–3, C §3).
+    /// Per-model rules and version gates (A §3, B §2–3, C §3).
     [<CompiledName("Of")>]
     let ofDevice (d: DeviceInfo) : Capabilities =
         let m = if d.IsKnownModel then int d.ModelByte else -1
@@ -158,9 +159,9 @@ module Capabilities =
                 elif m = 6 || m = 7 || z2 then WritePath.Short
                 else WritePath.Full
             LongWriteFrame = nfc
-            V15ReadsFilters = matrix23 || m = 15 || m = 16
+            ReadsFilters = matrix23 || m = 15 || m = 16
             ZeroInverted = matrix23
-            V15FilterWrite =
+            FilterWrite =
                 match m with
                 | 10
                 | 11 -> FilterWriteKind.OpCodes
@@ -170,7 +171,7 @@ module Capabilities =
                 | 15
                 | 16 -> FilterWriteKind.Tlv
                 | _ -> FilterWriteKind.NotSupported
-            V15BootMode = if m >= 10 then BootMode.New else BootMode.Old
+            BootMode = if m >= 10 then BootMode.New else BootMode.Old
             WiegandCount =
                 match m with
                 | 0 -> 7

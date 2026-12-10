@@ -12,6 +12,7 @@ CliOptions options;
 try
 {
     options = CliOptions.Parse(args);
+    Commands.Technical = options.Technical;
 }
 catch (ArgumentException ex)
 {

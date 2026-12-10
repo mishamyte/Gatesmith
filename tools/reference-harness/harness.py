@@ -1,14 +1,14 @@
-"""V15 harness: runs Matrix_config_v15.exe against a simulated reader and records what V15 sends.
+"""Reference harness: runs Matrix_config_v15.exe against a simulated reader and records what the original sends.
 
-Each scenario claims a model, firmware and parameter block, then drives V15's UI (ui.ps1). Every real COM
-port is hidden from V15 (agent.js), so nothing reaches hardware. Output per scenario, in --out:
+Each scenario claims a model, firmware and parameter block, then drives the original's UI (ui.ps1). Every real COM
+port is hidden from the original (agent.js), so nothing reaches hardware. Output per scenario, in --out:
   <name>.jsonl     meta line + every serial event (tx/rx/purge/dcb/timeouts), the frida_v15.py capture shape
   <name>-ui.json   steps, dialogs, every control's state after the steps
-  <name>-log.txt   V15's log memo
+  <name>-log.txt   the original's log memo
 
 Usage:
   python -I harness.py --exe <path to Matrix_config_v15.exe> [--only NAME ...] [--out DIR]
-The exe path can also come from GATESMITH_V15_EXE. The V15 binary is never copied into the repo.
+The exe path can also come from GATESMITH_REFERENCE_EXE. The original's binary is never copied into the repo.
 """
 
 import argparse
@@ -24,7 +24,7 @@ import frida
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-DEFAULT_OUT = os.path.join(ROOT, "tests", "fixtures", "captures", "v15-sim")
+DEFAULT_OUT = os.path.join(ROOT, "tests", "fixtures", "captures", "reference-sim")
 
 
 def sha256(path):
@@ -35,7 +35,7 @@ def sha256(path):
     return h.hexdigest()
 
 
-def v15_running():
+def reference_running():
     out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Matrix_config_v15.exe", "/NH"],
                          capture_output=True, text=True).stdout
     return "Matrix_config_v15.exe" in out
@@ -93,12 +93,12 @@ def _drive(device, pid, exe_hash, scenario, port, prefix, agent_source, events, 
         time.sleep(0.3)
 
     meta = dict(
-        tool="gatesmith v15-harness",
+        tool="gatesmith reference-harness",
         scenario=name,
         note=scenario.get("note", ""),
         reader=dict(version=scenario["version"], params=scenario.get("params"), filters=scenario.get("filters")),
         steps=scenario["steps"],
-        v15=dict(sha256=exe_hash),
+        reference_exe=dict(sha256=exe_hash),
         frida=frida.__version__,
         ui=ui_out,
     )
@@ -115,7 +115,7 @@ def _drive(device, pid, exe_hash, scenario, port, prefix, agent_source, events, 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--exe", default=os.environ.get("GATESMITH_V15_EXE"))
+    ap.add_argument("--exe", default=os.environ.get("GATESMITH_REFERENCE_EXE"))
     ap.add_argument("--scenarios", default=os.path.join(HERE, "scenarios.json"))
     ap.add_argument("--only", nargs="*", help="scenario names to run (default: all)")
     ap.add_argument("--out", default=DEFAULT_OUT)
@@ -123,8 +123,8 @@ def main():
     a = ap.parse_args()
 
     if not a.exe or not os.path.isfile(a.exe):
-        sys.exit("give --exe <Matrix_config_v15.exe> or set GATESMITH_V15_EXE")
-    if v15_running():
+        sys.exit("give --exe <Matrix_config_v15.exe> or set GATESMITH_REFERENCE_EXE")
+    if reference_running():
         sys.exit("close the running Matrix_config_v15.exe first: the UI driver must find exactly one")
 
     with open(a.scenarios, encoding="utf-8") as f:

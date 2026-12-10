@@ -4,7 +4,7 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 using static Gatesmith.Cli.Commands;
 
-/// <summary>The <c>filters</c> command: V15's Set filter, with a backup, a diff and a read-back.</summary>
+/// <summary>The <c>filters</c> command: Set filter, with a backup, a diff and a read-back.</summary>
 public static class FilterCommands
 {
     public static async Task<int> FiltersAsync(CliOptions options, CancellationToken ct)
@@ -15,17 +15,17 @@ public static class FilterCommands
         {
             var reader = new Reader(run.Session);
 
-            // V15's own reads; with --auto also 2B (read-only) so the backup and the comparison have the block.
+            // The usual reads; with --auto also 2B (read-only) so the backup and the comparison have the block.
             var r = await reader.ReadAllAsync(options.Auto, ct);
             PrintReader(r.Device);
             PrintFilters(r);
 
-            var filtersRead = r.V15WouldReadFilters && r.Filters is { HasValidHeader: true };
+            var filtersRead = r.FiltersReadByDefault && r.Filters is { HasValidHeader: true };
             var plan = FilterPlan.Decide(r.Device, r.Capabilities, options.Auto, filtersRead);
             switch (plan.Path)
             {
                 case FilterWritePath.AutoSet when !options.Auto:
-                    Row("Set filter", $"refused: {plan.Reason}, and what 2C 00 sets is not known yet. Pass --auto to send it");
+                    Row("Set filter", $"refused: {plan.Reason}, and what automatic setup changes is not fully known. Pass --auto to run it");
                     return 1;
                 case FilterWritePath.AutoSet:
                     return await AutoSetAsync(run, reader, r, plan, options, ct);
@@ -70,7 +70,7 @@ public static class FilterCommands
                 return 1;
             }
 
-            edited = saved.Decode(zeroInverted).WithV15Interlocks();
+            edited = saved.Decode(zeroInverted).WithInterlocks();
             asked = null;
         }
         else
@@ -88,17 +88,17 @@ public static class FilterCommands
         Row("Changes", string.Empty);
         foreach (var x in changes)
         {
-            var note = asked is null || asked.Contains(x.Field) ? string.Empty : "   (not asked: V15's interlock)";
+            var note = asked is null || asked.Contains(x.Field) ? string.Empty : "   (not asked: follows from the other switches)";
             Field(x.Field, $"{x.Before} -> {x.After}{note}");
         }
 
         if (!edited.Filter1 && !edited.Filter2)
         {
-            Row("Note", "Filter 1 is not in the TLV frame: with Filter 2 off the reader decides Filter 1 (B §3)");
+            Row("Note", "Filter 1 is not sent: with Filter 2 off the reader decides Filter 1");
         }
 
         var frame = FilterWrite.Tlv(edited);
-        Row("Frame", Hex.Format(frame));
+        TechRow("Frame", Hex.Format(frame));
         if (options.DryRun)
         {
             Row("Dry run", "nothing sent");
@@ -110,7 +110,7 @@ public static class FilterCommands
             return 1;
         }
 
-        var model = ModelName.V15(r.Device.Model);
+        var model = ModelName.Code(r.Device.Model);
         if (!Confirm(options, $"Write {changes.Count} filter change(s) to {model} on {run.Session.Name}?"))
         {
             Row("Cancelled", "nothing sent");
@@ -119,22 +119,23 @@ public static class FilterCommands
 
         run.Session.Note($"filter write confirmed; backup {Path.GetFileName(backupPath)}");
         var w = await reader.WriteFiltersAsync(r.Device, before, edited, ct);
-        Row("Sent", Hex.Format(w.Frame));
+        TechRow("Sent", Hex.Format(w.Frame));
         if (!w.Accepted)
         {
-            Row("Reply", $"status {w.ReplyStatus:X2}: the reader refused the write. It may need master mode");
+            Row("Reply", "refused: the reader did not accept the write. It may need master mode");
+            TechField("Status", $"{w.ReplyStatus:X2}");
             return 1;
         }
 
-        Row("Reply", "status 55, accepted");
+        Row("Reply", "accepted");
         if (w.After is not { } after)
         {
             Row("Read back", "failed: run 'gatesmith read' to see what the reader holds");
             return 3;
         }
 
-        Row("Read back", Hex.Format(after.Raw[..16]));
-        Row(string.Empty, Hex.Format(after.Raw[16..]));
+        TechRow("Read back", Hex.Format(after.Raw[..16]));
+        TechRow(string.Empty, Hex.Format(after.Raw[16..]));
         foreach (var m in w.Mismatches)
         {
             Field(m.Field, $"sent {m.Before}, the reader holds {m.After}");
@@ -158,9 +159,9 @@ public static class FilterCommands
         CliOptions options,
         CancellationToken ct)
     {
-        Row("Set filter", $"2C 00: {plan.Reason}");
-        Row("Warning", "what 2C 00 sets is not known yet (TESTPLAN L1); 2B is read before and after to show it");
-        Row("Frame", Hex.Format(Requests.FilterAutoSet()));
+        Row("Set filter", $"automatic setup: {plan.Reason}");
+        Row("Warning", "what automatic setup changes is not fully known; filters are read before and after");
+        TechRow("Frame", Hex.Format(Requests.FilterAutoSet()));
         if (options.DryRun)
         {
             Row("Dry run", "nothing sent");
@@ -172,8 +173,8 @@ public static class FilterCommands
             return 1;
         }
 
-        var model = ModelName.V15(r.Device.Model);
-        if (!Confirm(options, $"Send 2C 00 to {model} on {run.Session.Name}?"))
+        var model = ModelName.Code(r.Device.Model);
+        if (!Confirm(options, $"Run automatic filter setup on {model} on {run.Session.Name}?"))
         {
             Row("Cancelled", "nothing sent");
             return 130;
@@ -181,18 +182,19 @@ public static class FilterCommands
 
         run.Session.Note($"2C 00 confirmed; backup {Path.GetFileName(backupPath)}");
         var a = await reader.AutoSetFiltersAsync(r.Device, ct);
-        Row("Sent", Hex.Format(a.Frame));
-        Row("Reply", a.Accepted ? "status 55, accepted" : $"status {a.ReplyStatus:X2}: refused. It may need master mode");
+        TechRow("Sent", Hex.Format(a.Frame));
+        Row("Reply", a.Accepted ? "accepted" : "refused: it may need master mode");
+        TechField("Status", $"{a.ReplyStatus:X2}");
         if (a.Before is { } b && a.After is { } f)
         {
             if (Hex.Format(b.Raw) == Hex.Format(f.Raw))
             {
-                Row("2B", "unchanged");
+                Row("Filters", "unchanged");
             }
             else
             {
-                Row("2B before", Hex.Format(b.Raw));
-                Row("2B after", Hex.Format(f.Raw));
+                TechRow("Before", Hex.Format(b.Raw));
+                TechRow("After", Hex.Format(f.Raw));
                 var zero = r.Capabilities.ZeroInverted;
                 var switches = FilterPlan.Changes(b.Decode(zero), f.Decode(zero)).ToList();
                 foreach (var x in switches)
@@ -207,17 +209,15 @@ public static class FilterCommands
                 var list = string.Join(", ", bytes);
                 if (switches.Count == 0)
                 {
-                    Field("No switch", $"V15 shows changed; bytes changed: {list}");
+                    Field("Switches", "none changed; only internal bytes did");
                 }
-                else
-                {
-                    Field("Bytes", list);
-                }
+
+                TechField("Bytes", list);
             }
         }
         else
         {
-            Row("2B", "not readable before and after: the effect cannot be shown");
+            Row("Filters", "not readable before and after: the effect cannot be shown");
         }
 
         return a.Accepted ? 0 : 1;

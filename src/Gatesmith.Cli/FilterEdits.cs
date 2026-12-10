@@ -3,7 +3,7 @@ namespace Gatesmith.Cli;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// Applies <c>filters</c> options to the switches read from the reader, then V15's interlock (Filter 2 clears
+/// Applies <c>filters</c> options to the switches read from the reader, then the interlock (Filter 2 clears
 /// Filter 1, Filter 1 clears Filter 2 Exc). An option the interlock would undo is refused, not dropped.
 /// </summary>
 public static class FilterEdits
@@ -29,7 +29,7 @@ public static class FilterEdits
 
     public static bool IsOption(string option) => option == "--mode" || Fields.ContainsKey(option);
 
-    /// <summary>The edited switches after V15's interlock, and the captions the user asked to change.</summary>
+    /// <summary>The edited switches after the interlock, and the captions the user asked to change.</summary>
     public static (FilterSet Set, HashSet<string> Asked) Apply(FilterSet set, IEnumerable<ParamEdit> edits)
     {
         var asked = new HashSet<string>();
@@ -54,13 +54,13 @@ public static class FilterEdits
             asked.Add(FilterPlan.Caption(field));
         }
 
-        var locked = set.WithV15Interlocks();
+        var locked = set.WithInterlocks();
         foreach (var f in FilterPlan.Fields)
         {
             if (locked.Get(f) != set.Get(f) && asked.Contains(FilterPlan.Caption(f)))
             {
                 throw new ArgumentException(
-                    $"{FilterPlan.Caption(f)} {(set.Get(f) ? "on" : "off")} is undone by V15's interlock "
+                    $"{FilterPlan.Caption(f)} {(set.Get(f) ? "on" : "off")} is undone by the interlock "
                     + "(Filter 2 clears Filter 1; Filter 1 clears Filter 2 Exc): Filter 2 Exc needs --mode 2");
             }
         }

@@ -1,5 +1,5 @@
 # Drives one Matrix_config_v15.exe process (by PID) through a list of UI steps, then dumps every control, the
-# log memo and any dialog that appeared, and closes V15. Run by harness.py; V15 talks to the simulated reader.
+# log memo and any dialog that appeared, and closes the original. Run by harness.py; the original talks to the simulated reader.
 #
 # Steps (joined with '|'):
 #   click:<button caption>          e.g. click:Read param
@@ -84,11 +84,11 @@ for ($i = 0; $i -lt 120 -and $main -eq [IntPtr]::Zero; $i++) {
   foreach ($h in [W]::Top([uint32]$ProcessId)) { if ([W]::Cls($h) -eq 'TForm1' -and [W]::IsWindowVisible($h)) { $main = $h } }
   if ($main -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 250 }
 }
-if ($main -eq [IntPtr]::Zero) { Fail 'V15 main window (TForm1) not found' }
+if ($main -eq [IntPtr]::Zero) { Fail 'main window of the original (TForm1) not found' }
 Start-Sleep -Milliseconds 500
 
 # Message boxes (#32770) and Delphi MessageDlg forms (TMessageForm): record their text and close them.
-# Only these classes: Delphi's TApplication window is also a visible top-level window, and closing it quits V15.
+# Only these classes: Delphi's TApplication window is also a visible top-level window, and closing it quits the original.
 function Close-Dialogs($after) {
   foreach ($h in [W]::Top([uint32]$ProcessId)) {
     if ([W]::Cls($h) -notin '#32770', 'TMessageForm' -or -not [W]::IsWindowVisible($h)) { continue }
@@ -141,7 +141,7 @@ foreach ($c in [W]::Kids($main)) {
   $n = [W]::Send($c, 0x0146, 0, 0)
   for ($k = 0; $k -lt $n; $k++) { if ([W]::Item($c, $k) -eq $Port) { $portCombo = $c; $portIndex = $k } }
 }
-if ($null -eq $portCombo) { Fail "port $Port is not in V15's list" }
+if ($null -eq $portCombo) { Fail "port $Port is not in the original's list" }
 [void][W]::Send($portCombo, 0x014E, $portIndex, 0)     # CB_SETCURSEL
 [void][W]::Command($portCombo, 1)                       # CBN_SELCHANGE -> cbComSelect
 Start-Sleep -Milliseconds 300

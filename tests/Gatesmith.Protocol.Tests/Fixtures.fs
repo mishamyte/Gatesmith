@@ -43,8 +43,8 @@ let probeReplies (rel: string) : Map<string, byte[]> =
     |> Array.rev
     |> Map.ofArray
 
-/// Frida captures of V15: each TX frame followed by the bytes V15 read back (header + rest, joined).
-let v15Exchanges (rel: string) : (byte[] * byte[]) list =
+/// Frida captures of the original: each TX frame followed by the bytes it read back (header + rest, joined).
+let referenceExchanges (rel: string) : (byte[] * byte[]) list =
     let events =
         jsonl rel
         |> Array.choose (fun e ->
@@ -74,7 +74,8 @@ type Expectation =
         Source: string
     }
 
-let knownSources = set [ "v15-screen"; "v15-traffic"; "hardware"; "spec-only" ]
+let knownSources =
+    set [ "reference-screen"; "reference-traffic"; "hardware"; "spec-only" ]
 
 let expectations (rel: string) =
     let doc = JsonDocument.Parse(File.ReadAllText(path rel)).RootElement

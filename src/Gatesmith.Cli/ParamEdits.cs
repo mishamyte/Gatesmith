@@ -3,8 +3,8 @@ namespace Gatesmith.Cli;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// Applies <c>write</c> options to a parameter block. Only what V15 itself offers on this reader can be set:
-/// a field V15 hides would be dropped from its write anyway.
+/// Applies <c>write</c> options to a parameter block. Only the settings this model and firmware have can be
+/// set: the write frame drops the others anyway.
 /// </summary>
 public static class ParamEdits
 {
@@ -59,8 +59,7 @@ public static class ParamEdits
         if (!shown)
         {
             throw new ArgumentException(
-                $"{option}: V15 does not offer this on {ModelName.V15(device.Model)} firmware {device.Firmware}, "
-                + "and its write would drop it");
+                $"{option}: {ModelName.Code(device.Model)} firmware {device.Firmware} does not have this setting");
         }
 
         return block;
@@ -78,29 +77,29 @@ public static class ParamEdits
         _ => throw new ArgumentException($"{option} takes on or off, not '{value}'"),
     };
 
-    /// <summary>V15's interface combo: index 2 reads "------" except on CPZ2EH; Matrix6EH gets an empty combo.</summary>
+    /// <summary>Interface choices: UART / RS-485 (2) exists only on CPZ2EH; Matrix6EH has no choice.</summary>
     private static int Interface(string value, Model model)
     {
         if (model == Model.Matrix6Eh)
         {
-            throw new ArgumentException("--interface: V15 shows no interface choices for Matrix6EH");
+            throw new ArgumentException("--interface: Matrix6EH has no interface choice");
         }
 
         var n = value.ToLowerInvariant() switch
         {
-            "avto" or "auto" or "0" => 0,
+            "auto" or "0" => 0,
             "tm" or "1" => 1,
             "uart" or "rs485" or "2" => 2,
             "wiegand" or "3" => 3,
-            _ => throw new ArgumentException($"--interface takes avto, tm, wiegand (or 0, 1, 3), not '{value}'"),
+            _ => throw new ArgumentException($"--interface takes auto, tm, wiegand (or 0, 1, 3), not '{value}'"),
         };
 
         return n == 2 && model != Model.Cpz2Eh
-            ? throw new ArgumentException("--interface: V15 offers UART / RS-485 only on CPZ2EH")
+            ? throw new ArgumentException("--interface: UART / RS-485 exists only on CPZ2EH")
             : n;
     }
 
-    /// <summary>V15 writes edTimeOpen div 100: whole tenths of a second only, so nothing is rounded silently.</summary>
+    /// <summary>The reader stores tenths of a second: other values are refused, not rounded silently.</summary>
     private static int OpenTime(string value) =>
         int.TryParse(value, out var ms) && ms >= 0 && ms <= 6553500 && ms % 100 == 0
             ? ms / 100

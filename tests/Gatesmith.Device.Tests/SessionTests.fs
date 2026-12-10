@@ -56,7 +56,7 @@ let ``garbage before the reply is skipped and logged`` () =
     }
 
 [<Fact>]
-let ``silence gives NoReply after V15's 2 s, then a drain`` () =
+let ``silence gives NoReply after 2 s, then a drain`` () =
     task {
         let s, _, _, time = session (fun _ -> [])
         let start = time.GetUtcNow()
@@ -86,7 +86,7 @@ let ``a bad checksum fails the exchange and is logged once`` () =
     }
 
 [<Fact>]
-let ``stale bytes are discarded before sending, as V15's PurgeComm does`` () =
+let ``stale bytes are discarded before sending`` () =
     task {
         let s, link, log, _ = session (byCommand [ Command.Version, [ Cpz2.version ] ])
         link.Push(hex "55 AA")
@@ -96,7 +96,7 @@ let ``stale bytes are discarded before sending, as V15's PurgeComm does`` () =
     }
 
 [<Fact>]
-let ``a mismatched echo is accepted with a note (V15 does not check it)`` () =
+let ``a mismatched echo is accepted with a note`` () =
     task {
         let s, _, log, _ = session (fun _ -> [ Cpz2.version ])
         let! r = s.TransactAsync(Requests.readParams (), ct)

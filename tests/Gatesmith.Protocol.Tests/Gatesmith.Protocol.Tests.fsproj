@@ -12,7 +12,7 @@
     <Compile Include="FiltersTests.fs" />
     <Compile Include="Properties.fs" />
     <Compile Include="CaptureTests.fs" />
-    <Compile Include="V15SimTests.fs" />
+    <Compile Include="ReferenceSimTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

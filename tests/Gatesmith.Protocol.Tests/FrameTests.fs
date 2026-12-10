@@ -33,7 +33,7 @@ let ``request frames match the spec`` (name: string, expected: string) =
 [<InlineData(0, "02 07 08 5E 00 00 6F 00")>]
 [<InlineData(1, "02 07 08 5E 01 00 70 00")>]
 [<InlineData(31, "02 07 08 5E 01 0F 7F 00")>]
-let ``key slot frames follow V15's test loop`` (slot: int, expected: string) =
+let ``key slot frames follow the original's key test`` (slot: int, expected: string) =
     test <@ Hex.format (Requests.readKeySlot slot) = expected @>
 
 [<Fact>]

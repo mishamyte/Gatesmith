@@ -3,7 +3,7 @@
   "scenarios": [
     {
       "name": "m4-1.7.28-twin-read",
-      "note": "Hardware twin: the CP-Z-2 MF-I 1.7.28 replies captured on 2026-12-09. Must match the real V15 run.",
+      "note": "Hardware twin: the CP-Z-2 MF-I 1.7.28 replies captured on 2026-12-09. Must match the real run of the original.",
       "version": "1C 07 01 04",
       "params": "01 00 00 00 A6",
       "filters": "AA 55 01 04 00 00 60 54 02 02 FE 7F FE 7F 22 CE 20 36 00 00 00 00 00 00 00 00 00 00 00 00 00 50",
@@ -13,7 +13,7 @@
     },
     {
       "name": "m4-1.7.28-twin-write",
-      "note": "Write param right after Read param on the hardware twin: the frame V15 would send to the CP-Z-2.",
+      "note": "Write param right after Read param on the hardware twin: the frame the original would send to the CP-Z-2.",
       "version": "1C 07 01 04",
       "params": "01 00 00 00 A6",
       "steps": [
@@ -195,7 +195,7 @@
     },
     {
       "name": "m1-1.0.11-filters-read",
-      "note": "Matrix-II in protected mode: V15 reads 2B. Zero bit set: V15 should show Zero off (inverted on 1/2).",
+      "note": "Matrix-II in protected mode: the original reads 2B. Zero bit set: the original should show Zero off (inverted on 1/2).",
       "version": "0B 00 01 01",
       "params": "01 00 00 00 00 00 00 00 00",
       "filters": "AA 55 00 00 10 00 00 00 02 02 00 00 00 00 00 00 30 36 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
@@ -232,7 +232,7 @@
       ]
     },
     {
-      "name": "m13-1.0.1-avto-setfilter",
+      "name": "m13-1.0.1-auto-setfilter",
       "version": "01 00 01 0D",
       "params": "01 00 00 00 00 00 00 00 00",
       "steps": [
@@ -263,7 +263,7 @@
     },
     {
       "name": "m15-1.0.1-f1-f2exc-setfilter",
-      "note": "Filter 1 on, Filter 2 off, Filter 2 Exc on: V15's interlock should clear Filter 2 Exc before the TLV write.",
+      "note": "Filter 1 on, Filter 2 off, Filter 2 Exc on: the original's interlock should clear Filter 2 Exc before the TLV write.",
       "version": "01 00 01 0F",
       "params": "01 00 00 00 00 00 00 00 00",
       "filters": "AA 55 00 00 10 00 00 00 00 00 00 00 00 00 00 00 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",

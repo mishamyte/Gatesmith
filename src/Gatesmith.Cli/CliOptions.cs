@@ -6,17 +6,17 @@ public sealed class CliOptions
     public const string Usage = """
         usage:
           gatesmith ports                       list serial ports; FTDI converters are marked
-          gatesmith read [options]              version + parameters (28, 2A), as V15's Read param
+          gatesmith read [options]              model, firmware, parameters and filters
           gatesmith keys [options]              key table (5E), masked unless --reveal
-          gatesmith write [fields] [options]    Write param (1C) with V15's exact bytes: backup, diff, confirm,
-                                                write once, read back and verify
+          gatesmith write [fields] [options]    change parameters: backup, diff, confirm, write once,
+                                                read back and verify
           gatesmith restore <backup.json>       write a backup's parameters back (same model only)
-          gatesmith filters [switches] [options]  Set filter as V15 does it: the TLV frame on Matrix3-NFC /
-                                                CPZ3NFC in protected mode, 2C 00 with --auto (CP-Z-2, NFC models)
+          gatesmith filters [switches] [options]  change filter switches (Matrix3-NFC / CPZ3NFC in protected
+                                                mode), or run automatic setup with --auto (CP-Z-2, NFC models)
 
-        fields (write; only what V15 offers on the connected reader):
+        fields (write; only those the connected reader has):
           --protocol <n>       Wiegand protocol index (0 = factory settings)
-          --interface <x>      avto, tm, wiegand (uart on CPZ2EH only)
+          --interface <x>      auto, tm, wiegand (uart on CPZ2EH only)
           --code-type <n>      0 direct, 1 RdAll, 2 7UID->6UID, 3 7UID reverse
           --reverse-code, --restrict-tm, --wiegand-no-parity, --z5000, --hid-analysis,
           --lock, --lock-polarity <on|off>
@@ -25,18 +25,19 @@ public sealed class CliOptions
         switches (filters; models 15/16): --mode <1|2>, and <on|off> for
           --zero --otp1 --otp2 --otp2-plus --mf3 --smk --smk-plus --filter2-exc --counter --counter-make
           --counter-delete --ilogic --mplus --local-filter --allow-all-local
-          --auto               send 2C 00 ("Avto set filter"): the reader picks the switches itself
+          --auto               automatic setup: the reader picks the switches itself
           --from <backup>      write the filter block saved in a backup
 
         options:
           --port <name>        COM11, /dev/ttyUSB0 (default: the only FTDI converter)
           --any-port           allow a port that is not an FTDI converter
-          --probe-params       read: also read the parameters (2A) where V15 would not (Z-2 desktop readers)
-          --probe-filters      read: also read the filter block (2B) where V15 would not
+          --probe-params       read: ask for parameters where they are not read normally (Z-2 desktop readers)
+          --probe-filters      read: ask for the filter block where it is not read normally
+          --technical          show raw bytes, frames and status codes
           --reveal             keys: show key bytes on screen (never written to the log)
           --log <file>         traffic log path (default: logs folder, printed at the end)
           --no-log             do not write a traffic log
-          --dry-run            write, restore, filters: show the diff and the frame, send nothing
+          --dry-run            write, restore, filters: show the changes, send nothing
           --yes                write, restore, filters: do not ask for confirmation
 
         exit codes: 0 done (writes: verified), 1 reader error or refusal, 2 usage, 3 written but not verified,
@@ -54,6 +55,8 @@ public sealed class CliOptions
     public bool ProbeParams { get; private init; }
 
     public bool Reveal { get; private init; }
+
+    public bool Technical { get; private init; }
 
     public string? LogPath { get; private init; }
 
@@ -86,7 +89,7 @@ public sealed class CliOptions
         }
 
         string? port = null, log = null, backup = null;
-        bool anyPort = false, probe = false, probeParams = false, reveal = false, noLog = false, dryRun = false, yes = false, auto = false;
+        bool anyPort = false, probe = false, probeParams = false, reveal = false, technical = false, noLog = false, dryRun = false, yes = false, auto = false;
         var edits = new List<ParamEdit>();
         var writes = command is "write" or "restore" or "filters";
         for (var i = 1; i < args.Count; i++)
@@ -122,6 +125,9 @@ public sealed class CliOptions
                     break;
                 case "--any-port":
                     anyPort = true;
+                    break;
+                case "--technical":
+                    technical = true;
                     break;
                 case "--probe-filters" when command == "read":
                     probe = true;
@@ -178,6 +184,7 @@ public sealed class CliOptions
             ProbeFilters = probe,
             ProbeParams = probeParams,
             Reveal = reveal,
+            Technical = technical,
             LogPath = log,
             NoLog = noLog,
             DryRun = dryRun,

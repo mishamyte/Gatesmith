@@ -3,76 +3,76 @@
   "captured": "2026-12-09",
   "captures": "fixtures/captures/matrix2-mfi-0.0.15",
   "sources": {
-    "v15-screen": "V15 itself after Read param: log memo (v15-log.txt), control dump (v15-ui.json), tab screenshots (v15-tab*.png)",
-    "v15-traffic": "V15's own bytes on the wire, recorded with Frida (v15-traffic.jsonl)",
-    "hardware": "the reader's reply bytes themselves (gatesmith-read.jsonl, gatesmith-keys.jsonl); the reply to V15's Write param (v15-write-traffic.jsonl)",
-    "spec-only": "derived from the V15 disassembly; not yet confirmed by V15 or the reader"
+    "reference-screen": "the original configurator after Read param: log memo (reference-log.txt), control dump (reference-ui.json), tab screenshots (reference-tab*.png)",
+    "reference-traffic": "the original's own bytes on the wire, recorded with Frida (reference-traffic.jsonl)",
+    "hardware": "the reader's reply bytes themselves (gatesmith-read.jsonl, gatesmith-keys.jsonl); the reply to the original's Write param (reference-write-traffic.jsonl)",
+    "spec-only": "derived from the disassembly; not yet confirmed by the original or the reader"
   },
   "expect": [
     {
       "field": "device.model",
       "value": "Matrix2Mfi",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "Device: MatrixII_MFI / model: MatrixII_MFI"
     },
     {
-      "field": "device.v15VersionText",
+      "field": "device.versionText",
       "value": "1.0.0.15",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "log: VERSION  1.0.0.15"
     },
     {
       "field": "device.firmware",
       "value": "0.0.15",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "major 0: older than any firmware in the spec's version gates"
     },
     {
       "field": "params.mode",
       "value": "1",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "log: Mode: protected."
     },
     {
       "field": "params.protocol",
       "value": "0",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "Type protocol: Factory settings"
     },
     {
       "field": "params.interface",
       "value": "0",
-      "source": "v15-screen",
-      "note": "Avto, Tm, Wg, Uart: Avto"
+      "source": "reference-screen",
+      "note": "Auto, Tm, Wg, Uart: Auto"
     },
     {
       "field": "params.codeType",
       "value": "0",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "Type code: Direct transmission"
     },
     {
       "field": "params.restrictTm",
       "value": "false",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "Format tab, unticked"
     },
     {
       "field": "params.reverseCode",
       "value": "false",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "Format tab, unticked"
     },
     {
       "field": "params.bcc7Uid",
       "value": "false",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "Convert for Z5000, unticked"
     },
     {
       "field": "params.wiegandNoParity",
       "value": "false",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "Wiegand without parity, unticked"
     },
     {
@@ -98,60 +98,60 @@
       "source": "hardware"
     },
     {
-      "field": "params.v15WriteFrame",
+      "field": "params.referenceWriteFrame",
       "value": "02 0B 09 1C 00 00 00 32 00",
-      "source": "v15-traffic",
-      "note": "V15 sent it on 2026-12-09 (v15-write-traffic.jsonl); the reader answered 02 0B 07 1C 55 85 00 and read back unchanged"
+      "source": "reference-traffic",
+      "note": "the original sent it on 2026-12-09 (reference-write-traffic.jsonl); the reader answered 02 0B 07 1C 55 85 00 and read back unchanged"
     },
     {
       "field": "caps.bcc7UidVisible",
       "value": "true",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "tab 0 shows Convert for Z5000 (gate: build >= 11, major ignored)"
     },
     {
       "field": "caps.pulseOnlyTmVisible",
       "value": "false",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "tab 0 has no Pulse + only TM"
     },
     {
       "field": "caps.wiegandNoParityVisible",
       "value": "true",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "tab 0 shows Wiegand without parity"
     },
     {
       "field": "caps.lockVisible",
       "value": "false",
-      "source": "v15-screen"
+      "source": "reference-screen"
     },
     {
       "field": "caps.openTimeVisible",
       "value": "false",
-      "source": "v15-screen"
+      "source": "reference-screen"
     },
     {
-      "field": "caps.v15ReadsFilters",
+      "field": "caps.readsFilters",
       "value": "true",
-      "source": "v15-traffic",
-      "note": "V15 sent 28, 2A, 2B"
+      "source": "reference-traffic",
+      "note": "the original sent 28, 2A, 2B"
     },
     {
       "field": "filters.status",
       "value": "55",
-      "source": "v15-traffic"
+      "source": "reference-traffic"
     },
     {
       "field": "filters.header",
       "value": "true",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "log: FILTER READ, then the block"
     },
     {
       "field": "filters.on",
       "value": "Zero Otp1 Otp2 Otp2Plus Mf3 SmKey",
-      "source": "v15-screen",
+      "source": "reference-screen",
       "note": "Filters tab. Zero is ticked while bit 0x10 of byte 0x10 is clear: inverted polarity on model 1"
     },
     {

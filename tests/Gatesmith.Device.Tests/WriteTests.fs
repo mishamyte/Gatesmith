@@ -50,7 +50,7 @@ let private writes (link: FakeLink) =
 let private present (x: obj | null) = not (isNull x)
 
 [<Fact>]
-let ``unchanged Matrix-II block: V15's frame, reply type 0B, verified (hardware replies)`` () =
+let ``unchanged Matrix-II block: the compatible frame, reply type 0B, verified (hardware replies)`` () =
     task {
         let s, link, _, _ =
             session (
@@ -63,7 +63,7 @@ let ``unchanged Matrix-II block: V15's frame, reply type 0B, verified (hardware 
             )
 
         let! r =
-            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.V15, ct)
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct)
 
         test
             <@
@@ -87,7 +87,7 @@ let ``an edit is written once and shows in the read-back`` () =
         let edited = Matrix2.block.WithReverseCode(true).WithProtocol(1)
 
         let! r =
-            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, edited, WritePolicy.V15, ct)
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, edited, WritePolicy.Compatible, ct)
 
         test <@ writes link = [ "02 0B 09 1C 01 04 00 37 00" ] @>
 
@@ -124,7 +124,7 @@ let ``a changed parameter block stops the write before 1C`` () =
 
         let! e =
             Assert.ThrowsAsync<DeviceException>(fun () ->
-                Reader(s).WriteParamsAsync(Matrix2.info, stale, stale.WithProtocol 0, WritePolicy.V15, ct) :> _)
+                Reader(s).WriteParamsAsync(Matrix2.info, stale, stale.WithProtocol 0, WritePolicy.Compatible, ct) :> _)
 
         test <@ e.Code = ErrorCode.ReaderChanged @>
         test <@ writes link = [] @>
@@ -138,7 +138,7 @@ let ``another reader on the port stops the write after 28`` () =
 
         let! e =
             Assert.ThrowsAsync<DeviceException>(fun () ->
-                Reader(s).WriteParamsAsync(cpz2, Matrix2.block, Matrix2.block, WritePolicy.V15, ct) :> _)
+                Reader(s).WriteParamsAsync(cpz2, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct) :> _)
 
         test <@ e.Code = ErrorCode.ReaderChanged && link.Written = [ "02 07 07 28 00 38 00" ] @>
     }
@@ -149,7 +149,7 @@ let ``a refused write is reported, not repeated`` () =
         let s, link, _, _ = session (reader (fun _ next -> next) (Some 0x02uy))
 
         let! r =
-            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.V15, ct)
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct)
 
         test <@ not r.Accepted && not r.Verified && (writes link).Length = 1 @>
     }
@@ -170,7 +170,7 @@ let ``no reply to the write: WriteUnconfirmed, sent once even with read retries 
 
         let! e =
             Assert.ThrowsAsync<DeviceException>(fun () ->
-                Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.V15, ct) :> _)
+                Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct) :> _)
 
         test <@ e.Code = ErrorCode.WriteUnconfirmed && (writes link).Length = 1 @>
     }
@@ -190,7 +190,7 @@ let ``a read-back that lost a written bit is a mismatch`` () =
         let edited = Matrix2.block.WithReverseCode(true)
 
         let! r =
-            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, edited, WritePolicy.V15, ct)
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, edited, WritePolicy.Compatible, ct)
 
         test
             <@
@@ -221,7 +221,7 @@ let ``a byte the write does not cover that changes anyway is reported`` () =
         let s, _, _, _ = session movesD4
 
         let! r =
-            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.V15, ct)
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct)
 
         test
             <@
@@ -247,7 +247,7 @@ let ``an unknown model is never written`` () =
 
         let! _ =
             Assert.ThrowsAsync<InvalidOperationException>(fun () ->
-                Reader(s).WriteParamsAsync(unknown, Matrix2.block, Matrix2.block, WritePolicy.V15, ct) :> _)
+                Reader(s).WriteParamsAsync(unknown, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct) :> _)
 
         test <@ writes link = [] @>
     }

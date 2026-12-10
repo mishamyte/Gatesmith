@@ -1,39 +1,42 @@
 # Gatesmith
 
 Open-source configurator for Iron Logic readers (Matrix-II, CP-Z-2 and related models). It replaces the
-abandoned `Matrix_config_v15` tool. Not affiliated with Iron Logic.
+abandoned Matrix Configurator (v15), "the original" below, which was the source of the initial protocol
+knowledge. Not affiliated with Iron Logic.
 
-Status: **early work**. M1 (protocol core), M2 (device layer, serial transport, CLI), H (V15 harness) and
-parameter and filter writes are done. The core reproduces every frame V15 sends in 31 harness runs across 13 models, and
-reads a real CP-Z-2 and Matrix-II exactly as V15 does. Firmware flashing and the desktop UI are not done yet.
+Status: **early work**. M1 (protocol core), M2 (device layer, serial transport, CLI), H (reference harness) and
+parameter and filter writes are done. The core reproduces every frame the original sends in 31 harness runs across
+13 models, and reads a real CP-Z-2 and Matrix-II exactly as the original does. Firmware flashing and the desktop UI are
+not done yet.
 
 ## Use
 
 ```sh
 dotnet build Gatesmith.slnx
 dotnet run --project src/Gatesmith.Cli -- ports            # FTDI converters are marked *
-dotnet run --project src/Gatesmith.Cli -- read             # what V15's "Read param" shows
+dotnet run --project src/Gatesmith.Cli -- read             # model, firmware, parameters, filters
+dotnet run --project src/Gatesmith.Cli -- read --technical # plus raw bytes and status codes
 dotnet run --project src/Gatesmith.Cli -- read --probe-filters
 dotnet run --project src/Gatesmith.Cli -- keys             # 5E key table, masked unless --reveal
-dotnet run --project src/Gatesmith.Cli -- write --reverse-code on --dry-run   # diff + exact frame, sends nothing
+dotnet run --project src/Gatesmith.Cli -- write --reverse-code on --dry-run   # the changes, sends nothing
 dotnet run --project src/Gatesmith.Cli -- write --reverse-code on             # backup, confirm, write, verify
 dotnet run --project src/Gatesmith.Cli -- restore <backup.json>
 dotnet run --project src/Gatesmith.Cli -- filters --counter on --dry-run      # Set filter (TLV, models 15/16)
-dotnet run --project src/Gatesmith.Cli -- filters --auto                      # 2C 00 (CP-Z-2, NFC models)
+dotnet run --project src/Gatesmith.Cli -- filters --auto                      # automatic setup (CP-Z-2, NFC models)
 ```
 
 Every run writes a JSONL traffic log (path printed at the end). Key bytes never reach the log.
 
-`write` sends exactly the bytes V15's Write param would send for the same edits, and only lets you set what V15
-offers on the connected reader. Before sending it shows every field the write changes (including what V15's
-write drops without asking), saves a backup to `%LOCALAPPDATA%/Gatesmith/backups`, and asks for confirmation.
+`write` sends exactly the bytes the original sends for the same edits, and only lets you set what the connected
+reader has. Before sending it shows every field the write changes (including what that write drops without
+asking), saves a backup to `%LOCALAPPDATA%/Gatesmith/backups`, and asks for confirmation.
 It sends the frame once, never retries it, reads the parameters back and says whether the reader holds what was
 written.
 
-`filters` follows V15's Set filter: the 17-tag TLV frame on Matrix3-NFC / CPZ3NFC after a filter read in
-protected mode (V15's filter interlock applied), `2C 00` with `--auto` on CP-Z-2 and the NFC models, and
-"not supported" everywhere else, including Matrix-II/III. What `2C 00` sets is not known yet, so `--auto` reads
-the filter block before and after it.
+`filters` sets filter switches as the original does: one frame with every switch on Matrix3-NFC / CPZ3NFC after a
+filter read in protected mode (with the filter interlock applied), automatic setup with `--auto` on CP-Z-2 and the
+NFC models, and "not supported" everywhere else, including Matrix-II/III. What automatic setup changes is only
+partly known, so `--auto` reads the filter block before and after it.
 
 ## Layout
 
@@ -46,9 +49,9 @@ the filter block before and after it.
 | `tests/Gatesmith.Protocol.Tests` | golden frames, FsCheck properties, real captures |
 | `tests/Gatesmith.Device.Tests` | session and operations over a scripted link on fake time |
 | `tests/fixtures/captures/<reader>` | raw traffic from real readers |
-| `tests/fixtures/captures/v15-sim` | V15 itself against a simulated reader, for every model (`tools/v15-harness`) |
+| `tests/fixtures/captures/reference-sim` | the original against a simulated reader, for every model (`tools/reference-harness`) |
 | `tests/fixtures/expected/<reader>.json` | expected decoded values; each one says where it was confirmed |
-| `tools/v15-harness` | runs V15 under Frida against a simulated reader and records its frames |
+| `tools/reference-harness` | runs the original under Frida against a simulated reader and records its frames |
 | `assets/` | icons and other non-code files |
 
 ## Develop

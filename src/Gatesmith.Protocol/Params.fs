@@ -2,24 +2,24 @@ namespace Gatesmith.Protocol
 
 open System
 
-/// Where Gatesmith may write different bytes from V15. Every flag is off by default, which gives V15's
-/// bytes exactly. A flag is switched on only after a capture proves it safe (ARCHITECTURE §5).
+/// Where Gatesmith may write different bytes from the original configurator. Every flag is off by default,
+/// which gives its bytes exactly. A flag is switched on only after a capture proves it safe (ARCHITECTURE §5).
 type WritePolicy =
     {
-        /// Keep d1.5, d2.5–7, d3.3–7 (V15 writes 0).
+        /// Keep d1.5, d2.5–7, d3.3–7 (cleared by default).
         KeepUnusedBits: bool
-        /// Keep the HID-analysis bit d2.1 on full-path models (V15 clears it).
+        /// Keep the HID-analysis bit d2.1 on full-path models (cleared by default).
         KeepHidAnalysis: bool
-        /// Keep Bcc7Uid d3.2 when V15 would hide its checkbox (V15 drops it).
+        /// Keep Bcc7Uid d3.2 on firmware without that setting (dropped by default).
         KeepHiddenBcc7Uid: bool
-        /// Write an open time of 0 as 0 (V15 turns 0 into 1).
+        /// Write an open time of 0 as 0 (0 becomes 1 by default).
         KeepZeroOpenTime: bool
-        /// Keep d4 and d7 in the 13-byte frame (V15 writes 0).
+        /// Keep d4 and d7 in the 13-byte frame (zero by default).
         KeepD4D7: bool
     }
 
-    /// Byte-for-byte what V15 sends.
-    static member V15 =
+    /// Byte-for-byte what the original configurator sends.
+    static member Compatible =
         {
             KeepUnusedBits = false
             KeepHidAnalysis = false
@@ -57,12 +57,12 @@ type ParamBlock(data: byte[]) =
 
     /// 0 reader, 1 protected, 2 "your key" (d0 & 0x7F). Not writable through 1C.
     member _.Mode = int (raw[0] &&& 0x7Fuy)
-    /// d0 bit 7: V15 logs "Master KEY." on models 15/16.
+    /// d0 bit 7: a master key is set (models 15/16).
     member _.MasterKey = bit 0 0x80uy
 
     /// Wiegand protocol index 0..6; 7 = not defined.
     member _.Protocol = int (raw[1] &&& 0x07uy)
-    /// 0 Avto, 1 One TM, 2 UART/RS-485, 3 Wiegand.
+    /// 0 Auto, 1 One TM, 2 UART/RS-485, 3 Wiegand.
     member _.Interface = int ((raw[1] >>> 3) &&& 0x03uy)
     member _.Lock = bit 1 0x40uy
     member _.LockPolarity = bit 1 0x80uy
@@ -133,11 +133,11 @@ type ParamBlock(data: byte[]) =
         c[6] <- byte (value >>> 8)
         ParamBlock c
 
-    /// The Write param (1C) frame for this block. With WritePolicy.V15 it is exactly what V15 sends
-    /// after Read param plus the same UI edits (A §4): it rebuilds the bytes and drops what it never shows.
+    /// The Write param (1C) frame for this block. With WritePolicy.Compatible it is exactly what the original
+    /// configurator sends after the same edits (A §4): the bytes are rebuilt and hidden settings dropped.
     member _.ToWriteFrame(caps: Capabilities, policy: WritePolicy) : byte[] =
         if not caps.ReadsParams then
-            invalidOp "V15 never reads parameters from this model; Gatesmith does not write them"
+            invalidOp "Gatesmith does not write parameters to Z-2 desktop readers"
 
         let d1, d2, d3 = raw[1], raw[2], raw[3]
         let keep on (b: byte) (mask: byte) = if on then b &&& mask else 0uy
@@ -173,7 +173,7 @@ type ParamBlock(data: byte[]) =
         | WritePath.Short ->
             Frame.build FrameType.WriteParams Command.WriteParams [| d1 &&& 0x1Fuy; d2 &&& 0x13uy; 0uy |]
 
-        | _ -> invalidOp "unknown model: V15 blocks writing, and so does Gatesmith"
+        | _ -> invalidOp "unknown model: Gatesmith does not write it"
 
 /// One parameter field that differs between two blocks, as display text.
 type ParamChange =
@@ -278,7 +278,7 @@ module ParamWrite =
 
         ParamBlock raw
 
-    /// Every field the write changes, including what V15's rebuild drops without being asked
+    /// Every field the write changes, including what the rebuild drops without being asked
     /// (a hidden Convert for Z5000, the HID-analysis bit, unused bits). A derived check byte is not listed.
     [<CompiledName("Changes")>]
     let changes (before: ParamBlock) (frame: byte[]) =

@@ -1,4 +1,4 @@
-/// Set filter: TLV on models 15/16 and 2C 00, with V15's rules, one send, and read-back checks.
+/// Set filter: TLV on models 15/16 and 2C 00, with the compatible rules, one send, and read-back checks.
 module Gatesmith.Device.Tests.FilterWriteTests
 
 open System
@@ -97,9 +97,9 @@ let private writesOf (link: FakeLink) =
 let private block (s: FilterSet) = FilterBlock(encode s)
 
 [<Fact>]
-let ``TLV write: V15's frame, read back and verified`` () =
+let ``TLV write: the compatible frame, read back and verified`` () =
     task {
-        let start = FilterSet.V15Default
+        let start = FilterSet.Default
         let s, link, _, _ = session (nfcReader 1uy start None)
         let edited = start.With(FilterField.Counter, true).With(FilterField.Otp1, false)
         let! r = Reader(s).WriteFiltersAsync(m15, block start, edited, ct)
@@ -112,12 +112,12 @@ let ``TLV write: V15's frame, read back and verified`` () =
     }
 
 [<Fact>]
-let ``TLV write sends what V15 sends for Filter 1 + Filter 2 Exc (v15-traffic, harness m15-1.0.1-f1-f2exc-setfilter)``
+let ``TLV write matches the original for Filter 1 + Filter 2 Exc (reference-traffic, harness m15-1.0.1-f1-f2exc-setfilter)``
     ()
     =
     task {
         let start =
-            FilterSet.V15Default
+            FilterSet.Default
             |> fun s -> FilterPlan.fields |> List.fold (fun (a: FilterSet) f -> a.With(f, false)) s
             |> fun s -> s.With(FilterField.Filter1, true).With(FilterField.Filter2Exception, true)
 
@@ -136,7 +136,7 @@ let ``TLV write sends what V15 sends for Filter 1 + Filter 2 Exc (v15-traffic, h
     }
 
 [<Fact>]
-let ``Matrix-II filters are never written: V15 does not support it`` () =
+let ``Matrix-II filters are never written: the model does not support it`` () =
     task {
         let matrix2 = (DeviceInfo.tryDecode (hex "0F 00 00 01")).Value
 
@@ -146,15 +146,15 @@ let ``Matrix-II filters are never written: V15 does not support it`` () =
                     [
                         Command.Version, [ hex "02 07 0B 28 55 0F 00 00 01 A1 00" ]
                         Command.ReadParams, [ hex "02 07 0C 2A 55 01 00 00 00 A6 3B 01" ]
-                        Command.ReadFilters, [ replyFrame Command.ReadFilters 0x55uy (encode FilterSet.V15Default) ]
+                        Command.ReadFilters, [ replyFrame Command.ReadFilters 0x55uy (encode FilterSet.Default) ]
                     ]
             )
 
-        let b = block FilterSet.V15Default
+        let b = block FilterSet.Default
 
         let! _ =
             Assert.ThrowsAsync<InvalidOperationException>(fun () ->
-                Reader(s).WriteFiltersAsync(matrix2, b, FilterSet.V15Default, ct) :> _)
+                Reader(s).WriteFiltersAsync(matrix2, b, FilterSet.Default, ct) :> _)
 
         test <@ writesOf link = [] @>
     }
@@ -162,12 +162,12 @@ let ``Matrix-II filters are never written: V15 does not support it`` () =
 [<Fact>]
 let ``outside protected mode the TLV is refused ("The filter parameters were not read.")`` () =
     task {
-        let s, link, _, _ = session (nfcReader 0uy FilterSet.V15Default None)
-        let b = block FilterSet.V15Default
+        let s, link, _, _ = session (nfcReader 0uy FilterSet.Default None)
+        let b = block FilterSet.Default
 
         let! e =
             Assert.ThrowsAsync<InvalidOperationException>(fun () ->
-                Reader(s).WriteFiltersAsync(m15, b, FilterSet.V15Default, ct) :> _)
+                Reader(s).WriteFiltersAsync(m15, b, FilterSet.Default, ct) :> _)
 
         test <@ e.Message.Contains "not read" && writesOf link = [] @>
     }
@@ -175,12 +175,12 @@ let ``outside protected mode the TLV is refused ("The filter parameters were not
 [<Fact>]
 let ``a changed filter block stops the write`` () =
     task {
-        let s, link, _, _ = session (nfcReader 1uy FilterSet.V15Default None)
-        let stale = block (FilterSet.V15Default.With(FilterField.MPlus, true))
+        let s, link, _, _ = session (nfcReader 1uy FilterSet.Default None)
+        let stale = block (FilterSet.Default.With(FilterField.MPlus, true))
 
         let! e =
             Assert.ThrowsAsync<DeviceException>(fun () ->
-                Reader(s).WriteFiltersAsync(m15, stale, FilterSet.V15Default, ct) :> _)
+                Reader(s).WriteFiltersAsync(m15, stale, FilterSet.Default, ct) :> _)
 
         test <@ e.Code = ErrorCode.ReaderChanged && writesOf link = [] @>
     }
@@ -188,12 +188,12 @@ let ``a changed filter block stops the write`` () =
 [<Fact>]
 let ``no reply to the TLV: WriteUnconfirmed, sent once`` () =
     task {
-        let s, link, _, _ = session (nfcReader 1uy FilterSet.V15Default (Some []))
-        let b = block FilterSet.V15Default
+        let s, link, _, _ = session (nfcReader 1uy FilterSet.Default (Some []))
+        let b = block FilterSet.Default
 
         let! e =
             Assert.ThrowsAsync<DeviceException>(fun () ->
-                Reader(s).WriteFiltersAsync(m15, b, FilterSet.V15Default, ct) :> _)
+                Reader(s).WriteFiltersAsync(m15, b, FilterSet.Default, ct) :> _)
 
         test <@ e.Code = ErrorCode.WriteUnconfirmed && (writesOf link).Length = 1 @>
     }

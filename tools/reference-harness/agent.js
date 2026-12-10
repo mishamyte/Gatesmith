@@ -1,14 +1,14 @@
-// Frida 17 agent for Matrix_config_v15.exe: replaces V15's serial port with a simulated reader.
+// Frida 17 agent for Matrix_config_v15.exe: replaces the original's serial port with a simulated reader.
 //
 // Safety: every real COM port is reported as absent (its CreateFileW path is swapped for a name that does not
-// exist), so V15 cannot list, open or send a byte to real hardware. Only the configured port name opens, and it
+// exist), so the original cannot list, open or send a byte to real hardware. Only the configured port name opens, and it
 // opens NUL: writes go nowhere, and the serial calls on that handle are answered here.
 //
 // Only Interceptor.attach is used, never replace: the real call always runs (on NUL), and onLeave fixes up
 // results. Replacing WriteFile process-wide deadlocks, because Frida's own messaging calls it too.
 //
 // The simulator answers normal-mode frames (02 TT LEN CMD …) from the scenario configuration, set through
-// rpc.exports.configure() before V15 is resumed. Events go to the host as {ev, hex, …} messages, in the same
+// rpc.exports.configure() before the original is resumed. Events go to the host as {ev, hex, …} messages, in the same
 // shape as tools/frida_v15.py captures, so the test fixtures read both.
 'use strict';
 
@@ -22,7 +22,7 @@ const ABSENT = Memory.allocUtf16String('\\\\.\\GatesmithHiddenPort');
 
 let cfg = null;          // scenario: { port, version, params, filters, mode, status, silent }
 const sim = new Set();   // open handles of the simulated port (as strings)
-let rx = [];             // bytes waiting for V15's ReadFile
+let rx = [];             // bytes waiting for the original's ReadFile
 let dcb = { baud: 9600, flags: 1, byteSize: 8, parity: 0, stopBits: 0 };
 let timeouts = [0, 0, 0, 0, 0];
 
@@ -47,7 +47,7 @@ function respond(tx) {
   const sum = tx.slice(0, len - 2).reduce((a, b) => a + b, 0) & 0xffff;
   const wire = tx[len - 2] | (tx[len - 1] << 8);
   if (len !== tx.length || sum !== wire) {
-    send({ ev: 'note', text: `V15 sent a malformed frame (len ${len} of ${tx.length}, sum ${sum} vs ${wire})` });
+    send({ ev: 'note', text: `the original sent a malformed frame (len ${len} of ${tx.length}, sum ${sum} vs ${wire})` });
   }
   const cmd = tx[3];
   const key = cmd.toString(16).toUpperCase().padStart(2, '0');

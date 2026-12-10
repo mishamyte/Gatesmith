@@ -1,7 +1,8 @@
-/// V15 itself, run against a simulated reader (tools/v15-harness), against Gatesmith's model of V15.
-/// Source of every expectation here: v15-traffic and v15-screen from the harness captures in
-/// tests/fixtures/captures/v15-sim. They show what V15 sends and shows, not what a reader accepts.
-module Gatesmith.Protocol.Tests.V15SimTests
+/// The original configurator, run against a simulated reader (tools/reference-harness), against Gatesmith's model
+/// of it.
+/// Source of every expectation here: reference-traffic and reference-screen from the harness captures in
+/// tests/fixtures/captures/reference-sim. They show what the original sends and shows, not what a reader accepts.
+module Gatesmith.Protocol.Tests.ReferenceSimTests
 
 open System.IO
 open System.Text.Json
@@ -48,13 +49,13 @@ let private load (file: string) =
                     | Some "tx", Some h -> yield h
                     | _ -> ()
             ]
-        Ui = JsonDocument.Parse(File.ReadAllText(path $"captures/v15-sim/{name}-ui.json")).RootElement
+        Ui = JsonDocument.Parse(File.ReadAllText(path $"captures/reference-sim/{name}-ui.json")).RootElement
     }
 
 let private runs =
     lazy
-        (Directory.GetFiles(path "captures/v15-sim", "*.jsonl")
-         |> Array.map (fun f -> load ("captures/v15-sim/" + Path.GetFileName f))
+        (Directory.GetFiles(path "captures/reference-sim", "*.jsonl")
+         |> Array.map (fun f -> load ("captures/reference-sim/" + Path.GetFileName f))
          |> Array.sortBy _.Name)
 
 let private run name =
@@ -63,11 +64,11 @@ let private run name =
 let names () : obj[] seq =
     runs.Value |> Seq.map (fun r -> [| r.Name :> obj |])
 
-/// Runs Gatesmith does not model on purpose: V15 writes parameters to a Z-2 desktop reader from UI defaults,
+/// Runs Gatesmith does not model on purpose: the original writes parameters to a Z-2 desktop reader from UI defaults,
 /// without reading them first. Gatesmith keeps Z-2 readers read-only.
 let private notModelled = set [ "m10-1.0.1-write" ]
 
-/// The frames Gatesmith's core says V15 sends for this run, or None where it does not model V15.
+/// The frames Gatesmith's core says the original sends for this run, or None where it does not model it.
 let predict (r: SimRun) : string list option =
     let info = (DeviceInfo.tryDecode r.Version).Value
     let caps = Capabilities.ofDevice info
@@ -79,7 +80,7 @@ let predict (r: SimRun) : string list option =
             None
 
     let readsFilters =
-        caps.V15ReadsFilters && (block |> Option.exists (fun b -> b.Mode = 1))
+        caps.ReadsFilters && (block |> Option.exists (fun b -> b.Mode = 1))
 
     let filters =
         if readsFilters then
@@ -87,7 +88,7 @@ let predict (r: SimRun) : string list option =
         else
             None
 
-    let mutable avto = false
+    let mutable auto = false
     let mutable modelled = true
 
     let sent = ResizeArray<byte[]>()
@@ -104,23 +105,23 @@ let predict (r: SimRun) : string list option =
                 sent.Add(Requests.readFilters ())
         | "click:Write param" ->
             match block with
-            | Some b when caps.WritePath <> WritePath.Blocked -> sent.Add(b.ToWriteFrame(caps, WritePolicy.V15))
+            | Some b when caps.WritePath <> WritePath.Blocked -> sent.Add(b.ToWriteFrame(caps, WritePolicy.Compatible))
             | _ -> modelled <- false
         | s when s.StartsWith "text:" ->
-            // V15: t = StrToInt(edTimeOpen.Text) div 100
+            // The original divides the typed milliseconds by 100.
             block <- block |> Option.map (fun b -> b.WithOpenTime100ms(int s[5..] / 100))
-        | "check:Avto set filter" -> avto <- true
+        | "check:Avto set filter" -> auto <- true // the original's own caption
         | "click:Set filter" ->
-            match caps.V15FilterWrite with
-            // V15 sends inferred 1F codes; Gatesmith refuses Z-2 writes, so the codes are modelled here only.
-            | FilterWriteKind.OpCodes -> sent.AddRange(FilterWrite.z2Frames FilterSet.V15Default)
+            match caps.FilterWrite with
+            // The original sends inferred 1F codes; Gatesmith refuses Z-2 writes, so the codes are modelled here only.
+            | FilterWriteKind.OpCodes -> sent.AddRange(FilterWrite.z2Frames FilterSet.Default)
             | _ ->
                 let filtersRead = filters |> Option.exists _.HasValidHeader
 
-                match (FilterPlan.decide info caps avto filtersRead).Path with
+                match (FilterPlan.decide info caps auto filtersRead).Path with
                 | FilterWritePath.AutoSet -> sent.Add(FilterWrite.autoSet ())
                 | FilterWritePath.Tlv ->
-                    sent.Add(FilterWrite.tlv ((filters.Value.Decode caps.ZeroInverted).WithV15Interlocks()))
+                    sent.Add(FilterWrite.tlv ((filters.Value.Decode caps.ZeroInverted).WithInterlocks()))
                 | _ -> () // "not supported" / "The filter parameters were not read."
         | other -> failwith $"no prediction for step '{other}'"
 
@@ -131,14 +132,14 @@ let predict (r: SimRun) : string list option =
 
 [<Theory>]
 [<MemberData(nameof names)>]
-let ``Gatesmith predicts every frame V15 sends (v15-traffic)`` (name: string) =
+let ``Gatesmith predicts every frame the original sends (reference-traffic)`` (name: string) =
     let r = run name
 
     match predict r with
     | Some expected -> test <@ r.Sent = expected @>
     | None -> test <@ notModelled.Contains r.Name @>
 
-/// Controls by caption, as V15 left them after the steps.
+/// Controls by caption, as the original left them after the steps.
 let private controls (r: SimRun) =
     [
         for c in r.Ui.GetProperty("controls").EnumerateArray() ->
@@ -165,7 +166,7 @@ let private checkbox (r: SimRun) caption =
 
 [<Theory>]
 [<MemberData(nameof names)>]
-let ``V15 shows the fields that Capabilities says it shows (v15-screen)`` (name: string) =
+let ``the original shows the fields that Capabilities says it shows (reference-screen)`` (name: string) =
     let r = run name
     let caps = Capabilities.ofDevice (DeviceInfo.tryDecode r.Version).Value
 
@@ -184,11 +185,11 @@ let ``V15 shows the fields that Capabilities says it shows (v15-screen)`` (name:
 
 [<Theory>]
 [<MemberData(nameof names)>]
-let ``V15 pre-selects PROG pgm exactly for new-boot-mode models (v15-screen)`` (name: string) =
+let ``the original pre-selects PROG pgm exactly for new-boot-mode models (reference-screen)`` (name: string) =
     let r = run name
     let caps = Capabilities.ofDevice (DeviceInfo.tryDecode r.Version).Value
     let _, prog = checkbox r "PROG pgm"
-    test <@ prog = (caps.V15BootMode = BootMode.New) @>
+    test <@ prog = (caps.BootMode = BootMode.New) @>
 
 /// Filter check boxes. The local-filter twins of Counter, Only ILogic and Only MPlus stay hidden, so every
 /// caption here is unique in the dumps.
@@ -218,14 +219,14 @@ let private filterBoxes (s: FilterSet) =
 [<InlineData("m15-1.0.1-allon-setfilter")>]
 [<InlineData("m15-1.0.1-alloff-setfilter")>]
 [<InlineData("m15-1.0.1-f1-f2exc-setfilter")>]
-let ``filter decode plus V15's interlock matches its check boxes, Zero inverted on Matrix-II (v15-screen)``
+let ``filter decode plus the interlock matches the original's check boxes, Zero inverted on Matrix-II (reference-screen)``
     (name: string)
     =
     let r = run name
     let caps = Capabilities.ofDevice (DeviceInfo.tryDecode r.Version).Value
 
     let decoded =
-        ((FilterBlock r.Filters.Value).Decode caps.ZeroInverted).WithV15Interlocks()
+        ((FilterBlock r.Filters.Value).Decode caps.ZeroInverted).WithInterlocks()
 
     let shown =
         filterBoxes decoded
