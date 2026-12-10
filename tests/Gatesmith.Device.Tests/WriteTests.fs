@@ -76,7 +76,7 @@ let ``unchanged Matrix-II block: the compatible frame, reply type 0B, verified (
                     ]
             @>
 
-        test <@ r.Verified && r.ReplyFrameType = 0x0Buy @>
+        test <@ r.Verified && r.ReplyFrameType = 0x0Buy && r.Outcome = WriteOutcome.Verified @>
         test <@ r.Mismatches = [] && r.ChangedElsewhere = [] @>
     }
 
@@ -152,6 +152,7 @@ let ``a refused write is reported, not repeated`` () =
             Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct)
 
         test <@ not r.Accepted && not r.Verified && (writes link).Length = 1 @>
+        test <@ r.Outcome = WriteOutcome.Refused @>
     }
 
 [<Fact>]
@@ -262,14 +263,37 @@ let ``backup round-trips and is refused on another model`` () =
     let refusal = Backup.refusal back cpz2 |> Option.defaultValue ""
     test <@ refusal.Contains "model 1 (MatrixII_MFI)" && refusal.Contains "model 4" @>
     let newer = (DeviceInfo.tryDecode (hex "10 00 00 01")).Value
-    test <@ Backup.refusal back newer = None && Backup.firmwareDiffers back newer @>
+
+    test
+        <@
+            Backup.refusal back newer = None
+            && Backup.matchReader back newer = BackupMatch.OtherFirmware
+        @>
+
+    test <@ Backup.matchReader back Matrix2.info = BackupMatch.Same @>
+
+    let shorter =
+        Backup.paramsRefusal back Matrix2.info (Matrix2.block.Length - 1)
+        |> Option.defaultValue ""
+
+    test <@ shorter.Contains "parameter bytes" @>
+
+[<Fact>]
+let ``a format 1 backup (hex strings, before section schemas) is still read`` () =
+    let json =
+        """{"format":1,"created":"2026-12-09T21:21:49Z","tool":"gatesmith 0.1.0","reader":{"model":1,"name":"MatrixII_MFI","firmware":"0.0.15","version":"0F 00 00 01"},"params":"01 00 04 00 A2","filters":null}"""
+
+    let b = Backup.ofJson json
+    test <@ b.Format = 1 && b.Params = hex "01 00 04 00 A2" && b.Filters = [||] @>
+    test <@ Backup.matchReader b Matrix2.info <> BackupMatch.OtherModel @>
 
 [<Fact>]
 let ``a backup from a newer format or with broken hex is refused`` () =
     let json =
         Backup.toJson (Backup.create Matrix2.info Matrix2.block null "t" DateTimeOffset.UnixEpoch)
 
-    raises<FormatException> <@ Backup.ofJson (json.Replace("\"format\": 1", "\"format\": 2")) @>
+    raises<FormatException> <@ Backup.ofJson (json.Replace("\"format\": 2", "\"format\": 3")) @>
+    raises<FormatException> <@ Backup.ofJson (json.Replace("\"schema\": 1", "\"schema\": 9")) @>
     raises<FormatException> <@ Backup.ofJson (json.Replace("01 00 00 00 A6", "01 00 ZZ")) @>
     raises<FormatException> <@ Backup.ofJson "{" @>
 
@@ -282,7 +306,7 @@ let ``a backup with values of the wrong kind is a FormatException, not a crash``
         $"{{\"format\":1,\"created\":\"2026-01-01T00:00:00Z\",\"tool\":\"t\",\"reader\":{reader},\"params\":\"01 00 00 00 A6\",\"filters\":null}}"
 
     raises<FormatException> <@ Backup.ofJson "[]" @>
-    raises<FormatException> <@ Backup.ofJson (json.Replace("\"format\": 1", "\"format\": \"1\"")) @>
+    raises<FormatException> <@ Backup.ofJson (json.Replace("\"format\": 2", "\"format\": \"2\"")) @>
     raises<FormatException> <@ Backup.ofJson (minimal "\"x\"") @>
 
     raises<FormatException>

@@ -6,6 +6,15 @@ open System.Text
 open System.Text.Json
 open Gatesmith.Protocol
 
+/// How a backup's reader compares with the connected one.
+type BackupMatch =
+    /// Same model and firmware.
+    | Same = 0
+    /// Same model, other firmware: may be restored, with a warning.
+    | OtherFirmware = 1
+    /// Another model: never restored.
+    | OtherModel = 2
+
 /// A restore point: the reader's own reply bytes, saved before every write. Versioned JSON, no reflection.
 type Backup =
     {
@@ -25,8 +34,13 @@ type Backup =
 [<RequireQualifiedAccess>]
 module Backup =
 
+    /// Format 2 gives each section its own schema; format 1 (hex strings) is still read.
     [<Literal>]
-    let CurrentFormat = 1
+    let CurrentFormat = 2
+
+    /// The layout of a section's data. A newer one makes that section unreadable, not the format.
+    [<Literal>]
+    let SectionSchema = 1
 
     let private name (d: DeviceInfo) =
         if d.IsKnownModel then ModelName.code d.Model else "unknown"
@@ -62,12 +76,19 @@ module Backup =
             w.WriteString("firmware", string d.Firmware)
             w.WriteString("version", Hex.format b.Version)
             w.WriteEndObject()
-            w.WriteString("params", Hex.format b.Params)
+
+            let section (n: string) (data: byte[]) =
+                w.WriteStartObject n
+                w.WriteNumber("schema", SectionSchema)
+                w.WriteString("data", Hex.format data)
+                w.WriteEndObject()
+
+            section "params" b.Params
 
             if b.Filters.Length = 0 then
                 w.WriteNull("filters")
             else
-                w.WriteString("filters", Hex.format b.Filters)
+                section "filters" b.Filters
 
             w.WriteEndObject()
 
@@ -113,8 +134,25 @@ module Backup =
 
         let format = typed (fun () -> (prop root "format").GetInt32())
 
-        if format <> CurrentFormat then
-            bad $"format {format}; this Gatesmith reads format {CurrentFormat}"
+        if format < 1 || format > CurrentFormat then
+            bad $"format {format}; this Gatesmith reads formats 1 to {CurrentFormat}"
+
+        // Format 1 holds each section as a hex string, format 2 as {"schema", "data"}.
+        let section (n: string) =
+            if format = 1 then
+                hexOf root n
+            else
+                let s = prop root n
+
+                if s.ValueKind <> JsonValueKind.Object then
+                    bad $"'{n}' is not an object"
+
+                let schema = typed (fun () -> (prop s "schema").GetInt32())
+
+                if schema <> SectionSchema then
+                    bad $"'{n}' has schema {schema}; this Gatesmith reads schema {SectionSchema}"
+
+                hexOf s "data"
 
         let reader = prop root "reader"
 
@@ -122,12 +160,12 @@ module Backup =
             bad "'reader' is not an object"
 
         let version = hexOf reader "version"
-        let parameters = hexOf root "params"
+        let parameters = section "params"
 
         let filters =
             match (prop root "filters").ValueKind with
             | JsonValueKind.Null -> [||]
-            | _ -> hexOf root "filters"
+            | _ -> section "filters"
 
         if version.Length <> 4 then
             bad "'reader.version' must be 4 bytes"
@@ -151,21 +189,35 @@ module Backup =
             Filters = filters
         }
 
+    /// The one reader-identity check: the model, then the firmware (the whole 28 reply).
+    [<CompiledName("Match")>]
+    let matchReader (b: Backup) (device: DeviceInfo) =
+        if b.Device.ModelByte <> device.ModelByte then
+            BackupMatch.OtherModel
+        elif b.Version <> device.Raw then
+            BackupMatch.OtherFirmware
+        else
+            BackupMatch.Same
+
     /// None when `b` may be restored onto `device`; otherwise the reason it may not.
     [<CompiledName("Refusal")>]
     let refusal (b: Backup) (device: DeviceInfo) : string option =
         let saved = b.Device
 
-        if saved.ModelByte <> device.ModelByte then
+        match matchReader b device with
+        | BackupMatch.OtherModel ->
             Some
                 $"this backup is from model {saved.ModelByte} ({name saved}); the reader is model {device.ModelByte} ({name device})"
-        else
-            None
+        | _ -> None
 
-    /// The backup comes from another firmware version of the same model: allowed, but worth a warning.
-    [<CompiledName("FirmwareDiffers")>]
-    let firmwareDiffers (b: Backup) (device: DeviceInfo) =
-        Hex.format b.Version <> Hex.format device.Raw
+    /// As `refusal`, for a parameter restore: also refused when the reader sends a block of another length.
+    [<CompiledName("ParamsRefusal")>]
+    let paramsRefusal (b: Backup) (device: DeviceInfo) (paramsLength: int) : string option =
+        match refusal b device with
+        | Some reason -> Some reason
+        | None when b.Params.Length <> paramsLength ->
+            Some $"the backup has {b.Params.Length} parameter bytes, the reader sends {paramsLength}"
+        | None -> None
 
 /// The same functions as members, for C#.
 type Backup with
@@ -182,10 +234,16 @@ type Backup with
 
     member b.ToJson() = Backup.toJson b
 
-    /// Null when this backup may be restored onto `device`; otherwise the reason it may not.
+    /// Null when this backup's filters may be written to `device`; otherwise the reason they may not.
     member b.RefusalFor(device) : string | null =
         match Backup.refusal b device with
         | Some reason -> reason
         | None -> null
 
-    member b.FirmwareDiffers(device) = Backup.firmwareDiffers b device
+    /// Null when this backup's parameters may be written to `device`, whose 2A data is `paramsLength` bytes long.
+    member b.RefusalFor(device, paramsLength: int) : string | null =
+        match Backup.paramsRefusal b device paramsLength with
+        | Some reason -> reason
+        | None -> null
+
+    member b.Match(device) = Backup.matchReader b device

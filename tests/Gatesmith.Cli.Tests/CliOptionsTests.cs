@@ -77,4 +77,24 @@ public class CliOptionsTests
     {
         Assert.True(CliOptions.Parse(["read", "--no-log", "--technical"]).NoLog);
     }
+
+    [Fact]
+    public void Archive_takes_an_optional_session_and_an_export_file()
+    {
+        var list = CliOptions.Parse(["archive"]);
+        var export = CliOptions.Parse(["archive", "20261210-120000-000-write", "--export", "s.zip"]);
+
+        Assert.Null(list.Session);
+        Assert.Equal("20261210-120000-000-write", export.Session);
+        Assert.Equal("s.zip", export.ExportPath);
+    }
+
+    [Theory]
+    [InlineData("archive", "--export", "s.zip")]
+    [InlineData("archive", "a", "b")]
+    [InlineData("read", "--export", "s.zip")]
+    public void Archive_options_that_do_not_fit_are_refused(params string[] args)
+    {
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
+    }
 }

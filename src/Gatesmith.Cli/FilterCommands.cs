@@ -15,6 +15,7 @@ public static class FilterCommands
 
         // The usual reads; with --auto also 2B (read-only) so the backup and the comparison have the block.
         var r = await reader.ReadAllAsync(options.Auto, ct);
+        Journal?.ReaderRead(r);
         PrintReader(r.Device);
         PrintFilters(r);
 
@@ -23,14 +24,14 @@ public static class FilterCommands
         switch (plan.Path)
         {
             case FilterWritePath.AutoSet when !options.Auto:
-                Row("Set filter", $"refused: {plan.Reason}, and what automatic setup changes is not fully known. Pass --auto to run it");
+                Refuse("Set filter", $"{plan.Reason}, and what automatic setup changes is not fully known. Pass --auto to run it");
                 return 1;
             case FilterWritePath.AutoSet:
                 return await AutoSetAsync(run, reader, r, plan, options, ct);
             case FilterWritePath.Tlv when r.Filters is { } before:
                 return await TlvAsync(run, reader, r, before, source, options, ct);
             default:
-                Row("Set filter", $"refused: {plan.Reason}");
+                Refuse("Set filter", plan.Reason);
                 return 1;
         }
     }
@@ -129,9 +130,7 @@ public static class FilterCommands
 
         // An accepted setup whose result could not be read is "written but not verified"; a refused one is "nothing
         // written" only when nothing shows it changed the filters (AutoSetResult.NothingWritten).
-        return a.Accepted
-            ? a.After is null ? 3 : 0
-            : a.NothingWritten ? 1 : 3;
+        return ExitCode(a.Outcome);
     }
 
     private static async Task<int> TlvAsync(
@@ -151,14 +150,14 @@ public static class FilterCommands
         {
             if (source.RefusalFor(r.Device) is { } refusal)
             {
-                Row("Set filter", $"refused: {refusal}");
+                Refuse("Set filter", refusal);
                 return 1;
             }
 
             var saved = source.Filters.Length == 32 ? new FilterBlock(source.Filters) : null;
             if (saved is not { HasValidHeader: true })
             {
-                Row("Set filter", "refused: the backup holds no readable filter block");
+                Refuse("Set filter", "the backup holds no readable filter block");
                 return 1;
             }
 
@@ -203,7 +202,10 @@ public static class FilterCommands
             return stop;
         }
 
-        return PrintFilterWriteResult(await reader.WriteFiltersAsync(r.Device, before, edited, ct));
+        var what = source is null ? "filters" : "filters from a backup";
+        var w = await SentAsync(run, what, changes, frame, reader.WriteFiltersAsync(r.Device, before, edited, ct));
+        run.Steps.Result(w);
+        return PrintFilterWriteResult(w);
     }
 
     private static async Task<int> AutoSetAsync(
@@ -234,7 +236,10 @@ public static class FilterCommands
             return stop;
         }
 
-        return PrintAutoSetResult(await reader.AutoSetFiltersAsync(r.Device, ct), r.Capabilities.ZeroInverted);
+        var frame = Requests.FilterAutoSet();
+        var a = await SentAsync(run, "automatic filter setup", [], frame, reader.AutoSetFiltersAsync(r.Device, ct));
+        run.Steps.Result(a);
+        return PrintAutoSetResult(a, r.Capabilities.ZeroInverted);
     }
 
     /// <summary><see cref="ArmWrite"/> with the parameter block as the backup; without one the write is refused.</summary>
@@ -242,7 +247,7 @@ public static class FilterCommands
     {
         if (r.Params is not { } p)
         {
-            Row("Set filter", "refused: no parameter block to back up");
+            Refuse("Set filter", "no parameter block to back up");
             return 1;
         }
 

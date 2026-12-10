@@ -21,9 +21,11 @@ catch (ArgumentException ex)
     return 2;
 }
 
+int code;
+string? error = null;
 try
 {
-    return options.Command switch
+    code = options.Command switch
     {
         "ports" => Commands.Ports(),
         "read" => await Commands.ReadAsync(options, cancel.Token),
@@ -31,6 +33,7 @@ try
         "write" => await Commands.WriteAsync(options, cancel.Token),
         "restore" => await Commands.RestoreAsync(options, cancel.Token),
         "filters" => await FilterCommands.FiltersAsync(options, cancel.Token),
+        "archive" => ArchiveCommands.Archive(options),
         _ => Commands.Help(),
     };
 }
@@ -41,5 +44,22 @@ catch (Exception ex) when (ExitCodes.Describe(ex) is { } outcome)
         Console.Error.WriteLine(line);
     }
 
-    return outcome.Code;
+    code = outcome.Code;
+    error = ex.Message;
+    if (ex is DeviceException { Code: ErrorCode.WriteUnconfirmed })
+    {
+        Commands.Journal?.Unconfirmed(ex.Message);
+    }
 }
+
+// The session's last step: how it ended.
+if (Commands.Journal is { } journal)
+{
+    journal.Closed(code, error);
+    if (journal.Failure is { } failure)
+    {
+        Console.Error.WriteLine($"The session record stopped early ({failure.Message}): the archive may miss steps of this run.");
+    }
+}
+
+return code;

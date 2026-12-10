@@ -31,6 +31,19 @@ type KeySlotResult =
 
     member r.Refused = r.Status <> Status.Ok || r.Key.Length = 0
 
+/// How a write ended: the exit code, the session record and the UI read this.
+type WriteOutcome =
+    /// Accepted, and the read-back shows what was sent (automatic setup: accepted and read back).
+    | Verified = 0
+    /// Accepted, but the read-back differs from what was sent, or it failed.
+    | NotVerified = 1
+    /// Refused, and the read-back proves nothing changed.
+    | Refused = 2
+    /// Refused, yet the block changed, or no read-back proves it did not.
+    | RefusedButChanged = 3
+    /// Sent, but no reply confirmed it: the reader may or may not have stored it.
+    | Unconfirmed = 4
+
 /// What one Write param did. `After` is null when the read-back was refused or failed; `ReadBackProblem` says why.
 type ParamWriteResult =
     {
@@ -66,6 +79,12 @@ type ParamWriteResult =
             | null -> false
             | a -> a.Raw = r.Before.Raw)
 
+    member r.Outcome =
+        if r.Verified then WriteOutcome.Verified
+        elif r.Accepted then WriteOutcome.NotVerified
+        elif r.NothingWritten then WriteOutcome.Refused
+        else WriteOutcome.RefusedButChanged
+
 /// What one TLV filter write did. `After` is null when the read-back was refused, failed or had no AA 55 header;
 /// `ReadBackProblem` says why.
 type FilterWriteResult =
@@ -94,6 +113,12 @@ type FilterWriteResult =
             | null -> false
             | a -> a.Raw = r.Before.Raw)
 
+    member r.Outcome =
+        if r.Verified then WriteOutcome.Verified
+        elif r.Accepted then WriteOutcome.NotVerified
+        elif r.NothingWritten then WriteOutcome.Refused
+        else WriteOutcome.RefusedButChanged
+
 /// What 2C 00 did. Before/After are 2B reads around it: null where the reader refused 2B, did not answer it or sent
 /// too little, and After also when its read failed (ReadBackProblem says why).
 type AutoSetResult =
@@ -118,6 +143,17 @@ type AutoSetResult =
                 match r.After with
                 | null -> false
                 | a -> a.Raw = b.Raw)
+
+    /// Automatic setup has nothing to compare against, so "verified" means accepted and read back.
+    member r.Outcome =
+        if r.Accepted then
+            match r.After with
+            | null -> WriteOutcome.NotVerified
+            | _ -> WriteOutcome.Verified
+        elif r.NothingWritten then
+            WriteOutcome.Refused
+        else
+            WriteOutcome.RefusedButChanged
 
 /// Operations built from the protocol core. Each holds the session lock for its whole run.
 [<Sealed>]

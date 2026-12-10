@@ -34,7 +34,7 @@ type FailingStream(goodWrites: int) =
 let private entry note =
     {
         Time = DateTimeOffset.UnixEpoch
-        Direction = "note"
+        Direction = TrafficDirection.Note
         Command = 0uy
         Hex = ""
         Note = note
@@ -64,7 +64,7 @@ let ``first line is meta, then one object per entry`` () =
             (log :> ITrafficLog).Write
                 {
                     Time = DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero)
-                    Direction = "tx"
+                    Direction = TrafficDirection.Tx
                     Command = 0x28uy
                     Hex = "02 07 07 28 00 38 00"
                     Note = ""

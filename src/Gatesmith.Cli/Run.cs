@@ -9,14 +9,22 @@ public sealed class Run : IAsyncDisposable
     private readonly SerialLink link;
     private readonly JsonlTrafficLog? log;
 
-    private Run(SerialLink link, JsonlTrafficLog? log)
+    private Run(SerialLink link, JsonlTrafficLog? log, SessionRecorder steps)
     {
         this.link = link;
         this.log = log;
+        Steps = steps;
         Session = new Session(link, log is null ? new NullTrafficLog() : log);
     }
 
+    /// <summary>Gets the per-user data folder: the sessions, and the folders an older Gatesmith used.</summary>
+    public static string DataRoot { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Gatesmith");
+
     public Session Session { get; }
+
+    /// <summary>Gets this run's session record: its folder holds the steps, the backups and the traffic log.</summary>
+    public SessionRecorder Steps { get; }
 
     /// <summary>Gets why the traffic log stopped, or null while it works (or when there is none).</summary>
     public string? LogProblem => log?.Failure?.Message;
@@ -26,17 +34,18 @@ public sealed class Run : IAsyncDisposable
         var port = PickPort(SerialPorts.List(), options.Port, options.AnyPort);
         Console.WriteLine($"{"Port",-9} {port.Name}  {port.Description} {port.UsbId}".TrimEnd());
 
+        var store = new SessionStore(DataRoot);
+        ImportOld(store);
+
+        // One session per run that opens a port. The USB serial number stays out of the record and the log: both
+        // get shared, and fixtures get published.
+        var steps = store.Start(options.Command, $"{port.Name} {port.UsbId}".TrimEnd());
+        Commands.Journal = steps;
+
         JsonlTrafficLog? log = null;
         if (!options.NoLog)
         {
-            var path = options.LogPath ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Gatesmith",
-                "logs",
-                $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{options.Command}.jsonl");
-
-            // The USB serial number stays out of the log: logs get shared, fixtures get published.
-            log = new JsonlTrafficLog(path, new Dictionary<string, string>
+            log = new JsonlTrafficLog(options.LogPath ?? steps.TrafficLogPath, new Dictionary<string, string>
             {
                 ["tool"] = "gatesmith",
                 ["command"] = options.Command,
@@ -50,7 +59,7 @@ public sealed class Run : IAsyncDisposable
         {
             ct.ThrowIfCancellationRequested();
             var link = SerialLink.Open(port.Name);
-            return new Run(link, log);
+            return new Run(link, log, steps);
         }
         catch
         {
@@ -59,10 +68,11 @@ public sealed class Run : IAsyncDisposable
         }
     }
 
-    /// <summary>Prints where the log went and whether it is complete, then closes the port and the log.</summary>
+    /// <summary>Prints where the session went and whether its log is complete, then closes the port and the log.</summary>
     public async ValueTask DisposeAsync()
     {
-        if (log is not null)
+        Console.WriteLine($"{"Session",-9} {Steps.Folder}");
+        if (log is not null && log.Path != Steps.TrafficLogPath)
         {
             Console.WriteLine($"{"Log",-9} {log.Path}");
         }
@@ -86,6 +96,28 @@ public sealed class Run : IAsyncDisposable
             {
                 Console.Error.WriteLine($"The traffic log could not be closed cleanly: {why}");
             }
+        }
+    }
+
+    /// <summary>
+    /// Copies the logs and backups an older Gatesmith kept into the archive, once, and says so. A failure leaves them
+    /// where they are and does not stop the command.
+    /// </summary>
+    internal static void ImportOld(SessionStore store)
+    {
+        try
+        {
+            var imported = store.ImportLegacy();
+            if (imported.Sessions > 0)
+            {
+                Console.WriteLine(
+                    $"{"Archive",-9} {imported.Sessions} earlier run(s) and {imported.Backups} backup(s) copied in from "
+                    + "the old logs and backups folders, which were left as they were");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"The old logs and backups could not be copied into the archive ({ex.Message}).");
         }
     }
 

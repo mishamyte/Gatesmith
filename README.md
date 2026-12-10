@@ -23,13 +23,18 @@ dotnet run --project src/Gatesmith.Cli -- write --reverse-code on             # 
 dotnet run --project src/Gatesmith.Cli -- restore <backup.json>
 dotnet run --project src/Gatesmith.Cli -- filters --counter on --dry-run      # Set filter (TLV, models 15/16)
 dotnet run --project src/Gatesmith.Cli -- filters --auto                      # automatic setup (CP-Z-2, NFC models)
+dotnet run --project src/Gatesmith.Cli -- archive                             # earlier sessions, newest first
+dotnet run --project src/Gatesmith.Cli -- archive <session> --technical       # one session's steps, with bytes
 ```
 
-Every run writes a JSONL traffic log (path printed at the end). Key bytes never reach the log.
+Every command that opens a port is a session: its steps, backups and JSONL traffic log go to one folder under
+`%LOCALAPPDATA%/Gatesmith/sessions` (printed at the end). `archive` lists them, shows one, or zips one with
+`--export`. Key bytes never reach the log. The `logs` and `backups` folders of earlier versions are copied in once;
+the originals stay where they are.
 
 `write` sends exactly the bytes the original sends for the same edits, and only lets you set what the original
 offers for the connected model and firmware. Before sending it shows every field the write changes (including what
-that write drops without asking), saves a backup to `%LOCALAPPDATA%/Gatesmith/backups`, and asks for confirmation.
+that write drops without asking), saves a backup in the session folder, and asks for confirmation.
 It sends the frame once, never retries it, reads the parameters back and says whether the reader holds what was
 written.
 
@@ -43,7 +48,7 @@ partly known, so `--auto` reads the filter block before and after it.
 | path | what |
 |---|---|
 | `src/Gatesmith.Protocol` | F#: frames, models, parameters, filters. Pure, no I/O |
-| `src/Gatesmith.Device` | F#: link abstraction, session (timeouts, resync, logging), reads, writes, backups |
+| `src/Gatesmith.Device` | F#: link abstraction, session (timeouts, resync, logging), reads, writes, backups, session store |
 | `src/Gatesmith.Transport.Serial` | C#: serial port link and port discovery (VID/PID) |
 | `src/Gatesmith.Cli` | C#: the `gatesmith` command |
 | `tests/Gatesmith.Protocol.Tests` | golden frames, FsCheck properties, real captures |

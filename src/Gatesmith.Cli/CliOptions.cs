@@ -13,6 +13,10 @@ public sealed class CliOptions
           gatesmith restore <backup.json>       write a backup's parameters back (same model only)
           gatesmith filters [switches] [options]  change filter switches (Matrix3-NFC / CPZ3NFC in protected
                                                 mode), or run automatic setup with --auto (CP-Z-2, NFC models)
+          gatesmith archive [<session>]         earlier sessions, newest first; with a session, its steps
+                                                (--export <file.zip> saves its folder as one file)
+
+        Each command that opens a port is a session: its steps, backups and traffic log go to one folder.
 
         fields (write; only those the connected reader has):
           --protocol <n>       Wiegand protocol index (0 = factory settings)
@@ -35,7 +39,7 @@ public sealed class CliOptions
           --probe-filters      read: ask for the filter block where it is not read normally
           --technical          show raw bytes, frames and status codes
           --reveal             keys: show key bytes on screen (never written to the log)
-          --log <file>         traffic log path (default: logs folder, printed at the end)
+          --log <file>         traffic log path (default: the session folder, printed at the end)
           --no-log             do not write a traffic log
           --dry-run            write, restore, filters: show the changes, send nothing
           --yes                write, restore, filters: do not ask for confirmation
@@ -76,6 +80,12 @@ public sealed class CliOptions
     /// <summary>Gets the backup file for <c>restore</c> and <c>filters --from</c>.</summary>
     public string? BackupFile { get; private init; }
 
+    /// <summary>Gets the session <c>archive</c> shows.</summary>
+    public string? Session { get; private init; }
+
+    /// <summary>Gets the zip file <c>archive --export</c> writes.</summary>
+    public string? ExportPath { get; private init; }
+
     public static CliOptions Parse(IReadOnlyList<string> args)
     {
         if (args.Count == 0 || args[0] is "help" or "-h" or "--help")
@@ -84,12 +94,12 @@ public sealed class CliOptions
         }
 
         var command = args[0];
-        if (command is not ("ports" or "read" or "keys" or "write" or "restore" or "filters"))
+        if (command is not ("ports" or "read" or "keys" or "write" or "restore" or "filters" or "archive"))
         {
             throw new ArgumentException($"unknown command '{command}'");
         }
 
-        string? port = null, log = null, backup = null;
+        string? port = null, log = null, backup = null, session = null, export = null;
         bool anyPort = false, probe = false, probeParams = false, reveal = false, technical = false, noLog = false, dryRun = false, yes = false, auto = false;
         var edits = new List<ParamEdit>();
         var writes = command is "write" or "restore" or "filters";
@@ -117,6 +127,12 @@ public sealed class CliOptions
                     break;
                 case var file when command == "restore" && backup is null && !file.StartsWith('-'):
                     backup = file;
+                    break;
+                case var id when command == "archive" && session is null && !id.StartsWith('-'):
+                    session = id;
+                    break;
+                case "--export" when command == "archive":
+                    export = Value(args, ref i);
                     break;
                 case "--port":
                     port = Value(args, ref i);
@@ -172,6 +188,11 @@ public sealed class CliOptions
             throw new ArgumentException("--from writes the backup's switches: drop the other switches");
         }
 
+        if (export is not null && session is null)
+        {
+            throw new ArgumentException("--export needs a session: gatesmith archive <session> --export <file.zip>");
+        }
+
         if (dryRun && yes)
         {
             throw new ArgumentException("--dry-run and --yes exclude each other");
@@ -193,6 +214,8 @@ public sealed class CliOptions
             Auto = auto,
             Edits = edits,
             BackupFile = backup,
+            Session = session,
+            ExportPath = export,
         };
     }
 

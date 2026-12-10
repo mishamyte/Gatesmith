@@ -15,6 +15,7 @@
     <Compile Include="Session.fs" />
     <Compile Include="Reader.fs" />
     <Compile Include="Backup.fs" />
+    <Compile Include="SessionStore.fs" />
   </ItemGroup>
 
   <ItemGroup>

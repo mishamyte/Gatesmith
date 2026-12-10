@@ -86,7 +86,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                 if n = 0 then
                     go <- false
                 else
-                    entry "rx" lastCommand (loose lastCommand tmp[0 .. n - 1]) "discarded"
+                    entry TrafficDirection.Rx lastCommand (loose lastCommand tmp[0 .. n - 1]) "discarded"
         }
 
     let fail code (message: string) = DeviceException(code, message)
@@ -109,7 +109,12 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                 match Frame.parse buffer count with
                 | ParseResult.Frame(reply, len) when reply.Command = Command.ReadKeySlot && cmd <> Command.ReadKeySlot ->
                     // A late key reply from an earlier exchange: never the answer to this request.
-                    entry "rx" cmd (Redaction.forLog reply.Command true reply.Raw) "late 5E reply, discarded"
+                    entry
+                        TrafficDirection.Rx
+                        cmd
+                        (Redaction.forLog reply.Command true reply.Raw)
+                        "late 5E reply, discarded"
+
                     drop len
                 | ParseResult.Frame(reply, len) ->
                     let note =
@@ -118,15 +123,15 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                         else
                             ""
 
-                    entry "rx" cmd (Redaction.forLog cmd true reply.Raw) note
+                    entry TrafficDirection.Rx cmd (Redaction.forLog cmd true reply.Raw) note
                     drop len
                     outcome <- Some(Ok reply)
                 | ParseResult.Skip n ->
-                    entry "rx" cmd (loose cmd buffer[0 .. n - 1]) "not a frame, skipped"
+                    entry TrafficDirection.Rx cmd (loose cmd buffer[0 .. n - 1]) "not a frame, skipped"
                     drop n
                 | ParseResult.BadChecksum _ ->
                     // The whole buffer goes: a broken reply is not resynced inside one exchange.
-                    entry "rx" cmd (loose cmd buffer[0 .. count - 1]) "bad checksum"
+                    entry TrafficDirection.Rx cmd (loose cmd buffer[0 .. count - 1]) "bad checksum"
                     count <- 0
                     outcome <- Some(Error(fail ErrorCode.BadChecksum $"the reply to {cmd:X2} has a bad checksum"))
                 | ParseResult.NeedMore ->
@@ -167,14 +172,14 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
             | Some(Ok reply) -> return reply
             | Some(Error e) ->
                 if count > 0 then
-                    entry "rx" cmd (loose cmd buffer[0 .. count - 1]) "partial, discarded"
+                    entry TrafficDirection.Rx cmd (loose cmd buffer[0 .. count - 1]) "partial, discarded"
                     count <- 0
 
                 // A failing drain must not replace the error that matters.
                 try
                     do! drain options.DrainSilence ct
                 with :? DeviceException as d ->
-                    entry "note" cmd "" $"drain after the failure: {d.Message}"
+                    entry TrafficDirection.Note cmd "" $"drain after the failure: {d.Message}"
 
                 return raise e
             | None -> return invalidOp "unreachable"
@@ -193,7 +198,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
         }
 
     /// Writes a note line into the traffic log.
-    member _.Note(text: string) = entry "note" 0uy "" text
+    member _.Note(text: string) = entry TrafficDirection.Note 0uy "" text
 
     /// Sends one request frame and returns the reply. Cancellation is honoured before sending, and while waiting
     /// for a read's reply; once a write frame goes out, only the timeouts end the wait. One exchange at a time: a second concurrent call throws. Multi-request operations hold
@@ -225,7 +230,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                         result <- Some reply
                     with :? DeviceException as e when e.Code = ErrorCode.NoReply && attempt < retries ->
                         attempt <- attempt + 1
-                        entry "note" request[3] "" "no reply; read-only request, sending it again"
+                        entry TrafficDirection.Note request[3] "" "no reply; read-only request, sending it again"
 
                 return result.Value
             finally
@@ -239,7 +244,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
             // Purge the receive buffer before sending every request (A, Conventions).
             if count > 0 then
-                entry "rx" lastCommand (loose lastCommand buffer[0 .. count - 1]) "stale, discarded"
+                entry TrafficDirection.Rx lastCommand (loose lastCommand buffer[0 .. count - 1]) "stale, discarded"
                 count <- 0
 
             do! drain TimeSpan.Zero ct
@@ -249,7 +254,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                 keysSent <- true
 
             lastCommand <- cmd
-            entry "tx" cmd (Hex.format request) ""
+            entry TrafficDirection.Tx cmd (Hex.format request) ""
 
             // A write never goes out unrecorded: once the log has failed, even on the line just above, it is
             // not sent.

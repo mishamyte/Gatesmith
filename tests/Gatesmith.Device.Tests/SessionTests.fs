@@ -23,7 +23,9 @@ let private failure (s: Session) request =
     }
 
 let private notes (log: MemoryTrafficLog) =
-    log.Entries |> Array.map (fun e -> e.Direction, e.Note) |> List.ofArray
+    log.Entries
+    |> Array.map (fun e -> (string e.Direction).ToLowerInvariant(), e.Note)
+    |> List.ofArray
 
 [<Fact>]
 let ``a whole reply comes back, and the log has tx then rx`` () =
@@ -119,7 +121,7 @@ let ``5E key bytes never reach the log, even in a broken reply`` () =
 
         let logged =
             Array.append log.Entries log2.Entries
-            |> Array.filter (fun e -> e.Direction = "rx")
+            |> Array.filter (fun e -> e.Direction = TrafficDirection.Rx)
             |> Array.map _.Hex
 
         test <@ logged.Length = 2 && logged |> Array.forall (fun h -> not (h.Contains "A0")) @>

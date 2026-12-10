@@ -24,6 +24,9 @@ public static class Commands
     /// <summary>Show raw bytes, frames and status codes (<c>--technical</c>).</summary>
     internal static bool Technical { get; set; }
 
+    /// <summary>Gets or sets the record of this run's session, once a port is open; refusals are noted in it.</summary>
+    internal static SessionRecorder? Journal { get; set; }
+
     public static int Help()
     {
         Console.WriteLine($"gatesmith {Version}: Iron Logic reader configuration");
@@ -54,6 +57,7 @@ public static class Commands
     {
         await using var run = Run.Start(options, ct);
         var r = await new Reader(run.Session).ReadAllAsync(options.ProbeParams, options.ProbeFilters, ct);
+        Journal?.ReaderRead(r);
         var c = r.Capabilities;
         PrintReader(r.Device);
 
@@ -106,6 +110,7 @@ public static class Commands
         await using var run = Run.Start(options, ct);
         var reader = new Reader(run.Session);
         var r = await reader.ReadAllAsync(false, ct);
+        Journal?.ReaderRead(r);
         PrintReader(r.Device);
         if (Writable(r) is not { } before)
         {
@@ -125,25 +130,20 @@ public static class Commands
         Row("Backup", $"{file}  (saved {backup.Created.ToLocalTime():yyyy-MM-dd HH:mm} by {backup.Tool})");
         var reader = new Reader(run.Session);
         var r = await reader.ReadAllAsync(false, ct);
+        Journal?.ReaderRead(r);
         PrintReader(r.Device);
         if (Writable(r) is not { } before)
         {
             return 1;
         }
 
-        if (backup.RefusalFor(r.Device) is { } refusal)
+        if (backup.RefusalFor(r.Device, before.Length) is { } refusal)
         {
-            Row("Restore", $"refused: {refusal}");
+            Refuse("Restore", refusal);
             return 1;
         }
 
-        if (backup.Params.Length != before.Length)
-        {
-            Row("Restore", $"refused: the backup has {backup.Params.Length} parameter bytes, the reader sends {before.Length}");
-            return 1;
-        }
-
-        if (backup.FirmwareDiffers(r.Device))
+        if (backup.Match(r.Device) == BackupMatch.OtherFirmware)
         {
             Row("Warning", $"the backup comes from firmware {backup.Device.Firmware}, the reader runs {r.Device.Firmware}");
         }
@@ -172,22 +172,22 @@ public static class Commands
     {
         if (!r.Device.IsKnownModel || r.Capabilities.WritePath == WritePath.Blocked)
         {
-            Row("Write", "refused: unknown model, so its parameter layout is unknown");
+            Refuse("Write", "unknown model, so its parameter layout is unknown");
             return null;
         }
 
         if (!r.Capabilities.ReadsParams)
         {
-            Row("Write", "refused: Z-2 desktop readers are read-only in Gatesmith");
+            Refuse("Write", "Z-2 desktop readers are read-only in Gatesmith");
             return null;
         }
 
         if (r.Params is not { } p)
         {
             var why = r.ParamsStatus == Status.Ok
-                ? "refused: the parameter reply was too short to decode"
-                : "refused: the reader did not give its parameters";
-            Row("Write", why);
+                ? "the parameter reply was too short to decode"
+                : "the reader did not give its parameters";
+            Refuse("Write", why);
             TechField("Status", $"{r.ParamsStatus:X2}");
             return null;
         }
@@ -242,7 +242,10 @@ public static class Commands
             return stop;
         }
 
-        var w = await reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.Compatible, ct);
+        var what = notRestored is null ? "parameters" : "restore";
+        var write = reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.Compatible, ct);
+        var w = await SentAsync(run, what, changes, frame, write);
+        run.Steps.Result(w);
         var code = PrintWriteResult(w);
         if (code != 0 || left.Count == 0)
         {
@@ -274,6 +277,7 @@ public static class Commands
         }
 
         PrintNotRestored("this reader's write cannot set these, so nothing is sent:", differs);
+        Journal?.Refused("this reader's write cannot set the fields that differ from the backup");
         return 1;
     }
 
@@ -346,7 +350,7 @@ public static class Commands
     /// </summary>
     internal static int? ArmWrite(Run run, ReadResult r, ParamBlock backup, CliOptions options, string question, string note)
     {
-        if (LogStopped(run) || TrySaveBackup(r, backup) is not { } backupPath)
+        if (LogStopped(run) || TrySaveBackup(run, r, backup) is not { } backupPath)
         {
             return 1;
         }
@@ -361,41 +365,62 @@ public static class Commands
         return null;
     }
 
-    /// <summary>Saves the backup and prints its path, or says why not and returns null: nothing is sent then.</summary>
-    internal static string? TrySaveBackup(ReadResult r, ParamBlock p)
+    /// <summary>
+    /// Saves the backup in the session folder and prints its path, or says why not and returns null: nothing is sent
+    /// then. A backup never overwrites a file.
+    /// </summary>
+    internal static string? TrySaveBackup(Run run, ReadResult r, ParamBlock p)
     {
+        var tool = $"gatesmith {Version}";
+        var backup = r.Filters is { } f
+            ? Backup.Create(r.Device, p, f, tool, DateTimeOffset.Now)
+            : Backup.Create(r.Device, p, tool, DateTimeOffset.Now);
         try
         {
-            var path = SaveBackup(r, p);
+            var path = run.Steps.SaveBackup(backup);
             Row("Backup", path);
             return path;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Row("Write", $"refused: the backup could not be saved ({ex.Message}). Nothing sent");
+            Refuse("Write", $"the backup could not be saved ({ex.Message}). Nothing sent");
             return null;
         }
     }
 
-    internal static string SaveBackup(ReadResult r, ParamBlock p)
+    /// <summary>
+    /// Awaits a write and records it in the session as sent once it went out: when it returns, or ends unconfirmed.
+    /// A write that stopped earlier (the reader changed, a refusal) sent nothing and is not recorded as sent.
+    /// </summary>
+    internal static async Task<T> SentAsync<T>(
+        Run run, string what, IEnumerable<ParamChange> changes, byte[] frame, Task<T> write)
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Gatesmith", "backups");
-        Directory.CreateDirectory(dir);
-        var path = Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-model{r.Device.ModelByte}.json");
-        var tool = $"gatesmith {Version}";
-        var backup = r.Filters is { } f
-            ? Backup.Create(r.Device, p, f, tool, DateTimeOffset.Now)
-            : Backup.Create(r.Device, p, tool, DateTimeOffset.Now);
-
-        // CreateNew: a backup is never overwritten.
-        using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
-        using (var writer = new StreamWriter(stream))
+        try
         {
-            writer.Write(backup.ToJson());
+            var result = await write;
+            run.Steps.Sent(what, changes, frame);
+            return result;
         }
+        catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
+        {
+            run.Steps.Sent(what, changes, frame);
+            throw;
+        }
+    }
 
-        return path;
+    /// <summary>The exit code for a write's outcome: 0 verified, 1 refused with nothing written, otherwise 3.</summary>
+    internal static int ExitCode(WriteOutcome outcome) => outcome switch
+    {
+        WriteOutcome.Verified => 0,
+        WriteOutcome.Refused => 1,
+        _ => 3,
+    };
+
+    /// <summary>Prints a refusal and notes it in the session.</summary>
+    internal static void Refuse(string label, string why)
+    {
+        Row(label, $"refused: {why}");
+        Journal?.Refused(why);
     }
 
     internal static bool Confirm(CliOptions options, string question)
@@ -510,7 +535,7 @@ public static class Commands
             return false;
         }
 
-        Row("Write", $"refused: the traffic log stopped working ({why}). Nothing sent");
+        Refuse("Write", $"the traffic log stopped working ({why}). Nothing sent");
         return true;
     }
 

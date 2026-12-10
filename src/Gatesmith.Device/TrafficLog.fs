@@ -5,12 +5,20 @@ open System.Collections.Generic
 open System.IO
 open System.Text.Json
 
+/// Which way a logged event went.
+type TrafficDirection =
+    /// Sent to the reader.
+    | Tx = 0
+    /// Received from the reader: replies, and bytes that were discarded.
+    | Rx = 1
+    /// A remark from Gatesmith, not bytes on the wire.
+    | Note = 2
+
 /// One logged event. `Hex` is already redacted by the session (5E key bytes never get here).
 type TrafficEntry =
     {
         Time: DateTimeOffset
-        /// "tx", "rx" or "note".
-        Direction: string
+        Direction: TrafficDirection
         Command: byte
         Hex: string
         Note: string
@@ -102,7 +110,15 @@ type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDict
         member _.Write e =
             line (fun w ->
                 w.WriteString("t", e.Time.UtcDateTime.ToString "O")
-                w.WriteString("dir", e.Direction)
+
+                w.WriteString(
+                    "dir",
+                    match e.Direction with
+                    | TrafficDirection.Tx -> "tx"
+                    | TrafficDirection.Rx -> "rx"
+                    | _ -> "note"
+                )
+
                 w.WriteString("cmd", e.Command.ToString "X2")
                 w.WriteString("hex", e.Hex)
 
