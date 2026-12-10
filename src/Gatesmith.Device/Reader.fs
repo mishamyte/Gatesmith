@@ -80,7 +80,8 @@ type FilterWriteResult =
     member r.Verified =
         r.Accepted && not (isNull (box r.After)) && List.isEmpty r.Mismatches
 
-/// What 2C 00 did. Before/After are 2B reads around it; null where the reader refused 2B or (After) the read failed.
+/// What 2C 00 did. Before/After are 2B reads around it: null where the reader refused 2B, did not answer it or sent
+/// too little, and After also when its read failed (ReadBackProblem says why).
 type AutoSetResult =
     {
         Frame: byte[]
@@ -277,15 +278,15 @@ type Reader(session: Session) =
                     )
         }
 
-    /// A read after a write already happened: not cancellable (the user must learn what the reader holds), and a
-    /// device error becomes Error, so it cannot hide the write's outcome.
+    /// A read after a write already happened: not cancellable (the user must learn what the reader holds), and any
+    /// failure becomes Error, so it cannot hide the write's outcome. The log keeps the full exception.
     member private _.ReadBackAsync(request: byte[]) : Task<Result<Reply, string>> =
         task {
             try
                 let! r = session.TransactAsync(request, CancellationToken.None)
                 return Ok r
-            with :? DeviceException as e ->
-                session.Note $"read-back after the write failed: {e.Message}"
+            with e ->
+                session.Note $"read-back after the write failed: {e}"
                 return Error e.Message
         }
 

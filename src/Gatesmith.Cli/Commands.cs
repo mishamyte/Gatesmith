@@ -53,54 +53,42 @@ public static class Commands
     public static async Task<int> ReadAsync(CliOptions options, CancellationToken ct)
     {
         await using var run = Run.Start(options, ct);
-        var r = await new Reader(run.Session).ReadAllAsync(options.ProbeParams, options.ProbeFilters, ct);
-        var c = r.Capabilities;
-        PrintReader(r.Device);
-
-        if (!c.ReadsParams && r.ParamsStatus is null)
+        try
         {
-            Row("Params", "not read on Z-2 desktop readers (--probe-params asks anyway)");
+            return await PrintReadAsync(run, options, ct);
         }
-        else if (!c.ReadsParams)
+        finally
         {
-            var data = r.Params is { } raw ? Hex.Format(raw.Raw) : "no data";
-            Row("Params", $"{data}  (status {r.ParamsStatus:X2}; not decoded: the layout is unknown on this model)");
+            run.Finish();
         }
-        else if (r.Params is not { } p)
-        {
-            Row("Params", Refusal(r.ParamsStatus));
-            TechField("Status", $"{r.ParamsStatus:X2}");
-        }
-        else
-        {
-            PrintParams(p, c, r.ParamsStatus, preview: true);
-        }
-
-        PrintFilters(r);
-        run.Finish();
-        return 0;
     }
 
     public static async Task<int> KeysAsync(CliOptions options, CancellationToken ct)
     {
         await using var run = Run.Start(options, ct);
-        var slots = await new Reader(run.Session).ReadKeysAsync(ct);
-        foreach (var s in slots)
+        try
         {
-            var name = $"slot {s.Slot,2} (sector {KeySlot.Sector(s.Slot),2}, key {KeySlot.KeyLetter(s.Slot)})";
-            if (s.Refused)
+            var slots = await new Reader(run.Session).ReadKeysAsync(ct);
+            foreach (var s in slots)
             {
-                Console.WriteLine($"{name}: refused, status {s.Status:X2}");
-                Console.WriteLine("  The reader may give keys only in master mode. Stopped at the first refusal.");
-                break;
+                var name = $"slot {s.Slot,2} (sector {KeySlot.Sector(s.Slot),2}, key {KeySlot.KeyLetter(s.Slot)})";
+                if (s.Refused)
+                {
+                    Console.WriteLine($"{name}: refused, status {s.Status:X2}");
+                    Console.WriteLine("  The reader may give keys only in master mode. Stopped at the first refusal.");
+                    break;
+                }
+
+                var key = options.Reveal ? Hex.Format(s.Key) : "** ** ** ** ** **";
+                Console.WriteLine($"{name}: {key}  {s.Kind}");
             }
 
-            var key = options.Reveal ? Hex.Format(s.Key) : "** ** ** ** ** **";
-            Console.WriteLine($"{name}: {key}  {s.Kind}");
+            return 0;
         }
-
-        run.Finish();
-        return 0;
+        finally
+        {
+            run.Finish();
+        }
     }
 
     public static async Task<int> WriteAsync(CliOptions options, CancellationToken ct)
@@ -222,17 +210,20 @@ public static class Commands
         List<ParamChange> left = restoring is null ? [] : NotRestorable(before, frame, restoring);
         if (left.Count > 0)
         {
-            Row("Not restored", "this reader's write cannot set these, so they keep their current values:");
+            Row("Not restored", "after this write these will still differ from the backup:");
             foreach (var x in left)
             {
                 Field(x.Field, $"{x.Before}, the backup has {x.After}");
             }
         }
 
-        if (changes.Count == 0)
+        // A frame always rewrites some fields (open time 0 becomes 100 ms, dropped bits): a restore is sent only
+        // when it moves at least one field to the backup's value.
+        var useful = restoring is null || BringsCloser(changes, left);
+        if (changes.Count == 0 || !useful)
         {
             var none = left.Count > 0
-                ? "none of what this write can set differs. Nothing sent"
+                ? "none that brings the reader closer to the backup. Nothing sent"
                 : "none: the reader already holds these values. Nothing sent";
             Row("Changes", none);
             return left.Count > 0 ? 1 : 0;
@@ -272,10 +263,19 @@ public static class Commands
 
         var w = await reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.Compatible, ct);
         var code = PrintWriteResult(w);
+        if (code != 0 || left.Count == 0)
+        {
+            return code;
+        }
 
         // A verified restore that could not set every field still leaves the reader different from the backup.
-        return code == 0 && left.Count > 0 ? 3 : code;
+        Row("Restore", "incomplete: the fields under 'Not restored' still differ from the backup");
+        return 3;
     }
+
+    /// <summary>True when some field the write changes ends up as the backup has it.</summary>
+    internal static bool BringsCloser(List<ParamChange> changes, List<ParamChange> left) =>
+        changes.Any(c => left.All(l => l.Field != c.Field));
 
     /// <summary>Fields where the reader will still differ from <paramref name="target"/> after this frame.</summary>
     internal static List<ParamChange> NotRestorable(ParamBlock before, byte[] frame, ParamBlock target) =>
@@ -288,7 +288,13 @@ public static class Commands
         {
             Row("Reply", "refused: the reader did not accept the write. It may need master mode");
             TechField("Status", $"{w.ReplyStatus:X2}");
-            if (w.After is { } a && Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
+            if (w.After is not { } a)
+            {
+                Row("Read back", $"failed ({w.ReadBackProblem}): cannot confirm nothing changed. Run 'gatesmith read'");
+                return 3;
+            }
+
+            if (Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
             {
                 Row("Read back", "the parameters changed although the reader refused: run 'gatesmith read'");
                 return 3;
@@ -501,5 +507,34 @@ public static class Commands
         {
             Field(label, text);
         }
+    }
+
+    private static async Task<int> PrintReadAsync(Run run, CliOptions options, CancellationToken ct)
+    {
+        var r = await new Reader(run.Session).ReadAllAsync(options.ProbeParams, options.ProbeFilters, ct);
+        var c = r.Capabilities;
+        PrintReader(r.Device);
+
+        if (!c.ReadsParams && r.ParamsStatus is null)
+        {
+            Row("Params", "not read on Z-2 desktop readers (--probe-params asks anyway)");
+        }
+        else if (!c.ReadsParams)
+        {
+            var data = r.Params is { } raw ? Hex.Format(raw.Raw) : "no data";
+            Row("Params", $"{data}  (status {r.ParamsStatus:X2}; not decoded: the layout is unknown on this model)");
+        }
+        else if (r.Params is not { } p)
+        {
+            Row("Params", Refusal(r.ParamsStatus));
+            TechField("Status", $"{r.ParamsStatus:X2}");
+        }
+        else
+        {
+            PrintParams(p, c, r.ParamsStatus, preview: true);
+        }
+
+        PrintFilters(r);
+        return 0;
     }
 }

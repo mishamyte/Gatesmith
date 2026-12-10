@@ -50,7 +50,13 @@ public static class FilterCommands
         {
             Row("Reply", "refused: the reader did not accept the write. It may need master mode");
             TechField("Status", $"{w.ReplyStatus:X2}");
-            if (w.After is { } a && Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
+            if (w.After is not { } a)
+            {
+                Row("Read back", $"failed ({w.ReadBackProblem}): cannot confirm nothing changed. Run 'gatesmith read'");
+                return 3;
+            }
+
+            if (Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
             {
                 Row("Read back", "the filters changed although the reader refused: run 'gatesmith read --probe-filters'");
                 return 3;
@@ -99,7 +105,12 @@ public static class FilterCommands
             {
                 TechRow("Before", Hex.Format(b.Raw));
                 TechRow("After", Hex.Format(f.Raw));
-                var switches = FilterPlan.Changes(b.Decode(zeroInverted), f.Decode(zeroInverted)).ToList();
+
+                // Switches are decoded only from blocks with the AA 55 header (B §2.1).
+                var decodable = b.HasValidHeader && f.HasValidHeader;
+                var switches = decodable
+                    ? FilterPlan.Changes(b.Decode(zeroInverted), f.Decode(zeroInverted)).ToList()
+                    : [];
                 foreach (var x in switches)
                 {
                     Field(x.Field, $"{x.Before} -> {x.After}");
@@ -110,7 +121,11 @@ public static class FilterCommands
                 var bytes = Enumerable.Range(0, 32).Where(i => before[i] != after[i])
                     .Select(i => $"0x{i:X2} {before[i]:X2}->{after[i]:X2}");
                 var list = string.Join(", ", bytes);
-                if (switches.Count == 0)
+                if (!decodable)
+                {
+                    Field("Switches", "not decoded: a block has no AA 55 header; the bytes changed");
+                }
+                else if (switches.Count == 0)
                 {
                     Field("Switches", "none changed; only internal bytes did");
                 }

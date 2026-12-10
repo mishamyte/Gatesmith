@@ -93,7 +93,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     /// A link failure that is not a DeviceException (an unplugged port can throw UnauthorizedAccessException).
     let lost (e: exn) =
-        DeviceException(ErrorCode.LinkLost, $"{link.Name}: {e.Message}", e)
+        DeviceException(ErrorCode.LinkLost, $"{link.Name}: {e.GetType().Name}: {e.Message}", e)
 
     /// Any failure after a write frame went out: the reader may have stored it.
     let unconfirmed (cmd: byte) (e: DeviceException) =
@@ -245,6 +245,13 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
             do! drain TimeSpan.Zero ct
             ct.ThrowIfCancellationRequested()
 
+            // The CLI refuses writes once the log broke; this covers the reads a write operation makes after that
+            // check, so a write never goes out unrecorded.
+            match log with
+            | :? JsonlTrafficLog as j when isWrite && not (isNull j.Failure) ->
+                invalidOp "the traffic log stopped working, so the write was not sent"
+            | _ -> ()
+
             if cmd = Command.ReadKeySlot then
                 keysSent <- true
 
@@ -266,8 +273,12 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                 try
                     do! link.WriteAsync(ReadOnlyMemory request, ct)
                     return! receive cmd ct
+                // Only port failures become LinkLost; anything else is a bug and keeps its type and stack.
                 with e when
-                    not (e :? DeviceException)
-                    && not (e :? OperationCanceledException && ct.IsCancellationRequested) ->
+                    e :? System.IO.IOException
+                    || e :? UnauthorizedAccessException
+                    || e :? ObjectDisposedException
+                    || e :? TimeoutException
+                    || (e :? OperationCanceledException && not ct.IsCancellationRequested) ->
                     return raise (lost e)
         }

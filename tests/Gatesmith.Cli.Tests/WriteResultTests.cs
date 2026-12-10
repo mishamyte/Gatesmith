@@ -22,7 +22,7 @@ public class WriteResultTests
     [InlineData(Ok, false, false, false, 3)]
     [InlineData(Ok, true, true, false, 3)]
     [InlineData(Ok, true, false, true, 3)]
-    [InlineData(Refused, false, false, false, 1)]
+    [InlineData(Refused, false, false, false, 3)]
     public void Parameter_write(byte status, bool readBack, bool mismatch, bool elsewhere, int code)
     {
         var w = Param(status, readBack ? Changed : null, mismatch ? One : None, elsewhere ? One : None);
@@ -43,6 +43,7 @@ public class WriteResultTests
     [InlineData(Ok, "mismatch", 3)]
     [InlineData(Refused, "same", 1)]
     [InlineData(Refused, "changed", 3)]
+    [InlineData(Refused, "none", 3)]
     public void Filter_write(byte status, string after, int code)
     {
         var start = Filters(FilterSet.Default);

@@ -91,6 +91,22 @@ public class ParamEditsTests
     }
 
     [Fact]
+    public void A_restore_whose_frame_only_moves_away_from_the_backup_is_not_sent()
+    {
+        // Open time 0 is sent as 100 ms: with nothing else to set, that write would only move away from the backup.
+        var zero = Devices.Block("01 00 00 00 00 00 00 00 00");
+        var caps = CapabilitiesModule.Of(Devices.Matrix3Nfc);
+        var edited = Apply(Devices.Matrix3Nfc, zero, [.. Between(zero, zero)]);
+        var frame = edited.ToWriteFrame(caps, WritePolicy.Compatible);
+
+        var changes = ParamWrite.Changes(zero, frame).ToList();
+        var left = Commands.NotRestorable(zero, frame, zero);
+
+        Assert.Equal(["Open time"], changes.Select(c => c.Field));
+        Assert.False(Commands.BringsCloser(changes, left));
+    }
+
+    [Fact]
     public void Fields_no_option_sets_are_left_to_the_not_restored_report()
     {
         var target = Devices.Block("02 00 00 00 00 0A 00 00 00");

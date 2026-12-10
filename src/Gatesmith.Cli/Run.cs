@@ -75,6 +75,7 @@ public sealed class Run : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        var reported = LogProblem;
         try
         {
             await link.DisposeAsync();
@@ -82,6 +83,12 @@ public sealed class Run : IAsyncDisposable
         finally
         {
             (log as IDisposable)?.Dispose();
+
+            // Finish ran before this: a failure that only closing the log found is reported here.
+            if (reported is null && LogProblem is { } why)
+            {
+                Console.Error.WriteLine($"The traffic log could not be closed cleanly: {why}");
+            }
         }
     }
 

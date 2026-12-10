@@ -351,3 +351,33 @@ let ``a log that stopped working does not stop an exchange`` () =
         let failure = log.Failure
         test <@ r.IsOk && not (isNull failure) @>
     }
+
+[<Fact>]
+let ``a bug on the read path keeps its type instead of becoming LinkLost`` () =
+    task {
+        let s, link, _, _ = session (fun _ -> [])
+        link.FailWrites(IndexOutOfRangeException "bug")
+
+        let! _ =
+            Assert.ThrowsAsync<IndexOutOfRangeException>(fun () -> s.TransactAsync(Requests.version (), ct) :> _)
+
+        ()
+    }
+
+[<Fact>]
+let ``a write is not sent once the JSONL log stopped working`` () =
+    task {
+        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
+        let link = FakeLink(time, (fun _ -> [ replyFrame Command.Restart 0x55uy [||] ]))
+
+        use log =
+            new JsonlTrafficLog(new TrafficLogTests.FailingStream(1), "x.jsonl", Map.empty)
+
+        let s = Session(link, log, time, SessionOptions.NoRetries)
+        s.Note "this line fails"
+
+        let! _ =
+            Assert.ThrowsAsync<InvalidOperationException>(fun () -> s.TransactAsync(Requests.restart (), ct) :> _)
+
+        test <@ link.Written = [] @>
+    }
