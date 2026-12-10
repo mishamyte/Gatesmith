@@ -1,0 +1,50 @@
+<!-- Gatesmith's colours (from the M5 design canvas) and fonts. Views use them through DynamicResource, so they
+     follow the theme when it changes. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="Gs.Bg" Color="#111317"/>
+            <SolidColorBrush x:Key="Gs.Side" Color="#16191E"/>
+            <SolidColorBrush x:Key="Gs.Hover" Color="#1F232A"/>
+            <SolidColorBrush x:Key="Gs.Surface" Color="#1B1F25"/>
+            <SolidColorBrush x:Key="Gs.Surface2" Color="#232831"/>
+            <SolidColorBrush x:Key="Gs.Border" Color="#2C323C"/>
+            <SolidColorBrush x:Key="Gs.Text" Color="#E9EBEE"/>
+            <SolidColorBrush x:Key="Gs.Muted" Color="#A1A9B4"/>
+            <SolidColorBrush x:Key="Gs.Accent" Color="#F08A3C"/>
+            <SolidColorBrush x:Key="Gs.AccentText" Color="#F5A162"/>
+            <SolidColorBrush x:Key="Gs.OnAccent" Color="#1A1205"/>
+            <SolidColorBrush x:Key="Gs.AccentSoft" Color="#24F08A3C"/>
+            <SolidColorBrush x:Key="Gs.Ok" Color="#46C08A"/>
+            <SolidColorBrush x:Key="Gs.OkText" Color="#6FD3A6"/>
+            <SolidColorBrush x:Key="Gs.OkSoft" Color="#2446C08A"/>
+            <SolidColorBrush x:Key="Gs.Danger" Color="#F2766B"/>
+            <SolidColorBrush x:Key="Gs.Off" Color="#3A414C"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="Gs.Bg" Color="#F4F3F0"/>
+            <SolidColorBrush x:Key="Gs.Side" Color="#ECEAE5"/>
+            <SolidColorBrush x:Key="Gs.Hover" Color="#E3E0D9"/>
+            <SolidColorBrush x:Key="Gs.Surface" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="Gs.Surface2" Color="#F7F6F3"/>
+            <SolidColorBrush x:Key="Gs.Border" Color="#E0DDD6"/>
+            <SolidColorBrush x:Key="Gs.Text" Color="#191B1F"/>
+            <SolidColorBrush x:Key="Gs.Muted" Color="#5A616B"/>
+            <SolidColorBrush x:Key="Gs.Accent" Color="#B5561A"/>
+            <SolidColorBrush x:Key="Gs.AccentText" Color="#A64E16"/>
+            <SolidColorBrush x:Key="Gs.OnAccent" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="Gs.AccentSoft" Color="#1AB5561A"/>
+            <SolidColorBrush x:Key="Gs.Ok" Color="#1A7A50"/>
+            <SolidColorBrush x:Key="Gs.OkText" Color="#1A7A50"/>
+            <SolidColorBrush x:Key="Gs.OkSoft" Color="#1A1A7A50"/>
+            <SolidColorBrush x:Key="Gs.Danger" Color="#B42318"/>
+            <SolidColorBrush x:Key="Gs.Off" Color="#B9B5AC"/>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Inter has Latin and Cyrillic; the heads register it with WithInterFont(). -->
+    <FontFamily x:Key="ContentControlThemeFontFamily">fonts:Inter#Inter, $Default</FontFamily>
+    <!-- Technical details: the platform's monospace font. -->
+    <FontFamily x:Key="Gs.MonoFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, $Default</FontFamily>
+</ResourceDictionary>

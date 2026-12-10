@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:vm="using:Gatesmith.App.ViewModels"
+             x:Class="Gatesmith.App.Views.PreferencesView"
+             x:DataType="vm:PreferencesViewModel">
+    <StackPanel Spacing="20">
+        <StackPanel Spacing="4">
+            <TextBlock Classes="h1" Text="{l:Tr Nav_Preferences}"/>
+            <TextBlock Classes="muted" Text="{l:Tr Prefs_About}" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}" TextWrapping="Wrap"
+                   IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+        <Grid ColumnDefinitions="*,16,*">
+            <Border Grid.Column="0" Classes="card">
+                <StackPanel>
+                    <TextBlock Classes="h2" Text="{l:Tr Prefs_Language}" Margin="0,0,0,8"/>
+                    <ItemsControl ItemsSource="{Binding LanguageChoices}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:Choice">
+                                <RadioButton GroupName="language" Margin="0,3" Content="{Binding Label}"
+                                             IsChecked="{Binding IsSelected}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="muted small" Text="{l:Tr Prefs_LanguageNote}" Margin="0,4,0,0"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="card">
+                <StackPanel>
+                    <TextBlock Classes="h2" Text="{l:Tr Prefs_Theme}" Margin="0,0,0,8"/>
+                    <ItemsControl ItemsSource="{Binding ThemeChoices}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:Choice">
+                                <RadioButton GroupName="theme" Margin="0,3" Content="{Binding Label}"
+                                             IsChecked="{Binding IsSelected}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Classes="card">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="h2" Text="{l:Tr Prefs_Technical}"/>
+                    <TextBlock Classes="muted" Text="{l:Tr Prefs_TechnicalNote}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" Margin="16,0,0,0" OnContent="" OffContent=""
+                              IsChecked="{Binding ShowTechnical}"
+                              AutomationProperties.Name="{l:Tr Prefs_Technical}"/>
+            </Grid>
+        </Border>
+
+        <Border Classes="card">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="{l:Tr Prefs_Log}"/>
+                <TextBlock Classes="muted" Text="{l:Tr Prefs_LogNote}" TextWrapping="Wrap"/>
+                <Button Classes="quiet" Content="{l:Tr Prefs_OpenFolder}" Command="{Binding OpenLogFolderCommand}"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

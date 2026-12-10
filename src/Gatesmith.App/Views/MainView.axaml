@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Gatesmith.App.Controls"
+             xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:v="using:Gatesmith.App.Views"
+             xmlns:vm="using:Gatesmith.App.ViewModels"
+             x:Class="Gatesmith.App.Views.MainView"
+             x:DataType="vm:MainViewModel"
+             Background="{DynamicResource Gs.Bg}"
+             Foreground="{DynamicResource Gs.Text}"
+             FontSize="14">
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="vm:PlaceholderPageViewModel">
+            <v:PlaceholderPageView/>
+        </DataTemplate>
+        <DataTemplate DataType="vm:PreferencesViewModel">
+            <v:PreferencesView/>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid ColumnDefinitions="240,*">
+        <Border Background="{DynamicResource Gs.Side}" BorderBrush="{DynamicResource Gs.Border}"
+                BorderThickness="0,0,1,0" Padding="14,20">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="10,4,10,18">
+                    <c:LineIcon Data="{StaticResource Icon.Gate}" Width="26" Height="26" StrokeThickness="2"
+                                Foreground="{DynamicResource Gs.Accent}"/>
+                    <TextBlock Text="Gatesmith" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Gs.Border}" BorderThickness="0,1,0,0"
+                        Padding="0,12,0,0">
+                    <StackPanel Spacing="4">
+                    <RadioButton Theme="{StaticResource NavButton}" GroupName="nav" x:DataType="vm:NavItem"
+                                 DataContext="{Binding PreferencesNav}" IsChecked="{Binding IsSelected}" Name="PreferencesButton">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <c:LineIcon Data="{StaticResource Icon.Preferences}" Width="18" Height="18"/>
+                            <TextBlock Text="{l:Tr Nav_Preferences}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="12,8">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Gs.Off}" VerticalAlignment="Center"/>
+                            <TextBlock Classes="muted small" Text="{l:Tr Status_NoReader}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Spacing="4">
+                    <RadioButton Theme="{StaticResource NavButton}" GroupName="nav" x:DataType="vm:NavItem"
+                                 DataContext="{Binding ReaderNav}" IsChecked="{Binding IsSelected}" Name="ReaderButton">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <c:LineIcon Data="{StaticResource Icon.Reader}" Width="18" Height="18"/>
+                            <TextBlock Text="{l:Tr Nav_Reader}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Theme="{StaticResource NavButton}" GroupName="nav" x:DataType="vm:NavItem"
+                                 DataContext="{Binding SettingsNav}" IsChecked="{Binding IsSelected}" Name="SettingsButton">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <c:LineIcon Data="{StaticResource Icon.Settings}" Width="18" Height="18"/>
+                            <TextBlock Text="{l:Tr Nav_Settings}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Theme="{StaticResource NavButton}" GroupName="nav" x:DataType="vm:NavItem"
+                                 DataContext="{Binding FiltersNav}" IsChecked="{Binding IsSelected}">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <c:LineIcon Data="{StaticResource Icon.Filters}" Width="18" Height="18"/>
+                            <TextBlock Text="{l:Tr Nav_Filters}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Theme="{StaticResource NavButton}" GroupName="nav" x:DataType="vm:NavItem"
+                                 DataContext="{Binding FirmwareNav}" IsChecked="{Binding IsSelected}">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <c:LineIcon Data="{StaticResource Icon.Firmware}" Width="18" Height="18"/>
+                            <TextBlock Text="{l:Tr Nav_Firmware}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Theme="{StaticResource NavButton}" GroupName="nav" x:DataType="vm:NavItem"
+                                 DataContext="{Binding HistoryNav}" IsChecked="{Binding IsSelected}">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <c:LineIcon Data="{StaticResource Icon.History}" Width="18" Height="18"/>
+                            <TextBlock Text="{l:Tr Nav_History}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer Grid.Column="1">
+            <ContentControl Name="Page" Content="{Binding Current}" Margin="36,28,36,40" MaxWidth="900"
+                            HorizontalAlignment="Stretch"/>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

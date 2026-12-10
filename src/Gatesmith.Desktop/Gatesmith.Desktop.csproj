@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <RootNamespace>Gatesmith.Desktop</RootNamespace>
+        <AssemblyName>Gatesmith</AssemblyName>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Desktop"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Gatesmith.App\Gatesmith.App.csproj"/>
+    </ItemGroup>
+
+</Project>

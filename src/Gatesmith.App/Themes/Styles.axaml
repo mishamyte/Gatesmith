@@ -1,0 +1,48 @@
+<!-- Text and surface classes shared by every page. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="TextBlock.h1">
+        <Setter Property="FontSize" Value="26"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="LetterSpacing" Value="-0.5"/>
+    </Style>
+    <Style Selector="TextBlock.h2">
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+    </Style>
+    <Style Selector="TextBlock.small">
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="TextBlock.problem">
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Danger}"/>
+    </Style>
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="14"/>
+        <Setter Property="Padding" Value="22,18"/>
+    </Style>
+    <!-- A plain button on a card: the surface colour with a border, darker under the pointer. -->
+    <Style Selector="Button.quiet">
+        <Setter Property="MinHeight" Value="44"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
+    </Style>
+    <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Gs.Hover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
+    </Style>
+    <Style Selector="Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Gs.Border}"/>
+    </Style>
+</Styles>

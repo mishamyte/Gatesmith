@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:vm="using:Gatesmith.App.ViewModels"
+             x:Class="Gatesmith.App.Views.PlaceholderPageView"
+             x:DataType="vm:PlaceholderPageViewModel">
+    <StackPanel Spacing="20">
+        <StackPanel Spacing="4">
+            <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
+            <TextBlock Classes="muted" Text="{Binding About}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Border Classes="card">
+            <TextBlock Classes="muted" Text="{l:Tr Page_NotReady}" TextWrapping="Wrap"/>
+        </Border>
+    </StackPanel>
+</UserControl>

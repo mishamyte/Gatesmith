@@ -7,7 +7,8 @@ knowledge. Not affiliated with Iron Logic.
 Status: **early work**. M1 (protocol core), M2 (device layer, serial transport, CLI), H (reference harness) and
 parameter and filter writes are done. The core reproduces every frame the original sends in 30 of 31 harness runs
 across 12 models (a Z-2 parameter write is left out on purpose), and reads a real CP-Z-2, Matrix-II and Z2USB-MF
-exactly as the original does. Firmware flashing and the desktop UI are not done yet.
+exactly as the original does. The desktop app has its shell (navigation, Preferences: language, theme, technical
+details); its reader pages and firmware flashing are not done yet.
 
 ## Use
 
@@ -25,6 +26,7 @@ dotnet run --project src/Gatesmith.Cli -- filters --counter on --dry-run      # 
 dotnet run --project src/Gatesmith.Cli -- filters --auto                      # automatic setup (CP-Z-2, NFC models)
 dotnet run --project src/Gatesmith.Cli -- archive                             # earlier sessions, newest first
 dotnet run --project src/Gatesmith.Cli -- archive <session> --technical       # one session's steps, with bytes
+dotnet run --project src/Gatesmith.Desktop                                     # the app (English, Ukrainian, Russian)
 ```
 
 Every command that opens a port is a session: its steps, backups and JSONL traffic log go to one folder under
@@ -52,9 +54,12 @@ partly known, so `--auto` reads the filter block before and after it.
 | `src/Gatesmith.Device` | F#: link, session (timeouts, resync, logging), reads, writes, backups, session store |
 | `src/Gatesmith.Transport.Serial` | C#: serial port link and port discovery (VID/PID) |
 | `src/Gatesmith.Cli` | C#: the `gatesmith` command |
+| `src/Gatesmith.App` | C#: the Avalonia app shared by the heads: views, view models, theme, strings |
+| `src/Gatesmith.Desktop` | C#: the desktop head (Windows, Linux, macOS) |
 | `tests/Gatesmith.Protocol.Tests` | golden frames, FsCheck properties, real captures |
 | `tests/Gatesmith.Device.Tests` | session and operations over a scripted link on fake time |
 | `tests/Gatesmith.Cli.Tests` | C#: option parsing, parameter and filter edits, restore checks, port choice |
+| `tests/Gatesmith.App.Tests` | C#: the app on a headless platform, string tables, preferences |
 | `tests/fixtures/captures/<reader>` | raw traffic from real readers |
 | `tests/fixtures/captures/reference-sim` | the original against a simulated reader, for every model (`tools/reference-harness`) |
 | `tests/fixtures/expected/<reader>.json` | expected decoded values; each one says where it was confirmed |

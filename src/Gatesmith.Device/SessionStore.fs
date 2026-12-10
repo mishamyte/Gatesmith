@@ -923,7 +923,7 @@ module internal Legacy =
             }
 
 /// One folder per session under `root/sessions`. `root` is Gatesmith's own folder in the platform's per-user data
-/// folder (the CLI uses LocalApplicationData/Gatesmith).
+/// folder: `DefaultRoot` for the CLI and the app.
 [<Sealed>]
 type SessionStore(root: string, time: TimeProvider) =
     let sessions = Path.Combine(root, "sessions")
@@ -960,6 +960,10 @@ type SessionStore(root: string, time: TimeProvider) =
             }
 
     new(root: string) = SessionStore(root, TimeProvider.System)
+
+    /// Gatesmith's folder in the user's local application data: sessions, preferences.
+    static member DefaultRoot =
+        Path.Combine(Environment.GetFolderPath Environment.SpecialFolder.LocalApplicationData, "Gatesmith")
 
     /// The folder that holds one folder per session.
     member _.Folder = sessions

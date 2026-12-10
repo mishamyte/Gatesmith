@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Nav_Reader" xml:space="preserve">
+    <value>Считыватель</value>
+  </data>
+  <data name="Nav_Settings" xml:space="preserve">
+    <value>Настройки</value>
+  </data>
+  <data name="Nav_Filters" xml:space="preserve">
+    <value>Фильтры</value>
+  </data>
+  <data name="Nav_Firmware" xml:space="preserve">
+    <value>Прошивка</value>
+  </data>
+  <data name="Nav_History" xml:space="preserve">
+    <value>История</value>
+  </data>
+  <data name="Nav_Preferences" xml:space="preserve">
+    <value>Параметры</value>
+  </data>
+  <data name="Status_NoReader" xml:space="preserve">
+    <value>Считыватель не подключён</value>
+  </data>
+  <data name="Page_Reader_About" xml:space="preserve">
+    <value>Подключите считыватель, чтобы увидеть его модель, прошивку и режим.</value>
+  </data>
+  <data name="Page_Settings_About" xml:space="preserve">
+    <value>Формат вывода, интерфейс и как считыватель обрабатывает карты.</value>
+  </data>
+  <data name="Page_Filters_About" xml:space="preserve">
+    <value>Какие типы карт принимает считыватель.</value>
+  </data>
+  <data name="Page_Firmware_About" xml:space="preserve">
+    <value>Выберите файл прошивки. Gatesmith проверит, подходит ли он, и сделает остальное.</value>
+  </data>
+  <data name="Page_History_About" xml:space="preserve">
+    <value>Все изменения за этот сеанс. Прошлые сеансы хранятся в архиве.</value>
+  </data>
+  <data name="Page_NotReady" xml:space="preserve">
+    <value>Эта страница ещё не готова.</value>
+  </data>
+  <data name="Prefs_About" xml:space="preserve">
+    <value>Они относятся к программе, а не к считывателю.</value>
+  </data>
+  <data name="Prefs_Language" xml:space="preserve">
+    <value>Язык</value>
+  </data>
+  <data name="Prefs_LanguageSystem" xml:space="preserve">
+    <value>Как в системе ({0})</value>
+  </data>
+  <data name="Prefs_LanguageNote" xml:space="preserve">
+    <value>Меняется сразу, без перезапуска.</value>
+  </data>
+  <data name="Prefs_Theme" xml:space="preserve">
+    <value>Тема</value>
+  </data>
+  <data name="Prefs_ThemeSystem" xml:space="preserve">
+    <value>Как в системе</value>
+  </data>
+  <data name="Prefs_ThemeLight" xml:space="preserve">
+    <value>Светлая</value>
+  </data>
+  <data name="Prefs_ThemeDark" xml:space="preserve">
+    <value>Тёмная</value>
+  </data>
+  <data name="Prefs_Technical" xml:space="preserve">
+    <value>Показывать технические подробности</value>
+  </data>
+  <data name="Prefs_TechnicalNote" xml:space="preserve">
+    <value>Показывать команды и байты рядом с каждым изменением. Полезно при поиске причины проблемы.</value>
+  </data>
+  <data name="Prefs_Log" xml:space="preserve">
+    <value>Журнал диагностики</value>
+  </data>
+  <data name="Prefs_LogNote" xml:space="preserve">
+    <value>Gatesmith записывает, что отправил считывателю и что получил в ответ, только на этом компьютере. Если что-то пошло не так, приложите эту запись к сообщению о проблеме. Ключи карт туда никогда не попадают.</value>
+  </data>
+  <data name="Prefs_OpenFolder" xml:space="preserve">
+    <value>Открыть папку</value>
+  </data>
+  <data name="Prefs_NotSaved" xml:space="preserve">
+    <value>Не удалось сохранить выбор ({0}). Он действует, пока программа не закрыта.</value>
+  </data>
+  <data name="Prefs_FolderNotOpened" xml:space="preserve">
+    <value>Не удалось открыть папку: {0}</value>
+  </data>
+</root>

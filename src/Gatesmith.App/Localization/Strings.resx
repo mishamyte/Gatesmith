@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Nav_Reader" xml:space="preserve">
+    <value>Reader</value>
+  </data>
+  <data name="Nav_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Nav_Filters" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="Nav_Firmware" xml:space="preserve">
+    <value>Firmware</value>
+  </data>
+  <data name="Nav_History" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="Nav_Preferences" xml:space="preserve">
+    <value>Preferences</value>
+  </data>
+  <data name="Status_NoReader" xml:space="preserve">
+    <value>No reader connected</value>
+  </data>
+  <data name="Page_Reader_About" xml:space="preserve">
+    <value>Connect a reader to see its model, firmware and mode.</value>
+  </data>
+  <data name="Page_Settings_About" xml:space="preserve">
+    <value>Output format, interface and how the reader handles cards.</value>
+  </data>
+  <data name="Page_Filters_About" xml:space="preserve">
+    <value>Which card types the reader accepts.</value>
+  </data>
+  <data name="Page_Firmware_About" xml:space="preserve">
+    <value>Choose a firmware file. Gatesmith checks it fits and does the rest.</value>
+  </data>
+  <data name="Page_History_About" xml:space="preserve">
+    <value>Every change made in this session. Earlier sessions are in the archive.</value>
+  </data>
+  <data name="Page_NotReady" xml:space="preserve">
+    <value>This page is not ready yet.</value>
+  </data>
+  <data name="Prefs_About" xml:space="preserve">
+    <value>These apply to the app, not to the reader.</value>
+  </data>
+  <data name="Prefs_Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Prefs_LanguageSystem" xml:space="preserve">
+    <value>Same as the system ({0})</value>
+  </data>
+  <data name="Prefs_LanguageNote" xml:space="preserve">
+    <value>Switches right away, no restart.</value>
+  </data>
+  <data name="Prefs_Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="Prefs_ThemeSystem" xml:space="preserve">
+    <value>Same as the system</value>
+  </data>
+  <data name="Prefs_ThemeLight" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Prefs_ThemeDark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Prefs_Technical" xml:space="preserve">
+    <value>Show technical details</value>
+  </data>
+  <data name="Prefs_TechnicalNote" xml:space="preserve">
+    <value>Show the commands and bytes next to each change. Useful when troubleshooting.</value>
+  </data>
+  <data name="Prefs_Log" xml:space="preserve">
+    <value>Diagnostic log</value>
+  </data>
+  <data name="Prefs_LogNote" xml:space="preserve">
+    <value>Gatesmith keeps a record of what it sent to the reader and what came back, on this computer only. If something goes wrong, attach it to your problem report. Card keys never go into it.</value>
+  </data>
+  <data name="Prefs_OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Prefs_NotSaved" xml:space="preserve">
+    <value>Your choice could not be saved ({0}). It applies until the app closes.</value>
+  </data>
+  <data name="Prefs_FolderNotOpened" xml:space="preserve">
+    <value>The folder could not be opened: {0}</value>
+  </data>
+</root>

@@ -20,6 +20,7 @@ dotnet build Gatesmith.slnx
 dotnet test Gatesmith.slnx
 dotnet test tests/Gatesmith.Protocol.Tests --filter "FullyQualifiedName~Capture"   # one class
 dotnet run --project src/Gatesmith.Cli -- read                                     # needs a reader on COM
+dotnet run --project src/Gatesmith.Desktop                                         # the app
 dotnet tool restore && dotnet fantomas src tests                                    # format F#
 ```
 
@@ -43,7 +44,11 @@ dotnet tool restore && dotnet fantomas src tests                                
    once the record or the traffic log has stopped. Refuses non-FTDI ports unless `--any-port`. `ParamEdits` allows
    only the fields the original shows for the connected model and firmware; `FilterPlan.decide` is the original's
    Set filter decision table (checked against every harness run).
-5. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
+5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences), shared by the
+   heads; `Gatesmith.Desktop` is the desktop head. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark,
+   always `DynamicResource`). Text is `{l:Tr Key}` from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language
+   changes live, so no string goes into a view as a literal. Preferences live in `preferences.json` next to `sessions`.
+6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.
 
@@ -76,6 +81,10 @@ dotnet tool restore && dotnet fantomas src tests                                
   Do not promote a `spec-only` value without a capture. Harness captures (`reference-sim`) count as
   `reference-traffic` / `reference-screen`: they show what the original does, not what a reader accepts.
 - Device tests use `FakeLink` on `FakeTimeProvider`: silence advances the clock, so timeouts run instantly.
+- `Gatesmith.App.Tests` (C#) runs the shell on Avalonia's headless platform with Skia; UI tests share one session in
+  the `Ui` collection. `StringTableTests` require every key in all three languages and every key used. Set
+  `GATESMITH_SNAPSHOTS` to a folder to get PNGs of every page in both themes.
+- Avalonia's build sends anonymous telemetry; builds here set `AVALONIA_TELEMETRY_OPTOUT=1`.
 
 ## Naming the original
 

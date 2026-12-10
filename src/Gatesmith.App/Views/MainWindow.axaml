@@ -1,0 +1,10 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:Gatesmith.App.Views"
+        x:Class="Gatesmith.App.Views.MainWindow"
+        Title="Gatesmith"
+        Width="1180" Height="780" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Gs.Bg}">
+    <v:MainView/>
+</Window>
