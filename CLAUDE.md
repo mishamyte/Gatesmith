@@ -38,8 +38,9 @@ dotnet tool restore && dotnet fantomas src tests                                
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
 4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`, `filters`, `archive`. Each run that opens a
    port is one session (`Run.Steps`; refusals go through `Commands.Refuse` so the session records them). Refuses
-   non-FTDI ports unless `--any-port`. `ParamEdits` allows only the fields the original shows for the connected model and firmware;
-   `FilterPlan.decide` is the original's Set filter decision table (checked against every harness run).
+   non-FTDI ports unless `--any-port`. `ParamEdits` allows only the fields the original shows for the connected
+   model and firmware; `FilterPlan.decide` is the original's Set filter decision table (checked against every
+   harness run).
 5. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.

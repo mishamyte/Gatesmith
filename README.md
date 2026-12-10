@@ -48,7 +48,7 @@ partly known, so `--auto` reads the filter block before and after it.
 | path | what |
 |---|---|
 | `src/Gatesmith.Protocol` | F#: frames, models, parameters, filters. Pure, no I/O |
-| `src/Gatesmith.Device` | F#: link abstraction, session (timeouts, resync, logging), reads, writes, backups, session store |
+| `src/Gatesmith.Device` | F#: link, session (timeouts, resync, logging), reads, writes, backups, session store |
 | `src/Gatesmith.Transport.Serial` | C#: serial port link and port discovery (VID/PID) |
 | `src/Gatesmith.Cli` | C#: the `gatesmith` command |
 | `tests/Gatesmith.Protocol.Tests` | golden frames, FsCheck properties, real captures |
