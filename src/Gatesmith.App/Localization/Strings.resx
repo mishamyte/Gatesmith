@@ -433,7 +433,7 @@
     <value>The list of ports could not be read.</value>
   </data>
   <data name="Settings_UndoPartial" xml:space="preserve">
-    <value>Undo cannot set everything back: an open time of 0 and bits no setting uses stay as the last change left them. The backup saved before it holds them all.</value>
+    <value>Undo cannot set everything back: what this page cannot set as it was (an open time of 0, settings it does not offer for this reader, bits no setting uses) stays as the last change left it. The backup saved before it holds it all.</value>
   </data>
   <data name="Result_HiddenBits" xml:space="preserve">
     <value>Some bits no setting uses read back differently; technical details list them.</value>

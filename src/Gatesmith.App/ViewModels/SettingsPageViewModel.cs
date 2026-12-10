@@ -212,6 +212,11 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             }
 
             review = null;
+        }
+
+        // What a notice said may no longer hold after a new read; one about a review that stays still does.
+        if (review is null)
+        {
             notice = null;
         }
 
@@ -466,7 +471,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         }
         else if (ParamWrite.NotRestorable(now, Frame(r, now, back), a.Before).Length > 0)
         {
-            // Some of the earlier settings stay out of reach (bits no setting uses, an open time of 0): say so.
+            // Some earlier settings stay out of reach (an open time of 0, settings not offered here, unused bits).
             notice = "Settings_UndoPartial";
             Refresh();
         }
