@@ -180,11 +180,95 @@ let ``a read with no reply is sent once more under the default options`` () =
     }
 
 [<Fact>]
-let ``a write with no reply is never sent again`` () =
+let ``a write with no reply is never sent again and is WriteUnconfirmed`` () =
     task {
         let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
         let link = FakeLink(time, (fun _ -> []))
         let s = Session(link, NullTrafficLog(), time, SessionOptions.Default)
         let! code = failure s (Requests.restart ())
-        test <@ code = Some ErrorCode.NoReply && link.Written.Length = 1 @>
+        test <@ code = Some ErrorCode.WriteUnconfirmed && link.Written.Length = 1 @>
+    }
+
+[<Fact>]
+let ``5F and unknown commands are refused before anything reaches the link`` () =
+    let s, link, _, _ = session (fun _ -> [])
+    raises<InvalidOperationException> <@ s.TransactAsync(Frame.request 0x5Fuy [| 0uy; 0uy |], ct) @>
+    raises<InvalidOperationException> <@ s.TransactAsync(Frame.request 0x77uy [||], ct) @>
+    test <@ link.Written = [] @>
+
+[<Fact>]
+let ``a late 5E reply in another exchange is masked and not taken as its reply`` () =
+    task {
+        let late = replyFrame Command.ReadKeySlot 0x55uy (hex "C0 DE BE EF 13 37")
+
+        let s, _, log, _ =
+            session (fun request ->
+                if request[3] = Command.Version then
+                    [ late; Cpz2.version ]
+                else
+                    [])
+
+        let! _ = failure s (Requests.readKeySlot 0)
+        let! r = s.TransactAsync(Requests.version (), ct)
+        let logged = log.Entries |> Array.map _.Hex
+        test <@ r.Command = Command.Version @>
+
+        test
+            <@
+                logged
+                |> Array.forall (fun h -> not (h.Contains "DE BE") && not (h.Contains "EF 13"))
+            @>
+    }
+
+[<Fact>]
+let ``bytes left over from a 5E exchange are masked in later exchanges`` () =
+    task {
+        let s, _, log, _ =
+            session (fun request ->
+                if request[3] = Command.Version then
+                    [ hex "A1 A2 A3 A4 A5 98 04"; Cpz2.version ]
+                else
+                    [])
+
+        let! _ = failure s (Requests.readKeySlot 0)
+        let! _ = s.TransactAsync(Requests.version (), ct)
+        test <@ log.Entries |> Array.forall (fun e -> not (e.Hex.Contains "A2 A3")) @>
+    }
+
+[<Fact>]
+let ``a bad checksum on a write's reply is WriteUnconfirmed, sent once`` () =
+    task {
+        let bad = replyFrame Command.Restart 0x55uy [||]
+        bad[bad.Length - 1] <- bad[bad.Length - 1] ^^^ 0xFFuy
+        let s, link, _, _ = session (byCommand [ Command.Restart, [ bad ] ])
+        let! code = failure s (Requests.restart ())
+        test <@ code = Some ErrorCode.WriteUnconfirmed && link.Written.Length = 1 @>
+    }
+
+[<Fact>]
+let ``a link lost after a write was sent is WriteUnconfirmed`` () =
+    task {
+        let unplug = ref ignore
+
+        let s, link, _, _ =
+            session (fun _ ->
+                unplug.Value()
+                [])
+
+        unplug.Value <- fun () -> link.Unplug()
+        let! code = failure s (Requests.restart ())
+        test <@ code = Some ErrorCode.WriteUnconfirmed && link.Written.Length = 1 @>
+    }
+
+[<Fact>]
+let ``a write cancelled before sending sends nothing`` () =
+    task {
+        let s, link, _, _ = session (fun _ -> [])
+        use cts = new CancellationTokenSource()
+        cts.Cancel()
+
+        let! _ =
+            Assert.ThrowsAnyAsync<OperationCanceledException>(fun () -> s.TransactAsync(Requests.restart (), cts.Token))
+
+        test <@ link.Written = [] @>
     }

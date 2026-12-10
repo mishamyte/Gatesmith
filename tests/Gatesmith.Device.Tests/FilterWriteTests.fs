@@ -160,16 +160,23 @@ let ``Matrix-II filters are never written: the model does not support it`` () =
     }
 
 [<Fact>]
-let ``outside protected mode the TLV is refused ("The filter parameters were not read.")`` () =
+let ``a reader that left protected mode since it was read is ReaderChanged, and nothing is sent`` () =
     task {
         let s, link, _, _ = session (nfcReader 0uy FilterSet.Default None)
         let b = block FilterSet.Default
 
         let! e =
-            Assert.ThrowsAsync<InvalidOperationException>(fun () ->
+            Assert.ThrowsAsync<DeviceException>(fun () ->
                 Reader(s).WriteFiltersAsync(m15, b, FilterSet.Default, ct) :> _)
 
-        test <@ e.Message.Contains "not read" && writesOf link = [] @>
+        let code = e.Code
+
+        test
+            <@
+                code = ErrorCode.ReaderChanged
+                && e.Message.Contains "not read"
+                && writesOf link = []
+            @>
     }
 
 [<Fact>]

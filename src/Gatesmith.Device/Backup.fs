@@ -101,12 +101,27 @@ module Backup =
             with :? FormatException ->
                 bad $"'{n}' is not a hex string"
 
-        let format = (prop root "format").GetInt32()
+        // JsonElement accessors throw InvalidOperationException for a value of the wrong kind.
+        let typed (f: unit -> 'T) =
+            try
+                f ()
+            with :? InvalidOperationException as e ->
+                bad $"a value has the wrong type ({e.Message})"
+
+        if root.ValueKind <> JsonValueKind.Object then
+            bad "the file is not a JSON object"
+
+        let format = typed (fun () -> (prop root "format").GetInt32())
 
         if format <> CurrentFormat then
             bad $"format {format}; this Gatesmith reads format {CurrentFormat}"
 
-        let version = hexOf (prop root "reader") "version"
+        let reader = prop root "reader"
+
+        if reader.ValueKind <> JsonValueKind.Object then
+            bad "'reader' is not an object"
+
+        let version = hexOf reader "version"
         let parameters = hexOf root "params"
 
         let filters =
@@ -125,8 +140,12 @@ module Backup =
 
         {
             Format = format
-            Created = DateTimeOffset.Parse((prop root "created").GetString() |> string)
-            Tool = (prop root "tool").GetString() |> string
+            Created =
+                typed (fun () ->
+                    match DateTimeOffset.TryParse((prop root "created").GetString() |> string) with
+                    | true, t -> t
+                    | _ -> bad "'created' is not a date")
+            Tool = typed (fun () -> (prop root "tool").GetString() |> string)
             Version = version
             Params = parameters
             Filters = filters

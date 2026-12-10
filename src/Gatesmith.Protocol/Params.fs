@@ -287,6 +287,10 @@ module ParamWrite =
 
         compare (derived >> not) before (expectedAfter before frame)
 
+    /// Every field where two blocks differ.
+    [<CompiledName("Differences")>]
+    let differences (a: ParamBlock) (b: ParamBlock) = compare (fun _ -> true) a b
+
     /// Fields in the written bytes where the read-back is not what was written.
     [<CompiledName("Mismatches")>]
     let mismatches (before: ParamBlock) (frame: byte[]) (readBack: ParamBlock) =

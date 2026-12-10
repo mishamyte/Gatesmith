@@ -47,6 +47,8 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     let buffer = Array.zeroCreate<byte> 1024
     let mutable count = 0
     let mutable lastCommand = 0uy
+    /// Set once a 5E request went out: a late key reply can then arrive in any later exchange.
+    let mutable keysSent = false
     let gate = new SemaphoreSlim(1, 1)
     let mutable inFlight = 0
 
@@ -60,9 +62,9 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                 Note = note
             }
 
-    /// Bytes that are not a parsed frame. After a 5E request they may hold key bytes: mask them all.
+    /// Bytes that are not a parsed frame. Once a 5E request went out they may hold key bytes: mask them all.
     let loose (cmd: byte) (raw: byte[]) =
-        if cmd = Command.ReadKeySlot then
+        if cmd = Command.ReadKeySlot || keysSent then
             String.Join(" ", Array.create raw.Length "**")
         else
             Hex.format raw
@@ -87,73 +89,22 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     let fail code (message: string) = DeviceException(code, message)
 
-    new(link: ILink, log: ITrafficLog) = Session(link, log, TimeProvider.System, SessionOptions.Default)
+    /// Any failure after a write frame went out: the reader may have stored it.
+    let unconfirmed (cmd: byte) (e: DeviceException) =
+        DeviceException(ErrorCode.WriteUnconfirmed, $"the {cmd:X2} write got no confirmed reply ({e.Message})", e)
 
-    member _.Name = link.Name
-    member _.Options = options
-
-    /// Holds the link for a whole operation, so the requests of a read-modify-write cannot interleave.
-    member _.LockAsync(ct: CancellationToken) : Task<IDisposable> =
+    /// Waits for the reply to `cmd`, which was just sent.
+    let receive (cmd: byte) (ct: CancellationToken) : Task<Reply> =
         task {
-            do! gate.WaitAsync ct
-            return new Releaser(gate) :> IDisposable
-        }
-
-    /// Writes a note line into the traffic log.
-    member _.Note(text: string) = entry "note" 0uy "" text
-
-    /// Sends one request frame and returns the reply. Cancellation is honoured before sending and while
-    /// waiting. One exchange at a time: a second concurrent call throws. Multi-request operations hold
-    /// LockAsync so no other operation's requests land between theirs.
-    member this.TransactAsync(request: byte[], ct: CancellationToken) : Task<Reply> =
-        if isNull (box request) || request.Length < 6 || request[0] <> Frame.Start then
-            invalidArg (nameof request) "not a request frame"
-
-        if Interlocked.Exchange(&inFlight, 1) = 1 then
-            invalidOp "another exchange is in progress on this session"
-
-        let retries =
-            if Requests.riskOf request[3] = Risk.Read then
-                max 0 options.ReadRetries
-            else
-                0
-
-        task {
-            try
-                let mutable attempt = 0
-                let mutable result = None
-
-                while result.IsNone do
-                    try
-                        let! reply = this.Exchange(request, ct)
-                        result <- Some reply
-                    with :? DeviceException as e when e.Code = ErrorCode.NoReply && attempt < retries ->
-                        attempt <- attempt + 1
-                        entry "note" request[3] "" "no reply; read-only request, sending it again"
-
-                return result.Value
-            finally
-                Volatile.Write(&inFlight, 0)
-        }
-
-    member private _.Exchange(request: byte[], ct: CancellationToken) : Task<Reply> =
-        task {
-            let cmd = request[3]
-
-            // Purge the receive buffer before every write, as the original configurator does.
-            if count > 0 then
-                entry "rx" lastCommand (loose lastCommand buffer[0 .. count - 1]) "stale, discarded"
-                count <- 0
-
-            do! drain TimeSpan.Zero ct
-            lastCommand <- cmd
-            entry "tx" cmd (Hex.format request) ""
-            do! link.WriteAsync(ReadOnlyMemory request, ct)
             let start = time.GetTimestamp()
             let mutable outcome: Result<Reply, DeviceException> option = None
 
             while outcome.IsNone do
                 match Frame.parse buffer count with
+                | ParseResult.Frame(reply, len) when reply.Command = Command.ReadKeySlot && cmd <> Command.ReadKeySlot ->
+                    // A late key reply from an earlier exchange: never the answer to this request.
+                    entry "rx" cmd (Redaction.forLog reply.Command true reply.Raw) "late 5E reply, discarded"
+                    drop len
                 | ParseResult.Frame(reply, len) ->
                     let note =
                         if reply.Command <> cmd then
@@ -213,7 +164,96 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                     entry "rx" cmd (loose cmd buffer[0 .. count - 1]) "partial, discarded"
                     count <- 0
 
-                do! drain options.DrainSilence ct
+                // A failing drain must not replace the error that matters.
+                try
+                    do! drain options.DrainSilence ct
+                with :? DeviceException as d ->
+                    entry "note" cmd "" $"drain after the failure: {d.Message}"
+
                 return raise e
             | None -> return invalidOp "unreachable"
+        }
+
+    new(link: ILink, log: ITrafficLog) = Session(link, log, TimeProvider.System, SessionOptions.Default)
+
+    member _.Name = link.Name
+    member _.Options = options
+
+    /// Holds the link for a whole operation, so the requests of a read-modify-write cannot interleave.
+    member _.LockAsync(ct: CancellationToken) : Task<IDisposable> =
+        task {
+            do! gate.WaitAsync ct
+            return new Releaser(gate) :> IDisposable
+        }
+
+    /// Writes a note line into the traffic log.
+    member _.Note(text: string) = entry "note" 0uy "" text
+
+    /// Sends one request frame and returns the reply. Cancellation is honoured before sending and while
+    /// waiting. One exchange at a time: a second concurrent call throws. Multi-request operations hold
+    /// LockAsync so no other operation's requests land between theirs.
+    member this.TransactAsync(request: byte[], ct: CancellationToken) : Task<Reply> =
+        if isNull (box request) || request.Length < 6 || request[0] <> Frame.Start then
+            invalidArg (nameof request) "not a request frame"
+
+        if Requests.riskOf request[3] = Risk.Forbidden then
+            invalidOp $"command {request[3]:X2} is never sent (key-table writes and unknown commands)"
+
+        if Interlocked.Exchange(&inFlight, 1) = 1 then
+            invalidOp "another exchange is in progress on this session"
+
+        let retries =
+            if Requests.riskOf request[3] = Risk.Read then
+                max 0 options.ReadRetries
+            else
+                0
+
+        task {
+            try
+                let mutable attempt = 0
+                let mutable result = None
+
+                while result.IsNone do
+                    try
+                        let! reply = this.Exchange(request, ct)
+                        result <- Some reply
+                    with :? DeviceException as e when e.Code = ErrorCode.NoReply && attempt < retries ->
+                        attempt <- attempt + 1
+                        entry "note" request[3] "" "no reply; read-only request, sending it again"
+
+                return result.Value
+            finally
+                Volatile.Write(&inFlight, 0)
+        }
+
+    member private _.Exchange(request: byte[], ct: CancellationToken) : Task<Reply> =
+        task {
+            let cmd = request[3]
+            let isWrite = Requests.riskOf cmd <> Risk.Read
+
+            // Purge the receive buffer before every write, as the original configurator does.
+            if count > 0 then
+                entry "rx" lastCommand (loose lastCommand buffer[0 .. count - 1]) "stale, discarded"
+                count <- 0
+
+            do! drain TimeSpan.Zero ct
+            ct.ThrowIfCancellationRequested()
+
+            if cmd = Command.ReadKeySlot then
+                keysSent <- true
+
+            lastCommand <- cmd
+            entry "tx" cmd (Hex.format request) ""
+
+            if isWrite then
+                // Once a write frame starts out, cancellation no longer applies: the session's timeouts bound the
+                // wait, and the outcome must be known. Every later failure means "maybe stored".
+                try
+                    do! link.WriteAsync(ReadOnlyMemory request, CancellationToken.None)
+                    return! receive cmd CancellationToken.None
+                with :? DeviceException as e when e.Code <> ErrorCode.WriteUnconfirmed ->
+                    return raise (unconfirmed cmd e)
+            else
+                do! link.WriteAsync(ReadOnlyMemory request, ct)
+                return! receive cmd ct
         }

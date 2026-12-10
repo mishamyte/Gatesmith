@@ -42,7 +42,7 @@ let private reader (store: byte[] -> byte[] -> byte[]) (writeStatus: byte option
                 [ Matrix2.writeOk ]
         | _ -> []
 
-let private honest = reader (fun _ next -> next) None
+let private honest () = reader (fun _ next -> next) None
 
 let private writes (link: FakeLink) =
     link.Written |> List.filter (fun f -> f.StartsWith "02 0B")
@@ -83,7 +83,7 @@ let ``unchanged Matrix-II block: the compatible frame, reply type 0B, verified (
 [<Fact>]
 let ``an edit is written once and shows in the read-back`` () =
     task {
-        let s, link, _, _ = session honest
+        let s, link, _, _ = session (honest ())
         let edited = Matrix2.block.WithReverseCode(true).WithProtocol(1)
 
         let! r =
@@ -119,7 +119,7 @@ let ``an edit is written once and shows in the read-back`` () =
 [<Fact>]
 let ``a changed parameter block stops the write before 1C`` () =
     task {
-        let s, link, _, _ = session honest
+        let s, link, _, _ = session (honest ())
         let stale = ParamBlock(hex "01 03 00 00 A6")
 
         let! e =
@@ -133,7 +133,7 @@ let ``a changed parameter block stops the write before 1C`` () =
 [<Fact>]
 let ``another reader on the port stops the write after 28`` () =
     task {
-        let s, link, _, _ = session honest
+        let s, link, _, _ = session (honest ())
         let cpz2 = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
 
         let! e =
@@ -208,7 +208,7 @@ let ``a read-back that lost a written bit is a mismatch`` () =
     }
 
 [<Fact>]
-let ``a byte the write does not cover that changes anyway is reported`` () =
+let ``a byte the write does not cover that changes anyway is reported, and the write is not verified`` () =
     task {
         let movesD4 =
             reader
@@ -225,7 +225,7 @@ let ``a byte the write does not cover that changes anyway is reported`` () =
 
         test
             <@
-                r.Verified
+                not r.Verified
                 && r.ChangedElsewhere =
                     [
                         {
@@ -274,3 +274,49 @@ let ``a backup from a newer format or with broken hex is refused`` () =
     raises<FormatException> <@ Backup.ofJson (json.Replace("\"format\": 1", "\"format\": 2")) @>
     raises<FormatException> <@ Backup.ofJson (json.Replace("01 00 00 00 A6", "01 00 ZZ")) @>
     raises<FormatException> <@ Backup.ofJson "{" @>
+
+[<Fact>]
+let ``a backup with values of the wrong kind is a FormatException, not a crash`` () =
+    let json =
+        Backup.toJson (Backup.create Matrix2.info Matrix2.block null "t" DateTimeOffset.UnixEpoch)
+
+    let minimal (reader: string) =
+        $"{{\"format\":1,\"created\":\"2026-01-01T00:00:00Z\",\"tool\":\"t\",\"reader\":{reader},\"params\":\"01 00 00 00 A6\",\"filters\":null}}"
+
+    raises<FormatException> <@ Backup.ofJson "[]" @>
+    raises<FormatException> <@ Backup.ofJson (json.Replace("\"format\": 1", "\"format\": \"1\"")) @>
+    raises<FormatException> <@ Backup.ofJson (minimal "\"x\"") @>
+
+    raises<FormatException>
+        <@ Backup.ofJson ((minimal "{\"version\":\"0F 00 00 01\"}").Replace("\"2026-01-01T00:00:00Z\"", "5")) @>
+
+[<Fact>]
+let ``a link lost during the read-back leaves After null, and the accepted write is still reported`` () =
+    task {
+        let reads = ref 0
+        let unplug = ref ignore
+        let fresh = reader (fun _ next -> next) None
+
+        let s, link, _, _ =
+            session (fun request ->
+                if request[3] = Command.ReadParams then
+                    reads.Value <- reads.Value + 1
+
+                    if reads.Value = 2 then
+                        unplug.Value()
+
+                fresh request)
+
+        unplug.Value <- fun () -> link.Unplug()
+
+        let! r =
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct)
+
+        test
+            <@
+                r.Accepted
+                && not (present r.After)
+                && not r.Verified
+                && (writes link).Length = 1
+            @>
+    }

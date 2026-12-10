@@ -44,6 +44,7 @@ type JsonlTrafficLog(path: string, meta: IReadOnlyDictionary<string, string>) =
         new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read)
 
     let gate = obj ()
+    let mutable failure: exn | null = null
 
     let line (body: Utf8JsonWriter -> unit) =
         use ms = new MemoryStream()
@@ -55,9 +56,16 @@ type JsonlTrafficLog(path: string, meta: IReadOnlyDictionary<string, string>) =
         w.Dispose()
         ms.WriteByte 10uy
 
+        // A full disk or a pulled stick must not abort an exchange (a write may be in flight): logging stops,
+        // and Failure says why.
         lock gate (fun () ->
-            stream.Write(ms.ToArray())
-            stream.Flush())
+            if isNull failure then
+                try
+                    stream.Write(ms.ToArray())
+                    stream.Flush()
+                with
+                | :? IOException as e -> failure <- e
+                | :? UnauthorizedAccessException as e -> failure <- e)
 
     do
         line (fun w ->
@@ -69,6 +77,9 @@ type JsonlTrafficLog(path: string, meta: IReadOnlyDictionary<string, string>) =
             w.WriteEndObject())
 
     member _.Path = path
+
+    /// Why logging stopped, or null while it works.
+    member _.Failure = failure
 
     interface ITrafficLog with
         member _.Write e =
