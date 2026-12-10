@@ -156,6 +156,18 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task A_refused_parameter_read_is_told_apart_from_a_short_one() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader { ReadStatus = 0x02 } };
+        var (window, _) = Open(temp, ports: ports);
+
+        Click(window, Named<Button>(window, "Connect"));
+
+        Assert.StartsWith("The reader refused to give its settings.", Named<TextBlock>(window, "Note").Text);
+        Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
+    });
+
+    [Fact]
     public Task The_connected_page_is_all_Ukrainian() => Run(temp =>
     {
         Store(temp).Save(new AppPreferences(LanguageChoice.Ukrainian, ThemeChoice.Light, false));

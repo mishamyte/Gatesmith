@@ -7,8 +7,10 @@ open System
 type ParamEdit = { Field: ParamField; Value: int }
 
 /// The settings the original configurator offers for a model and firmware, and the values each takes (A §3). Its
-/// write keeps some hidden settings as read (Lock and Lock polarity on models 0/1/2/4; Wiegand no parity on 0, 4,
-/// 13–16 and on 1/2 before build 10) and drops others (Convert for Z5000, HID analysis on the full path).
+/// full-path write keeps some hidden settings as read (Lock and Lock polarity on models 0/1/2/4; Wiegand no parity on
+/// 0, 4, 13–16 and on 1/2 before build 10) and drops others (Convert for Z5000, HID analysis); the short path (models
+/// 6/7) keeps only protocol, interface, Restrict TM, HID analysis and RS-485. Not offered: the RS-485/RS-232 switch
+/// the original shows with interface 2 (A §3.4); every write keeps it as read.
 [<RequireQualifiedAccess>]
 module ParamEdits =
 
@@ -66,8 +68,25 @@ module ParamEdits =
         | ParamField.Interface when device.Is Model.Cpz2Eh -> [| 0; 1; 2; 3 |]
         | ParamField.Interface -> [| 0; 1; 3 |]
         | ParamField.CodeType -> [| 0..3 |]
-        | ParamField.OpenTime -> [||]
-        | _ -> [| 0; 1 |]
+        | ParamField.ReverseCode
+        | ParamField.RestrictTm
+        | ParamField.WiegandNoParity
+        | ParamField.Bcc7Uid
+        | ParamField.HidAnalysis
+        | ParamField.Lock
+        | ParamField.LockPolarity -> [| 0; 1 |]
+        | _ -> [||]
+
+    /// The value is one the setting takes on this reader (whether the setting is offered is not checked).
+    let private valueOk (device: DeviceInfo) (e: ParamEdit) =
+        match e.Field with
+        | ParamField.OpenTime -> e.Value >= 0 && e.Value <= MaxOpenTimeMs && e.Value % 100 = 0
+        | f -> Array.contains e.Value (choices device f)
+
+    /// Whether `apply` takes the edit: a setting offered for this reader and block, with a value it takes.
+    [<CompiledName("Takes")>]
+    let takes (device: DeviceInfo) (block: ParamBlock) (e: ParamEdit) =
+        Array.contains e.Field (offered device block) && valueOk device e
 
     let private set (block: ParamBlock) (field: ParamField) (v: int) =
         let on = v = 1
@@ -100,12 +119,7 @@ module ParamEdits =
                     (nameof edits)
                     $"{name}: {ModelName.ofDevice device} firmware {device.Firmware} does not offer this setting"
 
-            let ok =
-                match e.Field with
-                | ParamField.OpenTime -> e.Value >= 0 && e.Value <= MaxOpenTimeMs && e.Value % 100 = 0
-                | f -> Array.contains e.Value (choices device f)
-
-            if not ok then
+            if not (valueOk device e) then
                 let takes =
                     match e.Field with
                     | ParamField.OpenTime -> $"0..{MaxOpenTimeMs} ms in steps of 100"
@@ -118,17 +132,11 @@ module ParamEdits =
         Seq.fold edit block edits
 
     /// The edits that turn `before` into `target`, field by field, so a restore passes the same checks as an edit.
-    /// Left out: fields no setting covers (mode and master key, RS-485, unused bits, check and unknown bytes) and
-    /// values this reader does not take. The caller lists what still differs.
+    /// Left out: fields not offered here (mode and master key, RS-485, unused bits, check and unknown bytes, and
+    /// settings this reader does not show, such as HID analysis on the full path), values this reader does not take,
+    /// and fields `target` lacks. The caller lists what still differs.
     [<CompiledName("Between")>]
     let between (device: DeviceInfo) (before: ParamBlock) (target: ParamBlock) : ParamEdit[] =
-        let accepted e =
-            try
-                apply device before [ e ] |> ignore
-                true
-            with :? ArgumentException ->
-                false
-
         [|
             for f in offered device before do
                 let a, b = ParamFields.value before f, ParamFields.value target f
@@ -136,6 +144,6 @@ module ParamEdits =
                 if b.HasValue && a <> b then
                     let e = { Field = f; Value = b.Value }
 
-                    if accepted e then
+                    if valueOk device e then
                         e
         |]

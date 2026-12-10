@@ -82,9 +82,11 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public string? Note => reader.Last switch
     {
         null => null,
+        _ when reader.IsStale => Localizer.Instance["Reader_NoteStale"],
         { Device.Model: null } => Localizer.Instance["Reader_NoteUnknown"],
         { Capabilities.ReadsParams: false } => Localizer.Instance["Reader_NoteDesktop"],
-        { Params: null } => Localizer.Instance["Reader_NoteNoParams"],
+        { ParamsRead: BlockRead.Refused } => Localizer.Instance["Reader_NoteRefused"],
+        { Params: null } => Localizer.Instance["Reader_NoteTooShort"],
         _ => null,
     };
 

@@ -103,7 +103,16 @@ let ``TLV write: the compatible frame, read back and verified`` () =
         let s, link, _, _ = session (nfcReader 1uy start None)
         let edited = start.With(FilterField.Counter, true).With(FilterField.Otp1, false)
         let! r = Reader(s).WriteFiltersAsync(m15, block start, edited, ct)
-        test <@ writesOf link = [ Hex.format (FilterWrite.tlv edited) ] @>
+        // Counter on (90 01 01), OTP 1 off (95 01 00), the rest as the default set.
+        test
+            <@
+                writesOf link =
+                    [
+                        "02 07 3C 2C 02 EB 33 83 01 00 88 01 00 82 01 01 84 01 01 89 01 01 85 01 00 86 01 00 "
+                        + "87 01 01 90 01 01 91 01 01 92 01 01 93 01 01 95 01 00 94 01 00 8A 01 00 8B 01 00 "
+                        + "8C 01 00 E6 0A"
+                    ]
+            @>
 
         test
             <@ link.Written |> List.take 3 = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00"; "02 07 07 2B 00 3B 00" ] @>

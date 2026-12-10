@@ -185,10 +185,13 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         var (window, _) = Connected(temp, reader);
         var time = window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => Name(n) == "Open time");
 
-        time.Value = 1550;
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains("Use 0 to 6553500 ms, in steps of 100.", Texts(Named<ItemsControl>(window, "Rows")));
-        Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
+        foreach (var refused in new[] { 1550m, 0m })
+        {
+            time.Value = refused;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains("Use 100 to 6553500 ms, in steps of 100.", Texts(Named<ItemsControl>(window, "Rows")));
+            Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
+        }
 
         time.Value = 1500;
         Dispatcher.UIThread.RunJobs();
@@ -212,6 +215,116 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.False(Named<StackPanel>(window, "Edit").IsVisible);
     });
 
+    [Fact]
+    public Task A_refused_parameter_read_says_so_and_offers_another_read() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp, new SimReader { ReadStatus = 0x02 });
+
+        Assert.True(Named<Border>(window, "NotRead").IsEffectivelyVisible);
+        Assert.StartsWith("The reader refused to give its settings.", Texts(Named<Border>(window, "NotRead"))[0]);
+        Assert.False(Named<Border>(window, "Unsupported").IsEffectivelyVisible);
+
+        ports.Reader.ReadStatus = 0x55;
+        Click(window, Named<Button>(window, "NotReadAgain"));
+
+        Assert.False(Named<Border>(window, "NotRead").IsEffectivelyVisible);
+        Assert.True(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Another_reader_on_the_converter_drops_the_edits_and_the_undo() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+        Assert.True(Named<Button>(window, "Undo").IsEffectivelyVisible);
+
+        ports.Reader.Identity = "0E 00 00 01";
+        ReadAgain(window);
+
+        Assert.False(Named<Border>(window, "ResultCard").IsEffectivelyVisible);
+        Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
+        Assert.Equal("Matrix-II MF-I · Firmware 0.0.14", Named<TextBlock>(window, "Subtitle").Text);
+    });
+
+    [Fact]
+    public Task Reading_the_same_reader_again_keeps_the_edits() => Run(temp =>
+    {
+        var (window, _) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+
+        ReadAgain(window);
+
+        Assert.Equal("Wiegand 26", Selected(window, "Protocol"));
+        Assert.True(Named<Button>(window, "Review").IsEffectivelyEnabled);
+    });
+
+    [Fact]
+    public Task A_failed_read_after_a_change_asks_for_another_read_before_undo() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        ports.Reader.AfterWrite = r => r.GarbleReads = true;
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal(
+            "The reader accepted the change, but reading it back failed, so it is not confirmed.",
+            Named<TextBlock>(window, "Headline").Text);
+        Assert.True(Named<Border>(window, "Stale").IsEffectivelyVisible);
+        Assert.False(Named<Button>(window, "Undo").IsEffectivelyVisible);
+
+        ports.Reader.GarbleReads = false;
+        Click(window, Named<Button>(window, "ReadAgain"));
+
+        Assert.False(Named<Border>(window, "Stale").IsEffectivelyVisible);
+        Assert.True(Named<Button>(window, "Undo").IsEffectivelyVisible);
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+    });
+
+    [Fact]
+    public Task A_read_back_that_differs_lists_the_fields() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        ports.Reader.StoresInstead = "01 0A 00 00 9C";
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.StartsWith("The reader took the change, but", Named<TextBlock>(window, "Headline").Text);
+        var differs = Texts(Named<ItemsControl>(window, "Differs"));
+        Assert.Equal(["Protocol", "Wiegand 26", "Wiegand 34"], differs.Take(3));
+        Assert.Contains("Interface", differs);
+    });
+
+    [Fact]
+    public Task Apply_while_another_operation_runs_sends_nothing_and_says_so() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader() };
+        var (window, vm) = Open(temp, ports: ports);
+        Click(window, Named<Button>(window, "Connect"));
+        ShowSettings(window);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        var gate = new TaskCompletionSource();
+        ports.Reader.Gate = gate.Task;
+        var reading = vm.Reader.ReadAsync();
+
+        ((SettingsPageViewModel)vm.SettingsNav.Page).ApplyCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(
+            "Another operation was running, so nothing was sent. Apply again when it finishes.",
+            Named<TextBlock>(window, "SettingsNotice").Text);
+        gate.SetResult();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(reading.IsCompleted);
+        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
+    });
+
     private static string? Name(Control c) => AutomationProperties.GetName(c);
 
     private static ToggleSwitch Toggle(Window window, string caption) =>
@@ -233,6 +346,14 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         (Box(window, caption).SelectedItem as Choice)?.Label;
 
     private static void ShowSettings(Window window) => Click(window, Named<RadioButton>(window, "SettingsButton"));
+
+    /// <summary>Reads the reader again from the reader page, then comes back.</summary>
+    private static void ReadAgain(Window window)
+    {
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Click(window, Named<Button>(window, "ReadAgain"));
+        ShowSettings(window);
+    }
 
     /// <summary>The app with a simulated reader connected (a Matrix-II unless given), on the settings page.</summary>
     private (Window Window, FakeReaderPorts Ports) Connected(TempFolder temp, SimReader? reader = null)

@@ -80,7 +80,8 @@ public sealed class SettingRow : LocalizedObject
 
     private void SetTime(decimal? ms)
     {
-        if (ms is { } v && v >= 0 && v <= ParamEdits.MaxOpenTimeMs && v % 100 == 0)
+        // 0 is not offered: the write sends it as 100 ms, as the original configurator does.
+        if (ms is { } v && v >= 100 && v <= ParamEdits.MaxOpenTimeMs && v % 100 == 0)
         {
             timeProblem = null;
             owner.Set(Field, (int)v);

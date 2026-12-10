@@ -44,7 +44,8 @@ type DeviceInfo private (raw: byte[]) =
     /// Byte 3 of the 28 data.
     member _.ModelByte = modelByte
 
-    /// The model, or null for a model byte Gatesmith does not know (3, 5, 8, 9 and above 16 block everything).
+    /// The model, or null for a model byte Gatesmith does not know (3, 5, 8, 9 and above 16): such a reader is read
+    /// but never written.
     member _.Model: Nullable<Model> = model
 
     member _.Firmware =

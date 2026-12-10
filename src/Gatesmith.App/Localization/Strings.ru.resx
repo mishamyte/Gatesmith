@@ -156,9 +156,6 @@
   <data name="Reader_NoteDesktop" xml:space="preserve">
     <value>Настольный считыватель: Gatesmith читает его, но не меняет настроек.</value>
   </data>
-  <data name="Reader_NoteNoParams" xml:space="preserve">
-    <value>Считыватель не отдал свои настройки. Прочитайте его снова; если так и останется, проверьте подключение.</value>
-  </data>
   <data name="Reader_Technical" xml:space="preserve">
     <value>Технические детали: {0}</value>
   </data>
@@ -220,7 +217,7 @@
     <value>было {0}</value>
   </data>
   <data name="Settings_TimeSteps" xml:space="preserve">
-    <value>От 0 до 6553500 мс, с шагом 100.</value>
+    <value>От 100 до 6553500 мс, с шагом 100.</value>
   </data>
   <data name="Settings_Review" xml:space="preserve">
     <value>Просмотреть изменение</value>
@@ -398,5 +395,38 @@
   </data>
   <data name="Shell_Dismiss" xml:space="preserve">
     <value>Закрыть</value>
+  </data>
+  <data name="Reader_NoteRefused" xml:space="preserve">
+    <value>Считыватель отказался отдать свои настройки. Прочитайте его снова; если он снова откажет, его прошивка может этого не позволять.</value>
+  </data>
+  <data name="Reader_NoteTooShort" xml:space="preserve">
+    <value>Считыватель прислал только часть своих настроек. Прочитайте его снова; если так и останется, проверьте подключение.</value>
+  </data>
+  <data name="Reader_NoteStale" xml:space="preserve">
+    <value>Изменение дошло до считывателя, но прочитать его после этого не удалось, поэтому показанное может быть устаревшим. Прочитайте его снова.</value>
+  </data>
+  <data name="Settings_Stale" xml:space="preserve">
+    <value>После изменения считыватель не удалось прочитать, поэтому эти настройки могут быть устаревшими. Прочитайте его снова, прежде чем что-то менять.</value>
+  </data>
+  <data name="Settings_NoRecord" xml:space="preserve">
+    <value>Изменения для этого подключения отключены: запись сеанса или её журнал остановились. Отключитесь и подключитесь снова.</value>
+  </data>
+  <data name="Settings_NotWritten" xml:space="preserve">
+    <value>Считыватель не сохранит одну из этих настроек так, как выбрано, поэтому просматривать нечего. Измените её и попробуйте снова.</value>
+  </data>
+  <data name="Settings_Busy" xml:space="preserve">
+    <value>Выполнялась другая операция, поэтому ничего не отправлено. Примените снова, когда она завершится.</value>
+  </data>
+  <data name="Settings_CannotUndo" xml:space="preserve">
+    <value>Прежние настройки отличаются в полях, которые эта страница не задаёт, поэтому отмена их не вернёт. Они есть в резервной копии, сохранённой перед изменением.</value>
+  </data>
+  <data name="Result_NotReadBack" xml:space="preserve">
+    <value>Считыватель принял изменение, но прочитать его обратно не удалось, поэтому оно не подтверждено.</value>
+  </data>
+  <data name="Result_Differs" xml:space="preserve">
+    <value>Прочитано иначе: ожидаемое, а затем то, что хранит считыватель.</value>
+  </data>
+  <data name="Result_Unrecorded" xml:space="preserve">
+    <value>Запись сеанса остановилась во время изменения, поэтому её запись неполная.</value>
   </data>
 </root>

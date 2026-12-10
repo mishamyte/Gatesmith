@@ -189,8 +189,8 @@ type ParamBlock(data: byte[]) =
 
         | _ -> invalidOp "unknown model: Gatesmith does not write it"
 
-/// One field of the 2A data (A §2.1), for edits and diffs. The D… fields hold bits and bytes with no known meaning;
-/// Length is the number of data bytes, which only a read-back can show changed.
+/// One field of the 2A data (A §2.1), for edits and diffs. The D… fields hold bits and bytes with no known meaning
+/// (D4 is a check byte on 5-byte replies); Length is the number of data bytes, which only a read-back can show changed.
 type ParamField =
     | Mode = 0
     | MasterKey = 1
@@ -214,9 +214,9 @@ type ParamField =
     | D8 = 19
     | Length = 20
 
-/// What each parameter field holds and how it reads. A field's value is a number: 0 or 1 for a switch, the list
-/// index for a choice, milliseconds for the open time, the masked bits for the unknown fields; null where the reader
-/// sent no such byte.
+/// What each parameter field holds and how it reads. A field's value is a number: 0 or 1 for a switch (d1.5 reads as
+/// one), the list index for a choice, milliseconds for the open time, the masked bits for d2.5-7, d3.3-7 and the
+/// unknown bytes; null where the reader sent no such byte.
 [<RequireQualifiedAccess>]
 module ParamFields =
 
@@ -295,8 +295,8 @@ module ParamFields =
     [<CompiledName("Value")>]
     let value (block: ParamBlock) field = read field block.Raw
 
-    /// A value as English text: "on"/"off" for a switch, "N ms" for the open time, hex for unknown bits, "absent"
-    /// for null.
+    /// A value as English text: "on"/"off" for a switch (d1.5 too), "N ms" for the open time, hex for the other unknown
+    /// bits and bytes, "absent" for null.
     [<CompiledName("Text")>]
     let text field (v: Nullable<int>) =
         let _, _, _, (kind, _) = entry field

@@ -156,9 +156,6 @@
   <data name="Reader_NoteDesktop" xml:space="preserve">
     <value>A desktop reader: Gatesmith reads it but does not change its settings.</value>
   </data>
-  <data name="Reader_NoteNoParams" xml:space="preserve">
-    <value>The reader did not give its settings. Read it again; if this stays, check the wiring.</value>
-  </data>
   <data name="Reader_Technical" xml:space="preserve">
     <value>Technical details: {0}</value>
   </data>
@@ -220,7 +217,7 @@
     <value>was {0}</value>
   </data>
   <data name="Settings_TimeSteps" xml:space="preserve">
-    <value>Use 0 to 6553500 ms, in steps of 100.</value>
+    <value>Use 100 to 6553500 ms, in steps of 100.</value>
   </data>
   <data name="Settings_Review" xml:space="preserve">
     <value>Review the change</value>
@@ -398,5 +395,38 @@
   </data>
   <data name="Shell_Dismiss" xml:space="preserve">
     <value>Dismiss</value>
+  </data>
+  <data name="Reader_NoteRefused" xml:space="preserve">
+    <value>The reader refused to give its settings. Read it again; if it still refuses, its firmware may not allow it.</value>
+  </data>
+  <data name="Reader_NoteTooShort" xml:space="preserve">
+    <value>The reader sent only part of its settings. Read it again; if this stays, check the wiring.</value>
+  </data>
+  <data name="Reader_NoteStale" xml:space="preserve">
+    <value>A change reached the reader, but reading it afterwards failed, so what is shown may be out of date. Read it again.</value>
+  </data>
+  <data name="Settings_Stale" xml:space="preserve">
+    <value>The reader could not be read after the change, so these settings may be out of date. Read it again before changing anything.</value>
+  </data>
+  <data name="Settings_NoRecord" xml:space="preserve">
+    <value>Changes are off for this connection: the session record or its log stopped. Disconnect and connect again.</value>
+  </data>
+  <data name="Settings_NotWritten" xml:space="preserve">
+    <value>The reader would not store one of these settings as chosen, so there is nothing to review. Change it and try again.</value>
+  </data>
+  <data name="Settings_Busy" xml:space="preserve">
+    <value>Another operation was running, so nothing was sent. Apply again when it finishes.</value>
+  </data>
+  <data name="Settings_CannotUndo" xml:space="preserve">
+    <value>The earlier settings differ in fields this page does not set, so undo cannot bring them back. The backup saved before the change holds them.</value>
+  </data>
+  <data name="Result_NotReadBack" xml:space="preserve">
+    <value>The reader accepted the change, but reading it back failed, so it is not confirmed.</value>
+  </data>
+  <data name="Result_Differs" xml:space="preserve">
+    <value>Read back differently: expected, then what the reader holds.</value>
+  </data>
+  <data name="Result_Unrecorded" xml:space="preserve">
+    <value>The session record stopped during the change, so the record of it is incomplete.</value>
   </data>
 </root>

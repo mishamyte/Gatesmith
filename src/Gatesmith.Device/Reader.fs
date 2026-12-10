@@ -7,9 +7,10 @@ open Gatesmith.Protocol
 
 /// How the read of one block (2A parameters, 2B filters) went.
 type BlockRead =
-    /// Not asked: this model and mode skip it, and no probe asked for it.
+    /// Not asked: this model and mode skip it, and no probe asked for it (for 2B also: the parameters that give the
+    /// mode were not read).
     | NotSent = 0
-    /// Read and decoded.
+    /// Received in full. Parameters are decoded; a filter block still needs `HasValidHeader` to be decoded.
     | Read = 1
     /// The reader answered with a status other than 55.
     | Refused = 2

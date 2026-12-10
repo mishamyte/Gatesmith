@@ -12,6 +12,7 @@ internal sealed class ReaderConnection : IAsyncDisposable
     private readonly ILink link;
     private readonly JsonlTrafficLog? log;
     private readonly ITrafficLog traffic;
+    private bool closed;
 
     private ReaderConnection(
         ReaderPort port, ILink link, JsonlTrafficLog? log, ITrafficLog traffic, SessionRecorder steps)
@@ -79,10 +80,17 @@ internal sealed class ReaderConnection : IAsyncDisposable
         }
     }
 
-    /// <summary>Records the end of the session, then closes the port and the log.</summary>
-    public async ValueTask DisposeAsync()
+    /// <summary>
+    /// Records the end of the session as the app exits, once. The port and the log are left to the system to close:
+    /// the log writes every line through, and waiting for the port here could hang the exit.
+    /// </summary>
+    public void EndOnExit(bool busy) =>
+        End(busy ? 1 : 0, busy ? "the app closed while an operation was running" : null);
+
+    /// <summary>Records the end of the session (0 and no error when it ended well), closes the port and log.</summary>
+    public async ValueTask CloseAsync(int exitCode, string? error)
     {
-        Steps.Closed(0, null);
+        End(exitCode, error);
         try
         {
             await link.DisposeAsync();
@@ -90,6 +98,18 @@ internal sealed class ReaderConnection : IAsyncDisposable
         finally
         {
             (log as IDisposable)?.Dispose();
+        }
+    }
+
+    public ValueTask DisposeAsync() => CloseAsync(0, null);
+
+    /// <summary>Records the end of the session, once.</summary>
+    private void End(int exitCode, string? error)
+    {
+        if (!closed)
+        {
+            closed = true;
+            Steps.Closed(exitCode, error);
         }
     }
 }

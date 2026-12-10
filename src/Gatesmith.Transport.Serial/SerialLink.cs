@@ -47,6 +47,9 @@ public sealed class SerialLink : ILink
         try
         {
             port.Open();
+
+            // Can fail too when the converter drops during the open: the port must not stay open behind the error.
+            port.DiscardInBuffer();
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -59,7 +62,6 @@ public sealed class SerialLink : ILink
             throw new DeviceException(ErrorCode.PortError, $"cannot open {portName}: {ex.Message}", ex);
         }
 
-        port.DiscardInBuffer();
         return new SerialLink(port);
     }
 

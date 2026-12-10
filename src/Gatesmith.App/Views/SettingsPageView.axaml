@@ -36,6 +36,7 @@
         </StackPanel>
 
         <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
+        <TextBlock Name="SettingsNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
 
         <Border Name="NotConnected" Classes="card" IsVisible="{Binding NotConnected}">
             <StackPanel Spacing="10">
@@ -49,10 +50,28 @@
             <TextBlock Classes="muted" Text="{l:Tr Settings_Unsupported}" TextWrapping="Wrap"/>
         </Border>
 
+        <Border Name="NotRead" Classes="card"
+                IsVisible="{Binding ParamsNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="muted" Text="{Binding ParamsNote}" TextWrapping="Wrap"/>
+                <Button Name="NotReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
+                        Command="{Binding ReadAgainCommand}"
+                        IsEnabled="{Binding !IsBusy}"/>
+            </StackPanel>
+        </Border>
+
+        <Border Name="Stale" Classes="card" IsVisible="{Binding IsStale}">
+            <StackPanel Spacing="10">
+                <TextBlock Text="{l:Tr Settings_Stale}" TextWrapping="Wrap"/>
+                <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
+                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+            </StackPanel>
+        </Border>
+
         <!-- Edit -->
         <StackPanel Name="Edit" Spacing="16" IsVisible="{Binding IsEditing}">
             <TextBlock Classes="muted" Text="{l:Tr Settings_Intro}" TextWrapping="Wrap"/>
-            <TextBlock Name="Notice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
+            <TextBlock Name="RecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
             <Border Classes="card" Padding="8">
                 <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
@@ -88,7 +107,7 @@
             </Border>
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Name="Review" Classes="accent" Content="{l:Tr Settings_Review}"
-                        Command="{Binding ReviewCommand}" IsEnabled="{Binding HasChanges}"/>
+                        Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}"/>
                 <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
                         Command="{Binding DiscardCommand}" IsEnabled="{Binding HasChanges}"/>
             </StackPanel>
@@ -161,8 +180,27 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"
-                           TextWrapping="Wrap"/>
+                <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"/>
+                <StackPanel Spacing="6" IsVisible="{Binding HasDiffers}">
+                    <TextBlock Classes="muted small" Text="{l:Tr Result_Differs}"/>
+                    <ItemsControl Name="Differs" ItemsSource="{Binding Differs}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ChangeRow">
+                                <Grid ColumnDefinitions="*,*" Margin="0,2">
+                                    <TextBlock Text="{Binding Caption}" TextWrapping="Wrap"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Classes="muted" Text="{Binding Before}"/>
+                                        <c:LineIcon Data="{StaticResource Icon.Arrow}" Width="14" Height="14"
+                                                    Foreground="{DynamicResource Gs.Muted}"
+                                                    VerticalAlignment="Center"/>
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding After}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <TextBlock Name="ResultNote" Classes="optional" Text="{Binding ResultNote}" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
                             Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>

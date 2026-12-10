@@ -100,6 +100,30 @@ let ``between skips values the reader does not take`` () =
         @>
 
 [<Fact>]
+let ``takes answers what apply accepts, so a stale edit can be dropped before it throws`` () =
+    let d = device 4uy 28uy 7uy
+
+    let takes f v =
+        ParamEdits.takes d short { Field = f; Value = v }
+
+    test <@ takes ParamField.Protocol 1 && takes ParamField.RestrictTm 1 @>
+
+    test
+        <@
+            not (takes ParamField.Protocol 7)
+            && not (takes ParamField.Interface 2)
+            && not (takes ParamField.RestrictTm 2)
+        @>
+
+    test <@ not (takes ParamField.Mode 0) && not (takes ParamField.Rs485 1) @>
+    // The open time is not in a 5-byte block, so it is not offered there.
+    test <@ not (takes ParamField.OpenTime 1000) @>
+
+    for f in ParamEdits.offered d short do
+        for v in ParamEdits.choices d f do
+            test <@ (ParamEdits.apply d short [ { Field = f; Value = v } ]).Length = short.Length @>
+
+[<Fact>]
 let ``field values read as numbers and show as English text`` () =
     test <@ ParamFields.value nfc ParamField.OpenTime = Nullable 1000 @>
     test <@ ParamFields.value short ParamField.OpenTime = Nullable() @>
