@@ -123,7 +123,10 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         return applied;
     }
 
-    /// <summary>Records the end of the session as the app exits.</summary>
+    /// <summary>
+    /// Records the end of the session as the app exits; while an operation runs it records none, so the session stays
+    /// unfinished.
+    /// </summary>
     public void EndOnExit() => connection?.EndOnExit(IsBusy);
 
     /// <summary>The problem to show for a device failure.</summary>

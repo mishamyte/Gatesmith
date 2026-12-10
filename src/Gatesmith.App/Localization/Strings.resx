@@ -418,7 +418,7 @@
     <value>Another operation was running, so nothing was sent. Try again when it finishes.</value>
   </data>
   <data name="Settings_CannotUndo" xml:space="preserve">
-    <value>Undo cannot bring the earlier settings back: this write cannot set them as they were. The backup saved before the change holds them.</value>
+    <value>Undo cannot bring the earlier settings back: this page cannot set what differs as it was. The backup saved before the change holds them.</value>
   </data>
   <data name="Result_NotReadBack" xml:space="preserve">
     <value>The reader accepted the change, but reading it back failed, so it is not confirmed.</value>
@@ -433,7 +433,7 @@
     <value>The list of ports could not be read.</value>
   </data>
   <data name="Settings_UndoPartial" xml:space="preserve">
-    <value>Undo sets back only what this page sets; other bits stay as the last change left them. The backup saved before it holds them all.</value>
+    <value>Undo cannot set everything back: an open time of 0 and bits no setting uses stay as the last change left them. The backup saved before it holds them all.</value>
   </data>
   <data name="Result_HiddenBits" xml:space="preserve">
     <value>Some bits no setting uses read back differently; technical details list them.</value>

@@ -81,9 +81,9 @@ internal sealed class ReaderConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// Records the end of the session as the app exits, unless an operation is still running: then the record stays
-    /// unfinished, as it is (a write may be going out). The port and the log are left to the system to close: the log
-    /// writes every line through, and waiting for the port here could hang the exit.
+    /// Records the end of the session as the app exits, unless an operation is still running: then no end is recorded,
+    /// so the session stays unfinished (a write may be going out). The port and the log are left to the system to
+    /// close: the log writes every line through, and waiting for the port here could hang the exit.
     /// </summary>
     public void EndOnExit(bool busy)
     {

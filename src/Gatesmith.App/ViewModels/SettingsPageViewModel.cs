@@ -10,7 +10,8 @@ using Gatesmith.Protocol;
 /// The reader's settings: edit the ones offered for its model and firmware, review every field the change sets, then
 /// apply exactly what was reviewed (backup, check, one send, read-back) and see how each step went. Nothing is sent
 /// before Apply, and undo stages the reverse change for review: it never sends by itself. Edits, the review and the
-/// last result belong to one reader: reading another one drops them.
+/// last result belong to one reader: reading another one drops them, except the result of a change whose own read
+/// found the other reader, which stays (without undo) until Done.
 /// </summary>
 public sealed partial class SettingsPageViewModel : PageViewModel
 {
@@ -211,6 +212,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             }
 
             review = null;
+            notice = null;
         }
 
         // Another reader, or none, drops the last result too (Rebuild drops the edits).
@@ -342,6 +344,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     {
         applied = result;
         review = null;
+        notice = null;
         var at = result.StoppedAt;
         StepState State(ApplyStep s) => s switch
         {
@@ -394,6 +397,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         }
 
         review = null;
+        notice = null;
         Rebuild();
         return Task.CompletedTask;
     }

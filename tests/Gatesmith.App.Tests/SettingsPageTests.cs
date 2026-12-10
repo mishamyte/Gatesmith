@@ -324,8 +324,60 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.True(reading.IsCompleted);
         Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
 
-        // The read found the reader as reviewed, so the review is still there to apply.
-        Assert.True(Named<Button>(window, "Apply").IsEffectivelyVisible);
+        // The read found the reader as reviewed, so the review is still there to apply, and trying again works.
+        ports.Reader.Gate = null;
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Null(Named<TextBlock>(window, "SettingsNotice").Text);
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+    });
+
+    [Fact]
+    public Task An_undo_review_dropped_by_a_new_read_leaves_no_edits_behind() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+        Click(window, Named<Button>(window, "Undo"));
+
+        ports.Reader.Store("01 02 00 00 A4");
+        ReadAgain(window);
+
+        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Click(window, Named<Button>(window, "Done"));
+        Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
+        Assert.Equal("Wiegand 34", Selected(window, "Protocol"));
+    });
+
+    /// <summary>The reader held an open time of 0, which the compatible write cannot send: undo skips it.</summary>
+    [Fact]
+    public Task Undo_sets_back_what_it_can_and_says_what_stays() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp, new SimReader("01 00 01 0F", "01 00 00 00 00 00 00 00 00"));
+        Pick(window, "Protocol", "Wiegand 26");
+        var time = window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => Name(n) == "Open time");
+        time.Value = 1500;
+        Dispatcher.UIThread.RunJobs();
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+
+        Click(window, Named<Button>(window, "Undo"));
+
+        Assert.True(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Asked")));
+        Assert.StartsWith("Undo cannot set everything back", Named<TextBlock>(window, "SettingsNotice").Text);
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Null(Named<TextBlock>(window, "SettingsNotice").Text);
+        Assert.Equal(2, ports.Reader.Commands.Count(c => c == Command.WriteParams));
+        Click(window, Named<Button>(window, "Done"));
+        Assert.Equal("Factory settings", Selected(window, "Protocol"));
+        Assert.Equal(
+            1500m, window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => Name(n) == "Open time").Value);
     });
 
     [Fact]
