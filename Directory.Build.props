@@ -10,6 +10,9 @@
         <Nullable>enable</Nullable>
         <WarnLevel>5</WarnLevel>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+        <!-- Ship only the app's languages from packages' resource assemblies (FSharp.Core has a dozen). -->
+        <SatelliteResourceLanguages>uk;ru</SatelliteResourceLanguages>
     </PropertyGroup>
 
     <!-- $(Language) is not set yet while this file's properties are read, so property

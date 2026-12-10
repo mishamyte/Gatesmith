@@ -37,7 +37,7 @@
     <value>Підключіть зчитувач, щоб побачити його модель, прошивку і режим.</value>
   </data>
   <data name="Page_Settings_About" xml:space="preserve">
-    <value>Формат виводу, інтерфейс і як зчитувач обробляє картки.</value>
+    <value>Формат виводу, інтерфейс і обробка карток.</value>
   </data>
   <data name="Page_Filters_About" xml:space="preserve">
     <value>Які типи карток приймає зчитувач.</value>
@@ -90,10 +90,13 @@
   <data name="Prefs_OpenFolder" xml:space="preserve">
     <value>Відкрити папку</value>
   </data>
+  <data name="Prefs_NotRead" xml:space="preserve">
+    <value>Не вдалося прочитати збережені параметри, тому діють типові.</value>
+  </data>
   <data name="Prefs_NotSaved" xml:space="preserve">
-    <value>Не вдалося зберегти вибір ({0}). Він діятиме, доки програму не закрито.</value>
+    <value>Не вдалося зберегти вибір. Він діятиме до закриття програми.</value>
   </data>
   <data name="Prefs_FolderNotOpened" xml:space="preserve">
-    <value>Не вдалося відкрити папку: {0}</value>
+    <value>Не вдалося відкрити папку.</value>
   </data>
 </root>

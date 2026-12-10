@@ -8,7 +8,7 @@ Status: **early work**. M1 (protocol core), M2 (device layer, serial transport, 
 parameter and filter writes are done. The core reproduces every frame the original sends in 30 of 31 harness runs
 across 12 models (a Z-2 parameter write is left out on purpose), and reads a real CP-Z-2, Matrix-II and Z2USB-MF
 exactly as the original does. The desktop app has its shell (navigation, Preferences: language, theme, technical
-details); its reader pages and firmware flashing are not done yet.
+details); firmware flashing and the app's reader pages are not done yet.
 
 ## Use
 
@@ -26,7 +26,7 @@ dotnet run --project src/Gatesmith.Cli -- filters --counter on --dry-run      # 
 dotnet run --project src/Gatesmith.Cli -- filters --auto                      # automatic setup (CP-Z-2, NFC models)
 dotnet run --project src/Gatesmith.Cli -- archive                             # earlier sessions, newest first
 dotnet run --project src/Gatesmith.Cli -- archive <session> --technical       # one session's steps, with bytes
-dotnet run --project src/Gatesmith.Desktop                                     # the app (English, Ukrainian, Russian)
+dotnet run --project src/Gatesmith.Desktop                                    # the app (English, Ukrainian, Russian)
 ```
 
 Every command that opens a port is a session: its steps, backups and JSONL traffic log go to one folder under

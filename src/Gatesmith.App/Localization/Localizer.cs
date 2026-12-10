@@ -24,11 +24,18 @@ public sealed class Localizer : INotifyPropertyChanged
 
     public CultureInfo Culture { get; private set; } = Languages.Resolve(LanguageChoice.System);
 
-    /// <summary>The string for <paramref name="key"/>; the key itself when there is none, so a gap shows.</summary>
+    /// <summary>
+    /// The string for <paramref name="key"/> in <see cref="Culture"/>, or the English one when the translation lacks
+    /// it; the key itself only when Strings.resx lacks it too, so the gap shows.
+    /// </summary>
     public string this[string key] => Strings.GetString(key, Culture) ?? key;
 
     public string Format(string key, params object[] args) => string.Format(Culture, this[key], args);
 
+    /// <summary>
+    /// Switches the language, on the UI thread (views bound to it update at once); only
+    /// <see cref="Preferences.Appearance"/> should call it.
+    /// </summary>
     public void Use(LanguageChoice choice)
     {
         var culture = Languages.Resolve(choice);

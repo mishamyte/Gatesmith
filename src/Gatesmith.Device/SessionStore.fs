@@ -961,9 +961,21 @@ type SessionStore(root: string, time: TimeProvider) =
 
     new(root: string) = SessionStore(root, TimeProvider.System)
 
-    /// Gatesmith's folder in the user's local application data: sessions, preferences.
+    /// Gatesmith's folder in the user's local application data (`%LOCALAPPDATA%\Gatesmith`, `~/.local/share/Gatesmith`
+    /// on Linux): `sessions`, the app's `preferences.json`, and the `logs` and `backups` an older Gatesmith kept.
+    /// Creates the parent folder when a fresh account has none; throws when the system names no such folder, rather
+    /// than fall back to a path relative to the current folder.
     static member DefaultRoot =
-        Path.Combine(Environment.GetFolderPath Environment.SpecialFolder.LocalApplicationData, "Gatesmith")
+        let data =
+            Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData,
+                Environment.SpecialFolderOption.Create
+            )
+
+        if not (Path.IsPathRooted data) then
+            raise (InvalidOperationException "the system names no local application data folder (is HOME set?)")
+
+        Path.Combine(data, "Gatesmith")
 
     /// The folder that holds one folder per session.
     member _.Folder = sessions

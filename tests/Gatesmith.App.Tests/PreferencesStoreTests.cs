@@ -9,7 +9,10 @@ public sealed class PreferencesStoreTests
     {
         using var temp = new TempFolder();
 
-        Assert.Equal(AppPreferences.Default, new PreferencesStore(temp.File("preferences.json")).Load());
+        var loaded = new PreferencesStore(temp.File("preferences.json")).Load();
+
+        Assert.Equal(AppPreferences.Default, loaded.Preferences);
+        Assert.Null(loaded.Problem);
     }
 
     [Theory]
@@ -25,7 +28,7 @@ public sealed class PreferencesStoreTests
 
         store.Save(p);
 
-        Assert.Equal(p, store.Load());
+        Assert.Equal(new LoadedPreferences(p, null), store.Load());
         Assert.False(File.Exists(store.Path + ".tmp"));
     }
 
@@ -52,7 +55,10 @@ public sealed class PreferencesStoreTests
         using var temp = new TempFolder();
         File.WriteAllText(temp.File("preferences.json"), text);
 
-        Assert.Equal(AppPreferences.Default, new PreferencesStore(temp.File("preferences.json")).Load());
+        var loaded = new PreferencesStore(temp.File("preferences.json")).Load();
+
+        Assert.Equal(AppPreferences.Default, loaded.Preferences);
+        Assert.NotNull(loaded.Problem);
     }
 
     [Fact]
@@ -62,9 +68,9 @@ public sealed class PreferencesStoreTests
         File.WriteAllText(
             temp.File("preferences.json"), "{\"language\": \"de\", \"theme\": \"dark\", \"technical\": \"yes\"}");
 
-        var p = new PreferencesStore(temp.File("preferences.json")).Load();
+        var loaded = new PreferencesStore(temp.File("preferences.json")).Load();
 
-        Assert.Equal(new AppPreferences(LanguageChoice.System, ThemeChoice.Dark, false), p);
+        Assert.Equal(new LoadedPreferences(new AppPreferences(LanguageChoice.System, ThemeChoice.Dark, false), null), loaded);
     }
 
     [Fact]
@@ -75,5 +81,34 @@ public sealed class PreferencesStoreTests
         var store = new PreferencesStore(Path.Combine(temp.File("blocker"), "preferences.json"));
 
         Assert.ThrowsAny<IOException>(() => store.Save(AppPreferences.Default));
+    }
+
+    [Fact]
+    public void A_failed_save_leaves_no_temporary_file()
+    {
+        using var temp = new TempFolder();
+        Directory.CreateDirectory(temp.File("preferences.json"));
+        var store = new PreferencesStore(temp.File("preferences.json"));
+
+        Assert.ThrowsAny<Exception>(() => store.Save(AppPreferences.Default));
+
+        Assert.False(File.Exists(store.Path + ".tmp"));
+    }
+
+    [Fact]
+    public void Every_choice_has_a_word_on_disk()
+    {
+        using var temp = new TempFolder();
+        var store = new PreferencesStore(temp.File("preferences.json"));
+
+        foreach (var language in Enum.GetValues<LanguageChoice>())
+        {
+            foreach (var theme in Enum.GetValues<ThemeChoice>())
+            {
+                var p = new AppPreferences(language, theme, true);
+                store.Save(p);
+                Assert.Equal(p, store.Load().Preferences);
+            }
+        }
     }
 }

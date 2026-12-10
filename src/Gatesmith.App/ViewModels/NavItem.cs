@@ -2,19 +2,26 @@ namespace Gatesmith.App.ViewModels;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-/// <summary>One item of the navigation; selecting it shows its page.</summary>
-public sealed partial class NavItem(PageViewModel page, Action<NavItem> show) : ObservableObject
+/// <summary>
+/// One item of the navigation. The shell holds which page is shown: <see cref="IsSelected"/> asks it, and selecting
+/// the item tells it (false is ignored, as for a radio button); the shell then calls <see cref="Refresh"/> on every
+/// item.
+/// </summary>
+public sealed class NavItem(PageViewModel page, Func<NavItem, bool> isShown, Action<NavItem> show) : ObservableObject
 {
     public PageViewModel Page { get; } = page;
 
-    [ObservableProperty]
-    public partial bool IsSelected { get; set; }
-
-    partial void OnIsSelectedChanged(bool value)
+    public bool IsSelected
     {
-        if (value)
+        get => isShown(this);
+        set
         {
-            show(this);
+            if (value && !isShown(this))
+            {
+                show(this);
+            }
         }
     }
+
+    public void Refresh() => OnPropertyChanged(nameof(IsSelected));
 }

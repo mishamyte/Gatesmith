@@ -49,6 +49,39 @@ public sealed partial class StringTableTests
         }
     }
 
+    [Theory]
+    [InlineData("Strings.resx", "en")]
+    [InlineData("Strings.uk.resx", "uk")]
+    [InlineData("Strings.ru.resx", "ru")]
+    public void Every_string_with_a_placeholder_formats(string file, string language)
+    {
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+        foreach (var (key, text) in Load(file))
+        {
+            var count = Placeholders(text).Select(p => int.Parse(p.Trim('{', '}'), culture) + 1).DefaultIfEmpty(0).Max();
+            if (count > 0)
+            {
+                var args = Enumerable.Range(0, count).Select(i => (object)$"arg{i}").ToArray();
+                var formatted = string.Format(culture, text, args);
+                Assert.DoesNotContain("{", formatted);
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_string_in_a_view_comes_from_the_tables()
+    {
+        foreach (var file in AppFiles(".axaml"))
+        {
+            var text = File.ReadAllText(file);
+            Assert.Equal(AnyTrPattern().Matches(text).Count, TrPattern().Matches(text).Count);
+            foreach (Match literal in LiteralTextPattern().Matches(text))
+            {
+                Assert.True(literal.Groups[2].Value == "Gatesmith", $"{Path.GetFileName(file)}: {literal.Value}");
+            }
+        }
+    }
+
     [Fact]
     public void Every_key_the_app_uses_exists()
     {
@@ -75,32 +108,28 @@ public sealed partial class StringTableTests
     private static IEnumerable<string> Placeholders(string text) =>
         PlaceholderPattern().Matches(text).Select(m => m.Value).Order();
 
-    /// <summary>Keys in <c>{l:Tr Key}</c> in the views, and key-shaped string literals in the code.</summary>
+    /// <summary>Keys in <c>{l:Tr Key}</c> in the views, and key-shaped string literals (Word_Word) in the code.</summary>
     private static HashSet<string> UsedKeys()
     {
         var used = new HashSet<string>();
-        foreach (var file in Directory.EnumerateFiles(RepoFiles.AppSource, "*.*", SearchOption.AllDirectories))
+        foreach (var file in AppFiles(".axaml"))
         {
-            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
-                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
-            {
-                continue;
-            }
+            used.UnionWith(TrPattern().Matches(File.ReadAllText(file)).Select(m => m.Groups[1].Value));
+        }
 
-            var pattern = Path.GetExtension(file) switch
-            {
-                ".axaml" => TrPattern(),
-                ".cs" => KeyLiteralPattern(),
-                _ => null,
-            };
-
-            if (pattern is not null)
-            {
-                used.UnionWith(pattern.Matches(File.ReadAllText(file)).Select(m => m.Groups[1].Value));
-            }
+        foreach (var file in AppFiles(".cs"))
+        {
+            used.UnionWith(KeyLiteralPattern().Matches(File.ReadAllText(file)).Select(m => m.Groups[1].Value));
         }
 
         return used;
+    }
+
+    private static IEnumerable<string> AppFiles(string extension)
+    {
+        var skip = new[] { "obj", "bin" }.Select(d => $"{Path.DirectorySeparatorChar}{d}{Path.DirectorySeparatorChar}");
+        return Directory.EnumerateFiles(RepoFiles.AppSource, "*" + extension, SearchOption.AllDirectories)
+            .Where(f => !skip.Any(f.Contains));
     }
 
     [GeneratedRegex(@"\{\d+\}")]
@@ -109,6 +138,15 @@ public sealed partial class StringTableTests
     [GeneratedRegex(@"\{l:Tr (\w+)\}")]
     private static partial Regex TrPattern();
 
-    [GeneratedRegex("\"((?:Nav|Page|Prefs|Status)_\\w+)\"")]
+    [GeneratedRegex(@"\{\s*\w+:Tr\b")]
+    private static partial Regex AnyTrPattern();
+
+    [GeneratedRegex("\"([A-Z][A-Za-z]*_\\w+)\"")]
     private static partial Regex KeyLiteralPattern();
+
+    /// <summary>A text attribute with a literal value: a string that would not follow the language.</summary>
+    [GeneratedRegex(
+        @"\b(Text|Content|Title|Header|ToolTip\.Tip|AutomationProperties\.Name|Watermark|OnContent|OffContent)"
+        + @"=""([^""{][^""]*)""")]
+    private static partial Regex LiteralTextPattern();
 }

@@ -3,8 +3,9 @@ namespace Gatesmith.App.Preferences;
 using System.Text.Json;
 
 /// <summary>
-/// Keeps <see cref="AppPreferences"/> in one small JSON file. The words on disk never change; a word this version does
-/// not know reads as that preference's default.
+/// Keeps <see cref="AppPreferences"/> in one small JSON file. Each choice is stored as a fixed word ("system", "en",
+/// "uk", "ru"; "system", "light", "dark"), not its enum name: never change a word, only add new ones. A missing or
+/// unknown word reads as that preference's default; "technical" is on only when it is JSON true.
 /// </summary>
 public sealed class PreferencesStore(string path)
 {
@@ -26,24 +27,24 @@ public sealed class PreferencesStore(string path)
     public string Path { get; } = path;
 
     /// <summary>
-    /// The saved preferences; the defaults when there are none yet or the file cannot be read (it is then
-    /// replaced at the next save).
+    /// The saved preferences. The defaults when there is no file yet (no problem), or when it cannot be opened or is
+    /// not a JSON object (with the problem); the next save then replaces a damaged file.
     /// </summary>
-    public AppPreferences Load()
+    public LoadedPreferences Load()
     {
         string text;
         try
         {
             if (!File.Exists(Path))
             {
-                return AppPreferences.Default;
+                return new LoadedPreferences(AppPreferences.Default, null);
             }
 
             text = File.ReadAllText(Path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return AppPreferences.Default;
+            return new LoadedPreferences(AppPreferences.Default, e);
         }
 
         try
@@ -52,22 +53,26 @@ public sealed class PreferencesStore(string path)
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                return AppPreferences.Default;
+                return new LoadedPreferences(AppPreferences.Default, new FormatException("not a JSON object"));
             }
 
             var d = AppPreferences.Default;
-            return new AppPreferences(
+            var p = new AppPreferences(
                 Parse(Word(root, "language"), LanguageWords, d.Language),
                 Parse(Word(root, "theme"), ThemeWords, d.Theme),
                 root.TryGetProperty("technical", out var t) && t.ValueKind == JsonValueKind.True);
+            return new LoadedPreferences(p, null);
         }
-        catch (JsonException)
+        catch (JsonException e)
         {
-            return AppPreferences.Default;
+            return new LoadedPreferences(AppPreferences.Default, e);
         }
     }
 
-    /// <summary>Saves <paramref name="p"/> whole, through a temporary file. Throws when the disk refuses.</summary>
+    /// <summary>
+    /// Saves <paramref name="p"/> whole, through a temporary file that is removed if the save fails. Throws when the
+    /// disk refuses.
+    /// </summary>
     public void Save(AppPreferences p)
     {
         var folder = System.IO.Path.GetDirectoryName(Path);
@@ -77,17 +82,25 @@ public sealed class PreferencesStore(string path)
         }
 
         var temporary = Path + ".tmp";
-        using (var stream = File.Create(temporary))
-        using (var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        try
         {
-            json.WriteStartObject();
-            json.WriteString("language", WordOf(p.Language, LanguageWords));
-            json.WriteString("theme", WordOf(p.Theme, ThemeWords));
-            json.WriteBoolean("technical", p.ShowTechnical);
-            json.WriteEndObject();
-        }
+            using (var stream = File.Create(temporary))
+            using (var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+            {
+                json.WriteStartObject();
+                json.WriteString("language", WordOf(p.Language, LanguageWords));
+                json.WriteString("theme", WordOf(p.Theme, ThemeWords));
+                json.WriteBoolean("technical", p.ShowTechnical);
+                json.WriteEndObject();
+            }
 
-        File.Move(temporary, Path, overwrite: true);
+            File.Move(temporary, Path, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(temporary);
+            throw;
+        }
     }
 
     private static string? Word(JsonElement root, string name) =>
@@ -118,5 +131,17 @@ public sealed class PreferencesStore(string path)
         }
 
         throw new ArgumentOutOfRangeException(nameof(choice), choice, "no word for this choice");
+    }
+
+    /// <summary>A cleanup that fails must not hide the error that led to it.</summary>
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 }

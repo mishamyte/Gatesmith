@@ -5,7 +5,6 @@
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <!-- English is in Strings.resx itself; uk and ru are satellite assemblies. -->
         <NeutralLanguage>en</NeutralLanguage>
-        <SatelliteResourceLanguages>uk;ru</SatelliteResourceLanguages>
     </PropertyGroup>
 
     <ItemGroup>

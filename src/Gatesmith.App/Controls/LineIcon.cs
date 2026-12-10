@@ -6,8 +6,8 @@ using Avalonia.Controls.Documents;
 using Avalonia.Media;
 
 /// <summary>
-/// A line icon drawn on a 24-unit grid and scaled to its size, stroked in the inherited text colour, so it follows
-/// the theme and a selected navigation item.
+/// A line icon drawn on a 24-unit grid, scaled to the smaller side of its box and centred in it, stroked in the
+/// inherited text colour, so it follows the theme and a selected navigation item. 24 by 24 unless sized.
 /// </summary>
 public sealed class LineIcon : Control
 {
@@ -19,6 +19,8 @@ public sealed class LineIcon : Control
 
     public static readonly StyledProperty<IBrush?> ForegroundProperty =
         TextElement.ForegroundProperty.AddOwner<LineIcon>();
+
+    private const double Grid = 24;
 
     static LineIcon()
     {
@@ -51,11 +53,15 @@ public sealed class LineIcon : Control
             return;
         }
 
-        var scale = Math.Min(Bounds.Width, Bounds.Height) / 24;
+        var side = Math.Min(Bounds.Width, Bounds.Height);
+        var scale = side / Grid;
         var pen = new Pen(brush, StrokeThickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        using (context.PushTransform(Matrix.CreateScale(scale, scale)))
+        var centre = Matrix.CreateTranslation((Bounds.Width - side) / 2, (Bounds.Height - side) / 2);
+        using (context.PushTransform(Matrix.CreateScale(scale, scale) * centre))
         {
             context.DrawGeometry(null, pen, data);
         }
     }
+
+    protected override Size MeasureOverride(Size availableSize) => new(Grid, Grid);
 }

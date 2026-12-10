@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Gatesmith: an open-source rewrite of Iron Logic's abandoned Matrix Configurator (v15) (`Matrix_config_v15.exe`,
 Delphi), which configures Matrix-II / CP-Z-2 family readers through a Z-397 USB-serial converter.
-**F# for the protocol core and device layer, C# for transports, CLI and (later) the Avalonia UI.**
+**F# for the protocol core and device layer, C# for transports, CLI and the Avalonia app.**
 Targets `net11.0`, desktop and Android.
 
 The protocol spec, the original's disassembly notes, architecture and hardware test plan live outside this repo in
@@ -45,9 +45,14 @@ dotnet tool restore && dotnet fantomas src tests                                
    only the fields the original shows for the connected model and firmware; `FilterPlan.decide` is the original's
    Set filter decision table (checked against every harness run).
 5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences), shared by the
-   heads; `Gatesmith.Desktop` is the desktop head. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark,
-   always `DynamicResource`). Text is `{l:Tr Key}` from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language
-   changes live, so no string goes into a view as a literal. Preferences live in `preferences.json` next to `sessions`.
+   heads; `Gatesmith.Desktop` is the desktop head (it writes `crash-*.txt` next to `sessions` on a crash). A head
+   gives the shell an `IPlatform`; `GatesmithApp.CreateMain` loads and applies the preferences (`preferences.json`
+   next to `sessions`). Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark, always
+   `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is
+   `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its properties
+   when the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live, on the
+   UI thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection holds its
+   state: `NavItem` and `Choice` ask their owner and tell it when picked.
 6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.
@@ -81,10 +86,17 @@ dotnet tool restore && dotnet fantomas src tests                                
   Do not promote a `spec-only` value without a capture. Harness captures (`reference-sim`) count as
   `reference-traffic` / `reference-screen`: they show what the original does, not what a reader accepts.
 - Device tests use `FakeLink` on `FakeTimeProvider`: silence advances the clock, so timeouts run instantly.
-- `Gatesmith.App.Tests` (C#) runs the shell on Avalonia's headless platform with Skia; UI tests share one session in
-  the `Ui` collection. `StringTableTests` require every key in all three languages and every key used. Set
-  `GATESMITH_SNAPSHOTS` to a folder to get PNGs of every page in both themes.
-- Avalonia's build sends anonymous telemetry; builds here set `AVALONIA_TELEMETRY_OPTOUT=1`.
+- `Gatesmith.App.Tests` (C#) runs the shell on Avalonia's headless platform with Skia, driven by mouse and keyboard.
+  UI tests share one session in the `Ui` collection, but each test gets a new app: only the static `Localizer`
+  carries over, so `ShellTests.Run` resets it. `StringTableTests` require the same keys and placeholders in all three
+  languages, every key used and defined (a key in C# is a `Word_Word` literal), and no literal text in views. Set
+  `GATESMITH_SNAPSHOTS` to a folder to get PNGs of every page in both themes, in English and Ukrainian.
+
+## Build telemetry
+
+Avalonia's build (`Avalonia.BuildServices`) sends anonymous telemetry unless the build's environment has
+`AVALONIA_TELEMETRY_OPTOUT=1`. Nothing in the repo can set it (the build task reads only environment variables): set
+it in the shell or the user environment before `dotnet build` or `dotnet test`.
 
 ## Naming the original
 

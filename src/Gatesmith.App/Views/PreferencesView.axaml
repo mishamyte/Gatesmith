@@ -6,12 +6,12 @@
              x:DataType="vm:PreferencesViewModel">
     <StackPanel Spacing="20">
         <StackPanel Spacing="4">
-            <TextBlock Classes="h1" Text="{l:Tr Nav_Preferences}"/>
+            <TextBlock Name="PreferencesTitle" Classes="h1" Text="{l:Tr Nav_Preferences}"/>
             <TextBlock Classes="muted" Text="{l:Tr Prefs_About}" TextWrapping="Wrap"/>
         </StackPanel>
 
-        <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}" TextWrapping="Wrap"
-                   IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <TextBlock Name="SaveProblem" Classes="problem" Text="{Binding SaveProblem}" TextWrapping="Wrap"
+                   IsVisible="{Binding SaveProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
 
         <Grid ColumnDefinitions="*,16,*">
             <Border Grid.Column="0" Classes="card">
@@ -60,7 +60,12 @@
             <StackPanel Spacing="10">
                 <TextBlock Classes="h2" Text="{l:Tr Prefs_Log}"/>
                 <TextBlock Classes="muted" Text="{l:Tr Prefs_LogNote}" TextWrapping="Wrap"/>
+                <!-- The path too: a file manager may not open it, and support may ask for it. -->
+                <SelectableTextBlock Name="LogFolder" Classes="small" Text="{Binding LogFolder}" TextWrapping="Wrap"
+                                     FontFamily="{DynamicResource Gs.MonoFont}"/>
                 <Button Classes="quiet" Content="{l:Tr Prefs_OpenFolder}" Command="{Binding OpenLogFolderCommand}"/>
+                <TextBlock Name="FolderProblem" Classes="problem" Text="{Binding FolderProblem}" TextWrapping="Wrap"
+                           IsVisible="{Binding FolderProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
             </StackPanel>
         </Border>
     </StackPanel>

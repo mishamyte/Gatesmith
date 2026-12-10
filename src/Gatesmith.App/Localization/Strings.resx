@@ -90,10 +90,13 @@
   <data name="Prefs_OpenFolder" xml:space="preserve">
     <value>Open folder</value>
   </data>
+  <data name="Prefs_NotRead" xml:space="preserve">
+    <value>Your saved preferences could not be read, so the defaults apply.</value>
+  </data>
   <data name="Prefs_NotSaved" xml:space="preserve">
-    <value>Your choice could not be saved ({0}). It applies until the app closes.</value>
+    <value>Your choice could not be saved. It applies until the app closes.</value>
   </data>
   <data name="Prefs_FolderNotOpened" xml:space="preserve">
-    <value>The folder could not be opened: {0}</value>
+    <value>The folder could not be opened.</value>
   </data>
 </root>

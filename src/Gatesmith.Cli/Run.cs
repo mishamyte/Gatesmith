@@ -20,7 +20,7 @@ public sealed class Run : IAsyncDisposable
     }
 
     /// <summary>Gets the per-user data folder: the sessions, and the folders an older Gatesmith used.</summary>
-    public static string DataRoot { get; } = SessionStore.DefaultRoot;
+    public static string DataRoot => SessionStore.DefaultRoot;
 
     public Session Session { get; }
 

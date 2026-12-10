@@ -13,15 +13,21 @@ public static class Languages
     /// <summary>The system's language when the app started.</summary>
     private static readonly CultureInfo SystemCulture = CultureInfo.CurrentUICulture;
 
-    public static CultureInfo Resolve(LanguageChoice choice) => choice switch
+    public static CultureInfo Resolve(LanguageChoice choice) => Resolve(choice, SystemCulture);
+
+    /// <summary>The app's language for <paramref name="choice"/> on a system in <paramref name="system"/>.</summary>
+    public static CultureInfo Resolve(LanguageChoice choice, CultureInfo system) => choice switch
     {
+        LanguageChoice.System => FromSystem(system),
         LanguageChoice.English => English,
         LanguageChoice.Ukrainian => Ukrainian,
         LanguageChoice.Russian => Russian,
-        _ => FromSystem(SystemCulture),
+        _ => throw new ArgumentOutOfRangeException(nameof(choice), choice, null),
     };
 
-    /// <summary>The app's language for a system language: that language when the app has it, English otherwise.</summary>
+    /// <summary>
+    /// The app's language for a system language: that language when the app has it, English otherwise.
+    /// </summary>
     public static CultureInfo FromSystem(CultureInfo system) => system.TwoLetterISOLanguageName switch
     {
         "uk" => Ukrainian,
@@ -29,11 +35,12 @@ public static class Languages
         _ => English,
     };
 
-    /// <summary>A language's name in that language, as a language list shows it.</summary>
+    /// <summary>One of the app's languages by its name in that language, as a language list shows it.</summary>
     public static string NativeName(CultureInfo culture) => culture.TwoLetterISOLanguageName switch
     {
+        "en" => "English",
         "uk" => "Українська",
         "ru" => "Русский",
-        _ => "English",
+        _ => throw new ArgumentOutOfRangeException(nameof(culture), culture.Name, "not one of the app's languages"),
     };
 }

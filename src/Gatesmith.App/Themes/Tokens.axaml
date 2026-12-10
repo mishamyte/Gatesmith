@@ -32,7 +32,8 @@
             <SolidColorBrush x:Key="Gs.Text" Color="#191B1F"/>
             <SolidColorBrush x:Key="Gs.Muted" Color="#5A616B"/>
             <SolidColorBrush x:Key="Gs.Accent" Color="#B5561A"/>
-            <SolidColorBrush x:Key="Gs.AccentText" Color="#A64E16"/>
+            <!-- 4.6:1 on Gs.AccentSoft over Gs.Side, the selected navigation item (WCAG AA). -->
+            <SolidColorBrush x:Key="Gs.AccentText" Color="#9A4914"/>
             <SolidColorBrush x:Key="Gs.OnAccent" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="Gs.AccentSoft" Color="#1AB5561A"/>
             <SolidColorBrush x:Key="Gs.Ok" Color="#1A7A50"/>
@@ -43,8 +44,10 @@
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <!-- Inter has Latin and Cyrillic; the heads register it with WithInterFont(). -->
+    <!-- Inter has Latin and Cyrillic. Fluent's default too, kept here on purpose: a head must call WithInterFont(),
+         or text falls back to $Default. -->
     <FontFamily x:Key="ContentControlThemeFontFamily">fonts:Inter#Inter, $Default</FontFamily>
-    <!-- Technical details: the platform's monospace font. -->
+    <!-- Paths and technical details: a monospace font of Windows, macOS or Linux; elsewhere $Default, which is not
+         monospace. -->
     <FontFamily x:Key="Gs.MonoFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, $Default</FontFamily>
 </ResourceDictionary>

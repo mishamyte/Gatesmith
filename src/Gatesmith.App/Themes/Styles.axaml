@@ -13,7 +13,7 @@
     <Style Selector="TextBlock.muted">
         <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
     </Style>
-    <Style Selector="TextBlock.small">
+    <Style Selector=":is(TextBlock).small">
         <Setter Property="FontSize" Value="13"/>
     </Style>
     <Style Selector="TextBlock.problem">
@@ -26,7 +26,7 @@
         <Setter Property="CornerRadius" Value="14"/>
         <Setter Property="Padding" Value="22,18"/>
     </Style>
-    <!-- A plain button on a card: the surface colour with a border, darker under the pointer. -->
+    <!-- A plain button on a card: Gs.Surface2 with a border, darker under the pointer. -->
     <Style Selector="Button.quiet">
         <Setter Property="MinHeight" Value="44"/>
         <Setter Property="Padding" Value="16,0"/>

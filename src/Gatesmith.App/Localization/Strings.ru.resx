@@ -37,7 +37,7 @@
     <value>Подключите считыватель, чтобы увидеть его модель, прошивку и режим.</value>
   </data>
   <data name="Page_Settings_About" xml:space="preserve">
-    <value>Формат вывода, интерфейс и как считыватель обрабатывает карты.</value>
+    <value>Формат вывода, интерфейс и обработка карт.</value>
   </data>
   <data name="Page_Filters_About" xml:space="preserve">
     <value>Какие типы карт принимает считыватель.</value>
@@ -90,10 +90,13 @@
   <data name="Prefs_OpenFolder" xml:space="preserve">
     <value>Открыть папку</value>
   </data>
+  <data name="Prefs_NotRead" xml:space="preserve">
+    <value>Не удалось прочитать сохранённые параметры, поэтому действуют стандартные.</value>
+  </data>
   <data name="Prefs_NotSaved" xml:space="preserve">
-    <value>Не удалось сохранить выбор ({0}). Он действует, пока программа не закрыта.</value>
+    <value>Не удалось сохранить выбор. Он будет действовать до закрытия программы.</value>
   </data>
   <data name="Prefs_FolderNotOpened" xml:space="preserve">
-    <value>Не удалось открыть папку: {0}</value>
+    <value>Не удалось открыть папку.</value>
   </data>
 </root>

@@ -4,51 +4,49 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Platform.Storage;
 using Gatesmith.App.Preferences;
 using Gatesmith.App.ViewModels;
 using Gatesmith.App.Views;
 using Gatesmith.Device;
 
 /// <summary>
-/// The app: loads the preferences, applies them, and opens the main window (desktop) or view (Android). Without a
-/// lifetime (the headless tests) it only provides the theme.
+/// The app. With a desktop or single-view (Android) lifetime it builds the shell from the preferences in
+/// <see cref="SessionStore.DefaultRoot"/> and shows it in the main window or view. Without a lifetime (the headless
+/// tests, the XAML previewer) it only provides its styles and resources.
 /// </summary>
 public sealed class GatesmithApp : Application
 {
-    private TopLevel? topLevel;
-
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime or ISingleViewApplicationLifetime)
+        switch (ApplicationLifetime)
         {
-            var root = SessionStore.DefaultRoot;
-            var store = new PreferencesStore(Path.Combine(root, "preferences.json"));
-            var main = new MainViewModel(store, new SessionStore(root).Folder, OpenFolderAsync);
-
-            switch (ApplicationLifetime)
-            {
-                case IClassicDesktopStyleApplicationLifetime desktop:
-                    var window = new MainWindow { DataContext = main };
-                    desktop.MainWindow = window;
-                    topLevel = window;
-                    break;
-                case ISingleViewApplicationLifetime single:
-                    var view = new MainView { DataContext = main };
-                    single.MainView = view;
-                    view.AttachedToVisualTree += (_, _) => topLevel = TopLevel.GetTopLevel(view);
-                    break;
-            }
+            case IClassicDesktopStyleApplicationLifetime desktop:
+                var window = new MainWindow();
+                window.DataContext = CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => window));
+                desktop.MainWindow = window;
+                break;
+            case ISingleViewApplicationLifetime single:
+                var view = new MainView();
+                view.DataContext =
+                    CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => TopLevel.GetTopLevel(view)));
+                single.MainView = view;
+                break;
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    private async Task<bool> OpenFolderAsync(string folder)
+    /// <summary>
+    /// Loads the preferences kept under <paramref name="root"/>, applies their language and theme, and builds the
+    /// shell's view model.
+    /// </summary>
+    internal static MainViewModel CreateMain(string root, IPlatform platform)
     {
-        Directory.CreateDirectory(folder);
-        return topLevel is not null && await topLevel.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder));
+        var store = new PreferencesStore(Path.Combine(root, "preferences.json"));
+        var loaded = store.Load();
+        Appearance.Apply(loaded.Preferences);
+        return new MainViewModel(new PreferencesViewModel(store, loaded, new SessionStore(root).Folder, platform));
     }
 }
