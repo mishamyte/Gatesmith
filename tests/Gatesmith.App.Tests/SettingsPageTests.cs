@@ -39,6 +39,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("Wiegand without parity", captions);
         Assert.DoesNotContain("Lock", captions);
         Assert.Equal("Matrix-II MF-I · Firmware 0.0.15", Named<TextBlock>(window, "Subtitle").Text);
+        Assert.StartsWith("Mode now: Protected mode. Only cards prepared", Named<TextBlock>(window, "ModeNow").Text);
     });
 
     [Fact]

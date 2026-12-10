@@ -44,6 +44,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
         Assert.Equal("Firmware 0.0.15", Named<TextBlock>(window, "Firmware").Text);
         Assert.Equal("Protected mode", Named<TextBlock>(window, "Mode").Text);
+        Assert.StartsWith("Only cards prepared with the reader's key work", Named<TextBlock>(window, "ModeHelp").Text);
         Assert.StartsWith("Z-397 Guard on COM11 · read at ", Named<TextBlock>(window, "Connection").Text);
         Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
         Assert.Contains("connected", Named<Avalonia.Controls.Shapes.Ellipse>(window, "StatusDot").Classes);

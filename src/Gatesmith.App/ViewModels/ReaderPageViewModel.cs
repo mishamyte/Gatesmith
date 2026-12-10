@@ -85,6 +85,9 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// <summary>The mode the parameters report, or null when they were not read.</summary>
     public string? Mode => reader.Last?.Params is { } p ? ParamTexts.Mode(p.Mode) : null;
 
+    /// <summary>What the mode means for the cards the reader lets through.</summary>
+    public string? ModeHelp => reader.Last?.Params is { } p ? ParamTexts.ModeHelp(p.Mode) : null;
+
     /// <summary>Where the reader is connected and when it was read.</summary>
     public string? Connection => reader.Port is { } p && reader.ReadAt is { } at
         ? Localizer.Instance.Format("Reader_ConnectedOn", Label(p), at.ToString("t", Localizer.Instance.Culture))

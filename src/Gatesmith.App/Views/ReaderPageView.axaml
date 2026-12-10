@@ -68,6 +68,8 @@
                                 <TextBlock Name="Mode" Classes="small" FontWeight="SemiBold" Text="{Binding Mode}"/>
                             </Border>
                         </WrapPanel>
+                        <TextBlock Name="ModeHelp" Classes="optional muted small" Text="{Binding ModeHelp}"
+                                   TextWrapping="Wrap"/>
                         <TextBlock Name="Connection" Classes="muted small" Text="{Binding Connection}"/>
                         <TextBlock Name="Note" Classes="optional small" Text="{Binding Note}" TextWrapping="Wrap"/>
                         <SelectableTextBlock Name="Technical" Classes="optional muted small" Text="{Binding Technical}"

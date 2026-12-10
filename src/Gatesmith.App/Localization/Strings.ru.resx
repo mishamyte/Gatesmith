@@ -162,6 +162,18 @@
   <data name="Mode_Other" xml:space="preserve">
     <value>Режим {0}</value>
   </data>
+  <data name="Mode_ReaderHelp" xml:space="preserve">
+    <value>Работает любая карта, которую считыватель может прочитать: он передаёт её номер, не проверяя карту.</value>
+  </data>
+  <data name="Mode_ProtectedHelp" xml:space="preserve">
+    <value>Работают только карты, подготовленные с ключом считывателя, поэтому копия одного номера карты не сработает. Ключ берётся с карты IronLogic Object: первая такая карта, показанная считывателю, становится его мастер-картой, которая управляет этим режимом.</value>
+  </data>
+  <data name="Mode_OwnKeyHelp" xml:space="preserve">
+    <value>Как защищённый режим, но с собственным ключом вместо ключа с карты IronLogic Object.</value>
+  </data>
+  <data name="Settings_ModeNow" xml:space="preserve">
+    <value>Режим сейчас: {0}. {1}</value>
+  </data>
   <data name="Error_NoReply" xml:space="preserve">
     <value>Считыватель не ответил. Проверьте его питание 12 В и соединение с конвертером.</value>
   </data>

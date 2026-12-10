@@ -74,6 +74,15 @@ internal static class ParamTexts
         _ => L.Format("Mode_Other", mode),
     };
 
+    /// <summary>What the reader's mode means for the cards it lets through (the reader's manual), or null.</summary>
+    public static string? ModeHelp(int mode) => mode switch
+    {
+        0 => L["Mode_ReaderHelp"],
+        1 => L["Mode_ProtectedHelp"],
+        2 => L["Mode_OwnKeyHelp"],
+        _ => null,
+    };
+
     /// <summary>
     /// Fields no setting covers: unused bits and unknown bytes (shown in hex) and the data length. Listed only with
     /// technical details on.

@@ -162,6 +162,18 @@
   <data name="Mode_Other" xml:space="preserve">
     <value>Mode {0}</value>
   </data>
+  <data name="Mode_ReaderHelp" xml:space="preserve">
+    <value>Any card the reader can read works: it passes the card's number on without checking the card.</value>
+  </data>
+  <data name="Mode_ProtectedHelp" xml:space="preserve">
+    <value>Only cards prepared with the reader's key work, so a copy of a card's number alone does not. The key comes from an IronLogic Object card: the first one shown to the reader is its master card, which manages this mode.</value>
+  </data>
+  <data name="Mode_OwnKeyHelp" xml:space="preserve">
+    <value>Like protected mode, with a key of your own instead of the one from an IronLogic Object card.</value>
+  </data>
+  <data name="Settings_ModeNow" xml:space="preserve">
+    <value>Mode now: {0}. {1}</value>
+  </data>
   <data name="Error_NoReply" xml:space="preserve">
     <value>The reader did not answer. Check its 12 V supply and the wiring to the converter.</value>
   </data>

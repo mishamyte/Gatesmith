@@ -75,6 +75,11 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>The reader the settings belong to: its model and firmware.</summary>
     public string? Subtitle => Last?.Device is { } d ? ReaderPageViewModel.Identity(d) : null;
 
+    /// <summary>The reader's mode and what it means; the mode is not set here.</summary>
+    public string? ModeNow => Last?.Params is { } p && ParamTexts.ModeHelp(p.Mode) is { } help
+        ? Localizer.Instance.Format("Settings_ModeNow", ParamTexts.Mode(p.Mode), help)
+        : null;
+
     public IReadOnlyList<SettingRow> Rows { get; private set; } = [];
 
     /// <summary>Some setting differs from what the reader holds.</summary>

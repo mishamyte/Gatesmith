@@ -9,6 +9,7 @@
         <StackPanel Spacing="4">
             <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
             <TextBlock Name="Subtitle" Classes="optional muted" Text="{Binding Subtitle}"/>
+            <TextBlock Name="ModeNow" Classes="optional muted small" Text="{Binding ModeNow}" TextWrapping="Wrap"/>
         </StackPanel>
 
         <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
