@@ -43,9 +43,6 @@ module Backup =
     [<Literal>]
     let SectionSchema = 1
 
-    let private name (d: DeviceInfo) =
-        if d.IsKnownModel then ModelName.code d.Model else "unknown"
-
     [<CompiledName("Create")>]
     let create (device: DeviceInfo) (p: ParamBlock) (filters: FilterBlock | null) (tool: string) (now: DateTimeOffset) =
         {
@@ -74,7 +71,7 @@ module Backup =
             w.WriteString("tool", b.Tool)
             w.WriteStartObject("reader")
             w.WriteNumber("model", int d.ModelByte)
-            w.WriteString("name", name d)
+            w.WriteString("name", ModelName.ofDevice d)
             w.WriteString("firmware", string d.Firmware)
             w.WriteString("version", Hex.format b.Version)
             w.WriteEndObject()
@@ -208,8 +205,10 @@ module Backup =
 
         match matchReader b device with
         | BackupMatch.OtherModel ->
-            Some
-                $"this backup is from model {saved.ModelByte} ({name saved}); the reader is model {device.ModelByte} ({name device})"
+            let model (d: DeviceInfo) =
+                $"model {d.ModelByte} ({ModelName.ofDevice d})"
+
+            Some $"this backup is from {model saved}; the reader is {model device}"
         | _ -> None
 
     /// As `refusal`, for a parameter restore: also refused when the reader sends a block of another length.

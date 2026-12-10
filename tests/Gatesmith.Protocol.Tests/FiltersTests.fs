@@ -97,7 +97,14 @@ let ``interlock: Filter 2 clears Filter 1, Filter 1 clears Filter 2 Exc (referen
 
 let private plan modelByte (build: byte) auto filtersRead =
     let d = (DeviceInfo.tryDecode [| build; 0uy; 1uy; modelByte |]).Value
-    (FilterPlan.decide d (Capabilities.ofDevice d) auto filtersRead).Path
+
+    (FilterPlan.decide
+        {
+            Device = d
+            Auto = auto
+            FiltersRead = filtersRead
+        })
+        .Path
 
 [<Fact>]
 let ``Set filter decision table matches the original (B §3; reference-traffic, harness)`` () =

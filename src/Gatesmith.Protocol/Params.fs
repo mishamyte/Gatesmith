@@ -28,10 +28,17 @@ type WritePolicy =
             KeepD4D7 = false
         }
 
+    member p.WithKeepUnusedBits(on: bool) = { p with KeepUnusedBits = on }
+    member p.WithKeepHidAnalysis(on: bool) = { p with KeepHidAnalysis = on }
+    member p.WithKeepHiddenBcc7Uid(on: bool) = { p with KeepHiddenBcc7Uid = on }
+    member p.WithKeepZeroOpenTime(on: bool) = { p with KeepZeroOpenTime = on }
+    member p.WithKeepD4D7(on: bool) = { p with KeepD4D7 = on }
+
 /// The 2A reply data: d0 = mode, d1..d3 = the parameter block, then optional bytes (A §2.1, §4.1).
 /// The reply length varies by model: a CP-Z-2 MF-I 1.7.28 sends 5 data bytes, so later bytes may be absent.
-/// Immutable: every With… returns a new block that differs only in that field's bits.
-[<Sealed>]
+/// Immutable: every With… returns a new block that differs only in that field's bits. Two are equal when their
+/// bytes are.
+[<Sealed; AllowNullLiteral(false)>]
 type ParamBlock(data: byte[]) =
     do
         if isNull (box data) || data.Length < 4 then
@@ -54,6 +61,13 @@ type ParamBlock(data: byte[]) =
     /// A copy of the 2A data bytes.
     member _.Raw = Array.copy raw
     member _.Length = raw.Length
+
+    override _.Equals(other: obj) =
+        match other with
+        | :? ParamBlock as b -> b.Length = raw.Length && b.Raw = raw
+        | _ -> false
+
+    override _.GetHashCode() = Hex.format raw |> hash
 
     /// 0 reader, 1 protected, 2 "your key" (d0 & 0x7F). Not writable through 1C.
     member _.Mode = int (raw[0] &&& 0x7Fuy)

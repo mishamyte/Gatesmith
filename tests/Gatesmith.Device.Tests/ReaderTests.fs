@@ -38,7 +38,7 @@ let ``CP-Z-2: a read sends 28 and 2A only (reference-traffic)`` () =
         let s, link, _, _ = session cpz2
         let! r = Reader(s).ReadAllAsync(false, ct)
         test <@ link.Written = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00" ] @>
-        test <@ r.Device.Model = Model.Cpz2Mfi && not r.FiltersReadByDefault @>
+        test <@ r.Device.Is Model.Cpz2Mfi && not r.FiltersReadByDefault @>
         let filtersStatus = Option.ofNullable r.FiltersStatus
         let hasFilters = present r.Filters
         test <@ filtersStatus = None && not hasFilters && r.FiltersRead = BlockRead.NotSent @>
@@ -157,7 +157,7 @@ let ``Z2USB-MF: a read sends 28 only; probeParams and probeFilters add 2A and 2B
 
         test
             <@
-                plain.Device.Model = Model.Z2UsbMf
+                plain.Device.Is Model.Z2UsbMf
                 && Option.ofNullable plain.ParamsStatus = None
                 && plain.ParamsRead = BlockRead.NotSent
             @>

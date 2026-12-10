@@ -20,7 +20,7 @@ public static class FilterCommands
         PrintFilters(r);
 
         var filtersRead = r.FiltersReadByDefault && r.Filters is { HasValidHeader: true };
-        var plan = FilterPlan.Decide(r.Device, r.Capabilities, options.Auto, filtersRead);
+        var plan = FilterPlan.Decide(new FilterPlanInput(r.Device, options.Auto, filtersRead));
         switch (plan.Path)
         {
             case FilterWritePath.AutoSet when !options.Auto:
@@ -192,7 +192,7 @@ public static class FilterCommands
             return 0;
         }
 
-        var question = $"Write {changes.Count} filter change(s) to {ModelName.Code(r.Device.Model)} on {run.Session.Name}?";
+        var question = $"Write {changes.Count} filter change(s) to {ModelName.Of(r.Device)} on {run.Session.Name}?";
         if (Arm(run, r, options, question, "filter write confirmed") is { } stop)
         {
             return stop;
@@ -225,7 +225,7 @@ public static class FilterCommands
             Row("Note", "no backup can undo automatic setup on this reader: its filters cannot be written back");
         }
 
-        var question = $"Run automatic filter setup on {ModelName.Code(r.Device.Model)} on {run.Session.Name}?";
+        var question = $"Run automatic filter setup on {ModelName.Of(r.Device)} on {run.Session.Name}?";
         if (Arm(run, r, options, question, "2C 00 confirmed") is { } stop)
         {
             return stop;

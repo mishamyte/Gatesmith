@@ -26,7 +26,9 @@ public static class ParamOptions
     };
 
     /// <summary>The block with the options applied, in order.</summary>
-    /// <exception cref="ArgumentException">A value is not one the option takes, or the reader does not offer it.</exception>
+    /// <exception cref="ArgumentException">
+    /// A value is not one the option takes, or the reader does not offer the setting.
+    /// </exception>
     public static ParamBlock Apply(ParamBlock block, DeviceInfo device, IEnumerable<OptionEdit> edits) =>
         ParamEdits.Apply(device, block, edits.Select(Parse));
 

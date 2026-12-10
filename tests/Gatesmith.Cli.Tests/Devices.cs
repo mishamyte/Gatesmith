@@ -17,5 +17,5 @@ internal static class Devices
     public static ParamBlock Block(string hex) => new(Hex.Parse(hex));
 
     private static DeviceInfo Decode(string hex) =>
-        DeviceInfoModule.TryDecode(Hex.Parse(hex))?.Value ?? throw new ArgumentException($"not a 28 reply: {hex}");
+        DeviceInfo.TryDecode(Hex.Parse(hex)) ?? throw new ArgumentException($"not a 28 reply: {hex}");
 }

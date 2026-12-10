@@ -29,7 +29,7 @@ module ParamEdits =
                 ParamField.Protocol
 
                 // Matrix6EH has no interface choice (A §3.1).
-                if device.Model <> Model.Matrix6Eh then
+                if not (device.Is Model.Matrix6Eh) then
                     ParamField.Interface
 
                 if caps.WritePath = WritePath.Full then
@@ -62,8 +62,8 @@ module ParamEdits =
     let choices (device: DeviceInfo) (field: ParamField) : int[] =
         match field with
         | ParamField.Protocol -> [| 0 .. (Capabilities.ofDevice device).WiegandCount - 1 |]
-        | ParamField.Interface when device.Model = Model.Matrix6Eh -> [||]
-        | ParamField.Interface when device.Model = Model.Cpz2Eh -> [| 0; 1; 2; 3 |]
+        | ParamField.Interface when device.Is Model.Matrix6Eh -> [||]
+        | ParamField.Interface when device.Is Model.Cpz2Eh -> [| 0; 1; 2; 3 |]
         | ParamField.Interface -> [| 0; 1; 3 |]
         | ParamField.CodeType -> [| 0..3 |]
         | ParamField.OpenTime -> [||]
@@ -98,7 +98,7 @@ module ParamEdits =
             if not (Array.contains e.Field here) then
                 invalidArg
                     (nameof edits)
-                    $"{name}: {ModelName.code device.Model} firmware {device.Firmware} does not offer this setting"
+                    $"{name}: {ModelName.ofDevice device} firmware {device.Firmware} does not offer this setting"
 
             let ok =
                 match e.Field with

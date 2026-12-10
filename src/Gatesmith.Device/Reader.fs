@@ -107,7 +107,7 @@ type ParamWriteResult =
         not r.Accepted
         && (match r.After with
             | null -> false
-            | a -> a.Raw = r.Before.Raw)
+            | a -> a = r.Before)
 
     member r.Outcome =
         WriteOutcomes.classify r.Accepted r.Verified r.NothingWritten (not (isNull r.After))
@@ -138,7 +138,7 @@ type FilterWriteResult =
         not r.Accepted
         && (match r.After with
             | null -> false
-            | a -> a.Raw = r.Before.Raw)
+            | a -> a = r.Before)
 
     member r.Outcome =
         WriteOutcomes.classify r.Accepted r.Verified r.NothingWritten (not (isNull r.After))
@@ -166,7 +166,7 @@ type AutoSetResult =
             | b ->
                 match r.After with
                 | null -> false
-                | a -> a.Raw = b.Raw)
+                | a -> a = b)
 
     /// Automatic setup has nothing to compare against: accepted and read back is Applied, not Verified.
     member r.Outcome =
@@ -408,11 +408,21 @@ type Reader(session: Session) =
                 | NonNull b -> b.HasValidHeader
                 | Null -> false
 
-            let plan = FilterPlan.decide device caps false (protectedMode && readBlock)
+            let input =
+                {
+                    Device = device
+                    Auto = false
+                    FiltersRead = protectedMode && readBlock
+                }
+
+            let plan = FilterPlan.decide input
 
             // A model without the TLV write is the caller's mistake; a reader that left protected mode or lost
             // its block since the caller read it has changed.
-            if (FilterPlan.decide device caps false true).Path <> FilterWritePath.Tlv then
+            if
+                (FilterPlan.decide { input with FiltersRead = true }).Path
+                <> FilterWritePath.Tlv
+            then
                 invalidOp $"no TLV filter write on this model: {plan.Reason}"
 
             if plan.Path <> FilterWritePath.Tlv then
@@ -472,7 +482,14 @@ type Reader(session: Session) =
         task {
             use! _lock = session.LockAsync ct
             do! requireSameReader device ct
-            let plan = FilterPlan.decide device (Capabilities.ofDevice device) true false
+
+            let plan =
+                FilterPlan.decide
+                    {
+                        Device = device
+                        Auto = true
+                        FiltersRead = false
+                    }
 
             if plan.Path <> FilterWritePath.AutoSet then
                 invalidOp $"no 2C 00 here: {plan.Reason}"

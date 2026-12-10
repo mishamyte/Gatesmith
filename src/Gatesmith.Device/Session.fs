@@ -36,6 +36,11 @@ type SessionOptions =
             ReadRetries = 1
         }
 
+    member o.WithReplyTimeout(t: TimeSpan) = { o with ReplyTimeout = t }
+    member o.WithInterByteTimeout(t: TimeSpan) = { o with InterByteTimeout = t }
+    member o.WithDrainSilence(t: TimeSpan) = { o with DrainSilence = t }
+    member o.WithReadRetries(n: int) = { o with ReadRetries = n }
+
 [<Sealed>]
 type internal Releaser(gate: SemaphoreSlim) =
     interface IDisposable with

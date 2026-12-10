@@ -161,7 +161,8 @@ type FilterSet =
 
 /// The 32-byte block from the 2B reply. The bit map is the original's decode for models 1, 2, 15, 16 (B §2.1),
 /// checked on hardware only on a Matrix-II (SPEC §8 row 11); elsewhere, e.g. CP-Z-2, it is a working assumption.
-[<Sealed>]
+/// Two are equal when their 32 bytes are.
+[<Sealed; AllowNullLiteral(false)>]
 type FilterBlock(data: byte[]) =
     do
         if isNull (box data) || data.Length < 32 then
@@ -174,6 +175,13 @@ type FilterBlock(data: byte[]) =
     static let allInstalledMask = [ 8, 0x02uy; 9, 0x02uy; 0x10, 0x30uy; 0x11, 0x36uy ]
 
     member _.Raw = Array.copy raw
+
+    override _.Equals(other: obj) =
+        match other with
+        | :? FilterBlock as b -> b.Raw = raw
+        | _ -> false
+
+    override _.GetHashCode() = Hex.format raw |> hash
 
     /// True when the block starts AA 55, the only blocks the original decodes (B §2.1). Decode does not check
     /// this; callers must.
@@ -316,6 +324,16 @@ type FilterWritePlan =
         Reason: string
     }
 
+/// What the Set filter decision needs to know about the reader and the request.
+type FilterPlanInput =
+    {
+        Device: DeviceInfo
+        /// Automatic setup (2C 00) was asked for.
+        Auto: bool
+        /// 2B answered with an AA 55 block in protected mode, so the TLV write has switches to start from.
+        FiltersRead: bool
+    }
+
 [<RequireQualifiedAccess>]
 module FilterPlan =
 
@@ -332,18 +350,17 @@ module FilterPlan =
 
     let private plan path reason = { Path = path; Reason = reason }
 
-    /// The Set filter decision tree (B §3): model 4 always gets 2C 00, models 13–16 get it when automatic setup
-    /// is asked for (`auto`); otherwise only 15/16 get the TLV, and only after a filter read
-    /// (`filtersRead`: 2B answered with an AA 55 block in protected mode).
+    /// The Set filter decision tree (B §3): model 4 always gets 2C 00 (the CLI still asks for --auto), models 13–16
+    /// get it when automatic setup is asked for; otherwise only 15/16 get the TLV, and only after a filter read.
     [<CompiledName("Decide")>]
-    let decide (device: DeviceInfo) (caps: Capabilities) (auto: bool) (filtersRead: bool) =
-        match caps.FilterWrite with
+    let decide (input: FilterPlanInput) =
+        match (Capabilities.ofDevice input.Device).FilterWrite with
         | FilterWriteKind.OpCodes -> plan FilterWritePath.Refused "Z-2 desktop readers are read-only in Gatesmith"
         | FilterWriteKind.NotSupported -> plan FilterWritePath.Refused "filter writes are not supported on this model"
-        | _ when device.Model = Model.Cpz2Mfi ->
+        | _ when input.Device.Is Model.Cpz2Mfi ->
             plan FilterWritePath.AutoSet "CP-Z-2 sets its filters only automatically"
-        | _ when auto -> plan FilterWritePath.AutoSet "automatic setup asked for"
+        | _ when input.Auto -> plan FilterWritePath.AutoSet "automatic setup asked for"
         | FilterWriteKind.AutoOnly ->
             plan FilterWritePath.Refused "this model sets its filters only automatically: pass --auto"
-        | FilterWriteKind.Tlv when filtersRead -> plan FilterWritePath.Tlv "every switch is sent in one frame"
+        | FilterWriteKind.Tlv when input.FiltersRead -> plan FilterWritePath.Tlv "every switch is sent in one frame"
         | _ -> plan FilterWritePath.Refused "the filter settings were not read: the reader must be in protected mode"

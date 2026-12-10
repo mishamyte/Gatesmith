@@ -428,7 +428,7 @@ let ``Z2USB-MF desktop reader: the original and Gatesmith send only 28, and the 
 
     test
         <@
-            info.Model = Model.Z2UsbMf
+            info.Is Model.Z2UsbMf
             && string info.Firmware = "0.6.5"
             && info.VersionText = "10.0.6.5"
         @>

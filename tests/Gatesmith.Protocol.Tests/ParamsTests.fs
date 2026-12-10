@@ -110,8 +110,10 @@ let ``capabilities for CP-Z-2 1.7.28`` () =
 [<Fact>]
 let ``unknown model bytes`` () =
     let d = device 3uy 0uy 0uy
-    test <@ not d.IsKnownModel && ModelName.code d.Model = "unknown" @>
-    test <@ not (device 0x11uy 0uy 0uy).IsKnownModel @>
+    let known = d.Model.HasValue
+    let aboveKnown = (device 0x11uy 0uy 0uy).Model.HasValue
+    test <@ not known && ModelName.ofDevice d = "unknown" && not aboveKnown @>
+    test <@ d = device 3uy 0uy 0uy && d <> device 3uy 1uy 0uy @>
 
 let private change (field: string) (before: string) (after: string) = field, before, after
 
@@ -165,3 +167,35 @@ let ``read-back checks split into written fields and everything else`` () =
     test <@ texts (ParamWrite.changedElsewhere p frame lost) = [ change "Mode" "1" "0"; change "d4" "A5" "A7" ] @>
 
     test <@ texts (ParamWrite.mismatches p frame (ParamBlock(hex "01 00 01 00"))) = [ change "2A length" "5" "4" ] @>
+
+[<Fact>]
+let ``blocks are equal when their bytes are`` () =
+    let a = ParamBlock(hex "01 00 00 00 A6")
+
+    test
+        <@
+            a = ParamBlock(hex "01 00 00 00 A6")
+            && a.GetHashCode() = (ParamBlock(hex "01 00 00 00 A6")).GetHashCode()
+        @>
+
+    test <@ a <> ParamBlock(hex "01 00 00 00 A6 00") && a <> a.WithRestrictTm(true) @>
+    test <@ FilterBlock(Array.zeroCreate 32) = FilterBlock(Array.zeroCreate 32) @>
+
+[<Fact>]
+let ``policy builders change one flag`` () =
+    let p = WritePolicy.Compatible.WithKeepD4D7(true)
+
+    test
+        <@
+            p.KeepD4D7
+            && p =
+                { WritePolicy.Compatible with
+                    KeepD4D7 = true
+                }
+        @>
+
+[<Fact>]
+let ``every known model has a product name`` () =
+    let known = [ 0; 1; 2; 4; 6; 7; 10; 11; 12; 13; 14; 15; 16 ]
+    test <@ known |> List.forall (fun m -> (ModelName.display (enum<Model> m)).Length > 0) @>
+    test <@ ModelName.display Model.Cpz2Mfi = "CP-Z-2 MF-I" @>

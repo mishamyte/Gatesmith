@@ -118,10 +118,16 @@ let predict (r: SimRun) : string list option =
             | _ ->
                 let filtersRead = filters |> Option.exists _.HasValidHeader
 
-                match (FilterPlan.decide info caps auto filtersRead).Path with
+                let input =
+                    {
+                        Device = info
+                        Auto = auto
+                        FiltersRead = filtersRead
+                    }
+
+                match (FilterPlan.decide input).Path with
                 | FilterWritePath.AutoSet -> sent.Add(FilterWrite.autoSet ())
-                | FilterWritePath.Tlv ->
-                    sent.Add(FilterWrite.tlv ((filters.Value.Decode caps.ZeroInverted).WithInterlocks()))
+                | FilterWritePath.Tlv -> sent.Add(FilterWrite.tlv (filters.Value.Decode caps.ZeroInverted))
                 | _ -> () // "not supported" / "The filter parameters were not read."
         | other -> failwith $"no prediction for step '{other}'"
 

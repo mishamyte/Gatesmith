@@ -173,7 +173,7 @@ public static class Commands
     /// <summary>The parameter block to edit, or null (after saying why) when Gatesmith does not write this reader.</summary>
     internal static ParamBlock? Writable(ReadResult r)
     {
-        if (!r.Device.IsKnownModel || r.Capabilities.WritePath == WritePath.Blocked)
+        if (r.Device.Model is null || r.Capabilities.WritePath == WritePath.Blocked)
         {
             Refuse("Write", "unknown model, so its parameter layout is unknown");
             return null;
@@ -239,7 +239,7 @@ public static class Commands
             return 0;
         }
 
-        var question = $"Write {changes.Count} change(s) to {ModelName.Code(r.Device.Model)} on {run.Session.Name}?";
+        var question = $"Write {changes.Count} change(s) to {ModelName.Of(r.Device)} on {run.Session.Name}?";
         if (ArmWrite(run, r, before, options, question, "write confirmed") is { } stop)
         {
             return stop;
@@ -424,7 +424,7 @@ public static class Commands
 
     internal static void PrintReader(DeviceInfo d)
     {
-        var model = d.IsKnownModel ? ModelName.Code(d.Model) : $"unknown model {d.ModelByte:X2}";
+        var model = d.Model is { } m ? ModelName.Code(m) : $"unknown model {d.ModelByte:X2}";
         var detail = Technical ? $"  (model {d.ModelByte}, version {d.VersionText})" : string.Empty;
         Row("Reader", $"{model}, firmware {d.Firmware}{detail}");
     }

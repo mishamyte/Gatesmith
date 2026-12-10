@@ -1,5 +1,7 @@
 namespace Gatesmith.Protocol
 
+open System
+
 /// Reader models, as reported in byte 3 of the 28 reply (00_core §4). 3, 5, 8, 9 and >16 are unknown.
 type Model =
     | Cpz2Mf = 0
@@ -26,46 +28,63 @@ type FirmwareVersion =
 
     override v.ToString() = $"{v.Major}.{v.Minor}.{v.Build}"
 
-/// What the 28 (version) reply says about the reader.
-type DeviceInfo =
-    {
-        ModelByte: byte
-        Model: Model
-        IsKnownModel: bool
-        Firmware: FirmwareVersion
-        Raw: byte[]
-    }
+/// What the 28 (version) reply says about the reader. Two are equal when their 28 data is.
+[<Sealed; AllowNullLiteral(false)>]
+type DeviceInfo private (raw: byte[]) =
+    static let known = set [ 0; 1; 2; 4; 6; 7; 10; 11; 12; 13; 14; 15; 16 ]
+
+    let modelByte = raw[3]
+
+    let model =
+        if known.Contains(int modelByte) then
+            Nullable(enum<Model>(int modelByte))
+        else
+            Nullable()
+
+    /// Byte 3 of the 28 data.
+    member _.ModelByte = modelByte
+
+    /// The model, or null for a model byte Gatesmith does not know (3, 5, 8, 9 and above 16 block everything).
+    member _.Model: Nullable<Model> = model
+
+    member _.Firmware =
+        {
+            Major = raw[2]
+            Minor = raw[1]
+            Build = raw[0]
+        }
+
+    /// A copy of the 28 data.
+    member _.Raw = Array.copy raw
 
     /// Model byte and firmware as one dotted string, d3.d2.d1.d0 in decimal, e.g. "4.1.7.28".
-    member d.VersionText =
-        $"{d.ModelByte}.{d.Firmware.Major}.{d.Firmware.Minor}.{d.Firmware.Build}"
+    member _.VersionText = $"{modelByte}.{raw[2]}.{raw[1]}.{raw[0]}"
+
+    /// True when the model is known and is `m`.
+    member _.Is(m: Model) = model.HasValue && model.Value = m
+
+    override _.Equals(other: obj) =
+        match other with
+        | :? DeviceInfo as d -> d.RawEquals raw
+        | _ -> false
+
+    override _.GetHashCode() = BitConverter.ToInt32(raw, 0)
+
+    member private _.RawEquals(other: byte[]) = raw = other
+
+    /// Decodes 28 reply data (4 bytes; Raw keeps any more). Null if it is too short.
+    static member TryDecode(data: byte[]) : DeviceInfo | null =
+        if isNull (box data) || data.Length < 4 then
+            null
+        else
+            DeviceInfo(Array.copy data)
 
 [<RequireQualifiedAccess>]
 module DeviceInfo =
 
-    let private known = set [ 0; 1; 2; 4; 6; 7; 10; 11; 12; 13; 14; 15; 16 ]
-
-    /// Decodes 28 reply data (4 bytes). None if it is too short.
-    [<CompiledName("TryDecode")>]
-    let tryDecode (data: byte[]) : DeviceInfo option =
-        if data.Length < 4 then
-            None
-        else
-            let b = data[3]
-
-            Some
-                {
-                    ModelByte = b
-                    Model = enum<Model>(int (b &&& 0x1Fuy))
-                    IsKnownModel = b <= 0x10uy && known.Contains(int b)
-                    Firmware =
-                        {
-                            Major = data[2]
-                            Minor = data[1]
-                            Build = data[0]
-                        }
-                    Raw = Array.copy data
-                }
+    /// TryDecode for F#.
+    let tryDecode (data: byte[]) =
+        DeviceInfo.TryDecode data |> Option.ofObj
 
 [<RequireQualifiedAccess>]
 module ModelName =
@@ -88,6 +107,30 @@ module ModelName =
         | Model.Matrix3Nfc -> "Matrix3-NFC"
         | Model.Cpz3Nfc -> "CPZ3NFC"
         | _ -> "unknown"
+
+    /// The reader's code name, or "unknown".
+    [<CompiledName("Of")>]
+    let ofDevice (d: DeviceInfo) =
+        if d.Model.HasValue then code d.Model.Value else "unknown"
+
+    /// The product name, e.g. "CP-Z-2 MF-I": the code name written out.
+    [<CompiledName("Display")>]
+    let display (m: Model) =
+        match m with
+        | Model.Cpz2Mf -> "CP-Z-2 MF"
+        | Model.Matrix2Mfi -> "Matrix-II MF-I"
+        | Model.Matrix3Mfi -> "Matrix-III MF-I"
+        | Model.Cpz2Mfi -> "CP-Z-2 MF-I"
+        | Model.Cpz2Eh -> "CP-Z-2 EH"
+        | Model.Matrix6Eh -> "Matrix-VI EH"
+        | Model.Z2UsbMf -> "Z-2 USB MF"
+        | Model.Z2Mfi -> "Z-2 MF-I"
+        | Model.Z2UsbCcid -> "Z-2 USB CCID"
+        | Model.Cpz2Nfc -> "CP-Z-2 NFC"
+        | Model.Matrix2Mfk -> "Matrix-II MF-K"
+        | Model.Matrix3Nfc -> "Matrix-III NFC"
+        | Model.Cpz3Nfc -> "CP-Z-3 NFC"
+        | _ -> invalidArg (nameof m) "not a known model"
 
 /// How the Write param frame is built (A §4).
 type WritePath =
@@ -146,7 +189,7 @@ module Capabilities =
     /// Per-model rules and version gates (A §3, B §2–3, C §4.1).
     [<CompiledName("Of")>]
     let ofDevice (d: DeviceInfo) : Capabilities =
-        let m = if d.IsKnownModel then int d.ModelByte else -1
+        let m = if d.Model.HasValue then int d.ModelByte else -1
         let build = int d.Firmware.Build
         let minor = int d.Firmware.Minor
         let z2 = m = 10 || m = 11 || m = 12

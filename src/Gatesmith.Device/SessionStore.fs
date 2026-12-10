@@ -391,8 +391,8 @@ module internal StepJson =
     /// The reader as the archive names it.
     let readerName (d: DeviceInfo) =
         let name =
-            if d.IsKnownModel then
-                ModelName.code d.Model
+            if d.Model.HasValue then
+                ModelName.ofDevice d
             else
                 $"unknown model {d.ModelByte}"
 
