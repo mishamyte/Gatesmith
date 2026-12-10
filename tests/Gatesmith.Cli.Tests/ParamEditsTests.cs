@@ -104,6 +104,32 @@ public class ParamEditsTests
 
         Assert.Equal(["Open time"], changes.Select(c => c.Field));
         Assert.False(Commands.BringsCloser(changes, left));
+        Assert.Equal(0, Commands.NothingToRestore(zero, zero, changes, left));
+    }
+
+    [Fact]
+    public void A_reader_that_differs_only_where_the_write_cannot_help_is_left_alone()
+    {
+        var zero = Devices.Block("01 00 00 00 00 00 00 00 00");
+        var target = Devices.Block("02 00 00 00 00 00 00 00 00");
+        var frame = zero.ToWriteFrame(CapabilitiesModule.Of(Devices.Matrix3Nfc), WritePolicy.Compatible);
+
+        var changes = ParamWrite.Changes(zero, frame).ToList();
+        var left = Commands.NotRestorable(zero, frame, target);
+
+        Assert.Equal(1, Commands.NothingToRestore(zero, target, changes, left));
+    }
+
+    [Fact]
+    public void A_restore_that_sets_something_is_sent()
+    {
+        var target = Nfc.WithOpenTime100ms(30);
+        var caps = CapabilitiesModule.Of(Devices.Matrix3Nfc);
+        var frame = Apply(Devices.Matrix3Nfc, Nfc, [.. Between(Nfc, target)]).ToWriteFrame(caps, WritePolicy.Compatible);
+
+        var changes = ParamWrite.Changes(Nfc, frame).ToList();
+
+        Assert.Null(Commands.NothingToRestore(Nfc, target, changes, Commands.NotRestorable(Nfc, frame, target)));
     }
 
     [Fact]

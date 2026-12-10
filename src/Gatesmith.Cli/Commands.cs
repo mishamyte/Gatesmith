@@ -208,6 +208,11 @@ public static class Commands
         var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
         var changes = ParamWrite.Changes(before, frame).ToList();
         List<ParamChange> left = restoring is null ? [] : NotRestorable(before, frame, restoring);
+        if (restoring is not null && NothingToRestore(before, restoring, changes, left) is { } done)
+        {
+            return done;
+        }
+
         if (left.Count > 0)
         {
             Row("Not restored", "after this write these will still differ from the backup:");
@@ -217,16 +222,10 @@ public static class Commands
             }
         }
 
-        // A frame always rewrites some fields (open time 0 becomes 100 ms, dropped bits): a restore is sent only
-        // when it moves at least one field to the backup's value.
-        var useful = restoring is null || BringsCloser(changes, left);
-        if (changes.Count == 0 || !useful)
+        if (changes.Count == 0)
         {
-            var none = left.Count > 0
-                ? "none that brings the reader closer to the backup. Nothing sent"
-                : "none: the reader already holds these values. Nothing sent";
-            Row("Changes", none);
-            return left.Count > 0 ? 1 : 0;
+            Row("Changes", "none: the reader already holds these values. Nothing sent");
+            return 0;
         }
 
         Row("Changes", string.Empty);
@@ -271,6 +270,35 @@ public static class Commands
         // A verified restore that could not set every field still leaves the reader different from the backup.
         Row("Restore", "incomplete: the fields under 'Not restored' still differ from the backup");
         return 3;
+    }
+
+    /// <summary>
+    /// A frame always rewrites some fields (open time 0 becomes 100 ms, dropped bits), so a restore is sent only when
+    /// it moves at least one field to the backup's value. Otherwise this says what the reader holds and returns the
+    /// exit code (0: it already matches the backup, 1: it differs where this write cannot help); null means send.
+    /// </summary>
+    internal static int? NothingToRestore(
+        ParamBlock before, ParamBlock target, List<ParamChange> changes, List<ParamChange> left)
+    {
+        if (BringsCloser(changes, left))
+        {
+            return null;
+        }
+
+        var differs = ParamWrite.Differences(before, target).ToList();
+        if (differs.Count == 0)
+        {
+            Row("Changes", "none: the reader already holds the backup's values. Nothing sent");
+            return 0;
+        }
+
+        Row("Not restored", "this reader's write cannot set these, so nothing is sent:");
+        foreach (var x in differs)
+        {
+            Field(x.Field, $"{x.Before}, the backup has {x.After}");
+        }
+
+        return 1;
     }
 
     /// <summary>True when some field the write changes ends up as the backup has it.</summary>

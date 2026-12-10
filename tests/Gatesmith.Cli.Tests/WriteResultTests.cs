@@ -72,6 +72,7 @@ public class WriteResultTests
     [InlineData(Refused, true, true, false, 1)]
     [InlineData(Refused, true, true, true, 3)]
     [InlineData(Refused, false, false, false, 1)]
+    [InlineData(Refused, true, false, false, 3)]
     public void Automatic_setup(byte status, bool before, bool after, bool changed, int code)
     {
         var block = Filters(FilterSet.Default);

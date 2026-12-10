@@ -148,12 +148,13 @@ public static class FilterCommands
             }
         }
 
-        // An accepted setup whose result could not be read is "written but not verified"; a refused one whose
-        // filters changed anyway wrote something.
+        // An accepted setup whose result could not be read is "written but not verified". A refused one is "nothing
+        // written" only when the filters read the same before and after; a failed read after a good one proves nothing.
         var changed = a.Before is { } was && a.After is { } now && Hex.Format(was.Raw) != Hex.Format(now.Raw);
+        var unconfirmed = a.Before is not null && a.After is null;
         return a.Accepted
             ? a.After is null ? 3 : 0
-            : changed ? 3 : 1;
+            : changed || unconfirmed ? 3 : 1;
     }
 
     private static async Task<int> TlvAsync(
