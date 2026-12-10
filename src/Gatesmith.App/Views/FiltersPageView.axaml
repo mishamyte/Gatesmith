@@ -197,7 +197,7 @@
                 <TextBlock Name="AutoEffect" Classes="optional" Text="{Binding AutoEffect}" TextWrapping="Wrap"/>
                 <SelectableTextBlock Name="AutoBytes" Classes="optional muted small" Text="{Binding AutoBytes}"
                                      TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
-                <TextBlock Name="ResultNote" Classes="optional" Text="{Binding Result.Note}" TextWrapping="Wrap"/>
+                <TextBlock Name="ResultNote" Classes="optional" Text="{Binding ResultNote}" TextWrapping="Wrap"/>
                 <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
                         Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>
             </StackPanel>

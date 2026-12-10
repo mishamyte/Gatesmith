@@ -125,7 +125,7 @@
                 </StackPanel>
                 <TextBlock Classes="muted small" Text="{l:Tr Result_HiddenBits}" TextWrapping="Wrap"
                            IsVisible="{Binding DiffersHidesBits}"/>
-                <TextBlock Name="ResultNote" Classes="optional" Text="{Binding Result.Note}" TextWrapping="Wrap"/>
+                <TextBlock Name="ResultNote" Classes="optional" Text="{Binding ResultNote}" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
                             Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>

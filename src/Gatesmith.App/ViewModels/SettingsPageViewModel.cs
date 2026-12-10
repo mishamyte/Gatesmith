@@ -115,6 +115,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>How the last change went, or null while none is shown.</summary>
     public ChangeResult? Result { get; private set; }
 
+    /// <summary>The result's note; null while none shows (a binding through a null Result logs).</summary>
+    public string? ResultNote => Result?.Note;
+
     /// <summary>
     /// The fields the read-back shows other than expected: sent fields that did not take, and others that changed
     /// (bits no setting uses only with technical details).

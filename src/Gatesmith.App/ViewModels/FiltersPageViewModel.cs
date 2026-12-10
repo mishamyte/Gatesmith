@@ -141,6 +141,9 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     /// <summary>How the last change or automatic setup went, or null while none is shown.</summary>
     public ChangeResult? Result { get; private set; }
 
+    /// <summary>The result's note; null while none shows (a binding through a null Result logs).</summary>
+    public string? ResultNote => Result?.Note;
+
     /// <summary>The switches the read-back shows other than sent.</summary>
     public IReadOnlyList<ChangeRow> Differs { get; private set; } = [];
 
