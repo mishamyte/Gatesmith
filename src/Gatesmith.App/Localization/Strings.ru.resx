@@ -747,4 +747,19 @@
   <data name="Settings_RestorePartial" xml:space="preserve">
     <value>Не всё можно вернуть: то, что эта страница не может установить как было (время открытия 0, настройки, которых она не предлагает для этого считывателя, биты, которые не использует ни одна настройка), останется как есть.</value>
   </data>
+  <data name="History_Imported" xml:space="preserve">
+    <value>Скопировано из папок, которые вела более старая версия Gatesmith: сеансов {0}, сохранённых настроек {1}. Эти папки остались как были.</value>
+  </data>
+  <data name="History_ImportSkipped" xml:space="preserve">
+    <value>Некоторые файлы, которые вела более старая версия Gatesmith, не удалось прочитать, поэтому ни один ещё не скопирован. Gatesmith пробует снова каждый раз, когда открывается история; файл, который так и не читается, можно перенести из его папки.</value>
+  </data>
+  <data name="History_ImportFailed" xml:space="preserve">
+    <value>Не удалось скопировать файлы, которые вела более старая версия Gatesmith.</value>
+  </data>
+  <data name="Reader_Recent" xml:space="preserve">
+    <value>Последние изменения</value>
+  </data>
+  <data name="Reader_SeeAll" xml:space="preserve">
+    <value>Всё в истории</value>
+  </data>
 </root>

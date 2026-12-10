@@ -747,4 +747,19 @@
   <data name="Settings_RestorePartial" xml:space="preserve">
     <value>Не все можна повернути: те, що ця сторінка не може встановити як було (час відкриття 0, налаштування, яких вона не пропонує для цього зчитувача, біти, яких не задає жодне налаштування), лишається таким, як є.</value>
   </data>
+  <data name="History_Imported" xml:space="preserve">
+    <value>Скопійовано з тек, які вела старіша версія Gatesmith: сеансів {0}, збережених налаштувань {1}. Ці теки залишилися як були.</value>
+  </data>
+  <data name="History_ImportSkipped" xml:space="preserve">
+    <value>Деякі файли, які вела старіша версія Gatesmith, не вдалося прочитати, тому жоден ще не скопійовано. Gatesmith пробує знову щоразу, як відкривається історія; файл, який і далі не читається, можна перенести з його теки.</value>
+  </data>
+  <data name="History_ImportFailed" xml:space="preserve">
+    <value>Не вдалося скопіювати файли, які вела старіша версія Gatesmith.</value>
+  </data>
+  <data name="Reader_Recent" xml:space="preserve">
+    <value>Останні зміни</value>
+  </data>
+  <data name="Reader_SeeAll" xml:space="preserve">
+    <value>Усе в історії</value>
+  </data>
 </root>

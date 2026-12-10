@@ -2,6 +2,7 @@ namespace Gatesmith.App.ViewModels;
 
 using CommunityToolkit.Mvvm.Input;
 using Gatesmith.App.Localization;
+using Gatesmith.App.Readers;
 using Gatesmith.Device;
 using Gatesmith.Protocol;
 
@@ -151,6 +152,16 @@ public sealed partial class HistoryRow : LocalizedObject
         Flush();
         return rows;
     }
+
+    /// <summary>The writes of the sessions <paramref name="reader"/> started since the app opened, newest first.
+    /// </summary>
+    /// <exception cref="IOException">A session record could not be read.</exception>
+    internal static List<HistoryRow> ThisRun(
+        ReaderService reader, Func<bool> technical, Action<HistoryRow>? restore = null) =>
+        [
+            .. reader.Sessions.SelectMany(id => Of(reader.Store.Load(id), true, technical, restore))
+                .OrderByDescending(r => r.Time),
+        ];
 
     internal void Refresh() => OnPropertyChanged(string.Empty);
 

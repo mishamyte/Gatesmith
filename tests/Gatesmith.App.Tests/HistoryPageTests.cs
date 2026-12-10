@@ -5,6 +5,8 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Gatesmith.App.Localization;
 using Gatesmith.App.ViewModels;
+using Gatesmith.Device;
+using Gatesmith.Protocol;
 
 /// <summary>
 /// The history page in a headless window: this session's changes as they were recorded, earlier sessions in the
@@ -216,6 +218,51 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.StartsWith("The connected reader is not the model", Named<TextBlock>(window, "HistoryNotice").Text);
         Assert.Same(vm.HistoryNav.Page, vm.Current);
         Assert.DoesNotContain((byte)0x1C, ports.Reader!.Commands);
+    });
+
+    [Fact]
+    public Task The_folders_an_older_gatesmith_kept_are_copied_in_once_and_left_in_place() => Run(temp =>
+    {
+        var old = Directory.CreateDirectory(Path.Combine(temp.Path, "backups")).FullName;
+        var device = DeviceInfo.TryDecode(Hex.Parse("0F 00 00 01"))!;
+        var backup = Backup.Create(
+            device, new ParamBlock(Hex.Parse("01 00 00 00 A6")), "older", DateTimeOffset.Now.AddDays(-1));
+        var file = Path.Combine(old, "20261201-100000-model1.json");
+        File.WriteAllText(file, backup.ToJson());
+
+        var (window, _) = Open(temp);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+
+        Assert.StartsWith(
+            "Copied in from the folders an older Gatesmith kept: sessions 1, saved settings 1.",
+            Named<TextBlock>(window, "Imported").Text);
+        Assert.Contains("Copied in", Texts(Named<ItemsControl>(window, "Sessions")));
+        Assert.True(File.Exists(file));
+
+        Click(window, Radio(window, "This session"));
+        Click(window, Radio(window, "Archive"));
+        Assert.Single(Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>());
+    });
+
+    [Fact]
+    public Task Nothing_is_copied_in_while_an_old_file_cannot_be_read() => Run(temp =>
+    {
+        var old = Directory.CreateDirectory(Path.Combine(temp.Path, "backups")).FullName;
+        var file = Path.Combine(old, "locked.json");
+        File.WriteAllText(file, "{}");
+        var (window, _) = Open(temp);
+
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            ShowHistory(window);
+            Click(window, Radio(window, "Archive"));
+        }
+
+        Assert.StartsWith("Some files an older Gatesmith kept", Named<TextBlock>(window, "ImportSkipped").Text);
+        Assert.StartsWith("backups/locked.json", Named<SelectableTextBlock>(window, "SkippedFiles").Text);
+        Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
+        Assert.True(File.Exists(file));
     });
 
     /// <summary>The one Restore button shown in the list named <paramref name="list"/>.</summary>

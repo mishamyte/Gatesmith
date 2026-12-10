@@ -747,4 +747,19 @@
   <data name="Settings_RestorePartial" xml:space="preserve">
     <value>Not everything can be set back: what this page cannot set as it was (an open time of 0, settings it does not offer for this reader, bits no setting uses) stays as it is now.</value>
   </data>
+  <data name="History_Imported" xml:space="preserve">
+    <value>Copied in from the folders an older Gatesmith kept: sessions {0}, saved settings {1}. Those folders stay as they were.</value>
+  </data>
+  <data name="History_ImportSkipped" xml:space="preserve">
+    <value>Some files an older Gatesmith kept could not be read, so none were copied in yet. Gatesmith tries again each time History opens; a file that stays unreadable can be moved out of its folder.</value>
+  </data>
+  <data name="History_ImportFailed" xml:space="preserve">
+    <value>The files an older Gatesmith kept could not be copied in.</value>
+  </data>
+  <data name="Reader_Recent" xml:space="preserve">
+    <value>Recent changes</value>
+  </data>
+  <data name="Reader_SeeAll" xml:space="preserve">
+    <value>See all in History</value>
+  </data>
 </root>

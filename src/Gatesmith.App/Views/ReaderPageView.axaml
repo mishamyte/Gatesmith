@@ -110,6 +110,37 @@
                     </StackPanel>
                 </Button>
             </UniformGrid>
+
+            <!-- This session's last changes. -->
+            <Border Name="Recent" Classes="card" Padding="0,6" IsVisible="{Binding HasRecent}">
+                <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" Margin="20,6,12,8">
+                        <TextBlock Classes="h2" FontSize="15" VerticalAlignment="Center" Text="{l:Tr Reader_Recent}"/>
+                        <Button Grid.Column="1" Name="SeeAll" Classes="quiet" Content="{l:Tr Reader_SeeAll}"
+                                Command="{Binding HistoryTask.OpenCommand}"/>
+                    </Grid>
+                    <ItemsControl Name="RecentChanges" ItemsSource="{Binding Recent}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HistoryRow">
+                                <Border Classes="row">
+                                    <Grid ColumnDefinitions="70,*,Auto" ColumnSpacing="12">
+                                        <TextBlock Classes="muted small" Text="{Binding When}"/>
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <TextBlock Text="{Binding Title}"/>
+                                            <TextBlock Classes="optional muted small" Text="{Binding Detail}"
+                                                       TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="2" Classes="chip badge" Classes.ok="{Binding IsOk}"
+                                                Classes.warn="{Binding IsWarn}">
+                                            <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </StackPanel>
 </UserControl>

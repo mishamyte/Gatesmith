@@ -185,4 +185,24 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Assert.Equal("Конвертер не знайдено", Localizer.Instance["Reader_NoPorts"]);
         Assert.True(vm.IsConnected);
     });
+
+    [Fact]
+    public Task Recent_changes_list_this_sessions_writes_and_lead_to_history() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp);
+        Assert.False(Named<Border>(window, "Recent").IsEffectivelyVisible);
+
+        Click(window, Named<RadioButton>(window, "SettingsButton"));
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+
+        Snapshot(window, "Light-English-reader-recent");
+        var recent = Texts(Named<ItemsControl>(window, "RecentChanges"));
+        Assert.Contains("Settings changed", recent);
+        Assert.Contains("Verified", recent);
+        Click(window, Named<Button>(window, "SeeAll"));
+        Assert.Same(vm.HistoryNav.Page, vm.Current);
+    });
 }

@@ -5,20 +5,10 @@
              x:Class="Gatesmith.App.Views.HistoryPageView"
              x:DataType="vm:HistoryPageViewModel">
     <UserControl.Styles>
-        <!-- Table rows: a line above each, under the column heads. -->
-        <Style Selector="Border.row">
-            <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
-            <Setter Property="BorderThickness" Value="0,1,0,0"/>
-            <Setter Property="Padding" Value="20,12"/>
-        </Style>
         <Style Selector="Grid.head TextBlock">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
-        </Style>
-        <Style Selector="Border.chip.badge">
-            <Setter Property="HorizontalAlignment" Value="Left"/>
-            <Setter Property="VerticalAlignment" Value="Top"/>
         </Style>
         <Style Selector="Ellipse.dot">
             <Setter Property="Width" Value="10"/>
@@ -138,6 +128,13 @@
 
         <!-- The archive: earlier sessions. -->
         <StackPanel Name="Archive" Spacing="12" IsVisible="{Binding IsArchive}">
+            <TextBlock Name="Imported" Classes="optional" Text="{Binding Imported}" TextWrapping="Wrap"/>
+            <TextBlock Name="ImportProblem" Classes="problem" Text="{Binding ImportProblem}"/>
+            <StackPanel Spacing="6" IsVisible="{Binding SkippedFiles, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Name="ImportSkipped" Text="{Binding ImportSkipped}" TextWrapping="Wrap"/>
+                <SelectableTextBlock Name="SkippedFiles" Classes="muted small" Text="{Binding SkippedFiles}"
+                                     TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
+            </StackPanel>
             <Border Classes="card" Padding="0">
                 <StackPanel>
                     <Grid Classes="head" ColumnDefinitions="190,*,140,170,Auto" Margin="20,14">

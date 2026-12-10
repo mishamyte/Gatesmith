@@ -24,6 +24,8 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     private SessionSummary? opened;
     private string? exportedTo;
     private Problem? problem;
+    private Problem? importProblem;
+    private LegacyImport? imported;
     private string? notice;
     private (HistoryRow Row, Backup Backup)? pending;
 
@@ -83,6 +85,19 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
     public bool HasNoSessions => Sessions.Count == 0;
 
+    /// <summary>What was copied in from the folders an older Gatesmith kept, in this run.</summary>
+    public string? Imported => imported is { Sessions: > 0 } i
+        ? L.Format("History_Imported", i.Sessions, i.Backups)
+        : null;
+
+    /// <summary>The older Gatesmith's files that could not be read, so none were copied in yet.</summary>
+    public string? ImportSkipped => imported is { Skipped.Length: > 0 } ? L["History_ImportSkipped"] : null;
+
+    /// <summary>Those files, one a line, with why each could not be read.</summary>
+    public string? SkippedFiles => imported is { Skipped: { Length: > 0 } files } ? string.Join("\n", files) : null;
+
+    public string? ImportProblem => importProblem?.Text(preferences.Current.ShowTechnical);
+
     /// <summary>How many sessions the archive keeps.</summary>
     public string Kept => L.Format("History_Kept", Sessions.Count);
 
@@ -112,11 +127,15 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
     private static Localizer L => Localizer.Instance;
 
-    /// <summary>Reads the session store again: the page shows what it holds now.</summary>
+    /// <summary>
+    /// Copies in what an older Gatesmith kept, until that is done, then reads the session store again: the page shows
+    /// what it holds now.
+    /// </summary>
     internal override void OnShown()
     {
         var store = reader.Store;
         var own = reader.Sessions.ToHashSet();
+        Import(store);
         try
         {
             var all = store.List();
@@ -124,11 +143,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             Sessions = [.. all.Where(s => !own.Contains(s.Id)).Select(s => new ArchiveRow(s, Open))];
             started = mine.FirstOrDefault()?.Started;
             readers = [.. mine.SelectMany(s => s.Readers).Select(RecordTexts.Model).Distinct()];
-            Changes =
-            [
-                .. mine.SelectMany(s => HistoryRow.Of(store.Load(s.Id), true, Technical, Restore))
-                    .OrderByDescending(r => r.Time),
-            ];
+            Changes = HistoryRow.ThisRun(reader, Technical, Restore);
             problem = null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
@@ -174,6 +189,28 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     }
 
     private bool Technical() => preferences.Current.ShowTechnical;
+
+    /// <summary>
+    /// Copies the older Gatesmith's logs and backups folders in, as the command line does: their files stay where they
+    /// are, and nothing is copied while one cannot be read (the next time the page is shown tries again).
+    /// </summary>
+    private void Import(SessionStore store)
+    {
+        try
+        {
+            var result = store.ImportLegacy();
+            if (result.Sessions > 0 || result.Skipped.Length > 0)
+            {
+                imported = result;
+            }
+
+            importProblem = null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            importProblem = new Problem("History_ImportFailed", e.Message);
+        }
+    }
 
     private void ShowArchive(bool on)
     {
@@ -222,7 +259,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         Refresh();
     }
 
-    /// <summary>The backup saved before <paramref name="row"/>'s change; null, with the problem, if unreadable.</summary>
+    /// <summary>The backup saved before <paramref name="row"/>'s change; null (and a problem) if unreadable.</summary>
     private Backup? Load(HistoryRow row)
     {
         try

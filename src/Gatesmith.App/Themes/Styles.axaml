@@ -126,4 +126,15 @@
     <Style Selector="Border.setting.changed">
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Accent}"/>
     </Style>
+    <!-- List rows (History, recent changes): a line above each. -->
+    <Style Selector="Border.row">
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        <Setter Property="Padding" Value="20,12"/>
+    </Style>
+    <!-- A chip saying how a change ended, in a list row. -->
+    <Style Selector="Border.chip.badge">
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
 </Styles>
