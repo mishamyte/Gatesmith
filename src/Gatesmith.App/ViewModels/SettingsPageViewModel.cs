@@ -172,8 +172,8 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     /// <summary>
     /// Why settings saved from <paramref name="from"/> (from any reader, when null) cannot be staged back now, as a
-    /// text key; null when they can: the last read has settings, is up to date, is that model and firmware, and this
-    /// page offers its settings.
+    /// text key; null when they can: the last read has settings, is up to date, is that model and firmware, no other
+    /// operation runs, and this page offers its settings.
     /// </summary>
     internal string? RestoreBlocker(DeviceInfo? from)
     {

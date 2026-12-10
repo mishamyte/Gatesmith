@@ -126,9 +126,9 @@ type SessionSummary =
         LastWrite: Nullable<WriteKind>
         /// How that write ended.
         Outcome: Nullable<WriteOutcome>
-        /// A backup was saved or a write sent, and no result, refusal or end came after it (never for a copied-in
-        /// session): a write may have gone out. A session closes only once its write returned, so one that ended after
-        /// a backup sent nothing (a CLI user who declined, a failure before sending).
+        /// A write was sent with no result or refusal after it, or a backup saved with nothing after it (never for a
+        /// copied-in session): a write may have gone out. A session closes only once its write returned, so one that
+        /// ended after a backup sent nothing (a CLI user who declined, a failure before sending).
         WriteInFlight: bool
         /// Null when the session never closed (killed or crashed) or was copied in.
         ExitCode: Nullable<int>
@@ -379,8 +379,9 @@ module internal StepJson =
                 | None -> Nullable()
             WriteInFlight =
                 not imported
-                && lastIndex [ StepKind.BackupSaved; StepKind.Sent ] >
-                    lastIndex [ StepKind.Result; StepKind.Refused; StepKind.Closed ]
+                && (lastIndex [ StepKind.Sent ] > lastIndex [ StepKind.Result; StepKind.Refused ]
+                    || lastIndex [ StepKind.BackupSaved ] >
+                        lastIndex [ StepKind.Sent; StepKind.Result; StepKind.Refused; StepKind.Closed ])
             ExitCode =
                 match closed with
                 | Some s -> s.ExitCode

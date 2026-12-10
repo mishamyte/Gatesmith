@@ -31,8 +31,8 @@ internal sealed class ReaderConnection
     public string? WriteBlocker => Steps.Failure?.Message ?? traffic.Failure?.Message;
 
     /// <summary>
-    /// Starts a session in <paramref name="store"/>, tells <paramref name="started"/> its id, and opens the port. The
-    /// USB serial number stays out of the record and the log: both get shared.
+    /// Starts a session in <paramref name="store"/>, tells <paramref name="started"/> its id once its folder exists,
+    /// and opens the port. The USB serial number stays out of the record and the log: both get shared.
     /// </summary>
     public static async Task<ReaderConnection> OpenAsync(
         SessionStore store,

@@ -10,8 +10,8 @@ using Gatesmith.Protocol;
 /// What Gatesmith did: this run (every connection since the app opened, which the page calls this session) as the
 /// changes it made, and the archive, every session this run did not start (earlier runs, the command line, copied-in
 /// ones), one opened at a time as a timeline that can be exported. Read from the session store each time the page is
-/// shown. A settings change can be set back: History checks the reader and stages the change on the Settings page,
-/// for review there.
+/// shown, and this run's changes again when an operation ends. A settings change can be set back: History checks the
+/// reader and stages the change on the Settings page, for review there.
 /// </summary>
 public sealed partial class HistoryPageViewModel : PageViewModel
 {
@@ -360,7 +360,8 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
     /// <summary>
     /// Sets back the settings asked about, although the reader may hold something else now: checked again, as the
-    /// reader may have changed since the question. While another operation runs, the question stays.
+    /// reader may have changed since the question. While another operation runs on a reader still read, the question
+    /// stays.
     /// </summary>
     [RelayCommand]
     private Task GoOnAsync()
