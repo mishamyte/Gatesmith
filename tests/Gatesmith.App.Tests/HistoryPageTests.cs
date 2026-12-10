@@ -367,7 +367,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var (first, _, _) = Connect(temp);
         Click(first, Named<Button>(first, "Disconnect"));
         first.Close();
-        var steps = StepsFile(temp);
+        var steps = temp.StepsFile();
         File.AppendAllText(steps, "{ not json\n");
         var (window, _) = Open(temp, keepSaved: true);
         ShowHistory(window);
@@ -390,7 +390,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     public Task A_write_the_record_stopped_before_noting_still_shows_with_its_backup() => Run(temp =>
     {
         var (window, vm, ports) = Connect(temp);
-        var steps = StepsFile(temp);
+        var steps = temp.StepsFile();
         ports.Reader!.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
         try
         {
@@ -450,9 +450,4 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     /// <summary>Opens the one session the archive lists.</summary>
     private static void OpenOnlySession(Window window) =>
         Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
-
-    /// <summary>The steps file of the one session recorded in <paramref name="temp"/>.</summary>
-    private static string StepsFile(TempFolder temp) =>
-        Directory.GetFiles(Path.Combine(temp.Path, "sessions"), SessionFiles.Steps, SearchOption.AllDirectories)
-            .Single();
 }

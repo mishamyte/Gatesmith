@@ -91,15 +91,15 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         : null;
 
     /// <summary>What to know about this read: out of date, settings not read, or what Gatesmith cannot do.</summary>
-    public string? Note => reader.Last switch
+    public string? Note => (reader.Last, reader.State) switch
     {
-        null => null,
-        _ when reader.InUpdateMode && reader.RecordProblem is not null => Localizer.Instance["Firmware_BootModeStuck"],
-        _ when reader.InUpdateMode => Localizer.Instance["Reader_NoteUpdateMode"],
-        _ when reader.IsStale => Localizer.Instance["Reader_NoteStale"],
-        { Device.Model: null } => Localizer.Instance["Reader_NoteUnknown"],
-        { Capabilities.ReadsParams: false } => Localizer.Instance["Reader_NoteDesktop"],
-        { } r => ParamsNote(r),
+        (null, _) => null,
+        (_, ReaderState.UpdateModeStuck) => Localizer.Instance["Firmware_BootModeStuck"],
+        (_, ReaderState.UpdateMode) => Localizer.Instance["Reader_NoteUpdateMode"],
+        (_, ReaderState.Stale) => Localizer.Instance["Reader_NoteStale"],
+        ({ Device.Model: null }, _) => Localizer.Instance["Reader_NoteUnknown"],
+        ({ Capabilities.ReadsParams: false }, _) => Localizer.Instance["Reader_NoteDesktop"],
+        ({ } r, _) => ParamsNote(r),
     };
 
     /// <summary>The raw identity and replies, with technical details on.</summary>

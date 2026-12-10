@@ -1,6 +1,7 @@
 namespace Gatesmith.App.Tests;
 
 using Avalonia.Controls;
+using Gatesmith.App.Readers;
 using Gatesmith.App.ViewModels;
 using Gatesmith.Device;
 using Gatesmith.Protocol;
@@ -43,13 +44,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_file_for_the_reader_installs_with_progress_and_time_left_and_the_new_version_shows() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
         var sim = new SimReader();
         var flasher = new FakeFlasher { PauseAt = 118, Becomes = (sim, "10 00 00 01") };
-        var (window, vm, _) = Connect(temp, sim, platform, flasher);
-        ShowFirmware(window);
+        var (window, vm) = Chosen(temp, flasher, sim);
 
-        Click(window, Named<Button>(window, "ChooseFile"));
         Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
         Assert.Equal("mii_mfi_0_0_16.rom", Named<TextBlock>(window, "FileName").Text);
         Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "MadeFor").Text);
@@ -76,7 +74,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal("Firmware updated", Named<TextBlock>(window, "ResultTitle").Text);
         Assert.Equal("Your reader now runs firmware 0.0.16.", Named<TextBlock>(window, "ResultText").Text);
-        Assert.Equal(MatrixFile.Bytes, Assert.Single(flasher.Sent).Stream);
+        Assert.Equal(MatrixFile.Bytes, Assert.Single(flasher.Sent).Stream.ToArray());
         Assert.All(Page(vm).Stages, s => Assert.True(s.IsDone));
         Snapshot(window, "Light-English-firmware-done");
         vm.Reader.ReadAsync().GetAwaiter().GetResult();
@@ -91,11 +89,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_finished_update_whose_read_fails_says_to_read_again() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
         var sim = new SimReader();
-        var (window, vm, _) = Connect(temp, sim, platform, new FakeFlasher());
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
+        var (window, vm) = Chosen(temp, new FakeFlasher(), sim);
         sim.GarbleReads = true;
 
         Click(window, Named<Button>(window, "Start"));
@@ -111,16 +106,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_stopped_update_leaves_the_reader_in_update_mode_and_starts_again_on_it() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
-        var flasher = new FakeFlasher { PauseAt = 10 };
-        var (window, vm, _) = Connect(temp, new SimReader(), platform, flasher);
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
-
-        Click(window, Named<Button>(window, "Stop"));
-        Dispatch();
+        var (window, vm, flasher) = Stopped(temp);
 
         Assert.Equal("Update stopped", Named<TextBlock>(window, "ResultTitle").Text);
         Assert.StartsWith("The reader may wait in update mode", Named<TextBlock>(window, "ResultText").Text);
@@ -141,22 +127,13 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal("Firmware updated", Named<TextBlock>(window, "ResultTitle").Text);
         Assert.Equal(2, flasher.Sent.Count);
-        Assert.False(vm.Reader.IsStale);
-        Assert.False(vm.Reader.InUpdateMode);
+        Assert.Equal(ReaderState.Current, vm.Reader.State);
     });
 
     [Fact]
     public Task A_retry_that_fails_before_sending_still_says_the_reader_may_wait_in_update_mode() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
-        var flasher = new FakeFlasher { PauseAt = 10 };
-        var (window, _, _) = Connect(temp, new SimReader(), platform, flasher);
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
-        Click(window, Named<Button>(window, "Stop"));
-        Dispatch();
+        var (window, _, flasher) = Stopped(temp);
         Click(window, Named<Button>(window, "Again"));
         (flasher.PauseAt, flasher.Throws, flasher.FailAt) = (null, new DeviceException(ErrorCode.NoReply, "no"), 0);
 
@@ -172,22 +149,15 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [InlineData(true)]
     public Task A_stopped_update_drops_its_result_once_a_reader_answers(bool another) => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
         var sim = new SimReader();
-        var (window, vm, _) = Connect(temp, sim, platform, new FakeFlasher { PauseAt = 10 });
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
-        Click(window, Named<Button>(window, "Stop"));
-        Dispatch();
+        var (window, vm, _) = Stopped(temp, sim);
         sim.Identity = another ? SimReader.Cpz2 : sim.Identity;
 
         vm.Reader.ReadAsync().GetAwaiter().GetResult();
         Dispatch();
 
         Assert.Null(Named<TextBlock>(window, "ResultTitle").Text);
-        Assert.False(vm.Reader.InUpdateMode);
+        Assert.Equal(ReaderState.Current, vm.Reader.State);
         Assert.Equal(
             another ? "This file is for Matrix-II MF-I" : "This file fits your reader",
             Named<TextBlock>(window, "Verdict").Text);
@@ -196,11 +166,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_link_lost_during_an_update_says_it_cannot_start_again_here() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
         var flasher = new FakeFlasher { Throws = new DeviceException(ErrorCode.LinkLost, "COM11 is gone"), FailAt = 3 };
-        var (window, vm, _) = Connect(temp, new SimReader(), platform, flasher);
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
+        var (window, vm) = Chosen(temp, flasher);
 
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
@@ -213,14 +180,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_disconnect_after_a_stopped_update_keeps_saying_the_reader_may_wait_in_update_mode() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
-        var (window, vm, _) = Connect(temp, new SimReader(), platform, new FakeFlasher { PauseAt = 10 });
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
-        Click(window, Named<Button>(window, "Stop"));
-        Dispatch();
+        var (window, vm, _) = Stopped(temp);
 
         vm.Reader.DisconnectAsync().GetAwaiter().GetResult();
         Dispatch();
@@ -234,50 +194,33 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_record_that_stops_after_an_unfinished_update_says_it_cannot_start_again_here() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
-        var (window, vm, _) = Connect(temp, new SimReader(), platform, new FakeFlasher { PauseAt = 10 });
+        var (window, vm, _) = Stopped(temp);
+        using var steps = new ReadOnlyFile(temp.StepsFile());
+
+        // A refusal is the next step recorded, and the record stops there.
+        var other = Rom.Read(FakeFlasher.File(Cpz2Banner, 132)).Image!;
+        vm.Reader.FlashAsync(vm.Reader.Last!.Device, other, false, new Relay(_ => { }), default)
+            .GetAwaiter().GetResult();
+        Dispatch();
+
+        Assert.NotNull(vm.Reader.RecordProblem);
+        Assert.Equal(ReaderState.UpdateModeStuck, vm.Reader.State);
+        Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
+        Assert.False(Named<Button>(window, "Again").IsEffectivelyVisible);
+        Click(window, Named<Button>(window, "BackToReader"));
+        Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "Note").Text);
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
-        Click(window, Named<Button>(window, "Stop"));
-        Dispatch();
-        var steps = Path.Combine(Assert.Single(vm.Reader.Store.List()).Folder, SessionFiles.Steps);
-        File.SetAttributes(steps, FileAttributes.ReadOnly);
-        try
-        {
-            // A refusal is the next step recorded, and the record stops there.
-            var other = Rom.Read(FakeFlasher.File(Cpz2Banner, 132)).Image!;
-            vm.Reader.FlashAsync(vm.Reader.Last!.Device, other, false, new Progress<FlashProgress>(_ => { }), default)
-                .GetAwaiter().GetResult();
-            Dispatch();
-
-            Assert.NotNull(vm.Reader.RecordProblem);
-            Assert.True(vm.Reader.InUpdateMode);
-            Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
-            Assert.False(Named<Button>(window, "Again").IsEffectivelyVisible);
-            Click(window, Named<Button>(window, "BackToReader"));
-            Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "Note").Text);
-            ShowFirmware(window);
-            Click(window, Named<Button>(window, "ChooseFile"));
-            Assert.False(Named<Border>(window, "InUpdateMode").IsEffectivelyVisible);
-            Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
-            Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
-        }
-        finally
-        {
-            File.SetAttributes(steps, FileAttributes.Normal);
-        }
+        Assert.False(Named<Border>(window, "InUpdateMode").IsEffectivelyVisible);
+        Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
+        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
     });
 
     [Fact]
     public Task Stop_goes_once_sending_ended() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
         var flasher = new FakeFlasher { PauseAtRestart = true };
-        var (window, _, _) = Connect(temp, new SimReader(), platform, flasher);
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
+        var (window, _) = Chosen(temp, flasher);
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
@@ -294,39 +237,27 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     {
         var platform = new FakePlatform { Firmware = MatrixFile };
         var (window, vm, _) = Connect(temp, new SimReader(), platform, new FakeFlasher());
-        var steps = Path.Combine(Assert.Single(vm.Reader.Store.List()).Folder, SessionFiles.Steps);
-        File.SetAttributes(steps, FileAttributes.ReadOnly);
-        try
-        {
-            vm.Reader.ReadAsync().GetAwaiter().GetResult();
-            ShowFirmware(window);
-            Click(window, Named<Button>(window, "ChooseFile"));
+        using var steps = new ReadOnlyFile(temp.StepsFile());
+        vm.Reader.ReadAsync().GetAwaiter().GetResult();
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
 
-            Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
-            Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
-            Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
-        }
-        finally
-        {
-            File.SetAttributes(steps, FileAttributes.Normal);
-        }
+        Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
+        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
     });
 
     [Fact]
     public Task A_failed_update_says_why_with_technical_details() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
-        var flasher = new FakeFlasher { Ends = FlashEnd.Failed };
-        var (window, vm, _) = Connect(temp, new SimReader(), platform, flasher);
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
+        var (window, vm) = Chosen(temp, new FakeFlasher { Fails = true });
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
         Assert.Equal("Update failed", Named<TextBlock>(window, "ResultTitle").Text);
         Assert.Equal(
             "The reader stopped answering or refused a part", Named<TextBlock>(window, "ResultProblem").Text);
-        Assert.True(vm.Reader.InUpdateMode);
+        Assert.Equal(ReaderState.UpdateMode, vm.Reader.State);
         Assert.True(vm.Reader.IsStale);
         ShowPreferences(window);
         Click(window, Technical(window));
@@ -341,12 +272,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     public Task A_file_that_may_be_for_another_reader_starts_only_once_the_user_says_it_is_for_this_one() =>
         Run(temp =>
         {
-            var platform = new FakePlatform { Firmware = Cpz2File };
             var sim = new SimReader(SimReader.Cpz2);
             var flasher = new FakeFlasher();
-            var (window, vm, _) = Connect(temp, sim, platform, flasher);
-            ShowFirmware(window);
-            Click(window, Named<Button>(window, "ChooseFile"));
+            var (window, vm) = Chosen(temp, flasher, sim, Cpz2File);
 
             Assert.Equal("This file may be for another reader", Named<TextBlock>(window, "Verdict").Text);
             Assert.StartsWith(
@@ -418,10 +346,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Without_a_flasher_a_file_is_checked_but_not_installed() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
-        var (window, _, _) = Connect(temp, new SimReader(), platform);
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
+        var (window, _) = Chosen(temp, null);
 
         Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
         Assert.True(Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible);
@@ -431,4 +356,29 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     private static FirmwarePageViewModel Page(MainViewModel vm) => (FirmwarePageViewModel)vm.FirmwareNav.Page;
 
     private static void ShowFirmware(Window window) => Click(window, Named<RadioButton>(window, "FirmwareButton"));
+
+    /// <summary>
+    /// The app with <paramref name="sim"/> (a Matrix-II unless given) read, and <paramref name="file"/> (one for it
+    /// unless given) chosen on the firmware page.
+    /// </summary>
+    private (Window Window, MainViewModel Vm) Chosen(
+        TempFolder temp, FakeFlasher? flasher, SimReader? sim = null, PickedFile? file = null)
+    {
+        var (window, vm, _) = Connect(temp, sim, new FakePlatform { Firmware = file ?? MatrixFile }, flasher);
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        return (window, vm);
+    }
+
+    /// <summary>An update of a file for the reader, stopped at record 10: the reader may wait in update mode.</summary>
+    private (Window Window, MainViewModel Vm, FakeFlasher Flasher) Stopped(TempFolder temp, SimReader? sim = null)
+    {
+        var flasher = new FakeFlasher { PauseAt = 10 };
+        var (window, vm) = Chosen(temp, flasher, sim);
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+        return (window, vm, flasher);
+    }
 }

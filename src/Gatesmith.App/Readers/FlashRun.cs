@@ -10,12 +10,11 @@ using Gatesmith.Protocol;
 /// </summary>
 public sealed class FlashRun
 {
-    private FlashRun(DeviceInfo device, FlashEnd? end, Problem? problem, bool mayWait, DeviceInfo? after)
+    private FlashRun(DeviceInfo device, FlashEnd? end, Problem? problem, DeviceInfo? after)
     {
         Device = device;
         End = end;
         Problem = problem;
-        MayWait = mayWait;
         After = after;
     }
 
@@ -28,23 +27,16 @@ public sealed class FlashRun
     /// <summary>Gets why it was refused or failed; null otherwise.</summary>
     public Problem? Problem { get; }
 
-    /// <summary>
-    /// Gets a value indicating whether the reader may wait in update mode after an update that did not finish: the
-    /// flasher reported a stage (one that reported none sent nothing), or the reader waited there already.
-    /// </summary>
-    public bool MayWait { get; }
-
     /// <summary>Gets the reader as read after a finished update, or null when that read failed or none ran.</summary>
     public DeviceInfo? After { get; }
 
-    /// <summary>Gets the reader as it was last known by this run: read after the update, or before it.</summary>
-    public DeviceInfo Reader => After ?? Device;
-
     /// <summary>Refused before anything was sent, as <paramref name="why"/> says.</summary>
-    public static FlashRun Refused(DeviceInfo device, Problem why) => new(device, null, why, false, null);
+    public static FlashRun Refused(DeviceInfo device, Problem why) => new(device, null, why, null);
 
-    /// <summary>Ended as <paramref name="end"/>; <paramref name="after"/>: the read after a finished update.</summary>
-    public static FlashRun Ended(
-        DeviceInfo device, FlashEnd end, Problem? problem, bool mayWait, DeviceInfo? after = null) =>
-        new(device, end, problem, mayWait, after);
+    /// <summary>Did not finish: stopped or failed, as <paramref name="problem"/> says.</summary>
+    public static FlashRun Unfinished(DeviceInfo device, FlashEnd end, Problem? problem) =>
+        new(device, end, problem, null);
+
+    /// <summary>Finished; <paramref name="after"/>: the read after it, or null when that failed.</summary>
+    public static FlashRun Done(DeviceInfo device, DeviceInfo? after) => new(device, FlashEnd.Done, null, after);
 }

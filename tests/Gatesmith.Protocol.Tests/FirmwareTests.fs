@@ -6,28 +6,18 @@ open System.Text
 open Xunit
 open Swensen.Unquote
 open Gatesmith.Protocol
+open Gatesmith.Protocol.Tests.Fixtures
 
 /// A CP-Z-2 MF-I image's banner as the corpus has it (ironlogic_re REPORT §1); images are synthetic, as vendor files
 /// stay out of the repo.
 let private cpz2m = "cpz2m(1-65535) /bild 12:51 29.03.23 /code 13:00 29.03.23"
 
-/// payload, banner, u32 banner length, u32 size (C §2).
-let private rom (banner: string) (payload: int) =
-    let text = Encoding.ASCII.GetBytes banner
-    let size = payload + text.Length + 8
-
-    Array.concat
-        [
-            Array.init payload byte
-            text
-            BitConverter.GetBytes(uint32 text.Length)
-            BitConverter.GetBytes(uint32 size)
-        ]
-
 let private image (file: byte[]) =
     match (Rom.read file).Image with
     | null -> failwith "not read"
     | i -> i
+
+let private problem (file: byte[]) = (Rom.read file).Problem
 
 let private device hex =
     match DeviceInfo.TryDecode(Hex.parse hex) with
@@ -45,9 +35,10 @@ let ``a CP-Z-2 image is read whole, in old-type records with the trailer in the 
     let i = image file
     let built = i.Built.GetValueOrDefault()
     let mode = i.Mode.GetValueOrDefault()
+    let stream = i.Stream.ToArray()
 
     test <@ i.Product = "cpz2m" && i.Banner = cpz2m @>
-    test <@ i.Stream = file && i.Size = file.Length @>
+    test <@ stream = file && i.Size = file.Length @>
     test <@ mode = BootMode.Old && i.Records = 224 @>
     test <@ built = DateTime(2023, 3, 29, 12, 51, 0) @>
     test <@ Rom.madeFor i = [| "CP-Z-2 MF"; "CP-Z-2 MF-I"; "Matrix-II MF-I" |] @>
@@ -55,11 +46,11 @@ let ``a CP-Z-2 image is read whole, in old-type records with the trailer in the 
 [<Fact>]
 let ``only the last N bytes the trailer names are sent, as the original does`` () =
     let file = Array.append [| 0xEEuy; 0xEEuy |] (rom cpz2m (2 * Rom.OldRecord))
-    test <@ (image file).Stream = file[2..] @>
+    let stream = (image file).Stream.ToArray()
+    test <@ stream = file[2..] @>
 
 [<Fact>]
 let ``files that are not firmware say why`` () =
-    let problem (file: byte[]) = (Rom.read file).Problem
     let file = rom cpz2m Rom.OldRecord
     let badSize = Array.copy file
     badSize[badSize.Length - 4] <- 0xFFuy
@@ -75,7 +66,6 @@ let ``files that are not firmware say why`` () =
 
 [<Fact>]
 let ``a file with no payload, broken size fields or too many records is not read`` () =
-    let problem (file: byte[]) = (Rom.read file).Problem
     let file = rom cpz2m Rom.OldRecord
     let bannerLength = Encoding.ASCII.GetByteCount cpz2m
 
@@ -113,8 +103,8 @@ let ``a banner may be up to 255 bytes long`` () =
     let banner length =
         "MIIimfi(1-65535) " + String('x', length - 17)
 
-    test <@ (Rom.read (rom (banner 255) Rom.OldRecord)).Problem = RomProblem.None @>
-    test <@ (Rom.read (rom (banner 256) Rom.OldRecord)).Problem = RomProblem.BadTrailer @>
+    test <@ problem (rom (banner 255) Rom.OldRecord) = RomProblem.None @>
+    test <@ problem (rom (banner 256) Rom.OldRecord) = RomProblem.BadTrailer @>
 
 [<Fact>]
 let ``a file fits only the readers its banner names, matched whole`` () =
@@ -141,7 +131,7 @@ let ``a file fits only the readers its banner names, matched whole`` () =
         @>
 
     test <@ Rom.fit cpz2mfi unknown = RomFit.Unknown && Rom.madeFor unknown = [||] @>
-    test <@ (Rom.read (rom "cpz2(1-65535)" 5)).Problem = RomProblem.None @>
+    test <@ problem (rom "cpz2(1-65535)" 5) = RomProblem.None @>
 
 [<Fact>]
 let ``a banner whose first word only starts like a known one is not that product`` () =

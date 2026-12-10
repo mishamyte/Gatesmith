@@ -94,3 +94,16 @@ let reply (raw: byte[]) =
     match Frame.parse raw raw.Length with
     | ParseResult.Frame(r, _) -> r
     | other -> failwith $"not a valid reply: {Hex.format raw} -> {other.GetType().Name}"
+
+/// A synthetic firmware file (`.rom`, C §2): `payload` bytes, the banner, u32 banner length, u32 size.
+let rom (banner: string) (payload: int) =
+    let text = Text.Encoding.ASCII.GetBytes banner
+    let size = payload + text.Length + 8
+
+    Array.concat
+        [
+            Array.init payload byte
+            text
+            BitConverter.GetBytes(uint32 text.Length)
+            BitConverter.GetBytes(uint32 size)
+        ]

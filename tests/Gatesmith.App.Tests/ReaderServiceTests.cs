@@ -13,7 +13,10 @@ public sealed class ReaderServiceTests : IDisposable
     /// <summary>A Matrix-II MF-I image's banner (ironlogic_re REPORT §14): it fits the default sim only.</summary>
     private const string MatrixRom = "MIIimfi(1-65535) /bild 10:00 01.02.19";
 
-    private static readonly IProgress<FlashProgress> NoReports = new Sync(_ => { });
+    /// <summary>Stop, asked for before the update starts: the fake flasher notices it at its pause.</summary>
+    private static readonly CancellationToken Stopped = new(canceled: true);
+
+    private static readonly IProgress<FlashProgress> NoReports = new Relay(_ => { });
 
     private readonly TempFolder temp = new();
     private readonly FakeReaderPorts ports = new(FakeReaderPorts.Z397);
@@ -253,7 +256,8 @@ public sealed class ReaderServiceTests : IDisposable
         string identity, string banner, int payload)
     {
         ports.Reader = identity == SimReader.Nfc ? SimReader.NfcWithFilters() : new SimReader(identity);
-        var (service, flasher) = await Flashing(new FakeFlasher());
+        var flasher = new FakeFlasher();
+        var service = await Connected(flasher);
 
         var run = await Flash(service, Image(banner, payload), confirmed: true);
 
@@ -267,7 +271,8 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task Firmware_for_a_reader_not_read_last_or_without_a_flasher_or_a_reader_is_refused()
     {
-        var (service, flasher) = await Flashing(new FakeFlasher());
+        var flasher = new FakeFlasher();
+        var service = await Connected(flasher);
         var nfc = DeviceInfo.TryDecode(Hex.Parse(SimReader.Nfc))!;
         var image = Image(MatrixRom, 132);
         var plain = await Connected();
@@ -287,7 +292,8 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task A_file_that_may_be_for_another_reader_goes_only_with_the_users_word()
     {
-        var (service, flasher) = await Flashing(new FakeFlasher());
+        var flasher = new FakeFlasher();
+        var service = await Connected(flasher);
         var image = Image("cpz2m(1-65535)", 132);
 
         var refused = await Flash(service, image);
@@ -302,7 +308,8 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task A_finished_update_whose_read_fails_stays_stale_and_refuses_the_next_update()
     {
-        var (service, flasher) = await Flashing(new FakeFlasher());
+        var flasher = new FakeFlasher();
+        var service = await Connected(flasher);
         ports.Reader.GarbleReads = true;
 
         var run = await Flash(service, Image(MatrixRom, 132));
@@ -315,31 +322,23 @@ public sealed class ReaderServiceTests : IDisposable
         Assert.Null(run.Problem);
         Assert.Equal("Error_Garbled", why);
         Assert.Equal("Reader_NoteStale", next!.Problem!.Key);
-        Assert.True(service.IsStale);
-        Assert.False(service.InUpdateMode);
+        Assert.Equal(ReaderState.Stale, service.State);
         Assert.Single(flasher.Sent);
     }
 
     [Fact]
     public async Task Firmware_is_refused_once_the_record_has_stopped()
     {
-        var (service, flasher) = await Flashing(new FakeFlasher());
-        var steps = Path.Combine(Assert.Single(new SessionStore(temp.Path).List()).Folder, SessionFiles.Steps);
-        File.SetAttributes(steps, FileAttributes.ReadOnly);
-        try
-        {
-            await service.ReadAsync();
+        var flasher = new FakeFlasher();
+        var service = await Connected(flasher);
+        using var steps = new ReadOnlyFile(temp.StepsFile());
+        await service.ReadAsync();
 
-            var run = await Flash(service, Image(MatrixRom, 132));
+        var run = await Flash(service, Image(MatrixRom, 132));
 
-            Assert.Equal("Apply_NoRecord", run!.Problem!.Key);
-            Assert.Empty(flasher.Sent);
-            Assert.False(service.IsStale);
-        }
-        finally
-        {
-            File.SetAttributes(steps, FileAttributes.Normal);
-        }
+        Assert.Equal("Apply_NoRecord", run!.Problem!.Key);
+        Assert.Empty(flasher.Sent);
+        Assert.False(service.IsStale);
     }
 
     [Theory]
@@ -352,72 +351,65 @@ public sealed class ReaderServiceTests : IDisposable
     {
         var flasher = how switch
         {
-            "failed" => new FakeFlasher { Ends = FlashEnd.Failed },
+            "failed" => new FakeFlasher { Fails = true },
             "throws" => new FakeFlasher { Throws = new DeviceException(ErrorCode.NoReply, "no reply to record 5") },
             _ => new FakeFlasher { PauseAt = 5, StopThrows = how == "stop throws" },
         };
-        var (service, _) = await Flashing(flasher);
+        var service = await Connected(flasher);
         var stale = new List<bool>();
-        using var stop = new CancellationTokenSource();
-        stop.Cancel();
 
-        var reports = new Sync(_ => stale.Add(service.IsStale));
-
-        var run = await service.FlashAsync(service.Last!.Device, Image(MatrixRom, 9 * 132), false, reports, stop.Token);
+        var run = await Flash(
+            service, Image(MatrixRom, 9 * 132), progress: new Relay(_ => stale.Add(service.IsStale)), stop: Stopped);
+        var state = service.State;
         var change = await Apply(service, ParamField.Protocol, 1);
         ports.Reader.GarbleReads = true;
         await service.ReadAsync();
-        var stillWaits = service.InUpdateMode;
+        var stillWaits = service.State;
         ports.Reader.GarbleReads = false;
-        (flasher.Ends, flasher.Throws, flasher.PauseAt) = (FlashEnd.Done, null, null);
+        (flasher.Fails, flasher.Throws, flasher.PauseAt) = (false, null, null);
         var again = await Flash(service, Image(MatrixRom, 9 * 132));
 
         Assert.Equal(6, stale.Count);
         Assert.All(stale, Assert.True);
         Assert.Equal(end, run!.End);
-        Assert.True(run.MayWait);
+        Assert.Equal(ReaderState.UpdateMode, state);
         Assert.Equal(problem, run.Problem?.Key);
         Assert.Equal("Reader_NoteStale", change!.Problem!.Key);
         Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
-        Assert.True(stillWaits);
+        Assert.Equal(ReaderState.UpdateMode, stillWaits);
         Assert.Equal(FlashEnd.Done, again!.End);
         Assert.Equal(2, flasher.Sent.Count);
-        Assert.False(service.InUpdateMode);
-        Assert.False(service.IsStale);
+        Assert.Equal(ReaderState.Current, service.State);
     }
 
     [Fact]
     public async Task An_update_that_fails_before_reporting_anything_sent_nothing()
     {
-        var (service, _) = await Flashing(
+        var service = await Connected(
             new FakeFlasher { Throws = new DeviceException(ErrorCode.NoReply, "no reply to E0"), FailAt = 0 });
 
         var run = await Flash(service, Image(MatrixRom, 132));
 
         Assert.Equal(FlashEnd.Failed, run!.End);
-        Assert.False(run.MayWait);
-        Assert.False(service.InUpdateMode);
-        Assert.False(service.IsStale);
+        Assert.Equal(ReaderState.Current, service.State);
     }
 
     [Fact]
     public async Task A_retry_on_a_reader_in_update_mode_that_fails_before_reporting_leaves_it_there()
     {
-        var (service, flasher) = await Flashing(new FakeFlasher { PauseAt = 5 });
-        using var stop = new CancellationTokenSource();
-        stop.Cancel();
+        var flasher = new FakeFlasher { PauseAt = 5 };
+        var service = await Connected(flasher);
         var image = Image(MatrixRom, 9 * 132);
-        await service.FlashAsync(service.Last!.Device, image, false, NoReports, stop.Token);
+        await Flash(service, image, stop: Stopped);
         (flasher.PauseAt, flasher.Throws, flasher.FailAt) = (null, new DeviceException(ErrorCode.NoReply, "no"), 0);
 
         var retry = await Flash(service, image);
-        var waits = (service.InUpdateMode, service.IsStale);
+        var waits = (service.State, service.IsStale);
         flasher.Throws = null;
         var again = await Flash(service, image);
 
         Assert.Equal(FlashEnd.Failed, retry!.End);
-        Assert.True(retry.MayWait);
-        Assert.Equal((true, true), waits);
+        Assert.Equal((ReaderState.UpdateMode, true), waits);
         Assert.Equal(FlashEnd.Done, again!.End);
         Assert.Equal(3, flasher.Sent.Count);
     }
@@ -425,17 +417,16 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task A_link_lost_during_an_update_closes_the_connection()
     {
-        var (service, _) = await Flashing(
+        var service = await Connected(
             new FakeFlasher { Throws = new DeviceException(ErrorCode.LinkLost, "COM11 is gone"), FailAt = 3 });
 
         var run = await Flash(service, Image(MatrixRom, 9 * 132));
 
         Assert.Equal(FlashEnd.Failed, run!.End);
         Assert.Equal("Error_LinkLost", run.Problem!.Key);
-        Assert.True(run.MayWait);
         Assert.Null(service.Port);
         Assert.Null(service.Last);
-        Assert.False(service.InUpdateMode);
+        Assert.Equal(ReaderState.UpdateModeStuck, service.State);
     }
 
     [Fact]
@@ -460,24 +451,16 @@ public sealed class ReaderServiceTests : IDisposable
     {
         var service = await Connected();
         var session = Assert.Single(new SessionStore(temp.Path).List());
-        var steps = Path.Combine(session.Folder, SessionFiles.Steps);
-        File.SetAttributes(steps, FileAttributes.ReadOnly);
-        try
-        {
-            await service.ReadAsync();
-            Assert.NotNull(service.RecordProblem);
+        using var steps = new ReadOnlyFile(temp.StepsFile());
+        await service.ReadAsync();
+        Assert.NotNull(service.RecordProblem);
 
-            var applied = await Apply(service, ParamField.Protocol, 1);
+        var applied = await Apply(service, ParamField.Protocol, 1);
 
-            Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
-            Assert.Equal("Apply_NoRecord", applied.Problem!.Key);
-            Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
-            Assert.Empty(Directory.GetFiles(session.Folder, "*.json"));
-        }
-        finally
-        {
-            File.SetAttributes(steps, FileAttributes.Normal);
-        }
+        Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
+        Assert.Equal("Apply_NoRecord", applied.Problem!.Key);
+        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
+        Assert.Empty(Directory.GetFiles(session.Folder, "*.json"));
     }
 
     [Fact]
@@ -704,18 +687,16 @@ public sealed class ReaderServiceTests : IDisposable
     private static RomImage Image(string banner, int payload) =>
         Rom.Read(FakeFlasher.File(banner, payload)).Image ?? throw new InvalidOperationException("not read");
 
-    private static Task<FlashRun?> Flash(ReaderService service, RomImage image, bool confirmed = false) =>
-        service.FlashAsync(service.Last!.Device, image, confirmed, NoReports, CancellationToken.None);
+    private static Task<FlashRun?> Flash(
+        ReaderService service,
+        RomImage image,
+        bool confirmed = false,
+        IProgress<FlashProgress>? progress = null,
+        CancellationToken stop = default) =>
+        service.FlashAsync(service.Last!.Device, image, confirmed, progress ?? NoReports, stop);
 
-    private ReaderService Service() => new(new SessionStore(temp.Path), ports, "test");
-
-    private async Task<(ReaderService Service, FakeFlasher Flasher)> Flashing(FakeFlasher flasher)
-    {
-        var service = new ReaderService(new SessionStore(temp.Path), ports, "test", flasher);
-        await service.ConnectAsync(FakeReaderPorts.Z397);
-        Assert.Null(service.Problem);
-        return (service, flasher);
-    }
+    private ReaderService Service(IFlasher? flasher = null) =>
+        new(new SessionStore(temp.Path), ports, "test", flasher);
 
     private int Refusals()
     {
@@ -723,17 +704,11 @@ public sealed class ReaderServiceTests : IDisposable
         return store.Load(Assert.Single(store.List()).Id).Steps.Count(s => s.Kind == StepKind.Refused);
     }
 
-    private async Task<ReaderService> Connected()
+    private async Task<ReaderService> Connected(IFlasher? flasher = null)
     {
-        var service = Service();
+        var service = Service(flasher);
         await service.ConnectAsync(FakeReaderPorts.Z397);
         Assert.Null(service.Problem);
         return service;
-    }
-
-    /// <summary>Reports at once, on the flasher's thread, as the service passes them on.</summary>
-    private sealed class Sync(Action<FlashProgress> report) : IProgress<FlashProgress>
-    {
-        public void Report(FlashProgress value) => report(value);
     }
 }

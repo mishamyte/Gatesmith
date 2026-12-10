@@ -6,8 +6,6 @@ using Gatesmith.Device;
 /// <summary>One stage of a firmware update; the page holds where the update is, and the row asks it.</summary>
 public sealed class FlashStageRow(FirmwarePageViewModel owner, FlashStage stage) : LocalizedObject
 {
-    public FlashStage Stage => stage;
-
     public string Label => Localizer.Instance[stage switch
     {
         FlashStage.EnterUpdateMode => "Firmware_StageEnter",

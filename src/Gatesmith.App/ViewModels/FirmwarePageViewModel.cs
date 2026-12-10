@@ -32,8 +32,8 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     private FlashProgress? progress;
     private FlashRun? run;
 
-    /// <summary>When the reader was read last as <see cref="run"/> ended.</summary>
-    private DateTimeOffset? readAtEnd;
+    /// <summary>How many reads had worked (<see cref="ReaderService.Reads"/>) as <see cref="run"/> ended.</summary>
+    private int readsAtEnd;
     private string? notice;
 
     public FirmwarePageViewModel(
@@ -54,10 +54,10 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     /// <summary>No reader was read, and no update is running or ended: there is nothing to check a file against.
     /// </summary>
-    public bool NotConnected => reader.Last is null && !IsUpdating && !IsFinished;
+    public bool NotConnected => reader.Last is null && !ShowsStages;
 
     /// <summary>Step 1: choosing a file and checking it.</summary>
-    public bool IsChoosing => !NotConnected && !IsUpdating && !IsFinished;
+    public bool IsChoosing => reader.Last is not null && !ShowsStages;
 
     /// <summary>Step 2: the update runs.</summary>
     public bool IsUpdating => stop is not null;
@@ -71,10 +71,10 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     public bool IsBusy => reader.IsBusy;
 
     /// <summary>The last read may not be what the reader runs: read it again before starting an update.</summary>
-    public bool IsStale => IsChoosing && reader.IsStale && !reader.InUpdateMode;
+    public bool IsStale => IsChoosing && reader.State == ReaderState.Stale;
 
     /// <summary>The last update did not finish: the reader may wait in update mode, and one may start again.</summary>
-    public bool InUpdateMode => IsChoosing && CanRestart;
+    public bool InUpdateMode => IsChoosing && reader.State == ReaderState.UpdateMode;
 
     /// <summary>Why no update can start on this connection (the record or its log stopped), or null.</summary>
     public string? RecordProblem => IsChoosing && reader.RecordProblem is { } why
@@ -119,9 +119,9 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
         _ => L["Firmware_UnknownHelp"],
     };
 
-    public bool FitsReader => fileProblem is null && Fit == RomFit.Fits;
+    public bool FitsReader => Fit == RomFit.Fits;
 
-    public bool MayFit => fileProblem is null && Fit == RomFit.Unsure;
+    public bool MayFit => Fit == RomFit.Unsure;
 
     public bool DoesNotFit => fileProblem is not null || Fit is RomFit.OtherProduct or RomFit.NotYet or RomFit.Unknown;
 
@@ -161,16 +161,15 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
         ? L.Format("Firmware_KeepPlugged", Math.Max(1, (int)Math.Ceiling(Rom.Estimate(i).TotalMinutes)))
         : null;
 
-    public bool CanStart => IsChoosing && reader.CanFlash && !reader.IsBusy && reader.RecordProblem is null
-        && (!reader.IsStale || reader.InUpdateMode) && (FitsReader || (MayFit && Confirmed));
+    /// <summary>The update would start: <see cref="ReaderService.WhyNotFlash"/> finds nothing against it.</summary>
+    public bool CanStart => IsChoosing && !reader.IsBusy && image is { } i && reader.Last is { } l
+        && reader.WhyNotFlash(l.Device, i, Confirmed) is null;
 
     /// <summary>Stop has an effect: the update has not got past sending.</summary>
-    public bool CanStop => IsUpdating && progress?.Stage is null or FlashStage.EnterUpdateMode or FlashStage.Send;
+    public bool CanStop => IsUpdating && At <= FlashStage.Send;
 
     /// <summary>The stage the update is at, as a headline.</summary>
-    public string? StageText => IsUpdating
-        ? Stages.FirstOrDefault(r => r.Stage == (progress?.Stage ?? FlashStage.EnterUpdateMode))?.Label
-        : null;
+    public string? StageText => IsUpdating ? Stages[(int)At].Label : null;
 
     /// <summary>How much of the firmware went out, 0 to 100.</summary>
     public double Percent => progress is { Total: > 0 } p ? 100.0 * p.Sent / p.Total : 0;
@@ -198,16 +197,11 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     public IReadOnlyList<FlashStageRow> Stages { get; }
 
-    public bool IsDone => IsFinished && run?.End == FlashEnd.Done;
-
     /// <summary>
-    /// The update did not finish, the reader may wait in update mode, and no update can start again here (the
-    /// connection closed or its record stopped): back to the reader, not to the file.
+    /// After an update that did not finish, the file can be started again, unless the reader may wait in update mode
+    /// and no update can start on it here (the connection closed or its record stopped): then back to the reader.
     /// </summary>
-    public bool IsStuck => IsFinished && !IsDone && !CanRestart && (run?.MayWait == true || reader.InUpdateMode);
-
-    /// <summary>After an update that did not finish, the file can be started again.</summary>
-    public bool CanAgain => IsFinished && !IsDone && !IsStuck;
+    public bool CanAgain => IsFinished && !IsDone && reader.State != ReaderState.UpdateModeStuck;
 
     public string? ResultTitle => IsFinished ? L[run?.End switch
     {
@@ -219,9 +213,12 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     /// <summary>What the reader runs now, or that it may still be in update mode.</summary>
     public string? ResultText => run is not { } r || !IsFinished ? null
         : IsDone ? r.After is { } after ? L.Format("Firmware_DoneVersion", after.Firmware) : L["Firmware_DoneReadAgain"]
-        : CanRestart ? L["Firmware_BootMode"]
-        : IsStuck ? L["Firmware_BootModeStuck"]
-        : L["Firmware_NothingSent"];
+        : reader.State switch
+        {
+            ReaderState.UpdateMode => L["Firmware_BootMode"],
+            ReaderState.UpdateModeStuck => L["Firmware_BootModeStuck"],
+            _ => L["Firmware_NothingSent"],
+        };
 
     public string? ResultProblem => IsFinished ? run?.Problem?.Text(Technical) : null;
 
@@ -229,8 +226,10 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     private bool Technical => preferences.Current.ShowTechnical;
 
-    /// <summary>The reader may wait in update mode, and an update can start on it on this connection.</summary>
-    private bool CanRestart => reader.InUpdateMode && reader.RecordProblem is null;
+    private bool IsDone => run is { End: FlashEnd.Done } && IsFinished;
+
+    /// <summary>The stage the update is at, or got to.</summary>
+    private FlashStage At => progress?.Stage ?? FlashStage.EnterUpdateMode;
 
     private RomFit? Fit => image is { } i && reader.Last?.Device is { } d ? Rom.Fit(d, i) : null;
 
@@ -246,9 +245,8 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
             return stage == FlashStage.ReadAgain && done.After is null ? StepState.Failed : StepState.Done;
         }
 
-        var at = progress?.Stage ?? FlashStage.EnterUpdateMode;
-        return stage < at ? StepState.Done
-            : stage > at ? StepState.NotReached
+        return stage < At ? StepState.Done
+            : stage > At ? StepState.NotReached
             : IsUpdating ? null
             : StepState.Failed;
     }
@@ -271,15 +269,16 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     /// </summary>
     private void ReaderChanged()
     {
-        var readSince = reader.ReadAt is { } at && at != readAtEnd;
         if (!IsUpdating && run is { } r && reader.Last is { } l
-            && (!l.Device.Equals(r.Reader) || (r.End is not FlashEnd.Done && readSince)))
+            && (!l.Device.Equals(r.After ?? r.Device) || (r.End is not FlashEnd.Done && reader.Reads != readsAtEnd)))
         {
-            (progress, run) = (null, null);
+            ForgetRun();
         }
 
         Refresh();
     }
+
+    private void ForgetRun() => (progress, run, notice) = (null, null, null);
 
     private void Report(FlashProgress p)
     {
@@ -323,7 +322,8 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
             RomProblem.BadLength => new Problem("Firmware_Damaged", "BadLength"),
             { } p => new Problem("Firmware_NotFirmware", p.ToString()),
         };
-        (confirmedFor, run, notice) = (null, null, null);
+        confirmedFor = null;
+        ForgetRun();
         Refresh();
     }
 
@@ -335,13 +335,13 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
             return;
         }
 
-        (progress, run, notice) = (null, null, null);
+        ForgetRun();
         stop = new CancellationTokenSource();
         Refresh();
         try
         {
             run = await reader.FlashAsync(d, i, Confirmed, new Progress<FlashProgress>(Report), stop.Token);
-            readAtEnd = reader.ReadAt;
+            readsAtEnd = reader.Reads;
         }
         finally
         {
@@ -366,7 +366,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     private Task ClearAsync()
     {
         (fileName, image, fileProblem, confirmedFor) = (null, null, null, null);
-        (progress, run, notice) = (null, null, null);
+        ForgetRun();
         Refresh();
         return Task.CompletedTask;
     }
@@ -375,7 +375,8 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     [RelayCommand]
     private Task AgainAsync()
     {
-        (progress, run, confirmedFor, notice) = (null, null, null, null);
+        confirmedFor = null;
+        ForgetRun();
         Refresh();
         return Task.CompletedTask;
     }

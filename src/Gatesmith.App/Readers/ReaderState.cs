@@ -1,0 +1,22 @@
+namespace Gatesmith.App.Readers;
+
+/// <summary>What the reader read last may be doing now, as far as the app knows.</summary>
+public enum ReaderState
+{
+    /// <summary>As read last, or nothing was read.</summary>
+    Current,
+
+    /// <summary>Something was sent since the last read: the reader may hold or run something else.</summary>
+    Stale,
+
+    /// <summary>
+    /// An update did not finish: the reader may wait in update mode, and an update may start again on it.
+    /// </summary>
+    UpdateMode,
+
+    /// <summary>
+    /// An update did not finish and the reader may wait in update mode, but no update can start on it here: the
+    /// connection closed, or its record stopped.
+    /// </summary>
+    UpdateModeStuck,
+}

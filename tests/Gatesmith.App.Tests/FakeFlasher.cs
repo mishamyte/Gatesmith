@@ -1,5 +1,6 @@
 namespace Gatesmith.App.Tests;
 
+using System.Buffers.Binary;
 using System.Text;
 using Gatesmith.Device;
 using Gatesmith.Protocol;
@@ -7,7 +8,7 @@ using Gatesmith.Protocol;
 /// <summary>
 /// A flasher that sends nothing: it reports entering update mode, then each record (the first 1 s later, the rest
 /// 0.55 s apart on its own clock), then Restart, at once. It ends Done, or at <see cref="FailAt"/> as
-/// <see cref="Ends"/> or <see cref="Throws"/> say. With <see cref="PauseAt"/> set it waits after that record until
+/// <see cref="Fails"/> or <see cref="Throws"/> say. With <see cref="PauseAt"/> set it waits after that record until
 /// <see cref="Resume"/> or Stop; Stop is noticed only then. It refuses, as a test failure, an image the service should
 /// have refused.
 /// </summary>
@@ -15,8 +16,8 @@ public sealed class FakeFlasher : IFlasher
 {
     private readonly TaskCompletionSource resume = new();
 
-    /// <summary>Gets or sets how the update ends at <see cref="FailAt"/>: Failed, or Done (it goes on).</summary>
-    public FlashEnd Ends { get; set; } = FlashEnd.Done;
+    /// <summary>Gets or sets a value indicating whether the update ends Failed at <see cref="FailAt"/>.</summary>
+    public bool Fails { get; set; }
 
     /// <summary>Gets or sets what it throws at <see cref="FailAt"/>, before reporting anything when 0.</summary>
     public Exception? Throws { get; set; }
@@ -43,13 +44,16 @@ public sealed class FakeFlasher : IFlasher
     public static byte[] File(string banner, int payload)
     {
         var text = Encoding.ASCII.GetBytes(banner);
-        return
-        [
-            .. Enumerable.Range(0, payload).Select(i => (byte)i),
-            .. text,
-            .. BitConverter.GetBytes((uint)text.Length),
-            .. BitConverter.GetBytes((uint)(payload + text.Length + 8)),
-        ];
+        var file = new byte[payload + text.Length + 8];
+        for (var i = 0; i < payload; i++)
+        {
+            file[i] = (byte)i;
+        }
+
+        text.CopyTo(file, payload);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(file.Length - 8), (uint)text.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(file.Length - 4), (uint)file.Length);
+        return file;
     }
 
     public void Resume() => resume.TrySetResult();
@@ -80,14 +84,9 @@ public sealed class FakeFlasher : IFlasher
                 return FlashResult.Stopped;
             }
 
-            if (sent == failAt && Throws is { } e)
+            if (sent == failAt && (Throws is not null || Fails))
             {
-                throw e;
-            }
-
-            if (sent == failAt && Ends == FlashEnd.Failed)
-            {
-                return FlashResult.Failed($"no reply to record {sent}");
+                return Throws is { } e ? throw e : FlashResult.Failed($"no reply to record {sent}");
             }
         }
 

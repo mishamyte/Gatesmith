@@ -44,9 +44,9 @@ type RomImage
     (stream: byte[], banner: string, product: string, built: Nullable<DateTime>, mode: Nullable<BootMode>, records: int)
     =
 
-    /// The last `size` bytes of the file, as the original configurator streams them (C §2); a copy. The 8-bit family
-    /// sends all of them in old-type records, the 32-bit family only the payload's blocks.
-    member _.Stream = Array.copy stream
+    /// The last `size` bytes of the file, as the original configurator streams them (C §2), read-only. The 8-bit
+    /// family sends all of them in old-type records, the 32-bit family only the payload's blocks.
+    member _.Stream = ReadOnlyMemory<byte> stream
 
     /// The length of `Stream` (the size field at the end of the file).
     member _.Size = stream.Length
@@ -213,16 +213,14 @@ module Rom =
                             Problem = RomProblem.None
                         }
                     | Some p ->
-                        let unit = if p.Mode = BootMode.Old then OldRecord else NewRecord
-
                         // Old-type records cover the whole stream, the trailer in the last one, as the original
                         // configurator sends it (C §5.1; SPEC §4 item 14). The 32-bit bootloader pulls blocks by
                         // number, and only the payload's are sent (C §4.3, §6.4).
-                        let records =
+                        let unit, records =
                             if p.Mode = BootMode.Old then
-                                (size + OldRecord - 1) / OldRecord
+                                OldRecord, (size + OldRecord - 1) / OldRecord
                             else
-                                payload / NewRecord
+                                NewRecord, payload / NewRecord
 
                         if
                             payload <= 0

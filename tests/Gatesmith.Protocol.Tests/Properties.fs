@@ -135,21 +135,10 @@ let ``a file with a known banner reads as whole records the bootloader can count
 
     let token, unit = known[int pick % known.Length]
 
-    let text =
-        System.Text.Encoding.ASCII.GetBytes(token + "(1-65535) /bild 10:00 01.02.19")
-
     let payload = int (records % 300us) * unit + (if extra then 1 else 0)
 
-    let file =
-        Array.concat
-            [
-                Array.zeroCreate payload
-                text
-                System.BitConverter.GetBytes(uint32 text.Length)
-                System.BitConverter.GetBytes(uint32 (payload + text.Length + 8))
-            ]
-
-    let read = Rom.read file
+    let read =
+        Rom.read (Fixtures.rom (token + "(1-65535) /bild 10:00 01.02.19") payload)
 
     match read.Image with
     | null -> read.Problem = RomProblem.BadLength

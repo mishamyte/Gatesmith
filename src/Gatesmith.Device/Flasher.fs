@@ -49,10 +49,10 @@ type FlashResult private (ending: FlashEnd, problem: string | null) =
     member _.Problem = problem
 
     /// Every record went out and the reader confirmed the end.
-    static member Done = FlashResult(FlashEnd.Done, null)
+    static member val Done = FlashResult(FlashEnd.Done, null)
 
     /// Stopped when asked.
-    static member Stopped = FlashResult(FlashEnd.Stopped, null)
+    static member val Stopped = FlashResult(FlashEnd.Stopped, null)
 
     /// The reader refused or stopped answering, as `why` says.
     static member Failed(why: string) = FlashResult(FlashEnd.Failed, why)
