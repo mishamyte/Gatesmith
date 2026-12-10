@@ -49,7 +49,10 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     [ObservableProperty]
     public partial bool IsBusy { get; private set; }
 
-    /// <summary>Gets the sessions this service started (one per connect, failed ones too), oldest first.</summary>
+    /// <summary>
+    /// Gets the sessions this service started (one per connect, failed ones too, but not one whose folder could not be
+    /// made), oldest first.
+    /// </summary>
     public IReadOnlyList<string> Sessions => sessions;
 
     /// <summary>Gets where the sessions are kept.</summary>

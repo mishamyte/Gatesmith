@@ -126,8 +126,9 @@ type SessionSummary =
         LastWrite: Nullable<WriteKind>
         /// How that write ended.
         Outcome: Nullable<WriteOutcome>
-        /// A backup was saved or a write sent, and no result or refusal came after it (never for a copied-in
-        /// session). In a session that never closed, a write may have gone out.
+        /// A backup was saved or a write sent, and no result, refusal or end came after it (never for a copied-in
+        /// session): a write may have gone out. A session closes only once its write returned, so one that ended after
+        /// a backup sent nothing (a CLI user who declined, a failure before sending).
         WriteInFlight: bool
         /// Null when the session never closed (killed or crashed) or was copied in.
         ExitCode: Nullable<int>
@@ -378,7 +379,8 @@ module internal StepJson =
                 | None -> Nullable()
             WriteInFlight =
                 not imported
-                && lastIndex [ StepKind.BackupSaved; StepKind.Sent ] > lastIndex [ StepKind.Result; StepKind.Refused ]
+                && lastIndex [ StepKind.BackupSaved; StepKind.Sent ] >
+                    lastIndex [ StepKind.Result; StepKind.Refused; StepKind.Closed ]
             ExitCode =
                 match closed with
                 | Some s -> s.ExitCode
@@ -978,7 +980,11 @@ type SessionStore(root: string, time: TimeProvider) =
             [||]
 
     let read (folder: string) =
-        let fallback = DateTimeOffset(Directory.GetCreationTime folder)
+        let fallback =
+            try
+                DateTimeOffset(Directory.GetCreationTime folder)
+            with DiskError _ ->
+                time.GetLocalNow()
 
         try
             let lines = readLines (Path.Combine(folder, SessionFiles.Steps))

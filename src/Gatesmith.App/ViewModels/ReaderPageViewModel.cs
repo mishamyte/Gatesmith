@@ -35,7 +35,16 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         FiltersTask = new TaskCard("Nav_Filters", "Task_Filters", filters);
         FirmwareTask = new TaskCard("Task_Firmware", "Task_FirmwareAbout", firmware);
         HistoryTask = new TaskCard("Nav_History", "Task_History", history);
-        reader.PropertyChanged += (_, _) => Refresh();
+        reader.PropertyChanged += (_, e) =>
+        {
+            // A change made while the page was left mid-write is listed once it ends.
+            if (e.PropertyName == nameof(ReaderService.IsBusy) && !reader.IsBusy)
+            {
+                ListRecent();
+            }
+
+            Refresh();
+        };
 
         // Technical details on or off changes what problems and the details line say.
         preferences.PropertyChanged += (_, _) => Refresh();
@@ -122,7 +131,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// <summary>Lists this run's last changes again: one may have been made on another page.</summary>
     internal override void OnShown()
     {
-        Recent = [.. HistoryRow.ThisRun(reader, () => preferences.Current.ShowTechnical).Take(RecentCount)];
+        ListRecent();
         Refresh();
     }
 
@@ -166,6 +175,10 @@ public sealed partial class ReaderPageViewModel : PageViewModel
             c.Refresh();
         }
     }
+
+    /// <summary>Lists this run's last changes; History says what kept any from being read.</summary>
+    private void ListRecent() =>
+        Recent = [.. HistoryRow.ThisRun(reader, () => preferences.Current.ShowTechnical).Rows.Take(RecentCount)];
 
     private void Refresh()
     {

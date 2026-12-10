@@ -171,21 +171,42 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     }
 
     /// <summary>
-    /// Stages the change back to <paramref name="target"/>, settings saved from <paramref name="from"/> before an
-    /// earlier change, for review: only while the last read is a reader of that model and firmware, up to date, and
-    /// one this page offers settings for. Apply replaces edits in progress, as any change does; Back keeps them.
+    /// Why settings saved from <paramref name="from"/> (from any reader, when null) cannot be staged back now, as a
+    /// text key; null when they can: the last read has settings, is up to date, is that model and firmware, and this
+    /// page offers its settings.
     /// </summary>
-    /// <returns>Whether the reader allowed it; when not, nothing is staged.</returns>
-    internal bool StageRestore(DeviceInfo from, ParamBlock target)
+    internal string? RestoreBlocker(DeviceInfo? from)
     {
-        if (Last is not { Params: not null } r || !r.Device.Equals(from) || reader.IsStale || reader.IsBusy
-            || Rows.Count == 0)
+        if (Last is not { Params: not null } r)
         {
-            return false;
+            return "History_RestoreConnect";
+        }
+
+        if (reader.IsBusy || reader.IsStale)
+        {
+            return reader.IsBusy ? "Settings_Busy" : "Reader_NoteStale";
+        }
+
+        return from is not null && !from.Equals(r.Device) ? "History_RestoreOtherReader"
+            : Rows.Count == 0 ? "History_RestoreNotHere"
+            : null;
+    }
+
+    /// <summary>
+    /// Stages the change back to <paramref name="target"/>, settings saved from <paramref name="from"/> before an
+    /// earlier change, for review, unless <see cref="RestoreBlocker"/> says why not. Apply replaces edits in progress,
+    /// as any change does; Back keeps them.
+    /// </summary>
+    /// <returns>Null when staged; otherwise why not, as a text key.</returns>
+    internal string? StageRestore(DeviceInfo from, ParamBlock target)
+    {
+        if (RestoreBlocker(from) is { } why)
+        {
+            return why;
         }
 
         StageBack(target, false);
-        return true;
+        return null;
     }
 
     private void ReaderChanged(string? property)

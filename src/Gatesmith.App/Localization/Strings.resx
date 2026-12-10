@@ -777,4 +777,7 @@
   <data name="Event_UnfinishedDetail" xml:space="preserve">
     <value>The settings were saved before it, then the record stopped before saying whether it was sent.</value>
   </data>
+  <data name="History_RestoreNotKnown" xml:space="preserve">
+    <value>The record does not say what this change left on the reader: it was not confirmed, or not read back. Go on only if you mean to set the earlier settings over what it holds now.</value>
+  </data>
 </root>

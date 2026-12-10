@@ -43,7 +43,11 @@ internal sealed class ReaderConnection
         CancellationToken ct)
     {
         var steps = store.Start("app", $"{port.Name} {port.UsbId}".TrimEnd());
-        started(steps.Id);
+        if (Directory.Exists(steps.Folder))
+        {
+            started(steps.Id);
+        }
+
         JsonlTrafficLog? log = null;
         ITrafficLog traffic;
         if (steps.Failure is { } failure)

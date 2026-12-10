@@ -53,7 +53,7 @@
         <!-- Setting back settings the reader does not hold as the change left them: the user's word first. -->
         <Border Name="Confirm" Classes="card" IsVisible="{Binding IsConfirming}">
             <StackPanel Spacing="12">
-                <TextBlock Text="{l:Tr History_RestoreDiffers}" TextWrapping="Wrap"/>
+                <TextBlock Name="ConfirmText" Text="{Binding ConfirmText}" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Name="GoOn" Classes="accent" Content="{l:Tr History_GoOn}" Command="{Binding GoOnCommand}"/>
                     <Button Name="Cancel" Classes="quiet" Content="{l:Tr History_Cancel}"

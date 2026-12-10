@@ -453,6 +453,15 @@ let ``a session that ends after its backup, with no result, shows a write in fli
         test <@ flying && not landed @>)
 
 [<Fact>]
+let ``a session that closes after its backup, as when the user declines, has no write in flight`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("write", "COM11")
+        s.SaveBackup(backupAt start) |> ignore
+        s.Closed(130, null)
+        test <@ not (store.Load s.Id).Summary.WriteInFlight @>)
+
+[<Fact>]
 let ``a parameter write that is not verified records the fields that differ`` () =
     withRoot (fun root ->
         let store = SessionStore(root, FakeTimeProvider start)

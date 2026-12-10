@@ -84,7 +84,7 @@ public sealed partial class HistoryRow : LocalizedObject
 
     /// <summary>
     /// A backup was saved for a write, and then the record stopped (or the app ended) before it said whether the write
-    /// went out.
+    /// went out: the session never closed.
     /// </summary>
     internal bool IsUnfinished { get; private init; }
 
@@ -100,10 +100,15 @@ public sealed partial class HistoryRow : LocalizedObject
     /// <summary>
     /// Every step of <paramref name="record"/>, a write's Sent and Result as one line; or, with
     /// <paramref name="writesOnly"/>, the writes alone. A write whose settings can be set back offers it through
-    /// <paramref name="restore"/>.
+    /// <paramref name="restore"/>. While the session is <paramref name="writing"/>, a backup with nothing after it is
+    /// that write, not one left unfinished.
     /// </summary>
     internal static List<HistoryRow> Of(
-        SessionRecord record, bool writesOnly, Func<bool> technical, Action<HistoryRow>? restore = null)
+        SessionRecord record,
+        bool writesOnly,
+        Func<bool> technical,
+        Action<HistoryRow>? restore = null,
+        bool writing = false)
     {
         var rows = new List<HistoryRow>();
         SessionStep? reader = null;
@@ -163,7 +168,7 @@ public sealed partial class HistoryRow : LocalizedObject
         Flush();
 
         // The last backup, with no word of its write after it: the write may have gone out.
-        if (backup is { } last && record.Summary.WriteInFlight)
+        if (backup is { } last && record.Summary.WriteInFlight && !writing)
         {
             rows.Add(Unfinished(last, reader, technical, BackupIn(record, last), restore));
         }
@@ -172,13 +177,15 @@ public sealed partial class HistoryRow : LocalizedObject
     }
 
     /// <summary>
-    /// The writes of the sessions <paramref name="reader"/> started since the app opened, newest first. A session whose
-    /// folder could not be made is left out: nothing of it was recorded.
+    /// The writes of the sessions <paramref name="reader"/> started since the app opened, newest first, and the first
+    /// thing that kept any of them from being read: a folder gone since, a record or steps that cannot be read.
     /// </summary>
-    internal static List<HistoryRow> ThisRun(
+    internal static (List<HistoryRow> Rows, Problem? Problem) ThisRun(
         ReaderService reader, Func<bool> technical, Action<HistoryRow>? restore = null)
     {
         var rows = new List<HistoryRow>();
+        Problem? problem = null;
+        var live = reader is { IsBusy: true, Sessions: [.., var last] } ? last : null;
         foreach (var id in reader.Sessions)
         {
             SessionRecord record;
@@ -186,15 +193,22 @@ public sealed partial class HistoryRow : LocalizedObject
             {
                 record = reader.Store.Load(id);
             }
-            catch (ArgumentException)
+            catch (ArgumentException e)
             {
+                problem ??= new Problem("History_ListFailed", e.Message);
                 continue;
             }
 
-            rows.AddRange(Of(record, true, technical, restore));
+            problem ??= record.Summary switch
+            {
+                { Problem.Length: > 0 } s => new Problem("History_ListFailed", s.Problem),
+                { Unreadable: > 0 } => new Problem("History_StepsUnreadable", null),
+                _ => null,
+            };
+            rows.AddRange(Of(record, true, technical, restore, id == live));
         }
 
-        return [.. rows.OrderByDescending(r => r.Time)];
+        return ([.. rows.OrderByDescending(r => r.Time)], problem);
     }
 
     internal void Refresh() => OnPropertyChanged(string.Empty);

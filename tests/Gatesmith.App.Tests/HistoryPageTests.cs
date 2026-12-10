@@ -316,6 +316,75 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         // The reader holds what was sent, but the record cannot say so: no read-back.
         Assert.True(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+        Assert.StartsWith("The record does not say", Named<TextBlock>(window, "ConfirmText").Text);
+    });
+
+    [Fact]
+    public Task A_write_still_running_is_not_called_unfinished_and_shows_once_it_ends() => Run(temp =>
+    {
+        var (window, vm, ports) = Connect(temp);
+        Click(window, Named<RadioButton>(window, "SettingsButton"));
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        var gate = new TaskCompletionSource();
+        ports.Reader!.Gate = gate.Task;
+        Click(window, Named<Button>(window, "Apply"));
+        ShowHistory(window);
+
+        var history = (HistoryPageViewModel)vm.HistoryNav.Page;
+        Assert.Empty(history.Changes);
+        gate.SetResult();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Settings changed", Assert.Single(history.Changes).Title);
+        Assert.Contains("Verified", Texts(Named<ItemsControl>(window, "Changes")));
+    });
+
+    [Fact]
+    public Task A_session_that_closed_after_its_backup_sent_nothing() => Run(temp =>
+    {
+        var store = new SessionStore(temp.Path);
+        var cli = store.Start("write", "COM11");
+        cli.SaveBackup(Backup.Create(
+            DeviceInfo.TryDecode(Hex.Parse("0F 00 00 01"))!,
+            new ParamBlock(Hex.Parse("01 00 00 00 A6")),
+            "cli",
+            DateTimeOffset.Now));
+        cli.Closed(130, null);
+        var (window, vm) = Open(temp);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+
+        Assert.DoesNotContain("Unfinished", Texts(Named<ItemsControl>(window, "Sessions")));
+        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+        Assert.DoesNotContain(
+            ((HistoryPageViewModel)vm.HistoryNav.Page).Timeline, r => r.IsWrite);
+    });
+
+    [Fact]
+    public Task An_open_sessions_problem_stays_with_it_and_not_on_other_tabs() => Run(temp =>
+    {
+        var (first, _, _) = Connect(temp);
+        Click(first, Named<Button>(first, "Disconnect"));
+        first.Close();
+        var steps = Directory.GetFiles(Path.Combine(temp.Path, "sessions"), "steps.jsonl", SearchOption.AllDirectories)
+            .Single();
+        File.AppendAllText(steps, "{ not json\n");
+        var (window, _) = Open(temp, keepSaved: true);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+
+        const string Unreadable = "Some steps of the record could not be read, so they are left out here.";
+        Assert.Equal(Unreadable, Named<TextBlock>(window, "Problem").Text);
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowHistory(window);
+        Assert.Equal(Unreadable, Named<TextBlock>(window, "Problem").Text);
+
+        Click(window, Named<Button>(window, "Back"));
+        Assert.Null(Named<TextBlock>(window, "Problem").Text);
+        Click(window, Radio(window, "This session"));
+        Assert.Null(Named<TextBlock>(window, "Problem").Text);
     });
 
     [Fact]
