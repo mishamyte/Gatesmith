@@ -472,7 +472,7 @@
     <value>Automatic setup</value>
   </data>
   <data name="Filters_AutoStep1" xml:space="preserve">
-    <value>Put the reader into master mode, as its manual describes (usually with its master card). It stays there for about 15 seconds.</value>
+    <value>Put the reader into master mode: show it its Object card (Iron Logic calls this service mode). It stays there for about 15 seconds.</value>
   </data>
   <data name="Filters_AutoStep2" xml:space="preserve">
     <value>Press Start straight away. Enter works too.</value>
@@ -506,6 +506,9 @@
   </data>
   <data name="Filters_Unsure" xml:space="preserve">
     <value>On this reader model, Gatesmith cannot yet confirm what every filter means.</value>
+  </data>
+  <data name="Filters_ParamsCard" xml:space="preserve">
+    <value>To switch these filters one by one, Iron Logic uses a parameters card: write it on a Z-2 USB MF desktop reader, then show this reader its Object card and the parameters card.</value>
   </data>
   <data name="Filters_Bytes" xml:space="preserve">
     <value>Bytes changed: {0}</value>

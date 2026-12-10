@@ -141,6 +141,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ShowFilters(window);
         Assert.True(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
         Assert.True(Named<TextBlock>(window, "FiltersUnsure").IsEffectivelyVisible);
+        Assert.StartsWith("To switch these filters one by one", Named<TextBlock>(window, "ParamsCard").Text);
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
         Assert.False(Named<Border>(window, "ResultCard").IsEffectivelyVisible);
         Snapshot(window, "Light-English-filters-auto");

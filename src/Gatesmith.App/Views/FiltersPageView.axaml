@@ -78,6 +78,7 @@
                 <TextBlock Name="Off" Classes="optional muted" Text="{Binding Off}" TextWrapping="Wrap"/>
                 <TextBlock Name="FiltersUnsure" Classes="muted small" Text="{l:Tr Filters_Unsure}"
                            IsVisible="{Binding FiltersUnsure}" TextWrapping="Wrap"/>
+                <TextBlock Name="ParamsCard" Classes="muted" Text="{l:Tr Filters_ParamsCard}" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
 

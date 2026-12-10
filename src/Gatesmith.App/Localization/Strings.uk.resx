@@ -472,7 +472,7 @@
     <value>Автоматичне налаштування</value>
   </data>
   <data name="Filters_AutoStep1" xml:space="preserve">
-    <value>Переведіть зчитувач у майстер-режим, як описано в його інструкції (зазвичай майстер-картою). Він залишається в ньому близько 15 секунд.</value>
+    <value>Переведіть зчитувач у майстер-режим: піднесіть до нього його картку об'єкта (Iron Logic називає це сервісним режимом). Він залишається в ньому близько 15 секунд.</value>
   </data>
   <data name="Filters_AutoStep2" xml:space="preserve">
     <value>Одразу натисніть «Почати». Enter теж підходить.</value>
@@ -506,6 +506,9 @@
   </data>
   <data name="Filters_Unsure" xml:space="preserve">
     <value>Для цієї моделі зчитувача Gatesmith поки не може підтвердити, що означає кожен фільтр.</value>
+  </data>
+  <data name="Filters_ParamsCard" xml:space="preserve">
+    <value>Щоб вмикати ці фільтри поодинці, Iron Logic використовує картку з параметрами: запишіть її настільним зчитувачем Z-2 USB MF, потім піднесіть до цього зчитувача його картку об'єкта й картку з параметрами.</value>
   </data>
   <data name="Filters_Bytes" xml:space="preserve">
     <value>Змінені байти: {0}</value>

@@ -472,7 +472,7 @@
     <value>Автоматическая настройка</value>
   </data>
   <data name="Filters_AutoStep1" xml:space="preserve">
-    <value>Переведите считыватель в мастер-режим, как описано в его инструкции (обычно мастер-картой). Он остаётся в нём около 15 секунд.</value>
+    <value>Переведите считыватель в мастер-режим: поднесите к нему его карту объекта (Iron Logic называет это сервисным режимом). Он остаётся в нём около 15 секунд.</value>
   </data>
   <data name="Filters_AutoStep2" xml:space="preserve">
     <value>Сразу нажмите «Начать». Enter тоже подходит.</value>
@@ -506,6 +506,9 @@
   </data>
   <data name="Filters_Unsure" xml:space="preserve">
     <value>Для этой модели считывателя Gatesmith пока не может подтвердить, что означает каждый фильтр.</value>
+  </data>
+  <data name="Filters_ParamsCard" xml:space="preserve">
+    <value>Чтобы включать эти фильтры по одному, Iron Logic использует карту с параметрами: запишите её настольным считывателем Z-2 USB MF, затем поднесите к этому считывателю его карту объекта и карту с параметрами.</value>
   </data>
   <data name="Filters_Bytes" xml:space="preserve">
     <value>Изменённые байты: {0}</value>
