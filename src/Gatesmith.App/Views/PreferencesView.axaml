@@ -50,9 +50,21 @@
                     <TextBlock Classes="h2" Text="{l:Tr Prefs_Technical}"/>
                     <TextBlock Classes="muted" Text="{l:Tr Prefs_TechnicalNote}" TextWrapping="Wrap"/>
                 </StackPanel>
-                <ToggleSwitch Grid.Column="1" Margin="16,0,0,0" OnContent="" OffContent=""
+                <ToggleSwitch Name="Technical" Grid.Column="1" Margin="16,0,0,0" OnContent="" OffContent=""
                               IsChecked="{Binding ShowTechnical}"
                               AutomationProperties.Name="{l:Tr Prefs_Technical}"/>
+            </Grid>
+        </Border>
+
+        <Border Classes="card">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="h2" Text="{l:Tr Prefs_AutoConnect}"/>
+                    <TextBlock Classes="muted" Text="{l:Tr Prefs_AutoConnectNote}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ToggleSwitch Name="AutoConnect" Grid.Column="1" Margin="16,0,0,0" OnContent="" OffContent=""
+                              IsChecked="{Binding AutoConnect}"
+                              AutomationProperties.Name="{l:Tr Prefs_AutoConnect}"/>
             </Grid>
         </Border>
 

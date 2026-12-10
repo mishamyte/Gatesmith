@@ -32,6 +32,23 @@ public sealed class PreferencesStoreTests
         Assert.False(File.Exists(store.TemporaryPath));
     }
 
+    [Theory]
+    [InlineData("""{"language": "en"}""", true)]
+    [InlineData("""{"autoConnect": true}""", true)]
+    [InlineData("""{"autoConnect": "no"}""", true)]
+    [InlineData("""{"autoConnect": false}""", false)]
+    public void Connecting_automatically_is_off_only_when_saved_off(string json, bool on)
+    {
+        using var temp = new TempFolder();
+        var store = Store(temp);
+        File.WriteAllText(store.Path, json);
+
+        Assert.Equal(on, store.Load().Preferences.AutoConnect);
+
+        store.Save(AppPreferences.Default with { AutoConnect = false });
+        Assert.False(store.Load().Preferences.AutoConnect);
+    }
+
     /// <summary>Files already on disk hold these words: a renamed word would read as the default.</summary>
     [Theory]
     [InlineData("system", LanguageChoice.System)]

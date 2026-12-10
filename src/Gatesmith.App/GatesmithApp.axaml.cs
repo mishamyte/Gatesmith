@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Gatesmith.App.Preferences;
 using Gatesmith.App.Readers;
 using Gatesmith.App.ViewModels;
@@ -40,13 +41,21 @@ public sealed class GatesmithApp(IReaderPorts ports) : Application
                 var main = CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => window), ports);
                 window.DataContext = main;
                 desktop.MainWindow = window;
-                desktop.Exit += (_, _) => main.Reader.EndOnExit();
+                var watch = Watch(main);
+                desktop.Exit += (_, _) =>
+                {
+                    // No connection may start once the session is ended.
+                    watch.Dispose();
+                    main.Reader.EndOnExit();
+                };
                 break;
             case ISingleViewApplicationLifetime single:
                 var view = new MainView();
-                view.DataContext =
+                var shell =
                     CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => TopLevel.GetTopLevel(view)), ports);
+                view.DataContext = shell;
                 single.MainView = view;
+                Watch(shell);
                 break;
         }
 
@@ -69,5 +78,23 @@ public sealed class GatesmithApp(IReaderPorts ports) : Application
             new PreferencesViewModel(store, loaded, sessions.Folder, platform),
             new ReaderService(sessions, ports, Tool, flasher),
             platform);
+    }
+
+    /// <summary>
+    /// Looks at the ports for <see cref="AutoConnect"/> now and every 2 s, on the UI thread, until disposed. An error
+    /// in a watch reaches the crash handler, as one in a command does.
+    /// </summary>
+    private static IDisposable Watch(MainViewModel main)
+    {
+        Dispatcher.UIThread.Post(Look);
+        return DispatcherTimer.Run(
+            () =>
+            {
+                Look();
+                return true;
+            },
+            TimeSpan.FromSeconds(2));
+
+        async void Look() => await main.AutoConnect.WatchAsync();
     }
 }

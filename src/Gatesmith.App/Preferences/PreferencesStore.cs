@@ -5,7 +5,8 @@ using System.Text.Json;
 /// <summary>
 /// Keeps <see cref="AppPreferences"/> in one small JSON file. Each choice is stored as a fixed word ("system", "en",
 /// "uk", "ru"; "system", "light", "dark"), not its enum name: never change a word, only add new ones. A missing or
-/// unknown word reads as that preference's default; "technical" is on only when it is JSON true.
+/// unknown word reads as that preference's default; "technical" is on only when it is JSON true, "autoConnect" unless it
+/// is JSON false.
 /// </summary>
 public sealed class PreferencesStore(string path)
 {
@@ -66,7 +67,8 @@ public sealed class PreferencesStore(string path)
             var p = new AppPreferences(
                 Parse(Word(root, "language"), LanguageWords, d.Language),
                 Parse(Word(root, "theme"), ThemeWords, d.Theme),
-                root.TryGetProperty("technical", out var t) && t.ValueKind == JsonValueKind.True);
+                root.TryGetProperty("technical", out var t) && t.ValueKind == JsonValueKind.True,
+                !(root.TryGetProperty("autoConnect", out var a) && a.ValueKind == JsonValueKind.False));
             return new LoadedPreferences(p, null);
         }
         catch (JsonException e)
@@ -97,6 +99,7 @@ public sealed class PreferencesStore(string path)
                 json.WriteString("language", WordOf(p.Language, LanguageWords));
                 json.WriteString("theme", WordOf(p.Theme, ThemeWords));
                 json.WriteBoolean("technical", p.ShowTechnical);
+                json.WriteBoolean("autoConnect", p.AutoConnect);
                 json.WriteEndObject();
             }
 

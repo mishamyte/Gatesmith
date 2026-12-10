@@ -66,6 +66,12 @@
   <data name="Prefs_TechnicalNote" xml:space="preserve">
     <value>Показувати команди й байти біля кожної зміни. Корисно, коли шукаєте причину проблеми.</value>
   </data>
+  <data name="Prefs_AutoConnect" xml:space="preserve">
+    <value>Підключатися автоматично</value>
+  </data>
+  <data name="Prefs_AutoConnectNote" xml:space="preserve">
+    <value>Коли під'єднано один Z-397, Gatesmith підключається до нього під час запуску та щойно його під'єднано. Підключення лише читає. Після «Відключити» він чекає, доки конвертер під'єднають знову.</value>
+  </data>
   <data name="Prefs_Log" xml:space="preserve">
     <value>Журнал діагностики</value>
   </data>

@@ -58,6 +58,19 @@ public sealed partial class PreferencesViewModel : PageViewModel
         set => FromView.Apply(() => SetTechnical(value));
     }
 
+    /// <summary>Connect on its own to the only Z-397 plugged in.</summary>
+    public bool AutoConnect
+    {
+        get => Current.AutoConnect;
+        set => FromView.Apply(() =>
+        {
+            if (value != Current.AutoConnect)
+            {
+                Update(Current with { AutoConnect = value });
+            }
+        });
+    }
+
     /// <summary>That the saved preferences could not be read when the app started; it stays for the session.</summary>
     public string? ReadProblem => Describe(readProblem);
 

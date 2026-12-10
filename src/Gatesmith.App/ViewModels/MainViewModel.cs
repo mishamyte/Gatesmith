@@ -15,6 +15,7 @@ public sealed partial class MainViewModel : LocalizedObject
     {
         this.reader = reader;
         Preferences = preferences;
+        AutoConnect = new AutoConnect(reader, () => preferences.Current.AutoConnect);
         var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage);
         SettingsNav = Nav(settingsPage);
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage));
@@ -48,6 +49,9 @@ public sealed partial class MainViewModel : LocalizedObject
     }
 
     public PreferencesViewModel Preferences { get; }
+
+    /// <summary>Connects to the only Z-397 plugged in, when Preferences say so; the head runs its watch.</summary>
+    public AutoConnect AutoConnect { get; }
 
     public bool IsConnected => reader.Port is not null;
 

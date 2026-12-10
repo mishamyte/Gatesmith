@@ -34,6 +34,32 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task A_Z397_plugged_in_is_listed_and_connected_by_the_watch_unless_turned_off() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts();
+        var (window, vm) = Open(temp, ports: ports);
+        ShowPreferences(window);
+        Click(window, Named<ToggleSwitch>(window, "AutoConnect"));
+        Assert.False(Store(temp).Load().Preferences.AutoConnect);
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+
+        ports.Ports.Add(FakeReaderPorts.Z397);
+        vm.AutoConnect.WatchAsync().GetAwaiter().GetResult();
+        Dispatch();
+
+        Assert.Equal(["Z-397 Guard on COM11"], CheckedRadios(window, "port"));
+        Assert.Empty(ports.Opened);
+
+        ShowPreferences(window);
+        Click(window, Named<ToggleSwitch>(window, "AutoConnect"));
+        vm.AutoConnect.WatchAsync().GetAwaiter().GetResult();
+        Dispatch();
+
+        Assert.Equal(["COM11"], ports.Opened);
+        Assert.NotNull(vm.Reader.Last);
+    });
+
+    [Fact]
     public Task Connecting_reads_the_reader_and_sends_nothing_else() => Run(temp =>
     {
         var ports = new FakeReaderPorts(FakeReaderPorts.Z397);

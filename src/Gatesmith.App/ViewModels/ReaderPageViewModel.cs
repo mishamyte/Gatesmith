@@ -43,6 +43,12 @@ public sealed partial class ReaderPageViewModel : PageViewModel
                 ListRecent();
             }
 
+            // A watch found ports plugged in or out.
+            if (e.PropertyName == nameof(ReaderService.Ports))
+            {
+                ShowPorts();
+            }
+
             Refresh();
         };
 
@@ -166,6 +172,12 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     private void ListPorts()
     {
         reader.ListPorts();
+        ShowPorts();
+    }
+
+    /// <summary>Lists the ports as the service has them, keeping the one picked while it is there.</summary>
+    private void ShowPorts()
+    {
         if (selected is null || !reader.Ports.Contains(selected))
         {
             selected = reader.Ports.FirstOrDefault(p => p.IsZ397) ?? reader.Ports.FirstOrDefault();

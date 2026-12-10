@@ -1,0 +1,118 @@
+namespace Gatesmith.App.Tests;
+
+using Gatesmith.App.Readers;
+using Gatesmith.Device;
+
+/// <summary>
+/// Connecting on its own: to the only Z-397 plugged in, once per plug-in, never back after Disconnect or a failure
+/// until the converter is plugged in again.
+/// </summary>
+public sealed class AutoConnectTests : IDisposable
+{
+    private readonly TempFolder temp = new();
+    private readonly FakeReaderPorts ports = new(FakeReaderPorts.Z397);
+    private bool enabled = true;
+
+    public void Dispose() => temp.Dispose();
+
+    [Fact]
+    public async Task The_only_Z397_is_connected_and_read_once()
+    {
+        var (service, auto) = Watching();
+
+        await auto.WatchAsync();
+        await auto.WatchAsync();
+
+        Assert.Equal(FakeReaderPorts.Z397, service.Port);
+        Assert.NotNull(service.Last);
+        Assert.Equal(["COM11"], ports.Opened);
+    }
+
+    [Fact]
+    public async Task After_Disconnect_it_waits_until_the_converter_is_plugged_in_again()
+    {
+        var (service, auto) = Watching();
+        await auto.WatchAsync();
+        await service.DisconnectAsync();
+
+        await auto.WatchAsync();
+        var afterDisconnect = service.Port;
+        ports.Ports.Clear();
+        await auto.WatchAsync();
+        ports.Ports.Add(FakeReaderPorts.Z397);
+        await auto.WatchAsync();
+
+        Assert.Null(afterDisconnect);
+        Assert.Equal(FakeReaderPorts.Z397, service.Port);
+        Assert.Equal(["COM11", "COM11"], ports.Opened);
+    }
+
+    [Fact]
+    public async Task A_port_the_user_connected_is_not_connected_again_after_Disconnect()
+    {
+        var (service, auto) = Watching();
+        enabled = false;
+        await service.ConnectAsync(FakeReaderPorts.Z397);
+        await service.DisconnectAsync();
+        enabled = true;
+
+        await auto.WatchAsync();
+
+        Assert.Null(service.Port);
+        Assert.Single(ports.Opened);
+    }
+
+    [Fact]
+    public async Task A_failed_connection_is_not_tried_again_until_the_converter_is_plugged_in_again()
+    {
+        var (service, auto) = Watching();
+        ports.OpenFailure = new DeviceException(ErrorCode.PortBusy, "COM11 is in use");
+
+        await auto.WatchAsync();
+        var problem = service.Problem;
+        await auto.WatchAsync();
+
+        Assert.NotNull(problem);
+        Assert.Same(problem, service.Problem);
+        Assert.Single(ports.Opened);
+    }
+
+    [Fact]
+    public async Task Two_Z397_converters_or_the_preference_off_connect_nothing()
+    {
+        var (service, auto) = Watching();
+        ports.Ports.Add(FakeReaderPorts.Z397 with { Name = "COM12" });
+
+        await auto.WatchAsync();
+        ports.Ports.RemoveAt(1);
+        enabled = false;
+        await auto.WatchAsync();
+
+        Assert.Null(service.Port);
+        Assert.Empty(ports.Opened);
+    }
+
+    [Fact]
+    public async Task A_watch_changes_the_ports_only_when_they_changed_and_keeps_them_when_listing_fails()
+    {
+        var (service, auto) = Watching();
+        enabled = false;
+        await auto.WatchAsync();
+        var changes = 0;
+        service.PropertyChanged += (_, e) => changes += e.PropertyName == nameof(ReaderService.Ports) ? 1 : 0;
+
+        await auto.WatchAsync();
+        ports.ListFailure = new DeviceException(ErrorCode.PortBusy, "the registry is busy");
+        await auto.WatchAsync();
+
+        Assert.Equal(0, changes);
+        Assert.Equal([FakeReaderPorts.Z397], service.Ports);
+        Assert.Null(service.Problem);
+    }
+
+    private (ReaderService Service, AutoConnect Auto) Watching()
+    {
+        var service = new ReaderService(new SessionStore(temp.Path), ports, "test");
+        return (service, new AutoConnect(service, () => enabled));
+    }
+}
