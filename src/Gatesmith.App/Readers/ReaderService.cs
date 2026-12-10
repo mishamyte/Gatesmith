@@ -375,7 +375,7 @@ public sealed partial class ReaderService(
         {
             // A stale read may not be what the reader holds: its backup would not be either.
             var (key, why) = IsStale
-                ? ("Reader_NoteStale", "the read after the last change failed, so the reader may hold something else")
+                ? ("Reader_NoteStale", "the last read may not be what the reader holds now")
                 : ("Error_ReaderChanged", "the reader was read again since the change was reviewed");
             if (connection is not { } c || Last is not { } r || IsStale || !Holds(device, before) || !holds(r))
             {

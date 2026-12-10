@@ -244,7 +244,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
         Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
-        Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
+        Assert.StartsWith("Changes are off for this connection", Named<TextBlock>(window, "RecordProblem").Text);
     });
 
     [Fact]

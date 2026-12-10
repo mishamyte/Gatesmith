@@ -78,7 +78,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     /// <summary>Why no update can start on this connection (the record or its log stopped), or null.</summary>
     public string? RecordProblem => IsChoosing && reader.RecordProblem is { } why
-        ? new Problem("Apply_NoRecord", why).Text(Technical)
+        ? new Problem("Settings_NoRecord", why).Text(Technical)
         : null;
 
     public string? Problem => (run is { End: null, Problem: { } refused } ? refused : reader.Problem)
