@@ -794,14 +794,35 @@ let ``key bytes an older build logged in the clear are masked in the copy`` () =
             ]
         )
 
+        // A run whose 5E request line is itself cut short.
+        File.WriteAllLines(
+            Path.Combine(logs, "20261209-234441-keys.jsonl"),
+            [
+                """{"meta":{"tool":"gatesmith","command":"keys"}}"""
+                """{"t":"2026-12-09T23:44:41Z","dir":"tx","cmd":"5E","hex":"02 07 08 5E 03"""
+                """{"t":"2026-12-09T23:44:42Z","dir":"rx","cmd":"5E","hex":"9A 8B 7C 6D"}"""
+            ]
+        )
+
         let store = SessionStore(root, FakeTimeProvider start)
         store.ImportLegacy() |> ignore
 
         let copy =
             File.ReadAllText(Path.Combine(store.Folder, "20261209-234351-keys", SessionFiles.Traffic))
+            + File.ReadAllText(Path.Combine(store.Folder, "20261209-234441-keys", SessionFiles.Traffic))
 
         let clear =
-            [ "A1 B2"; "C3 D4"; "E5 F6"; "A7 E3"; "4B 99"; "B1 C2"; "D3 E4" ]
+            [
+                "A1 B2"
+                "C3 D4"
+                "E5 F6"
+                "A7 E3"
+                "4B 99"
+                "B1 C2"
+                "D3 E4"
+                "9A 8B"
+                "7C 6D"
+            ]
             |> List.filter copy.Contains
 
         test <@ clear = [] @>

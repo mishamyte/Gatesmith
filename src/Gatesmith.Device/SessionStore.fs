@@ -605,6 +605,9 @@ module internal Legacy =
                     + Regex.Replace(keys.Value, "[0-9A-F]{2}", "**")
             )
 
+    let private keyRequest =
+        Regex("\"hex\":\"02 [0-9A-F]{2} [0-9A-F]{2} 5E", RegexOptions.CultureInvariant)
+
     let private hexField =
         Regex("\"hex\":\"([0-9A-F* ]*)", RegexOptions.CultureInvariant)
 
@@ -693,9 +696,6 @@ module internal Legacy =
 
                 match str e "dir" with
                 | "tx" when bytes.Length >= 6 ->
-                    if bytes[3] = Command.ReadKeySlot then
-                        run.KeysAsked <- true
-
                     match Requests.riskOf bytes[3] with
                     | Risk.ConfigWrite
                     | Risk.Disruptive ->
@@ -705,22 +705,32 @@ module internal Legacy =
                                 Technical = Hex.format bytes
                             }
                     | _ -> ()
-                | "rx" when bytes.Length >= 7 && bytes[3] = Command.Version && not run.ReaderSeen ->
-                    match DeviceInfo.tryDecode bytes[5 .. bytes.Length - 3] with
-                    | Some d when bytes[4] = Status.Ok ->
-                        run.ReaderSeen <- true
+                | "rx" when not run.ReaderSeen ->
+                    // Only one whole 28 reply with a valid checksum names the reader, never a piece that looks like one.
+                    match Frame.parse bytes bytes.Length with
+                    | ParseResult.Frame(reply, length) when
+                        length = bytes.Length && reply.Command = Command.Version && reply.IsOk
+                        ->
+                        match DeviceInfo.tryDecode reply.Data with
+                        | Some d ->
+                            run.ReaderSeen <- true
 
-                        run.Steps.Add
-                            { SessionStep.Of(t, StepKind.ReaderRead, "") with
-                                Reader = StepJson.readerName d
-                                Technical = $"28 {Hex.format d.Raw}"
-                            }
+                            run.Steps.Add
+                                { SessionStep.Of(t, StepKind.ReaderRead, "") with
+                                    Reader = StepJson.readerName d
+                                    Technical = $"28 {Hex.format d.Raw}"
+                                }
+                        | None -> ()
                     | _ -> ()
                 | "note" -> run.Notes <- str e "note" :: run.Notes
                 | _ -> ()
             | _ -> ()
 
         let keep (run: Run) (line: string) =
+            // Told from the raw line, so a request line too broken to read still marks the run.
+            if line.Contains "\"dir\":\"tx\"" && keyRequest.IsMatch line then
+                run.KeysAsked <- true
+
             run.Lines.Add(if run.KeysAsked then maskReplies line else line)
 
         for line in File.ReadAllLines path |> Array.map maskKeys do
