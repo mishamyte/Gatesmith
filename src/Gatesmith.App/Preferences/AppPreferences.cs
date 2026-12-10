@@ -1,8 +1,8 @@
 namespace Gatesmith.App.Preferences;
 
 /// <summary>
-/// What the user chose in Preferences. They apply to the app, not to the reader. <paramref name="AutoConnect"/>: connect
-/// on its own to the only Z-397 plugged in (<see cref="Readers.AutoConnect"/>).
+/// What the user chose in Preferences. They apply to the app, not to the reader. <paramref name="AutoConnect"/>:
+/// connect on its own to the only Z-397 plugged in (<see cref="Readers.AutoConnect"/>).
 /// </summary>
 public sealed record AppPreferences(
     LanguageChoice Language, ThemeChoice Theme, bool ShowTechnical, bool AutoConnect = true)

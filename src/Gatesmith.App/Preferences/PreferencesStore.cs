@@ -5,8 +5,8 @@ using System.Text.Json;
 /// <summary>
 /// Keeps <see cref="AppPreferences"/> in one small JSON file. Each choice is stored as a fixed word ("system", "en",
 /// "uk", "ru"; "system", "light", "dark"), not its enum name: never change a word, only add new ones. A missing or
-/// unknown word reads as that preference's default; "technical" is on only when it is JSON true, "autoConnect" unless it
-/// is JSON false.
+/// unknown word reads as that preference's default; "technical" is on only when it is JSON true, "autoConnect" unless
+/// it is JSON false.
 /// </summary>
 public sealed class PreferencesStore(string path)
 {
