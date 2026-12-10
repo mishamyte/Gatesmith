@@ -242,6 +242,7 @@ public sealed partial class ReaderService(
                 last = p;
                 progress.Report(p);
             });
+            var wasStale = IsStale;
             IsStale = true;
             FlashResult result;
             try
@@ -278,21 +279,26 @@ public sealed partial class ReaderService(
             }
 
             updating = null;
-            run = FlashRun.Ended(device, FlashEnd.Done, null, started: true);
+            run = FlashRun.Ended(device, FlashEnd.Done, null, mayWait: false);
             var at = last ?? new FlashProgress(FlashStage.Restart, image.Records, image.Records, TimeSpan.Zero);
             progress.Report(new FlashProgress(FlashStage.ReadAgain, at.Sent, at.Total, at.Elapsed));
             await ReadCoreAsync();
-            run = FlashRun.Ended(device, FlashEnd.Done, null, started: true, Last?.Device);
+            run = FlashRun.Ended(device, FlashEnd.Done, null, mayWait: false, Last?.Device);
 
-            // A run that reported no stage sent nothing: the reader is as it was (still in update mode, if it was).
+            // A run that reported no stage sent nothing: the reader and its read are as they were (in update mode, and
+            // stale, if it waited there already).
             FlashRun Unfinished(FlashEnd end, Problem? problem)
             {
-                if (last is not null)
+                if (last is null)
+                {
+                    IsStale = wasStale;
+                }
+                else
                 {
                     updating = device;
                 }
 
-                return FlashRun.Ended(device, end, problem, last is not null);
+                return FlashRun.Ended(device, end, problem, mayWait: updating is not null || last is not null);
             }
         });
         return run;

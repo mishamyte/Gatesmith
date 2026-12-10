@@ -10,12 +10,12 @@ using Gatesmith.Protocol;
 /// </summary>
 public sealed class FlashRun
 {
-    private FlashRun(DeviceInfo device, FlashEnd? end, Problem? problem, bool started, DeviceInfo? after)
+    private FlashRun(DeviceInfo device, FlashEnd? end, Problem? problem, bool mayWait, DeviceInfo? after)
     {
         Device = device;
         End = end;
         Problem = problem;
-        Started = started;
+        MayWait = mayWait;
         After = after;
     }
 
@@ -29,10 +29,10 @@ public sealed class FlashRun
     public Problem? Problem { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the flasher reported a stage, so the reader may have left normal mode; an update
-    /// that reported none sent nothing.
+    /// Gets a value indicating whether the reader may wait in update mode after an update that did not finish: the
+    /// flasher reported a stage (one that reported none sent nothing), or the reader waited there already.
     /// </summary>
-    public bool Started { get; }
+    public bool MayWait { get; }
 
     /// <summary>Gets the reader as read after a finished update, or null when that read failed or none ran.</summary>
     public DeviceInfo? After { get; }
@@ -45,6 +45,6 @@ public sealed class FlashRun
 
     /// <summary>Ended as <paramref name="end"/>; <paramref name="after"/>: the read after a finished update.</summary>
     public static FlashRun Ended(
-        DeviceInfo device, FlashEnd end, Problem? problem, bool started, DeviceInfo? after = null) =>
-        new(device, end, problem, started, after);
+        DeviceInfo device, FlashEnd end, Problem? problem, bool mayWait, DeviceInfo? after = null) =>
+        new(device, end, problem, mayWait, after);
 }

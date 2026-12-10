@@ -31,6 +31,9 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     private CancellationTokenSource? stop;
     private FlashProgress? progress;
     private FlashRun? run;
+
+    /// <summary>When the reader was read last as <see cref="run"/> ended.</summary>
+    private DateTimeOffset? readAtEnd;
     private string? notice;
 
     public FirmwarePageViewModel(
@@ -207,9 +210,9 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     /// <summary>What the reader runs now, or that it may still be in update mode.</summary>
     public string? ResultText => run is not { } r || !IsFinished ? null
         : IsDone ? r.After is { } after ? L.Format("Firmware_DoneVersion", after.Firmware) : L["Firmware_DoneReadAgain"]
-        : !r.Started ? L["Firmware_NothingSent"]
         : reader.InUpdateMode ? L["Firmware_BootMode"]
-        : L["Firmware_BootModeClosed"];
+        : r.MayWait ? L["Firmware_BootModeClosed"]
+        : L["Firmware_NothingSent"];
 
     public string? ResultProblem => IsFinished ? run?.Problem?.Text(Technical) : null;
 
@@ -250,10 +253,14 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
         }
     }
 
-    /// <summary>A run or confirmation for another reader than the one read last no longer shows.</summary>
+    /// <summary>
+    /// A run for another reader than the one read last no longer shows, nor one that did not finish once a read worked
+    /// since (the reader answers, so it is not in update mode).
+    /// </summary>
     private void ReaderChanged()
     {
-        if (!IsUpdating && run is { } r && reader.Last is { } l && !l.Device.Equals(r.Reader))
+        if (!IsUpdating && run is { } r && reader.Last is { } l
+            && (!l.Device.Equals(r.Reader) || (r.End is not FlashEnd.Done && reader.ReadAt != readAtEnd)))
         {
             (progress, run) = (null, null);
         }
@@ -321,6 +328,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
         try
         {
             run = await reader.FlashAsync(d, i, Confirmed, new Progress<FlashProgress>(Report), stop.Token);
+            readAtEnd = reader.ReadAt;
         }
         finally
         {

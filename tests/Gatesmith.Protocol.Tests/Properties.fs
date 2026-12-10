@@ -118,3 +118,42 @@ let ``a firmware file with any banner and sizes gives an image exactly when ther
                 System.BitConverter.GetBytes size
             ]
     )
+
+[<Property>]
+let ``a file with a known banner reads as whole records the bootloader can count, or as damaged``
+    (pick: byte, records: uint16, extra: bool)
+    =
+    let known =
+        [|
+            "cpz2m", Rom.OldRecord
+            "MIIimfi", Rom.OldRecord
+            "Z397V2", Rom.OldRecord
+            "cpz2nfc_2", Rom.NewRecord
+            "Z2_USB_MF-I_ST25", Rom.NewRecord
+            "CP-Z-1-GSM", Rom.NewRecord
+        |]
+
+    let token, unit = known[int pick % known.Length]
+
+    let text =
+        System.Text.Encoding.ASCII.GetBytes(token + "(1-65535) /bild 10:00 01.02.19")
+
+    let payload = int (records % 300us) * unit + (if extra then 1 else 0)
+
+    let file =
+        Array.concat
+            [
+                Array.zeroCreate payload
+                text
+                System.BitConverter.GetBytes(uint32 text.Length)
+                System.BitConverter.GetBytes(uint32 (payload + text.Length + 8))
+            ]
+
+    let read = Rom.read file
+
+    match read.Image with
+    | null -> read.Problem = RomProblem.BadLength
+    | image ->
+        read.Problem = RomProblem.None
+        && image.Records > 0
+        && (unit = Rom.NewRecord || image.Records <= Rom.MaxOldRecords)

@@ -108,6 +108,15 @@ let ``a file with no payload, broken size fields or too many records is not read
     test <@ problem (rom "Z397V2(1) /bild 10:00 01.02.19" (256 * Rom.OldRecord)) = RomProblem.BadLength @>
 
 [<Fact>]
+let ``a banner may be up to 255 bytes long`` () =
+    // "MIIimfi(1-65535) " is 17 bytes.
+    let banner length =
+        "MIIimfi(1-65535) " + String('x', length - 17)
+
+    test <@ (Rom.read (rom (banner 255) Rom.OldRecord)).Problem = RomProblem.None @>
+    test <@ (Rom.read (rom (banner 256) Rom.OldRecord)).Problem = RomProblem.BadTrailer @>
+
+[<Fact>]
 let ``a file fits only the readers its banner names, matched whole`` () =
     let cpz2 = image (rom cpz2m Rom.OldRecord)
 

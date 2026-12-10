@@ -372,9 +372,10 @@ public sealed class ReaderServiceTests : IDisposable
         (flasher.Ends, flasher.Throws, flasher.PauseAt) = (FlashEnd.Done, null, null);
         var again = await Flash(service, Image(MatrixRom, 9 * 132));
 
+        Assert.Equal(6, stale.Count);
         Assert.All(stale, Assert.True);
         Assert.Equal(end, run!.End);
-        Assert.True(run.Started);
+        Assert.True(run.MayWait);
         Assert.Equal(problem, run.Problem?.Key);
         Assert.Equal("Reader_NoteStale", change!.Problem!.Key);
         Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
@@ -394,9 +395,31 @@ public sealed class ReaderServiceTests : IDisposable
         var run = await Flash(service, Image(MatrixRom, 132));
 
         Assert.Equal(FlashEnd.Failed, run!.End);
-        Assert.False(run.Started);
+        Assert.False(run.MayWait);
         Assert.False(service.InUpdateMode);
-        Assert.True(service.IsStale);
+        Assert.False(service.IsStale);
+    }
+
+    [Fact]
+    public async Task A_retry_on_a_reader_in_update_mode_that_fails_before_reporting_leaves_it_there()
+    {
+        var (service, flasher) = await Flashing(new FakeFlasher { PauseAt = 5 });
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        var image = Image(MatrixRom, 9 * 132);
+        await service.FlashAsync(service.Last!.Device, image, false, NoReports, stop.Token);
+        (flasher.PauseAt, flasher.Throws, flasher.FailAt) = (null, new DeviceException(ErrorCode.NoReply, "no"), 0);
+
+        var retry = await Flash(service, image);
+        var waits = (service.InUpdateMode, service.IsStale);
+        flasher.Throws = null;
+        var again = await Flash(service, image);
+
+        Assert.Equal(FlashEnd.Failed, retry!.End);
+        Assert.True(retry.MayWait);
+        Assert.Equal((true, true), waits);
+        Assert.Equal(FlashEnd.Done, again!.End);
+        Assert.Equal(3, flasher.Sent.Count);
     }
 
     [Fact]
@@ -409,7 +432,7 @@ public sealed class ReaderServiceTests : IDisposable
 
         Assert.Equal(FlashEnd.Failed, run!.End);
         Assert.Equal("Error_LinkLost", run.Problem!.Key);
-        Assert.True(run.Started);
+        Assert.True(run.MayWait);
         Assert.Null(service.Port);
         Assert.Null(service.Last);
         Assert.False(service.InUpdateMode);

@@ -27,6 +27,9 @@ public sealed class FakeFlasher : IFlasher
     /// <summary>Gets or sets the record after which the update waits.</summary>
     public int? PauseAt { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the update waits after reporting Restart.</summary>
+    public bool PauseAtRestart { get; set; }
+
     /// <summary>Gets or sets a value indicating whether Stop throws, as a flasher passing the token on would.</summary>
     public bool StopThrows { get; set; }
 
@@ -72,16 +75,9 @@ public sealed class FakeFlasher : IFlasher
         {
             elapsed += TimeSpan.FromSeconds(0.55);
             progress.Report(new FlashProgress(FlashStage.Send, sent, image.Records, elapsed));
-            if (sent == PauseAt)
+            if (sent == PauseAt && !await Paused(stop))
             {
-                try
-                {
-                    await resume.Task.WaitAsync(stop);
-                }
-                catch (OperationCanceledException) when (!StopThrows)
-                {
-                    return FlashResult.Stopped;
-                }
+                return FlashResult.Stopped;
             }
 
             if (sent == failAt && Throws is { } e)
@@ -96,11 +92,30 @@ public sealed class FakeFlasher : IFlasher
         }
 
         progress.Report(new FlashProgress(FlashStage.Restart, image.Records, image.Records, elapsed));
+        if (PauseAtRestart && !await Paused(stop))
+        {
+            return FlashResult.Stopped;
+        }
+
         if (Becomes is var (sim, identity))
         {
             sim.Identity = identity;
         }
 
         return FlashResult.Done;
+    }
+
+    /// <summary>Waits for <see cref="Resume"/>: true, or false when stopped first (unless Stop throws).</summary>
+    private async Task<bool> Paused(CancellationToken stop)
+    {
+        try
+        {
+            await resume.Task.WaitAsync(stop);
+            return true;
+        }
+        catch (OperationCanceledException) when (!StopThrows)
+        {
+            return false;
+        }
     }
 }

@@ -75,6 +75,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.Equal(MatrixFile.Bytes, Assert.Single(flasher.Sent).Stream);
         Assert.All(Page(vm).Stages, s => Assert.True(s.IsDone));
         Snapshot(window, "Light-English-firmware-done");
+        vm.Reader.ReadAsync().GetAwaiter().GetResult();
+        Dispatch();
+        Assert.Equal("Firmware updated", Named<TextBlock>(window, "ResultTitle").Text);
 
         Click(window, Named<Button>(window, "BackToReader"));
         Assert.Same(vm.ReaderNav.Page, vm.Current);
@@ -117,8 +120,12 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal("Update stopped", Named<TextBlock>(window, "ResultTitle").Text);
         Assert.StartsWith("The reader may wait in update mode", Named<TextBlock>(window, "ResultText").Text);
+        Assert.EndsWith("Start the update again.", Named<TextBlock>(window, "ResultText").Text);
         Assert.True(vm.Reader.IsStale);
         Snapshot(window, "Light-English-firmware-stopped");
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Assert.StartsWith("An update did not finish", Named<TextBlock>(window, "Note").Text);
+        ShowFirmware(window);
 
         Click(window, Named<Button>(window, "Again"));
         Assert.True(Named<Border>(window, "InUpdateMode").IsEffectivelyVisible);
@@ -132,6 +139,113 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.Equal(2, flasher.Sent.Count);
         Assert.False(vm.Reader.IsStale);
         Assert.False(vm.Reader.InUpdateMode);
+    });
+
+    [Fact]
+    public Task A_retry_that_fails_before_sending_still_says_the_reader_may_wait_in_update_mode() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var flasher = new FakeFlasher { PauseAt = 10 };
+        var (window, _, _) = Connect(temp, new SimReader(), platform, flasher);
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+        Click(window, Named<Button>(window, "Again"));
+        (flasher.PauseAt, flasher.Throws, flasher.FailAt) = (null, new DeviceException(ErrorCode.NoReply, "no"), 0);
+
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        Assert.Equal("Update failed", Named<TextBlock>(window, "ResultTitle").Text);
+        Assert.EndsWith("Start the update again.", Named<TextBlock>(window, "ResultText").Text);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_stopped_update_drops_its_result_once_a_reader_answers(bool another) => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var sim = new SimReader();
+        var (window, vm, _) = Connect(temp, sim, platform, new FakeFlasher { PauseAt = 10 });
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+        sim.Identity = another ? SimReader.Cpz2 : sim.Identity;
+
+        vm.Reader.ReadAsync().GetAwaiter().GetResult();
+        Dispatch();
+
+        Assert.Null(Named<TextBlock>(window, "ResultTitle").Text);
+        Assert.False(vm.Reader.InUpdateMode);
+        Assert.Equal(
+            another ? "This file is for Matrix-II MF-I" : "This file fits your reader",
+            Named<TextBlock>(window, "Verdict").Text);
+    });
+
+    [Fact]
+    public Task A_link_lost_during_an_update_says_it_cannot_start_again_on_the_closed_connection() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var flasher = new FakeFlasher { Throws = new DeviceException(ErrorCode.LinkLost, "COM11 is gone"), FailAt = 3 };
+        var (window, vm, _) = Connect(temp, new SimReader(), platform, flasher);
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        Assert.Equal("Update failed", Named<TextBlock>(window, "ResultTitle").Text);
+        Assert.EndsWith("once the connection closed.", Named<TextBlock>(window, "ResultText").Text);
+        Assert.Null(vm.Reader.Port);
+    });
+
+    [Fact]
+    public Task Stop_goes_once_sending_ended() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var flasher = new FakeFlasher { PauseAtRestart = true };
+        var (window, _, _) = Connect(temp, new SimReader(), platform, flasher);
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        Assert.Equal("Waiting for the reader to restart", Named<TextBlock>(window, "StageText").Text);
+        Assert.False(Named<Button>(window, "Stop").IsEffectivelyVisible);
+
+        flasher.Resume();
+        Dispatch();
+        Assert.Equal("Firmware updated", Named<TextBlock>(window, "ResultTitle").Text);
+    });
+
+    [Fact]
+    public Task A_stopped_session_record_blocks_the_update_and_says_why() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var (window, vm, _) = Connect(temp, new SimReader(), platform, new FakeFlasher());
+        var steps = Path.Combine(Assert.Single(vm.Reader.Store.List()).Folder, SessionFiles.Steps);
+        File.SetAttributes(steps, FileAttributes.ReadOnly);
+        try
+        {
+            vm.Reader.ReadAsync().GetAwaiter().GetResult();
+            ShowFirmware(window);
+            Click(window, Named<Button>(window, "ChooseFile"));
+
+            Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
+            Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+            Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
+        }
+        finally
+        {
+            File.SetAttributes(steps, FileAttributes.Normal);
+        }
     });
 
     [Fact]
@@ -222,7 +336,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.Equal("This file looks damaged or cut short", Named<TextBlock>(window, "Verdict").Text);
         Assert.StartsWith("Download the firmware again", Named<TextBlock>(window, "VerdictHelp").Text);
 
-        platform.Firmware = new("huge.rom", new byte[5 * 1024 * 1024]);
+        platform.Firmware = new("huge.rom", FakeFlasher.File(MatrixBanner, 40_000 * 132));
         Click(window, Named<Button>(window, "ChooseFile"));
         Dispatch();
         Assert.Equal("This isn't a firmware file Gatesmith can read", Named<TextBlock>(window, "Verdict").Text);

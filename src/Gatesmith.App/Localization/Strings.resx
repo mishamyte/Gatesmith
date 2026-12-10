@@ -949,7 +949,7 @@
     <value>The file is not for this reader</value>
   </data>
   <data name="Firmware_InUpdateMode" xml:space="preserve">
-    <value>The reader waits in update mode: start the update again, with a file for this reader.</value>
+    <value>The reader may wait in update mode after an update that did not finish: start it again, with a file for this reader.</value>
   </data>
   <data name="Firmware_ReaderChanged" xml:space="preserve">
     <value>Another reader was read since the file was checked</value>
@@ -964,7 +964,7 @@
     <value>Close the file in other programs, or copy it to a folder you can open, then choose it again.</value>
   </data>
   <data name="Firmware_NothingSent" xml:space="preserve">
-    <value>Nothing was sent: the reader runs its firmware as before. Read it again to be sure.</value>
+    <value>Nothing was sent: the reader runs its firmware as before.</value>
   </data>
   <data name="Firmware_BootModeClosed" xml:space="preserve">
     <value>The reader may wait in update mode and won't read cards until an update finishes. Gatesmith can't start an update on it once the connection closed.</value>
