@@ -31,40 +31,35 @@
 
                 <StackPanel Grid.Row="1" Spacing="4">
                     <RadioButton Name="ReaderButton" Theme="{StaticResource NavButton}" GroupName="nav"
-                                 x:DataType="vm:NavItem" DataContext="{Binding ReaderNav}"
-                                 IsChecked="{Binding IsSelected}">
+                                 IsChecked="{Binding ReaderNav.IsSelected}">
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <c:LineIcon Data="{StaticResource Icon.Reader}" Width="18" Height="18"/>
                             <TextBlock Text="{l:Tr Nav_Reader}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton Name="SettingsButton" Theme="{StaticResource NavButton}" GroupName="nav"
-                                 x:DataType="vm:NavItem" DataContext="{Binding SettingsNav}"
-                                 IsChecked="{Binding IsSelected}">
+                                 IsChecked="{Binding SettingsNav.IsSelected}">
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <c:LineIcon Data="{StaticResource Icon.Settings}" Width="18" Height="18"/>
                             <TextBlock Text="{l:Tr Nav_Settings}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton Name="FiltersButton" Theme="{StaticResource NavButton}" GroupName="nav"
-                                 x:DataType="vm:NavItem" DataContext="{Binding FiltersNav}"
-                                 IsChecked="{Binding IsSelected}">
+                                 IsChecked="{Binding FiltersNav.IsSelected}">
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <c:LineIcon Data="{StaticResource Icon.Filters}" Width="18" Height="18"/>
                             <TextBlock Text="{l:Tr Nav_Filters}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton Name="FirmwareButton" Theme="{StaticResource NavButton}" GroupName="nav"
-                                 x:DataType="vm:NavItem" DataContext="{Binding FirmwareNav}"
-                                 IsChecked="{Binding IsSelected}">
+                                 IsChecked="{Binding FirmwareNav.IsSelected}">
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <c:LineIcon Data="{StaticResource Icon.Firmware}" Width="18" Height="18"/>
                             <TextBlock Text="{l:Tr Nav_Firmware}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton Name="HistoryButton" Theme="{StaticResource NavButton}" GroupName="nav"
-                                 x:DataType="vm:NavItem" DataContext="{Binding HistoryNav}"
-                                 IsChecked="{Binding IsSelected}">
+                                 IsChecked="{Binding HistoryNav.IsSelected}">
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <c:LineIcon Data="{StaticResource Icon.History}" Width="18" Height="18"/>
                             <TextBlock Text="{l:Tr Nav_History}" VerticalAlignment="Center"/>
@@ -76,8 +71,7 @@
                         Padding="0,12,0,0" Margin="0,24,0,0">
                     <StackPanel Spacing="4">
                         <RadioButton Name="PreferencesButton" Theme="{StaticResource NavButton}" GroupName="nav"
-                                     x:DataType="vm:NavItem" DataContext="{Binding PreferencesNav}"
-                                     IsChecked="{Binding IsSelected}">
+                                     IsChecked="{Binding PreferencesNav.IsSelected}">
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <c:LineIcon Data="{StaticResource Icon.Preferences}" Width="18" Height="18"/>
                                 <TextBlock Text="{l:Tr Nav_Preferences}" VerticalAlignment="Center"/>

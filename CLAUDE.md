@@ -52,9 +52,10 @@ dotnet tool restore && dotnet fantomas src tests                                
    Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its
    properties when the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live,
    on the UI thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection holds its
-   state: `NavItem` and `Choice` ask their owner and tell it when picked. A two-way binding's setter only posts its
-   work (`FromBinding.Apply`): Avalonia drops what a binding's setter or getter throws, and UI Automation what its
-   call throws, while a dispatcher job's error reaches the crash handler. Getters must not throw.
+   state: `NavItem` and `Choice` ask their owner and tell it when picked. Whatever a view calls synchronously only
+   posts its work: a two-way binding's setter calls `FromView.Apply`, and a command is async. Avalonia drops what a
+   binding's setter or getter throws, and UI Automation what its call throws, while an error in a dispatcher job or
+   an async command reaches the crash handler (`ViewModelTests` checks setters and commands). Getters must not throw.
 6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.

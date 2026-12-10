@@ -18,6 +18,8 @@
     </Style>
     <Style Selector="TextBlock.problem">
         <Setter Property="Foreground" Value="{DynamicResource Gs.Danger}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static ObjectConverters.IsNotNull}}"/>
     </Style>
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>

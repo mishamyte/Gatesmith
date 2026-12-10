@@ -28,13 +28,10 @@ public sealed partial class PreferencesViewModel : PageViewModel
 
         LanguageChoices =
         [
-            Language(
-                LanguageChoice.System,
-                () => Localizer.Instance.Format(
-                    "Prefs_LanguageSystem", Languages.NativeName(Languages.Resolve(LanguageChoice.System)))),
-            Language(LanguageChoice.English, () => Languages.NativeName(Languages.Resolve(LanguageChoice.English))),
-            Language(LanguageChoice.Ukrainian, () => Languages.NativeName(Languages.Resolve(LanguageChoice.Ukrainian))),
-            Language(LanguageChoice.Russian, () => Languages.NativeName(Languages.Resolve(LanguageChoice.Russian))),
+            Language(LanguageChoice.System),
+            Language(LanguageChoice.English),
+            Language(LanguageChoice.Ukrainian),
+            Language(LanguageChoice.Russian),
         ];
 
         ThemeChoices =
@@ -58,7 +55,7 @@ public sealed partial class PreferencesViewModel : PageViewModel
     public bool ShowTechnical
     {
         get => Current.ShowTechnical;
-        set => FromBinding.Apply(() => SetTechnical(value));
+        set => FromView.Apply(() => SetTechnical(value));
     }
 
     /// <summary>That the saved preferences could not be read when the app started; it stays for the session.</summary>
@@ -79,14 +76,13 @@ public sealed partial class PreferencesViewModel : PageViewModel
         }
     }
 
-    protected override void OnLanguageChanged()
-    {
-        base.OnLanguageChanged();
-        RefreshChoices();
-    }
-
-    private Choice Language(LanguageChoice choice, Func<string> label) =>
-        new(label, () => Current.Language == choice, () => Update(Current with { Language = choice }));
+    private Choice Language(LanguageChoice choice) =>
+        new(
+            () => choice == LanguageChoice.System
+                ? Localizer.Instance.Format("Prefs_LanguageSystem", Languages.NativeName(choice))
+                : Languages.NativeName(choice),
+            () => Current.Language == choice,
+            () => Update(Current with { Language = choice }));
 
     private Choice Theme(ThemeChoice choice, string key) =>
         new(

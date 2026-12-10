@@ -44,7 +44,7 @@ public sealed class GatesmithApp : Application
     /// </summary>
     internal static MainViewModel CreateMain(string root, IPlatform platform)
     {
-        var store = new PreferencesStore(Path.Combine(root, "preferences.json"));
+        var store = new PreferencesStore(Path.Combine(root, PreferencesStore.FileName));
         var loaded = store.Load();
         Appearance.Apply(loaded.Preferences);
         return new MainViewModel(new PreferencesViewModel(store, loaded, new SessionStore(root).Folder, platform));

@@ -102,7 +102,6 @@ public sealed partial class StringTableTests
         {
             var text = File.ReadAllText(file);
             var name = Path.GetFileName(file);
-            Assert.Equal(AnyTrPattern().Matches(text).Count, TrPattern().Matches(text).Count);
             foreach (var element in XDocument.Parse(text).Descendants())
             {
                 if (element.Attribute(key) is null)
@@ -115,6 +114,7 @@ public sealed partial class StringTableTests
 
                 foreach (var a in element.Attributes())
                 {
+                    Assert.True(!AnyTrPattern().IsMatch(a.Value) || ExactTrPattern().IsMatch(a.Value), $"{name}: {a}");
                     var literal = textAttributes.Contains(a.Name.LocalName) && !a.Value.StartsWith('{');
                     Assert.True(!literal || a.Value is "" or "Gatesmith", $"{name}: {a}");
                     Assert.False(BindingTextPattern().IsMatch(a.Value), $"{name}: {a}");
@@ -181,6 +181,9 @@ public sealed partial class StringTableTests
 
     [GeneratedRegex(@"\{\s*\w+:Tr\b")]
     private static partial Regex AnyTrPattern();
+
+    [GeneratedRegex(@"^\{l:Tr \w+\}$")]
+    private static partial Regex ExactTrPattern();
 
     [GeneratedRegex("\"([A-Z][A-Za-z]*_\\w+)\"")]
     private static partial Regex KeyLiteralPattern();

@@ -63,19 +63,23 @@ public sealed class LocalizerTests(UiSession ui)
     });
 
     [Fact]
-    public Task A_page_shows_its_texts_in_the_new_language() => OnUiThread(() =>
+    public Task A_page_and_a_choice_show_their_texts_in_the_new_language() => OnUiThread(() =>
     {
         Localizer.Instance.Use(LanguageChoice.English);
         var page = new PlaceholderPageViewModel("Nav_Reader", "Page_Reader_About");
-        var changed = 0;
-        page.PropertyChanged += (_, _) => changed++;
+        var choice = new Choice(() => Localizer.Instance["Prefs_ThemeDark"], () => false, () => { });
+        var changed = new List<object?>();
+        page.PropertyChanged += (s, _) => changed.Add(s);
+        choice.PropertyChanged += (s, _) => changed.Add(s);
         try
         {
             Localizer.Instance.Use(LanguageChoice.Ukrainian);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.True(changed > 0);
+            Assert.Contains(page, changed);
+            Assert.Contains(choice, changed);
             Assert.Equal("Зчитувач", page.Title);
+            Assert.Equal("Темна", choice.Label);
         }
         finally
         {
@@ -83,12 +87,5 @@ public sealed class LocalizerTests(UiSession ui)
         }
     });
 
-    private Task OnUiThread(Action test) =>
-        ui.Session.Dispatch(
-            () =>
-            {
-                test();
-                return true;
-            },
-            CancellationToken.None);
+    private Task OnUiThread(Action test) => ui.Session.Dispatch(test, CancellationToken.None);
 }

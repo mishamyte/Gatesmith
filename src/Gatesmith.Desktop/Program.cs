@@ -35,33 +35,24 @@ internal static class Program
     /// </summary>
     private static void WriteCrash(Exception crash)
     {
-        var name = $"crash-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.txt";
-        foreach (var folder in new[] { DataRoot(), Path.Combine(Path.GetTempPath(), "Gatesmith") })
+        var name = $"crash-{DateTime.Now.ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)}.txt";
+        var folders = new Func<string>[]
+        {
+            () => SessionStore.DefaultRoot,
+            () => Path.Combine(Path.GetTempPath(), "Gatesmith"),
+        };
+        foreach (var folder in folders)
         {
             try
             {
-                if (folder is not null)
-                {
-                    Directory.CreateDirectory(folder);
-                    File.WriteAllText(Path.Combine(folder, name), crash.ToString());
-                    return;
-                }
+                var path = folder();
+                Directory.CreateDirectory(path);
+                File.WriteAllText(Path.Combine(path, name), crash.ToString());
+                return;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
             }
-        }
-    }
-
-    private static string? DataRoot()
-    {
-        try
-        {
-            return SessionStore.DefaultRoot;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
         }
     }
 }

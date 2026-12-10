@@ -17,7 +17,6 @@ public sealed class LanguagesTests
     {
         var culture = CultureInfo.GetCultureInfo(system);
 
-        Assert.Equal(expected, Languages.FromSystem(culture).Name);
         Assert.Equal(expected, Languages.Resolve(LanguageChoice.System, culture).Name);
     }
 
@@ -27,7 +26,7 @@ public sealed class LanguagesTests
     [InlineData(LanguageChoice.Russian, "Русский")]
     public void A_language_is_named_in_itself(LanguageChoice choice, string name)
     {
-        Assert.Equal(name, Languages.NativeName(Languages.Resolve(choice, CultureInfo.GetCultureInfo("de-DE"))));
+        Assert.Equal(name, Languages.NativeName(choice));
     }
 
     [Fact]
@@ -35,7 +34,7 @@ public sealed class LanguagesTests
     {
         foreach (var choice in Enum.GetValues<LanguageChoice>())
         {
-            Assert.NotEmpty(Languages.NativeName(Languages.Resolve(choice)));
+            Assert.NotEmpty(Languages.NativeName(choice));
         }
 
         foreach (var theme in Enum.GetValues<ThemeChoice>())

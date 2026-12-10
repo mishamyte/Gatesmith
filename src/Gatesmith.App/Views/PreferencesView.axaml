@@ -10,10 +10,8 @@
             <TextBlock Classes="muted" Text="{l:Tr Prefs_About}" TextWrapping="Wrap"/>
         </StackPanel>
 
-        <TextBlock Name="ReadProblem" Classes="problem" Text="{Binding ReadProblem}" TextWrapping="Wrap"
-                   IsVisible="{Binding ReadProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-        <TextBlock Name="SaveProblem" Classes="problem" Text="{Binding SaveProblem}" TextWrapping="Wrap"
-                   IsVisible="{Binding SaveProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <TextBlock Name="ReadProblem" Classes="problem" Text="{Binding ReadProblem}"/>
+        <TextBlock Name="SaveProblem" Classes="problem" Text="{Binding SaveProblem}"/>
 
         <Grid ColumnDefinitions="*,16,*">
             <Border Grid.Column="0" Classes="card">
@@ -67,8 +65,7 @@
                                      FontFamily="{DynamicResource Gs.MonoFont}"/>
                 <Button Name="OpenFolder" Classes="quiet" Content="{l:Tr Prefs_OpenFolder}"
                         Command="{Binding OpenLogFolderCommand}"/>
-                <TextBlock Name="FolderProblem" Classes="problem" Text="{Binding FolderProblem}" TextWrapping="Wrap"
-                           IsVisible="{Binding FolderProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <TextBlock Name="FolderProblem" Classes="problem" Text="{Binding FolderProblem}"/>
             </StackPanel>
         </Border>
     </StackPanel>

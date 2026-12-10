@@ -25,22 +25,22 @@ public static class Languages
         _ => throw new ArgumentOutOfRangeException(nameof(choice), choice, null),
     };
 
-    /// <summary>
-    /// The app's language for a system language: that language when the app has it, English otherwise.
-    /// </summary>
-    public static CultureInfo FromSystem(CultureInfo system) => system.TwoLetterISOLanguageName switch
-    {
-        "uk" => Ukrainian,
-        "ru" => Russian,
-        _ => English,
-    };
-
-    /// <summary>One of the app's languages by its name in that language, as a language list shows it.</summary>
-    public static string NativeName(CultureInfo culture) => culture.TwoLetterISOLanguageName switch
+    /// <summary>The language <paramref name="choice"/> means, by its name in that language.</summary>
+    public static string NativeName(LanguageChoice choice) => Resolve(choice).TwoLetterISOLanguageName switch
     {
         "en" => "English",
         "uk" => "Українська",
         "ru" => "Русский",
-        _ => throw new ArgumentOutOfRangeException(nameof(culture), culture.Name, "not one of the app's languages"),
+        _ => throw new ArgumentOutOfRangeException(nameof(choice), choice, "not one of the app's languages"),
+    };
+
+    /// <summary>
+    /// The app's language for a system language: that language when the app has it, English otherwise.
+    /// </summary>
+    private static CultureInfo FromSystem(CultureInfo system) => system.TwoLetterISOLanguageName switch
+    {
+        "uk" => Ukrainian,
+        "ru" => Russian,
+        _ => English,
     };
 }

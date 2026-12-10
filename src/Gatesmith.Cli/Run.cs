@@ -19,9 +19,6 @@ public sealed class Run : IAsyncDisposable
         Session = new Session(link, traffic);
     }
 
-    /// <summary>Gets the per-user data folder: the sessions, and the folders an older Gatesmith used.</summary>
-    public static string DataRoot => SessionStore.DefaultRoot;
-
     public Session Session { get; }
 
     /// <summary>
@@ -118,10 +115,13 @@ public sealed class Run : IAsyncDisposable
         }
     }
 
-    /// <summary>The session store in <see cref="DataRoot"/>, with the old logs and backups copied in if they are not yet.</summary>
+    /// <summary>
+    /// The session store in <see cref="SessionStore.DefaultRoot"/>, with the old logs and backups copied in if they are
+    /// not yet.
+    /// </summary>
     internal static SessionStore OpenStore()
     {
-        var store = new SessionStore(DataRoot);
+        var store = new SessionStore(SessionStore.DefaultRoot);
         ImportOld(store);
         return store;
     }
