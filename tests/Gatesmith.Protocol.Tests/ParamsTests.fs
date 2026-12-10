@@ -31,7 +31,7 @@ let ``the compatible write drops unused bits and HID analysis on the full path``
     test <@ writeBytes p (caps 4uy 28uy 7uy) WritePolicy.Compatible = "DF 1D 07" @>
 
 [<Fact>]
-let ``Bcc7Uid survives only where the firmware has the setting`` () =
+let ``Bcc7Uid survives only where the version gate shows it`` () =
     // spec-only: A §3.3 version gates
     let p = ParamBlock [| 0uy; 0uy; 0uy; 0x04uy |]
 

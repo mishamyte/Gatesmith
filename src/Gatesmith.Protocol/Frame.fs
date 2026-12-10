@@ -4,11 +4,11 @@ namespace Gatesmith.Protocol
 [<RequireQualifiedAccess>]
 module FrameType =
 
-    /// Every request and every reply, except Write param requests.
+    /// Every request except Write param, and the replies to them (a reply echoes its request's type, SPEC §8 row 18).
     [<Literal>]
     let Normal = 0x07uy
 
-    /// Write param (command 1C) requests.
+    /// Write param (1C) requests and their replies.
     [<Literal>]
     let WriteParams = 0x0Buy
 

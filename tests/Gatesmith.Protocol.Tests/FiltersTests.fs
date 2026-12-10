@@ -102,13 +102,13 @@ let private plan modelByte (build: byte) auto filtersRead =
 [<Fact>]
 let ``Set filter decision table matches the original (B §3; reference-traffic, harness)`` () =
     test <@ plan 1uy 15uy false true = FilterWritePath.Refused @> // Matrix-II: "not supported"
-    test <@ plan 1uy 15uy true true = FilterWritePath.Refused @> // the box does not help on 1/2
+    test <@ plan 1uy 15uy true true = FilterWritePath.Refused @> // auto does not help on 1/2
     test <@ plan 4uy 28uy false false = FilterWritePath.AutoSet @> // CP-Z-2: always 2C 00
     test <@ plan 13uy 1uy false false = FilterWritePath.Refused @> // "not read"
     test <@ plan 13uy 1uy true false = FilterWritePath.AutoSet @>
     test <@ plan 15uy 1uy false true = FilterWritePath.Tlv @>
     test <@ plan 15uy 1uy false false = FilterWritePath.Refused @>
-    test <@ plan 15uy 1uy true true = FilterWritePath.AutoSet @> // the box wins over the TLV
+    test <@ plan 15uy 1uy true true = FilterWritePath.AutoSet @> // auto wins over the TLV
     test <@ plan 10uy 1uy false false = FilterWritePath.Refused @> // Z-2: read-only in Gatesmith
     test <@ plan 6uy 1uy true false = FilterWritePath.Refused @>
     test <@ plan 3uy 1uy true true = FilterWritePath.Refused @> // unknown model

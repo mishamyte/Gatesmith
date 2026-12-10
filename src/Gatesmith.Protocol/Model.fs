@@ -108,14 +108,15 @@ type FilterWriteKind =
     /// Z-2 op-code list (1F frames).
     | OpCodes = 3
 
-/// The boot mode used for flashing (C §3).
+/// The flashing mode the original pre-selects per model with "PROG pgm" (C §4.1): Old = 132-byte records, New =
+/// "PROG" + SLIP blocks (C §5). Unused until flashing exists.
 type BootMode =
     | Old = 0
     | New = 1
 
-/// What Gatesmith does for a model + firmware: the original configurator's rules, checked against every
-/// reference run. They are not proof of what a reader accepts: read-only probes (e.g. 2B on CP-Z-2) can show
-/// more.
+/// The original configurator's per-model rules (A §3, B §2–3, C §4.1), checked against the reference runs where
+/// they show. Gatesmith is stricter for Z-2 filter writes and can probe beyond the read rules. They are not proof
+/// of what a reader accepts: read-only probes (e.g. 2B on CP-Z-2) can show more.
 type Capabilities =
     {
         /// Parameters (2A) are read. False for Z-2 desktop readers (10, 11, 12).
@@ -142,7 +143,7 @@ type Capabilities =
 [<RequireQualifiedAccess>]
 module Capabilities =
 
-    /// Per-model rules and version gates (A §3, B §2–3, C §3).
+    /// Per-model rules and version gates (A §3, B §2–3, C §4.1).
     [<CompiledName("Of")>]
     let ofDevice (d: DeviceInfo) : Capabilities =
         let m = if d.IsKnownModel then int d.ModelByte else -1

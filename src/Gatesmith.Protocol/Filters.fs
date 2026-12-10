@@ -42,8 +42,8 @@ type FilterSet =
         AllowAllLocalFilterWork: bool
     }
 
-    /// The interlock (B §5.3), applied after every filter read: it decides what the UI shows
-    /// and the TLV write sends: Filter 2 on clears Filter 1; otherwise Filter 1 on clears Filter 2 Exc.
+    /// The interlock (B §5.3): Filter 2 on clears Filter 1; otherwise Filter 1 on clears Filter 2 Exc. The original
+    /// applies it after every decode; Gatesmith applies it to edits, backups and every TLV write, not to read output.
     /// Only checked states change; which boxes are enabled is the UI's business.
     member s.WithInterlocks() =
         if s.Filter2 then { s with Filter1 = false }
@@ -116,8 +116,8 @@ type FilterSet =
             AllowAllLocalFilterWork = false
         }
 
-/// The 32-byte block from the 2B reply. The bit map is confirmed only for the models whose filters are read
-/// normally (1, 2, 15, 16); on others, e.g. CP-Z-2, it is a working assumption.
+/// The 32-byte block from the 2B reply. The bit map is the original's decode for models 1, 2, 15, 16 (B §2.1),
+/// checked on hardware only on a Matrix-II (SPEC §8 row 11); elsewhere, e.g. CP-Z-2, it is a working assumption.
 [<Sealed>]
 type FilterBlock(data: byte[]) =
     do
@@ -132,7 +132,8 @@ type FilterBlock(data: byte[]) =
 
     member _.Raw = Array.copy raw
 
-    /// The block is decoded only after an AA 55 header.
+    /// True when the block starts AA 55, the only blocks the original decodes (B §2.1). Decode does not check
+    /// this; callers must.
     member _.HasValidHeader = raw[0] = 0xAAuy && raw[1] = 0x55uy
 
     member _.Decode(zeroInverted: bool) : FilterSet =
@@ -156,7 +157,8 @@ type FilterBlock(data: byte[]) =
             AllowAllLocalFilterWork = bit 0x12 0x80uy
         }
 
-    /// Every filter is installed. Meaningful on firmware 1.7.1 only.
+    /// The B §2 mask is set (two of its bits have no known meaning, B §7.3). The original reports "All filters are
+    /// installed." for it on firmware 1.7.1 only.
     member _.AllInstalled =
         allInstalledMask |> List.forall (fun (i, m) -> raw[i] &&& m = m)
 
@@ -251,7 +253,7 @@ module FilterWrite =
         z2OpCodes s
         |> List.map (fun code -> Frame.request Command.Z2FilterCode [| code |])
 
-    /// 2C 00: automatic setup. Its effect is only partly known (B §7.1).
+    /// 2C 00: automatic setup. Known effect: SPEC §8 row 19, B §2.1; open question B §7.1.
     [<CompiledName("AutoSet")>]
     let autoSet () = Requests.filterAutoSet ()
 
@@ -261,7 +263,8 @@ type FilterWritePath =
     | Refused = 0
     /// The 17-tag TLV frame with the edited switches.
     | Tlv = 1
-    /// The parameterless 2C 00 (automatic setup): the reader picks the set itself.
+    /// The parameterless 2C 00 (automatic setup): no switches are sent. On a CP-Z-2 1.7.28 in master mode it set
+    /// only bit 0x11.6 and check byte 0x1F (SPEC §8 row 19); other models are unmeasured.
     | AutoSet = 2
 
 type FilterWritePlan =
@@ -324,7 +327,7 @@ module FilterPlan =
     let decide (device: DeviceInfo) (caps: Capabilities) (auto: bool) (filtersRead: bool) =
         match caps.FilterWrite with
         | FilterWriteKind.OpCodes -> plan FilterWritePath.Refused "Z-2 desktop readers are read-only in Gatesmith"
-        | FilterWriteKind.NotSupported -> plan FilterWritePath.Refused "this reader has no filter settings"
+        | FilterWriteKind.NotSupported -> plan FilterWritePath.Refused "filter writes are not supported on this model"
         | _ when device.Model = Model.Cpz2Mfi ->
             plan FilterWritePath.AutoSet "CP-Z-2 sets its filters only automatically"
         | _ when auto -> plan FilterWritePath.AutoSet "automatic setup asked for"

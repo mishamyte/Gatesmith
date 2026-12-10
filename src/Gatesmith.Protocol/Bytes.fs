@@ -21,8 +21,8 @@ module Hex =
 
         Convert.FromHexString s
 
-/// The checksum of every normal-mode frame: the plain 16-bit sum of all preceding bytes,
-/// sent little-endian (00_core).
+/// The checksum of every normal-mode frame: the plain 16-bit sum of all preceding bytes, no seed, sent
+/// little-endian (00_core §3).
 [<RequireQualifiedAccess>]
 module Checksum =
 

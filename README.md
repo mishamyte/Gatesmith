@@ -5,9 +5,9 @@ abandoned Matrix Configurator (v15), "the original" below, which was the source 
 knowledge. Not affiliated with Iron Logic.
 
 Status: **early work**. M1 (protocol core), M2 (device layer, serial transport, CLI), H (reference harness) and
-parameter and filter writes are done. The core reproduces every frame the original sends in 31 harness runs across
-13 models, and reads a real CP-Z-2 and Matrix-II exactly as the original does. Firmware flashing and the desktop UI are
-not done yet.
+parameter and filter writes are done. The core reproduces every frame the original sends in 30 of 31 harness runs
+across 12 models (a Z-2 parameter write is left out on purpose), and reads a real CP-Z-2, Matrix-II and Z2USB-MF
+exactly as the original does. Firmware flashing and the desktop UI are not done yet.
 
 ## Use
 
@@ -27,9 +27,9 @@ dotnet run --project src/Gatesmith.Cli -- filters --auto                      # 
 
 Every run writes a JSONL traffic log (path printed at the end). Key bytes never reach the log.
 
-`write` sends exactly the bytes the original sends for the same edits, and only lets you set what the connected
-reader has. Before sending it shows every field the write changes (including what that write drops without
-asking), saves a backup to `%LOCALAPPDATA%/Gatesmith/backups`, and asks for confirmation.
+`write` sends exactly the bytes the original sends for the same edits, and only lets you set what the original
+offers for the connected model and firmware. Before sending it shows every field the write changes (including what
+that write drops without asking), saves a backup to `%LOCALAPPDATA%/Gatesmith/backups`, and asks for confirmation.
 It sends the frame once, never retries it, reads the parameters back and says whether the reader holds what was
 written.
 
@@ -43,7 +43,7 @@ partly known, so `--auto` reads the filter block before and after it.
 | path | what |
 |---|---|
 | `src/Gatesmith.Protocol` | F#: frames, models, parameters, filters. Pure, no I/O |
-| `src/Gatesmith.Device` | F#: link abstraction, session (timeouts, resync, logging), read operations |
+| `src/Gatesmith.Device` | F#: link abstraction, session (timeouts, resync, logging), reads, writes, backups |
 | `src/Gatesmith.Transport.Serial` | C#: serial port link and port discovery (VID/PID) |
 | `src/Gatesmith.Cli` | C#: the `gatesmith` command |
 | `tests/Gatesmith.Protocol.Tests` | golden frames, FsCheck properties, real captures |

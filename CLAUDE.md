@@ -40,7 +40,7 @@ dotnet tool restore && dotnet fantomas src tests                                
    `FilterPlan.decide` is the original's Set filter decision table (checked against every harness run).
 5. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
-   model every scenario; add a scenario before changing write logic. See its README.
+   model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.
 
 ## Safety rules (do not relax without the user)
 
@@ -79,7 +79,9 @@ dotnet tool restore && dotnet fantomas src tests                                
 - `reference-*` names (`tools/reference-harness`, `reference-sim`, `reference-traffic`, `reference-screen`) mark
   recordings of the original. Its exe name and UI captions appear only where the harness must find or click them.
 - Never copy the original's typos into names, output or options: "Avto" is "Auto".
-- CLI output: raw bytes, frames and status codes go behind `--technical` (`Commands.TechRow` / `TechField`).
+- CLI output: raw bytes, frames and status codes go behind `--technical` (`Commands.TechRow` / `TechField`),
+  except where the user asked for raw data (`--probe-params`, `keys`) and in error messages, which name the command
+  and status.
 
 ## Conventions
 

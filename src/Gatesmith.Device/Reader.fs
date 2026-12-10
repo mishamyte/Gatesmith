@@ -37,7 +37,7 @@ type ParamWriteResult =
         /// The 1C frame sent, exactly once.
         Frame: byte[]
         ReplyStatus: byte
-        /// The reply's frame type byte: a Matrix-II echoes 0B (hardware).
+        /// The reply's frame type byte: readers echo 0B (Matrix-II and CP-Z-2, hardware).
         ReplyFrameType: byte
         Before: ParamBlock
         Expected: ParamBlock
@@ -92,7 +92,8 @@ type Reader(session: Session) =
 
     member _.Session = session
 
-    /// 28 → 2A (status checked) → 2B where the model shows filters, or always with `probeFilters`.
+    /// 28 → 2A (status checked) → 2B on models 1, 2, 15, 16 in protected mode (A §2.3, B §2), or always with
+    /// `probeFilters`.
     member this.ReadAllAsync(probeFilters: bool, ct: CancellationToken) : Task<ReadResult> =
         this.ReadAllAsync(false, probeFilters, ct)
 
@@ -365,7 +366,8 @@ type Reader(session: Session) =
         }
 
     /// Automatic filter setup (2C 00, B §3): model 4's Set filter, or 13–16 when asked for. Reads 2B before and
-    /// after (read-only, refused on some models) so the effect, still unknown (TESTPLAN L1), shows.
+    /// after (read-only, refused on some models) so the effect shows. Known so far: on a CP-Z-2 1.7.28 in master
+    /// mode it sets bit 0x11.6 and check byte 0x1F (SPEC §8 row 19); other models are unmeasured.
     member this.AutoSetFiltersAsync(device: DeviceInfo, ct: CancellationToken) : Task<AutoSetResult> =
         task {
             use! _lock = session.LockAsync ct

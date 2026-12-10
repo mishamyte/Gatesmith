@@ -10,7 +10,7 @@ type WritePolicy =
         KeepUnusedBits: bool
         /// Keep the HID-analysis bit d2.1 on full-path models (cleared by default).
         KeepHidAnalysis: bool
-        /// Keep Bcc7Uid d3.2 on firmware without that setting (dropped by default).
+        /// Keep Bcc7Uid d3.2 where Bcc7UidVisible is false, hidden by the A §3.3 version gates (dropped by default).
         KeepHiddenBcc7Uid: bool
         /// Write an open time of 0 as 0 (0 becomes 1 by default).
         KeepZeroOpenTime: bool
@@ -57,7 +57,7 @@ type ParamBlock(data: byte[]) =
 
     /// 0 reader, 1 protected, 2 "your key" (d0 & 0x7F). Not writable through 1C.
     member _.Mode = int (raw[0] &&& 0x7Fuy)
-    /// d0 bit 7: a master key is set (models 15/16).
+    /// d0 bit 7. Reported as "Master KEY." on models 15/16 (A §2.1); its effect on the reader is unknown.
     member _.MasterKey = bit 0 0x80uy
 
     /// Wiegand protocol index 0..6; 7 = not defined.
@@ -259,7 +259,7 @@ module ParamWrite =
         [ 1 .. min (payload frame).Length (before.Length - 1) ]
 
     /// On a 5-byte reply d4 is a check byte the reader keeps so that d0..d4 sum to the same value (hardware:
-    /// Matrix-II 0.0.15, three writes). A 1C frame never writes it there.
+    /// Matrix-II 0.0.15 and CP-Z-2 1.7.28, SPEC §8 rows 16–17). A 1C frame never writes it there.
     let private derivedCheckByte (before: ParamBlock) = before.Length = 5
 
     /// The block the reader should hold after accepting `frame`: the frame's bytes on d1.., d0 unchanged, and

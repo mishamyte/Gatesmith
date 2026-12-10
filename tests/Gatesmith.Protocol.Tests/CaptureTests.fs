@@ -158,7 +158,7 @@ let ``real capture decodes to the expected value`` (readerName: string, field: s
     test <@ d.ContainsKey field @>
     test <@ d[field] = value @>
 
-/// The reads of a normal read (A §2, B §1): 28, 2A, then 2B in protected mode where the model has filters.
+/// The reads of a normal read: 28, 2A, then 2B on models 1, 2, 15, 16 in protected mode (A §2.3, B §2).
 let private referenceReads (replies: Map<string, byte[]>) =
     let caps =
         Capabilities.ofDevice (DeviceInfo.tryDecode (reply replies["28"]).Data).Value

@@ -5,7 +5,8 @@ open System.Threading
 open System.Threading.Tasks
 open Gatesmith.Protocol
 
-/// Timeouts the session owns, the same on every transport. The original configurator's values by default (00_core §2).
+/// Timeouts the session owns, the same on every transport. Reply and inter-byte timeouts follow the original's port
+/// settings (00_core §2); DrainSilence and retries are Gatesmith's.
 type SessionOptions =
     {
         /// From sending a request to the last byte of its reply.
@@ -19,7 +20,7 @@ type SessionOptions =
         ReadRetries: int
     }
 
-    /// The original configurator's timeouts, no retries.
+    /// The default timeouts, no retries.
     static member NoRetries =
         {
             ReplyTimeout = TimeSpan.FromMilliseconds 2000.
@@ -41,7 +42,8 @@ type internal Releaser(gate: SemaphoreSlim) =
         member _.Dispose() = gate.Release() |> ignore
 
 /// Request/reply over one link, one request at a time.
-/// Rejects a reply only for a bad checksum; an unexpected echo byte is logged and accepted (the original configurator checks neither).
+/// Rejects a reply only for a bad checksum. The reply type is not checked, and a mismatched echo is logged and
+/// accepted (the original checks neither: A, Conventions).
 [<Sealed>]
 type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: SessionOptions) =
     let buffer = Array.zeroCreate<byte> 1024

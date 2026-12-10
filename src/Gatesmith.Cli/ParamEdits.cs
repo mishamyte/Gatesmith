@@ -4,8 +4,10 @@ using System.Globalization;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// Applies <c>write</c> options to a parameter block. Only the settings this model and firmware have can be
-/// set: the write frame drops the others anyway.
+/// Applies <c>write</c> options to a parameter block. Only the settings the original configurator offers for this
+/// model and firmware can be edited (Capabilities.*Visible, A §3). The write keeps some hidden settings as read
+/// (Lock, Lock polarity, Wiegand no parity on models 0/1/2/4) and drops others (Convert for Z5000, HID analysis on
+/// the full path).
 /// </summary>
 public static class ParamEdits
 {
@@ -98,7 +100,7 @@ public static class ParamEdits
         if (!shown)
         {
             throw new ArgumentException(
-                $"{option}: {ModelName.Code(device.Model)} firmware {device.Firmware} does not have this setting");
+                $"{option}: {ModelName.Code(device.Model)} firmware {device.Firmware} does not offer this setting");
         }
 
         return block;
@@ -116,7 +118,10 @@ public static class ParamEdits
         _ => throw new ArgumentException($"{option} takes on or off, not '{value}'"),
     };
 
-    /// <summary>Interface choices: UART / RS-485 (2) exists only on CPZ2EH; Matrix6EH has no choice.</summary>
+    /// <summary>
+    /// Interface choices: UART / RS-485 (2) is offered only on CPZ2EH, the one model whose list labels it (A §3.1;
+    /// open elsewhere, A §7). Matrix6EH has no choice.
+    /// </summary>
     private static int Interface(string value, Model model)
     {
         if (model == Model.Matrix6Eh)
@@ -134,7 +139,7 @@ public static class ParamEdits
         };
 
         return n == 2 && model != Model.Cpz2Eh
-            ? throw new ArgumentException("--interface: UART / RS-485 exists only on CPZ2EH")
+            ? throw new ArgumentException("--interface: UART / RS-485 is offered only on CPZ2EH")
             : n;
     }
 
