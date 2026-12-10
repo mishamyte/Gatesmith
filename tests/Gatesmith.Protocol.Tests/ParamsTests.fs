@@ -183,7 +183,10 @@ let ``blocks are equal when their bytes are`` () =
 
 [<Fact>]
 let ``policy builders change one flag`` () =
-    let p = WritePolicy.Compatible.WithKeepD4D7(true)
+    let p =
+        { WritePolicy.Compatible with
+            KeepD4D7 = true
+        }
 
     test
         <@

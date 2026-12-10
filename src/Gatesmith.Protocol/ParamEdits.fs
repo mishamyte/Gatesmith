@@ -6,6 +6,20 @@ open System
 /// index for a choice, milliseconds for the open time).
 type ParamEdit = { Field: ParamField; Value: int }
 
+/// A parameter write worked out from edits: the block they make, the frame it sends under a policy, every field
+/// that frame sets, what the reader should hold after it, and the edits it does not set as asked (the compatible
+/// write sends an open time of 0 as 100 ms).
+type ParamPlan =
+    {
+        Before: ParamBlock
+        Edits: ParamEdit[]
+        Edited: ParamBlock
+        Frame: byte[]
+        Changes: ParamChange[]
+        Expected: ParamBlock
+        Unmet: ParamEdit[]
+    }
+
 /// The settings the original configurator offers for a model and firmware, and the values each takes (A §3). Its
 /// full-path write keeps some hidden settings as read (Lock and Lock polarity on models 0/1/2/4; Wiegand no parity on
 /// 0, 4, 13–16 and on 1/2 before build 10) and drops others (Convert for Z5000, HID analysis); the short path (models
@@ -149,3 +163,23 @@ module ParamEdits =
                     if valueOk device e then
                         e
         |]
+
+    /// The write `edits` make on `before` under `policy`. Throws as `apply` does.
+    [<CompiledName("Plan")>]
+    let plan (device: DeviceInfo) (before: ParamBlock) (edits: ParamEdit seq) (policy: WritePolicy) : ParamPlan =
+        let edits = Array.ofSeq edits
+        let edited = apply device before edits
+        let frame = edited.ToWriteFrame(Capabilities.ofDevice device, policy)
+        let expected = ParamWrite.expectedAfter before frame
+
+        {
+            Before = before
+            Edits = edits
+            Edited = edited
+            Frame = frame
+            Changes = ParamWrite.changes before frame
+            Expected = expected
+            Unmet =
+                edits
+                |> Array.filter (fun e -> ParamFields.value expected e.Field <> Nullable e.Value)
+        }

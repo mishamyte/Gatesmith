@@ -145,6 +145,17 @@ public abstract class UiTest(UiSession ui)
         return (Show(vm), vm);
     }
 
+    /// <summary>The app with a simulated reader (a Matrix-II unless given) connected on a Z-397, on the reader page.
+    /// </summary>
+    protected (Window Window, MainViewModel Vm, FakeReaderPorts Ports) Connect(
+        TempFolder temp, SimReader? reader = null)
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = reader ?? new SimReader() };
+        var (window, vm) = Open(temp, ports: ports);
+        Click(window, Named<Button>(window, "Connect"));
+        return (window, vm, ports);
+    }
+
     protected Window Show(MainViewModel vm)
     {
         var window = new MainWindow { DataContext = vm, Width = 1180, Height = 780 };

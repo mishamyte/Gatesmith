@@ -61,14 +61,9 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public IReadOnlyList<Choice> Ports { get; private set; } = [];
 
     /// <summary>The reader's product name, or that the model is unknown.</summary>
-    public string? Model => Device switch
-    {
-        null => null,
-        { Model: { } m } => ModelName.Display(m),
-        _ => Localizer.Instance["Reader_Unknown"],
-    };
+    public string? Model => Device is { } d ? ModelText(d) : null;
 
-    public string? Firmware => Device is { } d ? Localizer.Instance.Format("Reader_Firmware", d.Firmware) : null;
+    public string? Firmware => Device is { } d ? FirmwareText(d) : null;
 
     /// <summary>The mode the parameters report, or null when they were not read.</summary>
     public string? Mode => reader.Last?.Params is { } p ? ParamTexts.Mode(p.Mode) : null;
@@ -85,9 +80,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         _ when reader.IsStale => Localizer.Instance["Reader_NoteStale"],
         { Device.Model: null } => Localizer.Instance["Reader_NoteUnknown"],
         { Capabilities.ReadsParams: false } => Localizer.Instance["Reader_NoteDesktop"],
-        { ParamsRead: BlockRead.Refused } => Localizer.Instance["Reader_NoteRefused"],
-        { Params: null } => Localizer.Instance["Reader_NoteTooShort"],
-        _ => null,
+        { } r => ParamsNote(r),
     };
 
     /// <summary>The raw identity and replies, with technical details on.</summary>
@@ -98,6 +91,21 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public string? Problem => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
     private DeviceInfo? Device => reader.Last?.Device;
+
+    /// <summary>The reader's product name, or that the model is unknown.</summary>
+    internal static string ModelText(DeviceInfo d) =>
+        d.Model is { } m ? ModelName.Display(m) : Localizer.Instance["Reader_Unknown"];
+
+    internal static string FirmwareText(DeviceInfo d) => Localizer.Instance.Format("Reader_Firmware", d.Firmware);
+
+    /// <summary>Why a read that asked for the parameters has none: refused, or too short. Null otherwise.</summary>
+    internal static string? ParamsNote(ReadResult r) => r switch
+    {
+        { Params: not null } => null,
+        { ParamsRead: BlockRead.Refused } => Localizer.Instance["Reader_NoteRefused"],
+        { ParamsRead: BlockRead.TooShort } => Localizer.Instance["Reader_NoteTooShort"],
+        _ => null,
+    };
 
     /// <summary>The port as the user knows it: its name and what the converter is.</summary>
     internal static string Label(ReaderPort p) =>

@@ -137,18 +137,24 @@ public sealed class SerialLink : ILink
         return CopyAvailable(buffer.Span);
     }
 
-    public ValueTask DisposeAsync()
+    /// <summary>
+    /// Closes the port off the caller's thread: closing can stall on an unplugged converter, and the reader thread
+    /// takes up to a read timeout to stop.
+    /// </summary>
+    public async ValueTask DisposeAsync()
     {
         if (disposed)
         {
-            return ValueTask.CompletedTask;
+            return;
         }
 
         disposed = true;
-        TryClose(port);
-        readerThread.Join(TimeSpan.FromSeconds(1));
-        port.Dispose();
-        return ValueTask.CompletedTask;
+        await Task.Run(() =>
+        {
+            TryClose(port);
+            readerThread.Join(TimeSpan.FromSeconds(1));
+            port.Dispose();
+        }).ConfigureAwait(false);
     }
 
     /// <summary>Closes the port, best effort: the device may be gone, and that must not replace the error.</summary>

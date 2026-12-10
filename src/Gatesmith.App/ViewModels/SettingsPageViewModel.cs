@@ -42,21 +42,11 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         Rebuild();
     }
 
-    /// <summary>Gets where the page is: a review under way, the result of the last change, or else editing.</summary>
-    public SettingsStep Step =>
-        review is not null ? SettingsStep.Review : applied is not null ? SettingsStep.Result : SettingsStep.Edit;
-
     /// <summary>No reader was read: there is nothing to edit.</summary>
     public bool NotConnected => Last is null;
 
     /// <summary>The reader's parameters were refused or came too short: why, and to read again.</summary>
-    public string? ParamsNote => Last switch
-    {
-        { Params: not null } or null => null,
-        { ParamsRead: BlockRead.Refused } => Localizer.Instance["Reader_NoteRefused"],
-        { ParamsRead: BlockRead.TooShort } => Localizer.Instance["Reader_NoteTooShort"],
-        _ => null,
-    };
+    public string? ParamsNote => Last is { } r ? ReaderPageViewModel.ParamsNote(r) : null;
 
     /// <summary>The reader was read, but Gatesmith offers none of its settings.</summary>
     public bool Unsupported => Last is not null && Rows.Count == 0 && ParamsNote is null && !reader.IsStale;
@@ -64,18 +54,18 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>A change was sent but the read after it failed: read again before anything else.</summary>
     public bool IsStale => reader.IsStale;
 
-    public bool IsEditing => Step == SettingsStep.Edit && Rows.Count > 0 && !reader.IsStale;
+    public bool IsEditing => Editing && Rows.Count > 0 && !reader.IsStale;
 
-    public bool IsReviewing => Step == SettingsStep.Review;
+    public bool IsReviewing => review is not null;
 
-    public bool IsResult => Step == SettingsStep.Result;
+    /// <summary>The result of the last change is shown (a review of its undo shows instead).</summary>
+    public bool IsResult => review is null && applied is not null;
 
     public bool IsBusy => reader.IsBusy;
 
     /// <summary>The reader the settings belong to: its model and firmware.</summary>
     public string? Subtitle => Last?.Device is { } d
-        ? $"{(d.Model is { } m ? ModelName.Display(m) : Localizer.Instance["Reader_Unknown"])} · "
-            + Localizer.Instance.Format("Reader_Firmware", d.Firmware)
+        ? $"{ReaderPageViewModel.ModelText(d)} · {ReaderPageViewModel.FirmwareText(d)}"
         : null;
 
     public IReadOnlyList<SettingRow> Rows { get; private set; } = [];
@@ -154,6 +144,12 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     private ReadResult? Last => reader.Last;
 
+    /// <summary>Gets a value indicating whether neither a review nor a result is shown.</summary>
+    private bool Editing => review is null && applied is null;
+
+    /// <summary>Gets a value indicating whether the last read is not the reader the edits were made for.</summary>
+    private bool OtherReader => Last is not { } r || (editsFor is { } d && !d.Equals(r.Device));
+
     /// <summary>The value the page shows: the edit, or else what the reader holds.</summary>
     internal int? Value(ParamField field) =>
         edits.TryGetValue(field, out var v) ? v : Last?.Params is { } p ? ParamFields.Value(p, field) : null;
@@ -172,7 +168,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>Sets a value to apply later, while editing; setting what the reader holds drops the edit.</summary>
     internal void Set(ParamField field, int value)
     {
-        if (Step != SettingsStep.Edit)
+        if (!Editing)
         {
             return;
         }
@@ -191,10 +187,6 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         Refresh();
     }
 
-    /// <summary>The frame the app sends for <paramref name="edits"/>: always the compatible write.</summary>
-    private static byte[] Frame(ReadResult r, ParamBlock before, IEnumerable<ParamEdit> edits) =>
-        ParamEdits.Apply(r.Device, before, edits).ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
-
     private void ReaderChanged(string? property)
     {
         if (applying || property is not (nameof(ReaderService.Last) or nameof(ReaderService.Port) or null or ""))
@@ -203,28 +195,21 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             return;
         }
 
-        // A new read: a review stays only while the reader still holds what it was made against.
-        if (review is { } rv && !(Last is { Params: { } p } r && r.Device.Equals(rv.Device) && p.Equals(rv.Before)))
+        // A new read: a review stays only while the reader still holds what it was made against, and so does a notice.
+        if (review is { } rv && !reader.Holds(rv.Device, rv.Plan.Before))
         {
-            if (rv.IsUndo)
-            {
-                edits.Clear();
-            }
-
             review = null;
         }
 
-        // What a notice said may no longer hold after a new read; one about a review that stays still does.
         if (review is null)
         {
             notice = null;
         }
 
         // Another reader, or none, drops the last result too (Rebuild drops the edits).
-        if (Last is not { } now || (editsFor is { } d && !d.Equals(now.Device)))
+        if (OtherReader)
         {
             applied = null;
-            notice = null;
         }
 
         Rebuild();
@@ -236,12 +221,12 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// </summary>
     private void Rebuild()
     {
-        var r = Last;
-        if (r is null || (editsFor is { } d && !d.Equals(r.Device)))
+        if (OtherReader)
         {
             edits.Clear();
         }
 
+        var r = Last;
         editsFor = r?.Device;
         if (r is not { Params: { } p })
         {
@@ -278,74 +263,61 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     private void Refresh() => OnPropertyChanged(string.Empty);
 
     /// <summary>
-    /// Fixes the change to review: the reader, the settings it starts from, the edits and every field the write sets.
+    /// Fixes the change to review: the reader and the write <paramref name="list"/> makes on <paramref name="before"/>.
     /// Refuses (false, with a notice) when the write would not set every field asked for as asked.
     /// </summary>
-    private bool Prepare(ReadResult r, ParamBlock before, bool isUndo)
+    private bool Prepare(ReadResult r, ParamBlock before, ParamEdit[] list, bool isUndo)
     {
-        ParamEdit[] list = [.. edits.Select(e => new ParamEdit(e.Key, e.Value))];
-        var frame = Frame(r, before, list);
-        var changes = ParamWrite.Changes(before, frame);
-        var expected = ParamWrite.ExpectedAfter(before, frame);
-        if (list.Any(e => !changes.Any(c => c.Field == e.Field && c.After == e.Value)))
+        var plan = ReaderService.Plan(r.Device, before, list);
+        if (plan.Unmet.Length > 0)
         {
             notice = "Settings_NotWritten";
             Refresh();
             return false;
         }
 
-        review = new ParamReview(
-            r.Device, before, list, changes, before.WiegandNoParity, expected.WiegandNoParity, isUndo);
+        review = new ParamReview(r.Device, plan, isUndo);
         notice = null;
         ListReview();
         Refresh();
         return true;
     }
 
+    /// <summary>
+    /// The rows for <paramref name="changes"/>, and whether some were left out: fields no setting covers, which only
+    /// technical details list.
+    /// </summary>
+    private (IReadOnlyList<ChangeRow> Rows, bool Hidden) Shown(
+        IEnumerable<ParamChange> changes, bool beforeNoParity, bool afterNoParity)
+    {
+        var technical = preferences.Current.ShowTechnical;
+        var all = changes.ToList();
+        return (
+            [.. all.Where(c => technical || !ParamTexts.IsTechnical(c.Field))
+                .Select(c => new ChangeRow(c, beforeNoParity, afterNoParity))],
+            !technical && all.Any(c => ParamTexts.IsTechnical(c.Field)));
+    }
+
     /// <summary>Lists the review's fields: those asked for, then those this write sets besides.</summary>
     private void ListReview()
     {
-        if (review is not { } rv)
+        if (review is not { Plan: var plan })
         {
             return;
         }
 
-        var technical = preferences.Current.ShowTechnical;
-        ChangeRow Row(ParamChange c) => new(
-            () => ParamTexts.Caption(c.Field),
-            () => ParamTexts.Value(c.Field, c.Before, rv.BeforeNoParity),
-            () => ParamTexts.Value(c.Field, c.After, rv.AfterNoParity));
-
-        var asked = rv.Edits.Select(e => e.Field).ToHashSet();
-        Asked = [.. rv.Changes.Where(c => asked.Contains(c.Field)).Select(Row)];
-        var also = rv.Changes.Where(c => !asked.Contains(c.Field)).ToList();
-        Also = [.. also.Where(c => technical || !ParamTexts.IsTechnical(c.Field)).Select(Row)];
-        HidesBits = !technical && also.Any(c => ParamTexts.IsTechnical(c.Field));
+        var (before, after) = (plan.Before.WiegandNoParity, plan.Expected.WiegandNoParity);
+        var asked = plan.Edits.Select(e => e.Field).ToHashSet();
+        Asked = Shown(plan.Changes.Where(c => asked.Contains(c.Field)), before, after).Rows;
+        (Also, HidesBits) = Shown(plan.Changes.Where(c => !asked.Contains(c.Field)), before, after);
     }
 
     /// <summary>Lists the fields the last change's read-back shows other than expected.</summary>
-    private void ListDiffers()
-    {
-        if (applied?.Write is not { } w)
-        {
-            Differs = [];
-            DiffersHidesBits = false;
-            return;
-        }
+    private void ListDiffers() => (Differs, DiffersHidesBits) = applied?.Write is { } w
+        ? Shown(w.Mismatches.Concat(w.ChangedElsewhere), w.Expected.WiegandNoParity, w.After?.WiegandNoParity ?? false)
+        : ([], false);
 
-        var technical = preferences.Current.ShowTechnical;
-        var all = w.Mismatches.Concat(w.ChangedElsewhere).ToList();
-        Differs =
-        [
-            .. all.Where(c => technical || !ParamTexts.IsTechnical(c.Field)).Select(c => new ChangeRow(
-                () => ParamTexts.Caption(c.Field),
-                () => ParamTexts.Value(c.Field, c.Before, w.Expected.WiegandNoParity),
-                () => ParamTexts.Value(c.Field, c.After, w.After?.WiegandNoParity ?? false))),
-        ];
-        DiffersHidesBits = !technical && all.Any(c => ParamTexts.IsTechnical(c.Field));
-    }
-
-    private void ShowResult(ParamApply result)
+    private void ShowResult(ParamApply result, ParamEdit[] reviewed)
     {
         applied = result;
         review = null;
@@ -362,10 +334,14 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         Steps = [.. Enum.GetValues<ApplyStep>().Select(s => new StepRow(s, State(s)))];
         ListDiffers();
 
-        // A change that went out is done with; one that was not sent stays, to review again.
-        if (result.WasSent)
+        // A change that went out is done with; one that was not sent (an undo too) stays, to review again.
+        edits.Clear();
+        if (!result.WasSent)
         {
-            edits.Clear();
+            foreach (var e in reviewed)
+            {
+                edits[e.Field] = e.Value;
+            }
         }
 
         Rebuild();
@@ -374,9 +350,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     [RelayCommand]
     private Task ReviewAsync()
     {
-        if (Step == SettingsStep.Edit && Last is { Params: { } before } r && CanReview)
+        if (Editing && Last is { Params: { } before } r && CanReview)
         {
-            _ = Prepare(r, before, false);
+            _ = Prepare(r, before, [.. edits.Select(e => new ParamEdit(e.Key, e.Value))], false);
         }
 
         return Task.CompletedTask;
@@ -391,16 +367,10 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         return Task.CompletedTask;
     }
 
-    /// <summary>Leaves the review: back to editing, or to the result an undo started from (the undo is dropped).
-    /// </summary>
+    /// <summary>Leaves the review: back to editing, or to the result an undo started from.</summary>
     [RelayCommand]
     private Task BackAsync()
     {
-        if (review is { IsUndo: true })
-        {
-            edits.Clear();
-        }
-
         review = null;
         notice = null;
         Rebuild();
@@ -420,7 +390,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         ParamApply? result;
         try
         {
-            result = await reader.ApplyParamsAsync(rv.Device, rv.Before, rv.Edits);
+            result = await reader.ApplyParamsAsync(rv.Device, rv.Plan.Before, rv.Plan.Edits);
         }
         finally
         {
@@ -434,7 +404,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             return;
         }
 
-        ShowResult(result);
+        ShowResult(result, rv.Plan.Edits);
     }
 
     /// <summary>Stages the change back to the settings the last change started from, for review.</summary>
@@ -447,36 +417,22 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         }
 
         // Only what the write can set as asked: the compatible write sends an open time of 0 as 100 ms.
-        var back = ParamEdits.Between(r.Device, now, a.Before);
-        var changes = ParamWrite.Changes(now, Frame(r, now, back));
-        back = [.. back.Where(e => changes.Any(c => c.Field == e.Field && c.After == e.Value))];
+        var all = ReaderService.Plan(r.Device, now, ParamEdits.Between(r.Device, now, a.Before));
+        ParamEdit[] back = [.. all.Edits.Except(all.Unmet)];
         if (back.Length == 0)
         {
             notice = ParamWrite.Differences(now, a.Before).Length == 0
                 ? "Settings_NothingToUndo"
                 : "Settings_CannotUndo";
             Refresh();
-            return Task.CompletedTask;
         }
-
-        edits.Clear();
-        foreach (var e in back)
-        {
-            edits[e.Field] = e.Value;
-        }
-
-        if (!Prepare(r, now, true))
-        {
-            edits.Clear();
-        }
-        else if (ParamWrite.NotRestorable(now, Frame(r, now, back), a.Before).Length > 0)
+        else if (Prepare(r, now, back, true) && ParamWrite.NotRestorable(now, review!.Plan.Frame, a.Before).Length > 0)
         {
             // Some earlier settings stay out of reach (an open time of 0, settings not offered here, unused bits).
             notice = "Settings_UndoPartial";
             Refresh();
         }
 
-        RefreshRows();
         return Task.CompletedTask;
     }
 
@@ -499,13 +455,6 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         return Task.CompletedTask;
     }
 
-    /// <summary>A change fixed for review: the reader, the settings it starts from, the edits, what it sets.</summary>
-    private sealed record ParamReview(
-        DeviceInfo Device,
-        ParamBlock Before,
-        ParamEdit[] Edits,
-        ParamChange[] Changes,
-        bool BeforeNoParity,
-        bool AfterNoParity,
-        bool IsUndo);
+    /// <summary>A change fixed for review: the reader and the write, which Apply sends as it is.</summary>
+    private sealed record ParamReview(DeviceInfo Device, ParamPlan Plan, bool IsUndo);
 }

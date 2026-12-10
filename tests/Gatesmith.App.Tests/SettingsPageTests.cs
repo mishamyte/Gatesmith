@@ -2,6 +2,7 @@ namespace Gatesmith.App.Tests;
 
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Gatesmith.App.ViewModels;
@@ -102,6 +103,24 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task An_undo_that_was_not_sent_stays_to_review_again() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+        Click(window, Named<Button>(window, "Undo"));
+        ports.Reader.Store("01 02 00 00 A4");
+
+        Click(window, Named<Button>(window, "Apply"));
+        Click(window, Named<Button>(window, "Done"));
+
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+        Assert.Equal("Factory settings", Selected(window, "Protocol"));
+        Assert.True(Named<Button>(window, "Review").IsEffectivelyEnabled);
+    });
+
+    [Fact]
     public Task Setting_a_value_back_leaves_nothing_to_review() => Run(temp =>
     {
         var (window, _) = Connected(temp);
@@ -199,6 +218,13 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal(["Open time", "1000 ms", "1500 ms"], Texts(Named<ItemsControl>(window, "Asked")));
         Assert.Equal(["HID size analysis", "On", "Off"], Texts(Named<ItemsControl>(window, "Also")));
+
+        // The fields asked for stand out; those the write sets besides are muted.
+        var (asked, also) = (RowText(window, "Asked"), RowText(window, "Also"));
+        Assert.All(new[] { asked[0], asked[2] }, t => Assert.Equal(FontWeight.SemiBold, t.FontWeight));
+        Assert.All(also, t => Assert.Equal(also[1].Foreground, t.Foreground));
+        Assert.All(also, t => Assert.Equal(FontWeight.Normal, t.FontWeight));
+        Assert.NotEqual(asked[0].Foreground, also[0].Foreground);
         Click(window, Named<Button>(window, "Apply"));
         Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
     });
@@ -206,9 +232,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_desktop_reader_offers_nothing_to_change() => Run(temp =>
     {
-        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader("01 00 01 0A") };
-        var (window, _) = Open(temp, ports: ports);
-        Click(window, Named<Button>(window, "Connect"));
+        var (window, _, _) = Connect(temp, new SimReader("01 00 01 0A"));
         ShowSettings(window);
 
         Assert.True(Named<Border>(window, "Unsupported").IsEffectivelyVisible);
@@ -303,9 +327,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Apply_while_another_operation_runs_sends_nothing_and_says_so() => Run(temp =>
     {
-        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader() };
-        var (window, vm) = Open(temp, ports: ports);
-        Click(window, Named<Button>(window, "Connect"));
+        var (window, vm, ports) = Connect(temp);
         ShowSettings(window);
         Pick(window, "Protocol", "Wiegand 26");
         Click(window, Named<Button>(window, "Review"));
@@ -507,6 +529,10 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>The text blocks of a list of changes, in order: caption, before, after.</summary>
+    private static List<TextBlock> RowText(Window window, string list) =>
+        [.. Named<ItemsControl>(window, list).GetVisualDescendants().OfType<TextBlock>()];
+
     /// <summary>The option a list setting shows.</summary>
     private static string? Selected(Window window, string caption) =>
         (Box(window, caption).SelectedItem as Choice)?.Label;
@@ -524,9 +550,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     /// <summary>The app with a simulated reader connected (a Matrix-II unless given), on the settings page.</summary>
     private (Window Window, FakeReaderPorts Ports) Connected(TempFolder temp, SimReader? reader = null)
     {
-        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = reader ?? new SimReader() };
-        var (window, _) = Open(temp, ports: ports);
-        Click(window, Named<Button>(window, "Connect"));
+        var (window, _, ports) = Connect(temp, reader);
         ShowSettings(window);
         return (window, ports);
     }

@@ -7,9 +7,6 @@ using Gatesmith.Protocol;
 /// <summary>Parameter fields and their values in the current language; names (Wiegand, RS-485) stay as is.</summary>
 internal static class ParamTexts
 {
-    private static readonly string[] WithParity = ["26", "34", "42", "50", "58", "34/58"];
-    private static readonly string[] WithoutParity = ["24", "32", "40", "48", "56", "34/58"];
-
     private static Localizer L => Localizer.Instance;
 
     public static string Caption(ParamField field) => field == ParamField.Rs485 ? "RS-485" : L[field switch
@@ -85,14 +82,10 @@ internal static class ParamTexts
         field is ParamField.D1Unused or ParamField.D2Unused or ParamField.D3Unused or ParamField.D4 or ParamField.D7
             or ParamField.D8 or ParamField.Length;
 
-    private static string Protocol(int v, bool noParity)
+    private static string Protocol(int v, bool noParity) => v switch
     {
-        var names = noParity ? WithoutParity : WithParity;
-        return v switch
-        {
-            0 => L["Protocol_Factory"],
-            _ when v <= names.Length => "Wiegand " + names[v - 1],
-            _ => L.Format("Protocol_Other", v),
-        };
-    }
+        0 => L["Protocol_Factory"],
+        _ when ParamFields.WiegandBits(v, noParity) is { } bits => "Wiegand " + bits,
+        _ => L.Format("Protocol_Other", v),
+    };
 }

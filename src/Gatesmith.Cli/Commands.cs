@@ -11,12 +11,6 @@ public static class Commands
     private static readonly string[] Interfaces = ["Auto", "One TM", "UART / RS-485", "Wiegand"];
     private static readonly string[] CodeTypes = ["Direct transmission", "RdAll", "7UID -> 6UID", "7UID reverse"];
 
-    private static readonly string[] Wiegand =
-        ["Factory settings", "Wiegand 26", "Wiegand 34", "Wiegand 42", "Wiegand 50", "Wiegand 58", "Wiegand 34/58"];
-
-    private static readonly string[] WiegandNoParity =
-        ["Factory settings", "Wiegand 24", "Wiegand 32", "Wiegand 40", "Wiegand 48", "Wiegand 56", "Wiegand 34/58"];
-
     internal static string Version =>
         typeof(Commands).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? "?";
@@ -441,8 +435,13 @@ public static class Commands
         };
         Field("Mode", mode + (p.MasterKey ? ", master key" : string.Empty));
 
-        var names = p.WiegandNoParity ? WiegandNoParity : Wiegand;
-        var protocol = p.Protocol < c.WiegandCount ? names[p.Protocol] : "unknown";
+        var protocol = p.Protocol switch
+        {
+            0 => "Factory settings",
+            _ when p.Protocol < c.WiegandCount && ParamFields.WiegandBits(p.Protocol, p.WiegandNoParity) is { } bits =>
+                "Wiegand " + bits,
+            _ => "unknown",
+        };
         Field("Protocol", $"{p.Protocol} {protocol}");
         Field("Interface", $"{p.Interface} {Interfaces[p.Interface]}");
 

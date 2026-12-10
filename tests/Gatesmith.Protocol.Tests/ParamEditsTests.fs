@@ -124,6 +124,54 @@ let ``takes answers what apply accepts, so a stale edit can be dropped before it
             test <@ (ParamEdits.apply d short [ { Field = f; Value = v } ]).Length = short.Length @>
 
 [<Fact>]
+let ``a plan lists the edits its frame does not set as asked`` () =
+    let d = device 15uy 1uy 0uy
+    let zero = ParamBlock(hex "01 00 00 00 00 00 00 00 00")
+
+    let edits =
+        [
+            {
+                Field = ParamField.Protocol
+                Value = 1
+            }
+            {
+                Field = ParamField.OpenTime
+                Value = 0
+            }
+        ]
+
+    let compatible = ParamEdits.plan d zero edits WritePolicy.Compatible
+
+    let kept =
+        ParamEdits.plan
+            d
+            zero
+            edits
+            { WritePolicy.Compatible with
+                KeepZeroOpenTime = true
+            }
+
+    test
+        <@
+            compatible.Unmet =
+                [|
+                    {
+                        Field = ParamField.OpenTime
+                        Value = 0
+                    }
+                |]
+        @>
+
+    test
+        <@
+            compatible.Expected.Protocol = 1
+            && compatible.Expected.OpenTime100ms = Nullable 1
+        @>
+
+    test <@ compatible.Changes |> Array.exists (fun c -> c.Field = ParamField.OpenTime) @>
+    test <@ kept.Unmet = [||] @>
+
+[<Fact>]
 let ``field values read as numbers and show as English text`` () =
     test <@ ParamFields.value nfc ParamField.OpenTime = Nullable 1000 @>
     test <@ ParamFields.value short ParamField.OpenTime = Nullable() @>
@@ -132,3 +180,11 @@ let ``field values read as numbers and show as English text`` () =
     test <@ ParamFields.text ParamField.D4 (Nullable 0xA6) = "A6" @>
     test <@ ParamFields.text ParamField.D7 (Nullable()) = "absent" @>
     test <@ ParamFields.caption ParamField.Bcc7Uid = "Convert for Z5000" @>
+    test <@ ParamFields.wiegandBits 1 false = "26" && ParamFields.wiegandBits 1 true = "24" @>
+    test <@ ParamFields.wiegandBits 6 true = "34/58" @>
+
+    test
+        <@
+            isNull (ParamFields.wiegandBits 0 false)
+            && isNull (ParamFields.wiegandBits 7 false)
+        @>

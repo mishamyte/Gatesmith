@@ -67,9 +67,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Technical_details_show_the_raw_identity() => Run(temp =>
     {
-        var ports = new FakeReaderPorts(FakeReaderPorts.Z397);
-        var (window, vm) = Open(temp, ports: ports);
-        Click(window, Named<Button>(window, "Connect"));
+        var (window, vm, _) = Connect(temp);
 
         Assert.False(Named<SelectableTextBlock>(window, "Technical").IsVisible);
         vm.Preferences.SetTechnical(true);
@@ -101,9 +99,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task An_unplugged_converter_disconnects_and_says_so() => Run(temp =>
     {
-        var ports = new FakeReaderPorts(FakeReaderPorts.Z397);
-        var (window, vm) = Open(temp, ports: ports);
-        Click(window, Named<Button>(window, "Connect"));
+        var (window, vm, ports) = Connect(temp);
 
         ports.Reader.Unplugged = true;
         Click(window, Named<Button>(window, "ReadAgain"));
@@ -117,9 +113,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Disconnecting_closes_the_port_and_ends_the_session() => Run(temp =>
     {
-        var ports = new FakeReaderPorts(FakeReaderPorts.Z397);
-        var (window, vm) = Open(temp, ports: ports);
-        Click(window, Named<Button>(window, "Connect"));
+        var (window, vm, ports) = Connect(temp);
 
         Click(window, Named<Button>(window, "Disconnect"));
 
@@ -131,8 +125,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_task_card_opens_its_page() => Run(temp =>
     {
-        var (window, vm) = Open(temp, ports: new FakeReaderPorts(FakeReaderPorts.Z397));
-        Click(window, Named<Button>(window, "Connect"));
+        var (window, vm, _) = Connect(temp);
 
         Click(window, Named<Button>(window, "SettingsTask"));
 

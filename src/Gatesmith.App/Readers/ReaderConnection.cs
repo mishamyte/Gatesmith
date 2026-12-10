@@ -7,25 +7,21 @@ using Gatesmith.Device;
 /// the record or its log could not start or stopped; writes are then refused (the session refuses them once its log
 /// failed, and a backup cannot be saved in a record that stopped).
 /// </summary>
-internal sealed class ReaderConnection : IAsyncDisposable
+internal sealed class ReaderConnection
 {
     private readonly ILink link;
     private readonly JsonlTrafficLog? log;
     private readonly ITrafficLog traffic;
     private bool closed;
 
-    private ReaderConnection(
-        ReaderPort port, ILink link, JsonlTrafficLog? log, ITrafficLog traffic, SessionRecorder steps)
+    private ReaderConnection(ILink link, JsonlTrafficLog? log, ITrafficLog traffic, SessionRecorder steps)
     {
-        Port = port;
         this.link = link;
         this.log = log;
         this.traffic = traffic;
         Steps = steps;
         Reader = new Reader(new Session(link, traffic));
     }
-
-    public ReaderPort Port { get; }
 
     public Reader Reader { get; }
 
@@ -70,7 +66,7 @@ internal sealed class ReaderConnection : IAsyncDisposable
         try
         {
             var link = await ports.OpenAsync(port, ct);
-            return new ReaderConnection(port, link, log, traffic, steps);
+            return new ReaderConnection(link, log, traffic, steps);
         }
         catch (Exception e)
         {
@@ -110,8 +106,6 @@ internal sealed class ReaderConnection : IAsyncDisposable
             (log as IDisposable)?.Dispose();
         }
     }
-
-    public ValueTask DisposeAsync() => CloseAsync(0, null);
 
     /// <summary>Records the end of the session, once.</summary>
     private void End(int exitCode, string? error)

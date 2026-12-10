@@ -54,17 +54,18 @@ dotnet tool restore && dotnet fantomas src tests                                
    connection, as a CLI run) and the last read, runs one operation at a time and turns `DeviceException` into a
    `Problem`; `ApplyParamsAsync` is the app's only write: it takes the reviewed reader, settings and edits, refuses
    unless the last read still matches, then backup, one send, read-back and a fresh read (a failed one after a send
-   marks the last read stale). The Settings page offers what `ParamEdits` allows, reviews every field
-   `ParamWrite.Changes` lists, drops its edits and result when another reader is read (a refused change keeps its
-   result), and its undo stages the reverse change for a new review. Colours are `Gs.*` tokens in `Themes/Tokens.axaml`
-   (light and dark, always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and
-   `Gs.Text`. Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises
-   its properties when the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes
-   live, on the UI thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection
-   holds its state: `NavItem` and `Choice` ask their owner and tell it when picked. Whatever a view calls synchronously
-   only posts its work: a two-way binding's setter calls `FromView.Apply`, and a command is async. Avalonia drops what a
-   binding's setter or getter throws, and UI Automation what its call throws, while an error in a dispatcher job or an
-   async command reaches the crash handler (`ViewModelTests` checks setters and commands). Getters must not throw.
+   marks the last read stale). The Settings page offers what `ParamEdits` allows, reviews every field the write sets
+   (`ReaderService.Plan`, the plan `ApplyParamsAsync` sends), drops its edits and result when another reader is read (a
+   refused change keeps its result), and its undo stages the reverse change for a new review. Colours are `Gs.*` tokens
+   in `Themes/Tokens.axaml` (light and dark, always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy
+   `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a
+   `PageViewModel` re-raises its properties when the language changes), from `Localization/Strings.resx` (+ `.uk`,
+   `.ru`): the language changes live, on the UI thread, so no string but the name "Gatesmith" goes into a view as a
+   literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their owner and tell it when picked.
+   Whatever a view calls synchronously only posts its work: a two-way binding's setter calls `FromView.Apply`, and a
+   command is async. Avalonia drops what a binding's setter or getter throws, and UI Automation what its call throws,
+   while an error in a dispatcher job or an async command reaches the crash handler (`ViewModelTests` checks setters and
+   commands). Getters must not throw.
 6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.

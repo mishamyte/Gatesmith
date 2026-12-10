@@ -5,7 +5,39 @@
              xmlns:vm="using:Gatesmith.App.ViewModels"
              x:Class="Gatesmith.App.Views.SettingsPageView"
              x:DataType="vm:SettingsPageViewModel">
+    <UserControl.Resources>
+        <!-- A field a change sets: its name, then its value before → after. -->
+        <DataTemplate x:Key="ChangeRowTemplate" x:DataType="vm:ChangeRow">
+            <Grid Classes="change" ColumnDefinitions="*,*">
+                <TextBlock Classes="caption" Text="{Binding Caption}" TextWrapping="Wrap"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="muted" Text="{Binding Before}"/>
+                    <c:LineIcon Data="{StaticResource Icon.Arrow}" Width="14" Height="14"
+                                Foreground="{DynamicResource Gs.Muted}" VerticalAlignment="Center"/>
+                    <TextBlock Classes="after" Text="{Binding After}"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <UserControl.Styles>
+        <!-- Change rows: the fields asked for stand out; those the write sets besides are muted. -->
+        <Style Selector="ItemsControl.changes Grid.change">
+            <Setter Property="Margin" Value="0,2"/>
+        </Style>
+        <Style Selector="ItemsControl.changes TextBlock.after">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="ItemsControl.asked Grid.change">
+            <Setter Property="Margin" Value="0,4"/>
+        </Style>
+        <Style Selector="ItemsControl.asked TextBlock.caption">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="ItemsControl.also TextBlock.caption, ItemsControl.also TextBlock.after">
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+        </Style>
         <Style Selector="Ellipse.step">
             <Setter Property="Width" Value="10"/>
             <Setter Property="Height" Value="10"/>
@@ -117,38 +149,12 @@
         <Border Name="ReviewCard" Classes="card" IsVisible="{Binding IsReviewing}">
             <StackPanel Spacing="14">
                 <TextBlock Classes="h2" Text="{Binding ReviewTitle}"/>
-                <ItemsControl Name="Asked" ItemsSource="{Binding Asked}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ChangeRow">
-                            <Grid ColumnDefinitions="*,*" Margin="0,4">
-                                <TextBlock Text="{Binding Caption}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                    <TextBlock Classes="muted" Text="{Binding Before}"/>
-                                    <c:LineIcon Data="{StaticResource Icon.Arrow}" Width="14" Height="14"
-                                                Foreground="{DynamicResource Gs.Muted}" VerticalAlignment="Center"/>
-                                    <TextBlock FontWeight="SemiBold" Text="{Binding After}"/>
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <ItemsControl Name="Asked" Classes="changes asked" ItemsSource="{Binding Asked}"
+                              ItemTemplate="{StaticResource ChangeRowTemplate}"/>
                 <StackPanel Spacing="6" IsVisible="{Binding HasAlso}">
                     <TextBlock Classes="muted small" Text="{l:Tr Settings_AlsoChanges}"/>
-                    <ItemsControl Name="Also" ItemsSource="{Binding Also}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ChangeRow">
-                                <Grid ColumnDefinitions="*,*" Margin="0,2">
-                                    <TextBlock Classes="muted" Text="{Binding Caption}" TextWrapping="Wrap"/>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                        <TextBlock Classes="muted" Text="{Binding Before}"/>
-                                        <c:LineIcon Data="{StaticResource Icon.Arrow}" Width="14" Height="14"
-                                                Foreground="{DynamicResource Gs.Muted}" VerticalAlignment="Center"/>
-                                        <TextBlock Classes="muted" Text="{Binding After}"/>
-                                    </StackPanel>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl Name="Also" Classes="changes also" ItemsSource="{Binding Also}"
+                                  ItemTemplate="{StaticResource ChangeRowTemplate}"/>
                 </StackPanel>
                 <TextBlock Classes="muted small" Text="{l:Tr Settings_HiddenBits}" TextWrapping="Wrap"
                            IsVisible="{Binding HidesBits}"/>
@@ -183,22 +189,8 @@
                 <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"/>
                 <StackPanel Spacing="6" IsVisible="{Binding HasDiffers}">
                     <TextBlock Classes="muted small" Text="{l:Tr Result_Differs}"/>
-                    <ItemsControl Name="Differs" ItemsSource="{Binding Differs}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ChangeRow">
-                                <Grid ColumnDefinitions="*,*" Margin="0,2">
-                                    <TextBlock Text="{Binding Caption}" TextWrapping="Wrap"/>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                        <TextBlock Classes="muted" Text="{Binding Before}"/>
-                                        <c:LineIcon Data="{StaticResource Icon.Arrow}" Width="14" Height="14"
-                                                    Foreground="{DynamicResource Gs.Muted}"
-                                                    VerticalAlignment="Center"/>
-                                        <TextBlock FontWeight="SemiBold" Text="{Binding After}"/>
-                                    </StackPanel>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl Name="Differs" Classes="changes" ItemsSource="{Binding Differs}"
+                                  ItemTemplate="{StaticResource ChangeRowTemplate}"/>
                 </StackPanel>
                 <TextBlock Classes="muted small" Text="{l:Tr Result_HiddenBits}" TextWrapping="Wrap"
                            IsVisible="{Binding DiffersHidesBits}"/>

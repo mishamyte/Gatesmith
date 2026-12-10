@@ -94,12 +94,11 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     public async Task<ParamApply?> ApplyParamsAsync(
         DeviceInfo device, ParamBlock before, IReadOnlyList<ParamEdit> edits)
     {
-        var edited = ParamEdits.Apply(device, before, edits);
+        var plan = Plan(device, before, edits);
         ParamApply? applied = null;
         await Run(async () =>
         {
-            if (connection is not { } c || Last is not { Params: { } read } r || !r.Device.Equals(device)
-                || !read.Equals(before))
+            if (connection is not { } c || !Holds(device, before))
             {
                 const string why = "the reader was read again since the change was reviewed";
                 connection?.Steps.Refused($"nothing sent: {why}");
@@ -107,7 +106,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
                 return;
             }
 
-            var result = await WriteAsync(c, r, before, edited);
+            var result = await WriteAsync(c, Last!, plan);
             applied = result;
             try
             {
@@ -129,6 +128,18 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     /// </summary>
     public void EndOnExit() => connection?.EndOnExit(IsBusy);
 
+    /// <summary>Gets whether the last read is <paramref name="device"/> holding <paramref name="settings"/>.</summary>
+    public bool Holds(DeviceInfo device, ParamBlock settings) =>
+        Last is { Params: { } p } r && r.Device.Equals(device) && p.Equals(settings);
+
+    /// <summary>
+    /// The write the app sends for <paramref name="edits"/>: always the compatible one, so a review shows exactly
+    /// what <see cref="ApplyParamsAsync"/> sends.
+    /// </summary>
+    /// <exception cref="ArgumentException">An edit this reader does not offer or a value it does not take.</exception>
+    internal static ParamPlan Plan(DeviceInfo device, ParamBlock before, IEnumerable<ParamEdit> edits) =>
+        ParamEdits.Plan(device, before, edits, WritePolicy.Compatible);
+
     /// <summary>The problem to show for a device failure.</summary>
     internal static Problem Describe(DeviceException e) => new(
         e.Code switch
@@ -144,16 +155,20 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         },
         e.Message);
 
-    private async Task<ParamApply> WriteAsync(ReaderConnection c, ReadResult r, ParamBlock before, ParamBlock edited)
+    private async Task<ParamApply> WriteAsync(ReaderConnection c, ReadResult r, ParamPlan plan)
     {
-        var device = r.Device;
-        ParamApply Stopped(ApplyStep step, Problem problem) => ParamApply.NotSent(device, before, step, problem);
+        var (device, before) = (r.Device, plan.Before);
 
-        if (c.WriteBlocker is { } why)
+        // Every stop before sending is recorded (when the record itself still works) and says where it stopped.
+        ParamApply Stopped(ApplyStep step, Problem problem, string why)
         {
-            // Recorded only when the record itself still works (its traffic log stopped).
             c.Steps.Refused($"nothing sent: {why}");
-            return Stopped(ApplyStep.Save, new Problem("Apply_NoRecord", why));
+            return ParamApply.NotSent(device, before, step, problem);
+        }
+
+        if (c.WriteBlocker is { } blocker)
+        {
+            return Stopped(ApplyStep.Save, new Problem("Apply_NoRecord", blocker), blocker);
         }
 
         try
@@ -167,17 +182,14 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         {
             // When the record stopped while noting the backup, the backup itself was kept: the record is the problem.
             var key = c.Steps.Failure is null ? "Apply_NoBackup" : "Apply_NoRecord";
-            c.Steps.Refused($"nothing sent: {e.Message}");
-            return Stopped(ApplyStep.Save, new Problem(key, e.Message));
+            return Stopped(ApplyStep.Save, new Problem(key, e.Message), e.Message);
         }
 
-        var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
-        var changes = ParamWrite.Changes(before, frame);
         try
         {
             var write = c.Reader.WriteParamsAsync(
-                device, before, edited, WritePolicy.Compatible, CancellationToken.None);
-            var w = await c.Steps.RecordWriteAsync(WriteKind.Params, changes, frame, write);
+                device, before, plan.Edited, WritePolicy.Compatible, CancellationToken.None);
+            var w = await c.Steps.RecordWriteAsync(WriteKind.Params, plan.Changes, plan.Frame, write);
             return ParamApply.Sent(device, w, c.Steps.Failure is not null);
         }
         catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
@@ -187,15 +199,13 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         catch (DeviceException e)
         {
             // Any failure after the frame went out is WriteUnconfirmed: this one came before it.
-            c.Steps.Refused($"nothing sent: {e.Message}");
-            return Stopped(ApplyStep.Check, Describe(e));
+            return Stopped(ApplyStep.Check, Describe(e), e.Message);
         }
         catch (InvalidOperationException e) when (c.WriteBlocker is { } stopped)
         {
             // The traffic log failed after the check (during the re-read, or while logging the frame itself): the
             // session did not send it.
-            c.Steps.Refused($"nothing sent: {e.Message}");
-            return Stopped(ApplyStep.Check, new Problem("Apply_NoRecord", stopped));
+            return Stopped(ApplyStep.Check, new Problem("Apply_NoRecord", stopped), e.Message);
         }
     }
 

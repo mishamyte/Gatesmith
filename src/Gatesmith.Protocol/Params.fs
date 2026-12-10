@@ -28,12 +28,6 @@ type WritePolicy =
             KeepD4D7 = false
         }
 
-    member p.WithKeepUnusedBits(on: bool) = { p with KeepUnusedBits = on }
-    member p.WithKeepHidAnalysis(on: bool) = { p with KeepHidAnalysis = on }
-    member p.WithKeepHiddenBcc7Uid(on: bool) = { p with KeepHiddenBcc7Uid = on }
-    member p.WithKeepZeroOpenTime(on: bool) = { p with KeepZeroOpenTime = on }
-    member p.WithKeepD4D7(on: bool) = { p with KeepD4D7 = on }
-
 /// The 2A reply data: d0 = mode, d1..d3 = the parameter block, then optional bytes (A §2.1, §4.1).
 /// The reply length varies by model: a CP-Z-2 MF-I 1.7.28 sends 5 data bytes, so later bytes may be absent.
 /// Immutable: every With… returns a new block that differs only in that field's bits. Two are equal when their
@@ -309,6 +303,22 @@ module ParamFields =
             | Number -> string v.Value
             | Bits -> v.Value.ToString("X2")
             | Milliseconds -> $"{v.Value} ms"
+
+    /// The Wiegand format a protocol index names, as its bit counts ("26", "34/58"); with `noParity`, the counts
+    /// without parity bits, as the reader's Wiegand-no-parity switch sends them. Null for 0 (factory settings) and
+    /// for an index past the list.
+    [<CompiledName("WiegandBits")>]
+    let wiegandBits (protocol: int) (noParity: bool) : string | null =
+        let names =
+            if noParity then
+                [| "24"; "32"; "40"; "48"; "56"; "34/58" |]
+            else
+                [| "26"; "34"; "42"; "50"; "58"; "34/58" |]
+
+        if protocol >= 1 && protocol <= names.Length then
+            names[protocol - 1]
+        else
+            null
 
 /// One parameter field that differs between two blocks. Values as ParamFields.value reads them.
 type ParamChange =
