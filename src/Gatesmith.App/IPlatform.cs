@@ -15,8 +15,8 @@ public interface IPlatform
 
     /// <summary>Asks for a firmware file (.rom) and reads it.</summary>
     /// <returns>Null when the user cancelled.</returns>
-    /// <exception cref="IOException">
-    /// The file could not be read, is larger than <paramref name="maxBytes"/>, or this platform opens no files.
-    /// </exception>
+    /// <exception cref="IOException">The file could not be read, or this platform opens no files.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
+    /// <exception cref="InvalidDataException">The file is larger than <paramref name="maxBytes"/>.</exception>
     Task<PickedFile?> PickFirmwareAsync(int maxBytes);
 }

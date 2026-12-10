@@ -394,7 +394,7 @@
     <value>The reader sent only part of its settings. Read it again; if this stays, check the wiring.</value>
   </data>
   <data name="Reader_NoteStale" xml:space="preserve">
-    <value>A change was sent to the reader, but reading it afterwards failed, so what is shown may be out of date. Read it again.</value>
+    <value>Something was sent to the reader and it was not read since, so what is shown may be out of date. Read it again.</value>
   </data>
   <data name="Settings_Stale" xml:space="preserve">
     <value>The reader could not be read after the change, so these settings may be out of date. Read it again before changing anything.</value>
@@ -802,7 +802,7 @@
     <value>This file may be for another reader</value>
   </data>
   <data name="Firmware_UnsureHelp" xml:space="preserve">
-    <value>Files for {0} and some files for your reader carry the same name inside. Install this one only if you know it is for your reader.</value>
+    <value>Files for {0} carry the same name inside, so this one may be for another reader. Install it only if you know it is for yours.</value>
   </data>
   <data name="Firmware_Confirm" xml:space="preserve">
     <value>This file is for my reader</value>
@@ -910,13 +910,13 @@
     <value>Keep the reader plugged in</value>
   </data>
   <data name="Firmware_KeepPluggedHelp" xml:space="preserve">
-    <value>If the cable comes out, plug it back in and start the update again.</value>
+    <value>Keep the cable in until the update ends: a reader cut off midway may wait in update mode and won't read cards.</value>
   </data>
   <data name="Firmware_Stop" xml:space="preserve">
     <value>Stop</value>
   </data>
   <data name="Firmware_StopHelp" xml:space="preserve">
-    <value>A stopped reader stays in update mode and won't read cards until an update finishes.</value>
+    <value>A stopped reader may wait in update mode and won't read cards until an update finishes.</value>
   </data>
   <data name="Firmware_Done" xml:space="preserve">
     <value>Firmware updated</value>
@@ -937,7 +937,7 @@
     <value>The reader stopped answering or refused a part</value>
   </data>
   <data name="Firmware_BootMode" xml:space="preserve">
-    <value>The reader stays in update mode and won't read cards until an update finishes. Start the update again.</value>
+    <value>The reader may wait in update mode and won't read cards until an update finishes. Start the update again.</value>
   </data>
   <data name="Firmware_BackToReader" xml:space="preserve">
     <value>Back to the reader</value>
@@ -950,5 +950,26 @@
   </data>
   <data name="Firmware_InUpdateMode" xml:space="preserve">
     <value>The reader waits in update mode: start the update again, with a file for this reader.</value>
+  </data>
+  <data name="Firmware_ReaderChanged" xml:space="preserve">
+    <value>Another reader was read since the file was checked</value>
+  </data>
+  <data name="Firmware_Damaged" xml:space="preserve">
+    <value>This file looks damaged or cut short</value>
+  </data>
+  <data name="Firmware_DamagedHelp" xml:space="preserve">
+    <value>Download the firmware again and choose the new copy.</value>
+  </data>
+  <data name="Firmware_ReadFailedHelp" xml:space="preserve">
+    <value>Close the file in other programs, or copy it to a folder you can open, then choose it again.</value>
+  </data>
+  <data name="Firmware_NothingSent" xml:space="preserve">
+    <value>Nothing was sent: the reader runs its firmware as before. Read it again to be sure.</value>
+  </data>
+  <data name="Firmware_BootModeClosed" xml:space="preserve">
+    <value>The reader may wait in update mode and won't read cards until an update finishes. Gatesmith can't start an update on it once the connection closed.</value>
+  </data>
+  <data name="Reader_NoteUpdateMode" xml:space="preserve">
+    <value>An update did not finish: the reader may wait in update mode and won't read cards. Start the update again on the Firmware page.</value>
   </data>
 </root>

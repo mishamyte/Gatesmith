@@ -9,41 +9,46 @@ open System.Text.RegularExpressions
 /// Why a file is not a firmware image Gatesmith can read (C §2).
 type RomProblem =
     | None = 0
-    /// Shorter than its 8-byte trailer.
+    /// Shorter than the two u32 size fields at its end (8 bytes).
     | TooShort = 1
-    /// The trailer's sizes do not fit the file.
+    /// The size fields do not fit the file, or the banner length is 0 or over 255 (known banners are 56-68 bytes,
+    /// REPORT §14).
     | BadTrailer = 2
     /// The build banner is not plain text.
     | BadBanner = 3
-    /// The payload is not whole records of its family: 132 bytes for the 8-bit family, 262 for the 32-bit one.
+    /// The payload is empty or not whole records of its family (132 bytes for the 8-bit family, 262 for the 32-bit
+    /// one), or longer than the 8-bit family's record index counts (256 records, C §5.1): a file damaged or cut
+    /// short, as only a known banner gets here.
     | BadLength = 4
 
-/// Whether a firmware image is for a reader. The original never checks (SPEC §7, audit item 2).
+/// Whether a firmware image is for a reader, by its banner (SPEC §7, audit item 2).
 type RomFit =
-    /// The banner names this reader's product.
+    /// Images with this banner are made for this reader's model only.
     | Fits = 0
-    /// The banner names this reader's product and others too, so the file may be for another one.
+    /// Images for this reader's model and for others carry this banner, so the file may be for another reader (a
+    /// "cpz2m" image may be for a CP-Z-2 or an old Matrix-II MF-I).
     | Unsure = 1
     /// Made for another product.
     | OtherProduct = 2
-    /// Made for this reader, but Gatesmith does not install it yet: the 32-bit family (no capture yet), or a Z-2
-    /// desktop reader (read-only in v1).
+    /// For this reader, or possibly for it, but Gatesmith does not install it yet: the 32-bit family (no capture
+    /// yet), or a Z-2 desktop reader (read-only in v1).
     | NotYet = 3
     /// The banner names no product Gatesmith knows, or the reader's model is unknown.
     | Unknown = 4
 
-/// A firmware file (`.rom`, C §2): encrypted payload, ASCII build banner, u32 banner length, u32 size. The original
-/// streams the last `size` bytes of the file, trailer included (in every known image, the whole file).
+/// A firmware file (`.rom`, C §2): encrypted payload, then the trailer: ASCII build banner, u32 banner length, u32
+/// size. The original configurator streams the last `size` bytes of the file (in every known image, the whole file).
 [<Sealed; AllowNullLiteral(false)>]
 type RomImage
     internal
     (stream: byte[], banner: string, product: string, built: Nullable<DateTime>, mode: Nullable<BootMode>, records: int)
     =
 
-    /// The bytes sent to the reader (a copy).
+    /// The last `size` bytes of the file, as the original configurator streams them (C §2); a copy. The 8-bit family
+    /// sends all of them in old-type records, the 32-bit family only the payload's blocks.
     member _.Stream = Array.copy stream
 
-    /// How many bytes are sent.
+    /// The length of `Stream` (the size field at the end of the file).
     member _.Size = stream.Length
 
     /// The build banner, e.g. "cpz2m(1-65535) /bild 12:51 29.03.23 /code 13:00 29.03.23".
@@ -56,7 +61,7 @@ type RomImage
     /// When it was built ("/bild" or "/build" in the banner), when the banner says.
     member _.Built = built
 
-    /// The bootloader mode its family takes (C §4.1), when the product is known.
+    /// The bootloader mode of the banner's family (C §2, container sizes; REPORT §14), when the product is known.
     member _.Mode = mode
 
     /// The records it is sent in (132 bytes each in the old mode, 262-byte blocks in the new one); 0 when the product
@@ -73,7 +78,7 @@ type RomRead =
 [<RequireQualifiedAccess>]
 module Rom =
 
-    /// Bytes per old-type record (C §5.1).
+    /// File bytes per old-type record (the frame is 139 bytes, C §5.1).
     [<Literal>]
     let OldRecord = 132
 
@@ -81,61 +86,58 @@ module Rom =
     [<Literal>]
     let NewRecord = 262
 
+    /// The most old-type records the bootloader's one-byte index counts (C §5.1).
+    [<Literal>]
+    let MaxOldRecords = 256
+
     type private Product =
         {
             Token: string
             Mode: BootMode
-            /// The readers it is made for.
-            For: Model list
-            /// Readers whose images carry the same banner too, or that it may be for.
-            Shared: Model list
+            /// The readers images with this banner are made for, or may be.
+            Models: Model list
             /// A product that is not one of the readers, by name.
             Name: string
         }
 
-    /// The banners of the known images (ironlogic_re REPORT §14). An old Matrix-II MF-I image (2017) says "cpz2m".
+    /// The banners of the known images (ironlogic_re REPORT §14). "cpz2m" is on CP-Z-2 images, on an old Matrix-II
+    /// MF-I image (2017) and on one for newer readers (REPORT, addendum 3): no reader can be sure of it.
     let private products =
         [
             {
                 Token = "cpz2m"
                 Mode = BootMode.Old
-                For = [ Model.Cpz2Mf; Model.Cpz2Mfi ]
-                Shared = [ Model.Matrix2Mfi ]
+                Models = [ Model.Cpz2Mf; Model.Cpz2Mfi; Model.Matrix2Mfi ]
                 Name = ""
             }
             {
                 Token = "MIIimfi"
                 Mode = BootMode.Old
-                For = [ Model.Matrix2Mfi ]
-                Shared = []
+                Models = [ Model.Matrix2Mfi ]
                 Name = ""
             }
             {
                 Token = "cpz2nfc_2"
                 Mode = BootMode.New
-                For = [ Model.Matrix3Nfc ]
-                Shared = [ Model.Cpz2Nfc ]
+                Models = [ Model.Matrix3Nfc; Model.Cpz2Nfc ]
                 Name = ""
             }
             {
                 Token = "Z2_USB_MF-I_ST25"
                 Mode = BootMode.New
-                For = []
-                Shared = [ Model.Z2UsbMf; Model.Z2Mfi ]
-                Name = "Z-2 USB MF-I"
+                Models = [ Model.Z2UsbMf; Model.Z2Mfi ]
+                Name = ""
             }
             {
                 Token = "Z397V2"
                 Mode = BootMode.Old
-                For = []
-                Shared = []
+                Models = []
                 Name = "Z-397"
             }
             {
                 Token = "CP-Z-1-GSM"
                 Mode = BootMode.New
-                For = []
-                Shared = []
+                Models = []
                 Name = "CP-Z-1 GSM"
             }
         ]
@@ -160,8 +162,9 @@ module Rom =
         | true, at when m.Success -> Nullable at
         | _ -> Nullable()
 
-    /// Reads `file` as the original does (C §2: the last N bytes, N from the final u32), and checks what the original
-    /// does not: the trailer, the banner, and that the payload is whole records of the banner's family.
+    /// Takes the last N bytes of `file`, N from the final u32, as the original configurator streams them (C §2), and
+    /// checks the size fields, the banner and, for a known banner, that the payload is whole records of its family
+    /// (SPEC §7 item 2). An unknown banner reads with no mode and 0 records.
     [<CompiledName("Read")>]
     let read (file: byte[]) : RomRead =
         let fail problem = { Image = null; Problem = problem }
@@ -186,7 +189,7 @@ module Rom =
                 let size = int size
                 let bannerLength = int bannerLength
                 let text = file[file.Length - 8 - bannerLength .. file.Length - 9]
-                // Padding after the text is allowed; anything else must be printable ASCII.
+                // Zero bytes after the text are allowed; anything else must be printable ASCII.
                 let trimmed = Array.rev text |> Array.skipWhile ((=) 0uy) |> Array.rev
 
                 if
@@ -212,17 +215,22 @@ module Rom =
                     | Some p ->
                         let unit = if p.Mode = BootMode.Old then OldRecord else NewRecord
 
-                        if payload <= 0 || payload % unit <> 0 then
+                        // Old-type records cover the whole stream, the trailer in the last one, as the original
+                        // configurator sends it (C §5.1; SPEC §4 item 14). The 32-bit bootloader pulls blocks by
+                        // number, and only the payload's are sent (C §4.3, §6.4).
+                        let records =
+                            if p.Mode = BootMode.Old then
+                                (size + OldRecord - 1) / OldRecord
+                            else
+                                payload / NewRecord
+
+                        if
+                            payload <= 0
+                            || payload % unit <> 0
+                            || (p.Mode = BootMode.Old && records > MaxOldRecords)
+                        then
                             fail RomProblem.BadLength
                         else
-                            // Old-type records cover the whole stream, the trailer in the last one (C §5.1); the
-                            // 32-bit bootloader asks for the payload's blocks (C §4.3).
-                            let records =
-                                if p.Mode = BootMode.Old then
-                                    (size + OldRecord - 1) / OldRecord
-                                else
-                                    payload / NewRecord
-
                             {
                                 Image = image (Nullable p.Mode) records
                                 Problem = RomProblem.None
@@ -235,30 +243,31 @@ module Rom =
         | Some p when device.Model.HasValue ->
             let m = device.Model.Value
 
-            if not (List.contains m p.For || List.contains m p.Shared) then
+            if not (List.contains m p.Models) then
                 RomFit.OtherProduct
             elif p.Mode = BootMode.New || not (Capabilities.ofDevice device).ReadsParams then
                 RomFit.NotYet
-            elif List.contains m p.Shared then
-                RomFit.Unsure
-            else
+            elif p.Models = [ m ] then
                 RomFit.Fits
+            else
+                RomFit.Unsure
         | _ -> RomFit.Unknown
 
-    /// The products `image` is made for, by name; empty when its banner is unknown.
+    /// The products `image` is made for, or may be, by name; empty when its banner is unknown.
     [<CompiledName("MadeFor")>]
     let madeFor (image: RomImage) : string[] =
         match productOf image.Product with
         | Some p ->
             [|
-                yield! p.For |> List.map ModelName.display
+                yield! p.Models |> List.map ModelName.display
                 if p.Name <> "" then
                     yield p.Name
             |]
         | Option.None -> [||]
 
-    /// About how long sending `image` takes, from the original's waits per record (C §7: 20 + 400 ms, plus the
-    /// frame at 9600 baud, about 1 ms a byte). Spec-only until flashing measures it.
+    /// About how long sending `image` takes, from the original configurator's waits per record (C §7: 20 + 400 ms,
+    /// plus the frame at 9600 baud, about 1 ms a byte: 139 bytes an old-type record, at least 263 a SLIP block, C §5).
+    /// Replies are not counted. Spec-only until flashing measures it (M7).
     [<CompiledName("Estimate")>]
     let estimate (image: RomImage) : TimeSpan =
         let frame =

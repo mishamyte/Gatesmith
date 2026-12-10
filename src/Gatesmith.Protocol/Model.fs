@@ -152,8 +152,9 @@ type FilterWriteKind =
     /// Z-2 op-code list (1F frames).
     | OpCodes = 3
 
-/// The flashing mode the original pre-selects per model with "PROG pgm" (C §4.1): Old = 132-byte records, New =
-/// "PROG" + SLIP blocks (C §5). Unused until flashing exists.
+/// A bootloader transfer mode (C §4.2): Old = 132-byte records, New = "PROG" + SLIP blocks (C §5).
+/// `Capabilities.BootMode` is the one the original pre-selects per model (C §4.1); a firmware file takes its family's
+/// (`RomImage.Mode`).
 type BootMode =
     | Old = 0
     | New = 1

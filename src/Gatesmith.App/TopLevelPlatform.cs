@@ -63,7 +63,7 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
             read.Write(buffer, 0, n);
             if (read.Length > maxBytes)
             {
-                throw new IOException($"{file.Name} is larger than {maxBytes} bytes");
+                throw new InvalidDataException($"{file.Name} is larger than {maxBytes} bytes");
             }
         }
 

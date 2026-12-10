@@ -5,18 +5,30 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// A flasher that sends nothing: it reports each stage and record at once, 0.55 s apart on its own clock, and ends as
-/// set. With <see cref="PauseAt"/> set it waits after that record until <see cref="Resume"/>, or Stop.
+/// A flasher that sends nothing: it reports entering update mode, then each record (the first 1 s later, the rest
+/// 0.55 s apart on its own clock), then Restart, at once. It ends Done, or at <see cref="FailAt"/> as
+/// <see cref="Ends"/> or <see cref="Throws"/> say. With <see cref="PauseAt"/> set it waits after that record until
+/// <see cref="Resume"/> or Stop; Stop is noticed only then. It refuses, as a test failure, an image the service should
+/// have refused.
 /// </summary>
 public sealed class FakeFlasher : IFlasher
 {
     private readonly TaskCompletionSource resume = new();
 
-    /// <summary>Gets or sets how the update ends when it is not stopped.</summary>
+    /// <summary>Gets or sets how the update ends at <see cref="FailAt"/>: Failed, or Done (it goes on).</summary>
     public FlashEnd Ends { get; set; } = FlashEnd.Done;
+
+    /// <summary>Gets or sets what it throws at <see cref="FailAt"/>, before reporting anything when 0.</summary>
+    public Exception? Throws { get; set; }
+
+    /// <summary>Gets or sets the record after which it fails; by default the middle one.</summary>
+    public int? FailAt { get; set; }
 
     /// <summary>Gets or sets the record after which the update waits.</summary>
     public int? PauseAt { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether Stop throws, as a flasher passing the token on would.</summary>
+    public bool StopThrows { get; set; }
 
     /// <summary>Gets or sets the reader whose identity a finished update changes, and to what.</summary>
     public (SimReader Reader, string Identity)? Becomes { get; set; }
@@ -40,9 +52,20 @@ public sealed class FakeFlasher : IFlasher
     public void Resume() => resume.TrySetResult();
 
     public async Task<FlashResult> FlashAsync(
-        Reader reader, RomImage image, IProgress<FlashProgress> progress, CancellationToken stop)
+        Reader reader, DeviceInfo device, RomImage image, IProgress<FlashProgress> progress, CancellationToken stop)
     {
+        if (Rom.Fit(device, image) is not (RomFit.Fits or RomFit.Unsure))
+        {
+            throw new InvalidOperationException("the service let through a file that is not for the reader");
+        }
+
         Sent.Add(image);
+        var failAt = FailAt ?? image.Records / 2;
+        if (Throws is { } early && failAt == 0)
+        {
+            throw early;
+        }
+
         var elapsed = TimeSpan.FromSeconds(1);
         progress.Report(new FlashProgress(FlashStage.EnterUpdateMode, 0, image.Records, TimeSpan.Zero));
         for (var sent = 1; sent <= image.Records; sent++)
@@ -55,15 +78,20 @@ public sealed class FakeFlasher : IFlasher
                 {
                     await resume.Task.WaitAsync(stop);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (!StopThrows)
                 {
-                    return new FlashResult(FlashEnd.Stopped, null);
+                    return FlashResult.Stopped;
                 }
             }
 
-            if (Ends == FlashEnd.Failed && sent == image.Records / 2)
+            if (sent == failAt && Throws is { } e)
             {
-                return new FlashResult(FlashEnd.Failed, $"no reply to record {sent}");
+                throw e;
+            }
+
+            if (sent == failAt && Ends == FlashEnd.Failed)
+            {
+                return FlashResult.Failed($"no reply to record {sent}");
             }
         }
 
@@ -73,6 +101,6 @@ public sealed class FakeFlasher : IFlasher
             sim.Identity = identity;
         }
 
-        return new FlashResult(FlashEnd.Done, null);
+        return FlashResult.Done;
     }
 }

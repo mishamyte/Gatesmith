@@ -394,7 +394,7 @@
     <value>Зчитувач надіслав лише частину своїх налаштувань. Прочитайте його знову; якщо так і лишиться, перевірте з'єднання.</value>
   </data>
   <data name="Reader_NoteStale" xml:space="preserve">
-    <value>Зміну надіслано зчитувачу, але прочитати його після цього не вдалося, тож показане може бути застарілим. Прочитайте його знову.</value>
+    <value>Зчитувачу щось надіслано, а відтоді його не прочитано, тож показане може бути застарілим. Прочитайте його знову.</value>
   </data>
   <data name="Settings_Stale" xml:space="preserve">
     <value>Після зміни зчитувач не вдалося прочитати, тож ці налаштування можуть бути застарілими. Прочитайте його знову, перш ніж щось змінювати.</value>
@@ -802,7 +802,7 @@
     <value>Цей файл може бути для іншого зчитувача</value>
   </data>
   <data name="Firmware_UnsureHelp" xml:space="preserve">
-    <value>Файли для {0} і деякі файли для вашого зчитувача мають усередині ту саму назву. Встановлюйте цей, лише якщо знаєте, що він для вашого зчитувача.</value>
+    <value>Файли для {0} мають усередині ту саму назву, тож цей може бути для іншого зчитувача. Встановлюйте його, лише якщо знаєте, що він для вашого.</value>
   </data>
   <data name="Firmware_Confirm" xml:space="preserve">
     <value>Цей файл для мого зчитувача</value>
@@ -910,13 +910,13 @@
     <value>Не від'єднуйте зчитувач</value>
   </data>
   <data name="Firmware_KeepPluggedHelp" xml:space="preserve">
-    <value>Якщо кабель від'єднається, під'єднайте його знову й почніть оновлення ще раз.</value>
+    <value>Не від'єднуйте кабель, доки оновлення не завершиться: перерваний посередині зчитувач може залишитися в режимі оновлення й не читати карток.</value>
   </data>
   <data name="Firmware_Stop" xml:space="preserve">
     <value>Зупинити</value>
   </data>
   <data name="Firmware_StopHelp" xml:space="preserve">
-    <value>Зупинений зчитувач залишається в режимі оновлення й не читає карток, доки оновлення не завершиться.</value>
+    <value>Зупинений зчитувач може залишитися в режимі оновлення й не читати карток, доки оновлення не завершиться.</value>
   </data>
   <data name="Firmware_Done" xml:space="preserve">
     <value>Прошивку оновлено</value>
@@ -937,7 +937,7 @@
     <value>Зчитувач перестав відповідати або відхилив частину</value>
   </data>
   <data name="Firmware_BootMode" xml:space="preserve">
-    <value>Зчитувач залишається в режимі оновлення й не читає карток, доки оновлення не завершиться. Почніть оновлення ще раз.</value>
+    <value>Зчитувач може чекати в режимі оновлення й не читає карток, доки оновлення не завершиться. Почніть оновлення ще раз.</value>
   </data>
   <data name="Firmware_BackToReader" xml:space="preserve">
     <value>Назад до зчитувача</value>
@@ -950,5 +950,26 @@
   </data>
   <data name="Firmware_InUpdateMode" xml:space="preserve">
     <value>Зчитувач чекає в режимі оновлення: почніть оновлення ще раз із файлом для цього зчитувача.</value>
+  </data>
+  <data name="Firmware_ReaderChanged" xml:space="preserve">
+    <value>Відколи файл перевірено, прочитано інший зчитувач</value>
+  </data>
+  <data name="Firmware_Damaged" xml:space="preserve">
+    <value>Цей файл схожий на пошкоджений або неповний</value>
+  </data>
+  <data name="Firmware_DamagedHelp" xml:space="preserve">
+    <value>Завантажте прошивку ще раз і виберіть нову копію.</value>
+  </data>
+  <data name="Firmware_ReadFailedHelp" xml:space="preserve">
+    <value>Закрийте файл в інших програмах або скопіюйте його в теку, яку можна відкрити, і виберіть знову.</value>
+  </data>
+  <data name="Firmware_NothingSent" xml:space="preserve">
+    <value>Нічого не надіслано: зчитувач працює на попередній прошивці. Прочитайте його знову, щоб переконатися.</value>
+  </data>
+  <data name="Firmware_BootModeClosed" xml:space="preserve">
+    <value>Зчитувач може чекати в режимі оновлення й не читає карток, доки оновлення не завершиться. Після закриття з'єднання Gatesmith не може почати на ньому оновлення.</value>
+  </data>
+  <data name="Reader_NoteUpdateMode" xml:space="preserve">
+    <value>Оновлення не завершилося: зчитувач може чекати в режимі оновлення й не читає карток. Почніть оновлення ще раз на сторінці «Прошивка».</value>
   </data>
 </root>

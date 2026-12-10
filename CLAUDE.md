@@ -31,15 +31,16 @@ dotnet tool restore && dotnet fantomas src tests                                
 1. `Gatesmith.Protocol` (F#, pure, `--reflectionfree`): `Bytes` → `Frame` → `Commands` → `Model` →
    `Params` → `ParamEdits` → `Filters` → `Keys` → `Firmware`. Compile order is the dependency graph. `Rom.read` checks
    a `.rom` (trailer, banner, whole records of its family) and `Rom.fit` matches its banner's product whole against
-   the reader: the 32-bit family and Z-2 desktop readers are `NotYet`. Diffs name fields by enum
+   the reader: `Fits` only when its banner is made for that model alone ("cpz2m" is on CP-Z-2 and Matrix-II images,
+   so `Unsure`), and the 32-bit family and Z-2 desktop readers are `NotYet`. Diffs name fields by enum
    (`ParamField`, `FilterField`) and hold values, not text; `ParamEdits` allows only the settings the original shows
    for the model and firmware, for the CLI and the app alike.
-2. `Gatesmith.Device` (F#): `ILink` (a byte pipe), `Session` (one exchange at a time, owns all timeouts,
-   resync, logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys,
-   `WriteParamsAsync`, `WriteFiltersAsync`, `AutoSetFiltersAsync`), `IFlasher` (firmware updates; no implementation
-   until M7, so the app checks files only, and tests use a fake), `Backup` (versioned JSON restore point,
-   no reflection), `SessionStore` (one folder per session: `steps.jsonl`, `traffic.jsonl`, backups; the archive
-   reads it; `ImportLegacy` copies the old `logs`/`backups` folders in, once every old file could be read).
+2. `Gatesmith.Device` (F#): `ILink` (a byte pipe), `Session` (one exchange at a time, owns all timeouts, resync,
+   logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys, `WriteParamsAsync`,
+   `WriteFiltersAsync`, `AutoSetFiltersAsync`), `IFlasher` (firmware updates; its doc is the contract; no implementation
+   until M7, so the app checks files only, and tests use a fake), `Backup` (versioned JSON restore point, no
+   reflection), `SessionStore` (one folder per session: `steps.jsonl`, `traffic.jsonl`, backups; the archive reads it;
+   `ImportLegacy` copies the old `logs`/`backups` folders in, once every old file could be read).
    `SessionRecorder.RecordWriteAsync` records a write as sent only once it went out.
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a channel, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
@@ -50,23 +51,24 @@ dotnet tool restore && dotnet fantomas src tests                                
    the `write` options into `ParamEdits`; `FilterPlan.decide` is the original's Set filter decision table (checked
    against every harness run).
 5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences, Reader, Settings,
-   History, Filters), shared by the heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes `crash-*.txt`
-   next to `sessions`, or in a `Gatesmith` folder in the temp folder; Avalonia's warnings go to `sessions/app.log`). A
-   head gives the shell an `IPlatform` and an `IReaderPorts` (the desktop lists FTDI ports only);
+   Filters, Firmware, History), shared by the heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes
+   `crash-*.txt` next to `sessions`, or in a `Gatesmith` folder in the temp folder; Avalonia's warnings go to
+   `sessions/app.log`). A head gives the shell an `IPlatform` and an `IReaderPorts` (the desktop lists FTDI ports only);
    `GatesmithApp.CreateMain` loads and applies the preferences (`preferences.json` next to `sessions`). `ReaderService`
    holds the connection (one session per connection, as a CLI run) and the last read, runs one operation at a time and
    turns `DeviceException` into a `Problem`. Its writes (`ApplyParamsAsync`, `ApplyFiltersAsync`, `AutoSetFiltersAsync`)
    share one path: each takes the reviewed reader and what it holds, refuses unless the last read still matches, then
-   backup, one send, read-back and a fresh read (a failed one after a send marks the last read stale); `ChangeApply` is
-   the result, `ChangeResult` shows it. The Settings page offers what `ParamEdits` allows, reviews every field the write
-   sets (`ReaderService.Plan`, the plan `ApplyParamsAsync` sends), drops its edits and result when another reader is
-   read (a refused change keeps its result), and its undo stages the reverse change for a new review. The Filters page
-   follows `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are), automatic setup in
-   master mode (Start, or Enter), or the filters as read. The Firmware page checks a file against the reader read last
-   and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date and the file
-   is for the reader; after an unfinished update the same reader may start again while it waits in update mode).
-   History copies in the folders an older Gatesmith kept (`ImportLegacy`, as the CLI does) and reads the session store
-   each time it is shown; the Reader page lists this run's
+   backup, one send, read-back and a fresh read (a failed one after a send marks the last read stale, as a firmware
+   update does until a read works); `ChangeApply` is the result, `ChangeResult` shows it. The Settings page offers what
+   `ParamEdits` allows, reviews every field the write sets (`ReaderService.Plan`, the plan `ApplyParamsAsync` sends),
+   drops its edits and result when another reader is read (a refused change keeps its result), and its undo stages the
+   reverse change for a new review. The Filters page follows `Capabilities.FilterWrite`: switches one by one (models
+   15/16, reviewed as settings are), automatic setup in master mode (Start, or Enter), or the filters as read. The
+   Firmware page checks a file against the reader read last and installs it through `ReaderService.FlashAsync` (refused,
+   and recorded, unless the read is up to date and the file is for the reader, an `Unsure` one with the user's word for
+   that reader; after an unfinished update the same reader may start again, as it may wait in update mode; a lost link
+   closes the connection; `FlashRun` is the result). History copies in the folders an older Gatesmith kept
+   (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown; the Reader page lists this run's
    last changes (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`), and the archive, a
    session opened as a timeline and exported as a zip; the record keeps English text, which `RecordTexts` reads back
    into the app's words. Its restore stages the change back to a backup on the Settings page (`StageRestore`), only for

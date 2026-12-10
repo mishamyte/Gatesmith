@@ -81,6 +81,7 @@
         </StackPanel>
 
         <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
+        <TextBlock Name="RecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
         <TextBlock Name="FirmwareNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
 
         <Border Name="NotConnected" Classes="card" IsVisible="{Binding NotConnected}">
@@ -225,8 +226,10 @@
             <StackPanel Grid.Column="1" Spacing="12" IsVisible="{Binding IsUpdating}">
                 <TextBlock Classes="h2" Text="{l:Tr Firmware_KeepPluggedTitle}" TextWrapping="Wrap"/>
                 <TextBlock Text="{l:Tr Firmware_KeepPluggedHelp}" TextWrapping="Wrap"/>
-                <Button Name="Stop" Classes="quiet" Content="{l:Tr Firmware_Stop}" Command="{Binding StopCommand}"/>
-                <TextBlock Classes="muted small" Text="{l:Tr Firmware_StopHelp}" TextWrapping="Wrap"/>
+                <Button Name="Stop" Classes="quiet" Content="{l:Tr Firmware_Stop}" Command="{Binding StopCommand}"
+                        IsVisible="{Binding CanStop}"/>
+                <TextBlock Classes="muted small" Text="{l:Tr Firmware_StopHelp}" TextWrapping="Wrap"
+                           IsVisible="{Binding CanStop}"/>
             </StackPanel>
         </Grid>
     </StackPanel>

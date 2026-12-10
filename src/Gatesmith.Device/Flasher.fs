@@ -11,7 +11,8 @@ type FlashStage =
     | EnterUpdateMode = 0
     /// The records go out, each answered (C §4.3).
     | Send = 1
-    /// E1 ends programming and the reader restarts (C §4.4).
+    /// The end of programming: E1 for the 8-bit family (C §4.4); the 32-bit family ends when the reader asks for
+    /// block 999 (C §4.3). The reader is then expected to start the new firmware; no capture has shown this yet.
     | Restart = 2
     /// The reader is read again, to show the firmware it runs now.
     | ReadAgain = 3
@@ -30,25 +31,47 @@ type FlashProgress =
 type FlashEnd =
     /// The reader took every record and confirmed the end.
     | Done = 0
-    /// Stopped when asked, after the record on the wire: the reader stays in update mode until an update finishes.
+    /// Stopped when asked, once the exchange in progress was answered. No end frame is sent (SPEC §4 item 10: the
+    /// original configurator's Stop sends E1), so a reader that entered update mode is expected to stay there until
+    /// an update finishes.
     | Stopped = 1
     /// The reader refused or stopped answering: it may be in update mode.
     | Failed = 2
 
-/// How a firmware update ended, and why when it failed.
-type FlashResult =
-    {
-        End: FlashEnd
-        /// Why it failed (English, technical), or null.
-        Problem: string | null
-    }
+/// How a firmware update ended, and why when it failed: only a failure has a reason.
+[<Sealed; AllowNullLiteral(false)>]
+type FlashResult private (ending: FlashEnd, problem: string | null) =
+
+    /// How it ended.
+    member _.End = ending
+
+    /// Why it failed (English, technical); null unless it failed.
+    member _.Problem = problem
+
+    /// Every record went out and the reader confirmed the end.
+    static member Done = FlashResult(FlashEnd.Done, null)
+
+    /// Stopped when asked.
+    static member Stopped = FlashResult(FlashEnd.Stopped, null)
+
+    /// The reader refused or stopped answering, as `why` says.
+    static member Failed(why: string) = FlashResult(FlashEnd.Failed, why)
 
 /// Writes a firmware image into a reader. Flashing itself comes with M7 (the 8-bit family, C §4); until then the app
 /// gets no flasher, and tests use a fake one.
 type IFlasher =
-    /// Sends `image` to `reader`, reporting each stage and record; `stop` ends it after the record on the wire.
+    /// Sends `image` to `reader`, last read as `device`; `image` is one `Rom.fit` allows for `device` (Fits, or Unsure
+    /// and the user confirmed it), and a flasher refuses any other before sending. Reports EnterUpdateMode before
+    /// anything goes out (so a run that reported nothing sent nothing), then each record, then Restart, through
+    /// `progress` at once (not posted), and none after it returns. When `stop` is cancelled it ends after the
+    /// exchange in progress, as Stopped (or OperationCanceledException). A refusal or silence ends as Failed, or as
+    /// a DeviceException.
     abstract FlashAsync:
-        reader: Reader * image: RomImage * progress: IProgress<FlashProgress> * stop: CancellationToken ->
+        reader: Reader *
+        device: DeviceInfo *
+        image: RomImage *
+        progress: IProgress<FlashProgress> *
+        stop: CancellationToken ->
             Task<FlashResult>
 
 [<RequireQualifiedAccess>]
@@ -58,8 +81,9 @@ module FlashProgress =
     [<Literal>]
     let Settled = 8
 
-    /// About how long sending the rest takes, from the time per record so far, rounded up to 5 seconds; null outside
-    /// sending and before `Settled` records went out.
+    /// About how long sending the rest takes: the time since the update started (entering update mode included) over
+    /// the records sent, times the records left, rounded up to the next multiple of 5 seconds. Null outside sending,
+    /// before `Settled` records went out, or when more went out than the total.
     [<CompiledName("TimeLeft")>]
     let timeLeft (p: FlashProgress) : Nullable<TimeSpan> =
         if p.Stage <> FlashStage.Send || p.Sent < Settled || p.Sent > p.Total then

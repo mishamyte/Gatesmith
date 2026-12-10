@@ -88,3 +88,33 @@ let ``a reply survives garbage that holds no start byte`` (cmd: byte, status: by
         && r.Data = Array.truncate 200 data
         && r.Raw = reply
     | None -> false
+
+/// A file read as firmware: an image exactly when there is no problem (and reading never throws).
+let private readsConsistently (file: byte[]) =
+    let read = Rom.read file
+    let image = read.Image
+    (isNull image) = (read.Problem <> RomProblem.None)
+
+[<Property>]
+let ``any bytes read as firmware give an image exactly when there is no problem`` (file: byte[]) =
+    readsConsistently file
+
+[<Property>]
+let ``a firmware file with any banner and sizes gives an image exactly when there is no problem``
+    (payload: byte[], banner: byte[], bannerLength: uint32, size: uint32, honest: bool)
+    =
+    let bannerLength, size =
+        if honest then
+            uint32 banner.Length, uint32 (payload.Length + banner.Length + 8)
+        else
+            bannerLength, size
+
+    readsConsistently (
+        Array.concat
+            [
+                payload
+                banner
+                System.BitConverter.GetBytes bannerLength
+                System.BitConverter.GetBytes size
+            ]
+    )

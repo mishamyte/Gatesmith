@@ -8,9 +8,9 @@ using Gatesmith.Protocol;
 /// <summary>
 /// The reader the app works with: the converter ports, the open connection and what was last read from it. Listing,
 /// connecting, reading and disconnecting report a device failure as <see cref="Problem"/> instead of throwing; a
-/// change reports how it went in the <see cref="ChangeApply{TWrite}"/> it returns. Anything else is a bug and reaches
-/// the crash handler. One operation runs at a time. Firmware goes through <paramref name="flasher"/>: none until
-/// flashing exists (M7), so the app checks files but installs none.
+/// change reports how it went in the <see cref="ChangeApply{TWrite}"/> it returns, a firmware update in the
+/// <see cref="FlashRun"/>. Anything else is a bug and reaches the crash handler. One operation runs at a time.
+/// Firmware goes through <paramref name="flasher"/>: with none, the app checks files but installs none.
 /// </summary>
 public sealed partial class ReaderService(
     SessionStore store, IReaderPorts ports, string tool, IFlasher? flasher = null) : ObservableObject
@@ -18,7 +18,7 @@ public sealed partial class ReaderService(
     private readonly List<string> sessions = [];
     private ReaderConnection? connection;
 
-    /// <summary>The reader the last firmware update on this connection left in update mode, unfinished.</summary>
+    /// <summary>The reader an unfinished update on this connection ran on: it may wait in update mode.</summary>
     private DeviceInfo? updating;
 
     /// <summary>The ports a converter may be on, as last listed.</summary>
@@ -38,8 +38,9 @@ public sealed partial class ReaderService(
     public partial DateTimeOffset? ReadAt { get; private set; }
 
     /// <summary>
-    /// <see cref="Last"/> is from before a change that was sent, because the read after it failed: the reader may hold
-    /// something else now. Cleared by the next read that works, or when the connection closes.
+    /// <see cref="Last"/> may not be what the reader holds or runs now: a change was sent and the read after it failed,
+    /// or a firmware update started (a finished one reads again). Cleared by the next read that works, or when the
+    /// connection closes.
     /// </summary>
     [ObservableProperty]
     public partial bool IsStale { get; private set; }
@@ -70,8 +71,9 @@ public sealed partial class ReaderService(
     public bool CanFlash => flasher is not null;
 
     /// <summary>
-    /// Gets a value indicating whether the last firmware update did not finish, so the reader last read waits in
-    /// update mode (and answers no read): an update may start again on it, though the read is stale.
+    /// Gets a value indicating whether the last firmware update on this connection did not finish after it started,
+    /// so the reader last read may wait in update mode, where it is not expected to answer reads: an update may start
+    /// again on it, though its read is stale.
     /// </summary>
     public bool InUpdateMode => updating is not null;
 
@@ -194,38 +196,47 @@ public sealed partial class ReaderService(
     public void EndOnExit() => connection?.EndOnExit(IsBusy);
 
     /// <summary>
-    /// Installs <paramref name="image"/> on the reader last read as <paramref name="device"/>. Refuses (recorded,
-    /// nothing sent) unless that read is up to date and the file is for this reader (<see cref="Rom.Fit"/>: it fits,
-    /// or may and the user said it does); then the flasher runs, reporting through <paramref name="progress"/> and
-    /// stopping on <paramref name="stop"/>. The last read is stale from then on, as the reader runs other firmware or
-    /// is in update mode, until a finished update reads it again. An update that did not finish may start again on
-    /// the same reader (<see cref="InUpdateMode"/>).
+    /// Installs <paramref name="image"/> on the reader last read as <paramref name="device"/>. Refuses (recorded when
+    /// connected, nothing sent) unless a flasher exists, that read is still the last one and up to date (or the same
+    /// reader waits in update mode, <see cref="InUpdateMode"/>), <see cref="Rom.Fit"/> is Fits, or Unsure and
+    /// <paramref name="confirmed"/> (the user said the file is for this reader), and the session record still works.
+    /// Then the flasher runs, reporting through <paramref name="progress"/> and stopping on <paramref name="stop"/>.
+    /// The last read is stale from then on, until a read works: a finished update reads at once. A lost link closes the
+    /// connection, as for any operation.
     /// </summary>
-    /// <returns>How it ended, or null when another operation was running and nothing started.</returns>
+    /// <returns>How it went, or null when another operation was running and nothing started.</returns>
     public async Task<FlashRun?> FlashAsync(
-        DeviceInfo device, RomImage image, IProgress<FlashProgress> progress, CancellationToken stop)
+        DeviceInfo device,
+        RomImage image,
+        bool confirmed,
+        IProgress<FlashProgress> progress,
+        CancellationToken stop)
     {
         FlashRun? run = null;
         await Run(async () =>
         {
+            var fit = Rom.Fit(device, image);
             var (key, why) =
                 flasher is null ? ("Firmware_NotAvailable", "this version cannot install firmware")
-                : connection is null || Last is not { } r || !r.Device.Equals(device)
-                    ? ("Error_ReaderChanged", "the reader was read again since the file was checked")
+                : connection is null || Last is null ? ("Firmware_Connect", "no reader was read")
+                : !Last.Device.Equals(device)
+                    ? ("Firmware_ReaderChanged", "another reader was read since the file was checked")
                 : IsStale && !device.Equals(updating)
                     ? ("Reader_NoteStale", "the last read may not be what the reader runs")
-                : Rom.Fit(device, image) is not (RomFit.Fits or RomFit.Unsure)
-                    ? ("Firmware_NotForReader", "the file is not for this reader")
+                : fit is not (RomFit.Fits or RomFit.Unsure)
+                    ? ("Firmware_NotForReader", $"the file is not for this reader ({fit})")
+                : fit == RomFit.Unsure && !confirmed
+                    ? ("Firmware_Unsure", "the user did not say the file is for this reader")
                 : connection.WriteBlocker is { } blocker ? ("Apply_NoRecord", blocker)
                 : (null, null);
             if (flasher is null || connection is not { } c || key is not null)
             {
                 connection?.Steps.Refused($"firmware not installed: {why}");
-                run = new FlashRun(null, new Problem(key ?? "Firmware_NotAvailable", why));
+                run = FlashRun.Refused(device, new Problem(key ?? "Firmware_NotAvailable", why));
                 return;
             }
 
-            var last = new FlashProgress(FlashStage.EnterUpdateMode, 0, image.Records, TimeSpan.Zero);
+            FlashProgress? last = null;
             var relay = new Relay(p =>
             {
                 last = p;
@@ -235,21 +246,53 @@ public sealed partial class ReaderService(
             FlashResult result;
             try
             {
-                result = await flasher.FlashAsync(c.Reader, image, relay, stop);
+                result = await flasher.FlashAsync(c.Reader, device, image, relay, stop);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                result = FlashResult.Stopped;
+            }
+            catch (InvalidOperationException) when (c.WriteBlocker is { } stopped)
+            {
+                // The traffic log stopped: the session sent nothing more.
+                run = Unfinished(FlashEnd.Failed, new Problem("Apply_NoRecord", stopped));
+                return;
             }
             catch (DeviceException e)
             {
-                updating = device;
-                run = new FlashRun(FlashEnd.Failed, Describe(e));
+                run = Unfinished(
+                    FlashEnd.Failed,
+                    e.Code == ErrorCode.LinkLost ? Describe(e) : new Problem("Firmware_FailedWhy", e.Message));
+                if (e.Code == ErrorCode.LinkLost)
+                {
+                    await CloseAsync(1, e.Message);
+                }
+
                 return;
             }
 
-            run = new FlashRun(result.End, result.Problem is { } p ? new Problem("Firmware_FailedWhy", p) : null);
-            updating = result.End == FlashEnd.Done ? null : device;
-            if (result.End == FlashEnd.Done)
+            if (result.End != FlashEnd.Done)
             {
-                progress.Report(new FlashProgress(FlashStage.ReadAgain, last.Sent, last.Total, last.Elapsed));
-                await ReadCoreAsync();
+                run = Unfinished(result.End, result.Problem is { } p ? new Problem("Firmware_FailedWhy", p) : null);
+                return;
+            }
+
+            updating = null;
+            run = FlashRun.Ended(device, FlashEnd.Done, null, started: true);
+            var at = last ?? new FlashProgress(FlashStage.Restart, image.Records, image.Records, TimeSpan.Zero);
+            progress.Report(new FlashProgress(FlashStage.ReadAgain, at.Sent, at.Total, at.Elapsed));
+            await ReadCoreAsync();
+            run = FlashRun.Ended(device, FlashEnd.Done, null, started: true, Last?.Device);
+
+            // A run that reported no stage sent nothing: the reader is as it was (still in update mode, if it was).
+            FlashRun Unfinished(FlashEnd end, Problem? problem)
+            {
+                if (last is not null)
+                {
+                    updating = device;
+                }
+
+                return FlashRun.Ended(device, end, problem, last is not null);
             }
         });
         return run;
@@ -448,10 +491,14 @@ public sealed partial class ReaderService(
         {
             IsBusy = false;
             OnPropertyChanged(nameof(RecordProblem));
+            OnPropertyChanged(nameof(InUpdateMode));
         }
     }
 
-    /// <summary>Passes each report on as it comes.</summary>
+    /// <summary>
+    /// Passes each report on at once, on the flasher's thread, so the last is known when the flasher returns (a
+    /// <see cref="Progress{T}"/> posts it later).
+    /// </summary>
     private sealed class Relay(Action<FlashProgress> report) : IProgress<FlashProgress>
     {
         public void Report(FlashProgress value) => report(value);

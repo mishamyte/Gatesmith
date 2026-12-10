@@ -18,7 +18,7 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     public PickedFile? Firmware { get; set; }
 
     /// <summary>Gets or sets what the firmware picker throws, as a file that cannot be read.</summary>
-    public IOException? FirmwareFails { get; set; }
+    public Exception? FirmwareFails { get; set; }
 
     public Task<SaveChoice?> PickZipToSaveAsync(string name)
     {
@@ -27,7 +27,10 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     }
 
     public Task<PickedFile?> PickFirmwareAsync(int maxBytes) =>
-        FirmwareFails is { } e ? Task.FromException<PickedFile?>(e) : Task.FromResult(Firmware);
+        FirmwareFails is { } e ? Task.FromException<PickedFile?>(e)
+        : Firmware is { } f && f.Bytes.Length > maxBytes
+            ? Task.FromException<PickedFile?>(new InvalidDataException($"{f.Name} is larger than {maxBytes} bytes"))
+        : Task.FromResult(Firmware);
 
     public Task<bool> OpenFolderAsync(string folder)
     {

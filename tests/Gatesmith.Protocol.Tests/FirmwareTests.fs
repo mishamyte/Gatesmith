@@ -50,7 +50,7 @@ let ``a CP-Z-2 image is read whole, in old-type records with the trailer in the 
     test <@ i.Stream = file && i.Size = file.Length @>
     test <@ mode = BootMode.Old && i.Records = 224 @>
     test <@ built = DateTime(2023, 3, 29, 12, 51, 0) @>
-    test <@ Rom.madeFor i = [| "CP-Z-2 MF"; "CP-Z-2 MF-I" |] @>
+    test <@ Rom.madeFor i = [| "CP-Z-2 MF"; "CP-Z-2 MF-I"; "Matrix-II MF-I" |] @>
 
 [<Fact>]
 let ``only the last N bytes the trailer names are sent, as the original does`` () =
@@ -74,6 +74,40 @@ let ``files that are not firmware say why`` () =
     test <@ problem file = RomProblem.None @>
 
 [<Fact>]
+let ``a file with no payload, broken size fields or too many records is not read`` () =
+    let problem (file: byte[]) = (Rom.read file).Problem
+    let file = rom cpz2m Rom.OldRecord
+    let bannerLength = Encoding.ASCII.GetByteCount cpz2m
+
+    let withU32 at (value: uint32) =
+        let copy = Array.copy file
+        BitConverter.GetBytes(value).CopyTo(copy, copy.Length - at)
+        copy
+
+    let padded =
+        Array.concat
+            [
+                Array.init Rom.OldRecord byte
+                Encoding.ASCII.GetBytes cpz2m
+                [| 0uy; 0uy |]
+                BitConverter.GetBytes(uint32 (bannerLength + 2))
+                BitConverter.GetBytes(uint32 (Rom.OldRecord + bannerLength + 10))
+            ]
+
+    let inner = Array.copy padded
+    inner[Rom.OldRecord + 5] <- 0uy
+
+    test <@ problem (rom cpz2m 0) = RomProblem.BadLength @>
+    test <@ problem (withU32 8 0u) = RomProblem.BadTrailer @>
+    test <@ problem (withU32 8 256u) = RomProblem.BadTrailer @>
+    test <@ problem (withU32 4 (uint32 (bannerLength + 7))) = RomProblem.BadTrailer @>
+    test <@ problem padded = RomProblem.None && (image padded).Banner = cpz2m @>
+    test <@ problem inner = RomProblem.BadBanner @>
+    // The old bootloader's record index is one byte (C §5.1): 256 records go, 257 do not.
+    test <@ problem (rom "Z397V2(1) /bild 10:00 01.02.19" (255 * Rom.OldRecord)) = RomProblem.None @>
+    test <@ problem (rom "Z397V2(1) /bild 10:00 01.02.19" (256 * Rom.OldRecord)) = RomProblem.BadLength @>
+
+[<Fact>]
 let ``a file fits only the readers its banner names, matched whole`` () =
     let cpz2 = image (rom cpz2m Rom.OldRecord)
 
@@ -84,9 +118,9 @@ let ``a file fits only the readers its banner names, matched whole`` () =
     let converter = image (rom "Z397V2(1-65535) /bild 10:00 01.02.19" Rom.OldRecord)
     let unknown = image (rom "cpz2(1-65535) /bild 10:00 01.02.19" Rom.OldRecord)
 
-    test <@ Rom.fit cpz2mfi cpz2 = RomFit.Fits @>
     test <@ Rom.fit matrix2 matrix = RomFit.Fits @>
-    // An old Matrix-II image says "cpz2m" too.
+    // CP-Z-2 images say "cpz2m", and so does an old Matrix-II one: no reader can be sure of such a file.
+    test <@ Rom.fit cpz2mfi cpz2 = RomFit.Unsure @>
     test <@ Rom.fit matrix2 cpz2 = RomFit.Unsure @>
     test <@ Rom.fit cpz2mfi matrix = RomFit.OtherProduct @>
     test <@ Rom.fit cpz2mfi nfc = RomFit.OtherProduct @>
@@ -99,6 +133,18 @@ let ``a file fits only the readers its banner names, matched whole`` () =
 
     test <@ Rom.fit cpz2mfi unknown = RomFit.Unknown && Rom.madeFor unknown = [||] @>
     test <@ (Rom.read (rom "cpz2(1-65535)" 5)).Problem = RomProblem.None @>
+
+[<Fact>]
+let ``a banner whose first word only starts like a known one is not that product`` () =
+    let fit (reader: DeviceInfo) banner =
+        Rom.fit reader (image (rom banner Rom.OldRecord))
+
+    test <@ fit cpz2mfi "cpz2mx(1-65535)" = RomFit.Unknown @>
+    test <@ fit cpz2mfi "cpz2m_2(1-65535)" = RomFit.Unknown @>
+    test <@ fit matrix2 "MIIimfi2(1-65535)" = RomFit.Unknown @>
+    test <@ fit matrix3nfc "cpz2nfc(1-65535)" = RomFit.Unknown @>
+    test <@ fit matrix2 "MIIimfi /bild 10:00 01.02.19" = RomFit.Fits @>
+    test <@ fit matrix2 "MIIimfi/bild 10:00 01.02.19" = RomFit.Fits @>
 
 [<Fact>]
 let ``the 32-bit family and Z-2 desktop readers are not installed yet`` () =
@@ -114,4 +160,5 @@ let ``the 32-bit family and Z-2 desktop readers are not installed yet`` () =
 let ``the time estimate follows the original's waits per record`` () =
     let i = image (rom cpz2m (223 * Rom.OldRecord))
     let seconds = (Rom.estimate i).TotalSeconds
-    test <@ seconds > 120.0 && seconds < 135.0 @>
+    // 224 records of 20 + 400 ms plus a 139-byte frame at 960 bytes a second (C §7).
+    test <@ abs (seconds - 224.0 * (0.42 + 139.0 / 960.0)) < 0.001 @>
