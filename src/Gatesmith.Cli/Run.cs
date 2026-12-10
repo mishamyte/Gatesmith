@@ -136,11 +136,11 @@ public sealed class Run : IAsyncDisposable
                     + "the old logs and backups folders, which were left as they were");
             }
 
-            foreach (var skipped in imported.Skipped)
+            if (imported.Skipped.Length > 0)
             {
                 Console.Error.WriteLine(
-                    $"Old files not copied into the archive yet (the next run tries again; move the file away to stop "
-                    + $"this): {skipped}");
+                    $"The old logs and backups were not copied into the archive: {string.Join("; ", imported.Skipped)}. "
+                    + "The next run tries again; move that file away to stop this.");
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

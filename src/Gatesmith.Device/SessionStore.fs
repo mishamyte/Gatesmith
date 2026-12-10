@@ -474,7 +474,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     member _.SaveBackup(b: Backup) : string =
         match failure with
         | null -> ()
-        | f -> raise (IOException($"the session record stopped: {f.Message}", f))
+        | f -> raise (IOException($"the session record stopped ({f.Message})", f))
 
         let stamp =
             b.Created.ToLocalTime().ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)
@@ -505,7 +505,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         // The backup is kept, but a write that starts now would not be recorded.
         match failure with
         | null -> path
-        | f -> raise (IOException($"the session record stopped: {f.Message}", f))
+        | f -> raise (IOException($"the session record stopped ({f.Message}); the backup was kept: {path}", f))
 
     /// Awaits a parameter write the caller started and records it: Sent and Result once it returned, Sent and an
     /// Unconfirmed result when it ended unconfirmed (rethrown), nothing when it stopped before sending.
@@ -608,8 +608,9 @@ module internal Legacy =
     let private hexField =
         Regex("\"hex\":\"([0-9A-F* ]*)", RegexOptions.CultureInvariant)
 
-    /// Masks a reply line of a run that asked for keys: a piece of a key reply split across reads has no header to
-    /// find it by. Only a 28 reply (the reader's identity) and the header of any other frame stay readable.
+    /// Masks a reply line of a run that asked for keys. Only a complete frame with a valid checksum stays readable: a
+    /// 28 reply (the reader's identity) whole, any other its header. A loose piece of a key reply has no header to
+    /// find it by, and may even start with 02.
     let internal maskReplies (line: string) =
         if line.Contains "\"dir\":\"tx\"" then
             line
@@ -618,14 +619,13 @@ module internal Legacy =
                 line,
                 fun m ->
                     let tokens = m.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    let bytes = tryHex m.Groups[1].Value
 
                     let shown =
-                        if tokens.Length >= 4 && tokens[0] = "02" && tokens[3] = "28" then
-                            tokens.Length
-                        elif tokens.Length >= 5 && tokens[0] = "02" then
-                            5
-                        else
-                            0
+                        match Frame.parse bytes bytes.Length with
+                        | ParseResult.Frame(reply, length) when length = tokens.Length ->
+                            if reply.Command = Command.Version then length else 5
+                        | _ -> 0
 
                     let masked =
                         tokens
@@ -643,7 +643,7 @@ module internal Legacy =
         | _ -> WriteKind.Other
 
     /// Splits one log file into runs (a meta line starts each) and turns their frames into steps. Every line is kept
-    /// verbatim in its run's traffic, also the ones that cannot be read.
+    /// in its run's traffic (key bytes masked), also the ones that cannot be read.
     let private runsOf (path: string) =
         let file = Path.GetFileName path
         let stem = Path.GetFileNameWithoutExtension path
@@ -764,7 +764,10 @@ module internal Legacy =
     /// staging folders); the next import removes them and builds those sessions again.
     let import (sessions: string) (logs: string) (backups: string) (marker: string) : LegacyImport =
         for d in Directory.GetDirectories(sessions, "*" + SessionFiles.Staging) do
-            Directory.Delete(d, true)
+            try
+                Directory.Delete(d, true)
+            with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+                raise (IOException($"an unfinished import in {d} could not be removed ({e.Message})", e))
 
         let files (dir: string) pattern =
             if Directory.Exists dir then
@@ -1056,7 +1059,7 @@ type SessionStore(root: string, time: TimeProvider) =
             // One import at a time: a Gatesmith importing now holds this file, and this one leaves it to that.
             let held =
                 try
-                    Some(
+                    Ok(
                         new FileStream(
                             Path.Combine(sessions, ".import.lock"),
                             FileMode.OpenOrCreate,
@@ -1066,12 +1069,16 @@ type SessionStore(root: string, time: TimeProvider) =
                             FileOptions.DeleteOnClose
                         )
                     )
-                with :? IOException ->
-                    None
+                with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+                    // Most likely another Gatesmith importing now; reported rather than hidden, in case it is not.
+                    Error $"sessions/.import.lock: {e.Message}"
 
             match held with
-            | None -> LegacyImport.Nothing
-            | Some held ->
+            | Error why ->
+                { LegacyImport.Nothing with
+                    Skipped = [| why |]
+                }
+            | Ok held ->
                 use _ = held
 
                 if File.Exists marker then

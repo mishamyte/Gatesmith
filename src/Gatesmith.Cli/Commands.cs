@@ -355,12 +355,6 @@ public static class Commands
             return 130;
         }
 
-        // The record may have stopped while the question waited.
-        if (RecordStopped(run))
-        {
-            return 1;
-        }
-
         run.Session.Note($"{note}; backup {Path.GetFileName(backupPath)}");
         return null;
     }
@@ -383,7 +377,9 @@ public static class Commands
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Refuse("Write", $"the backup could not be saved ({ex.Message}). Nothing sent");
+            // A record that stopped while saving names the backup it kept.
+            var why = run.Steps.Failure is null ? $"the backup could not be saved ({ex.Message})" : ex.Message;
+            Refuse("Write", $"{why}. Nothing sent");
             return null;
         }
     }

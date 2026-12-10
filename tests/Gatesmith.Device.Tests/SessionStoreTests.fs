@@ -401,13 +401,18 @@ let ``a backup whose step cannot be recorded is kept, but no write may start`` (
                 )
 
             try
-                s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start) |> Some
-            with :? IOException ->
-                None
+                s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start) |> Ok
+            with :? IOException as e ->
+                Error e.Message
 
         let failure = s.Failure
-        test <@ saved = None && not (isNull failure) @>
-        test <@ Directory.GetFiles(s.Folder, "*.json").Length = 1 @>)
+        let kept = Directory.GetFiles(s.Folder, "*.json")
+        test <@ not (isNull failure) && kept.Length = 1 @>
+
+        let why = (nonNull failure).Message
+        let expected = $"the session record stopped ({why}); the backup was kept: {kept[0]}"
+
+        test <@ saved = Error expected @>)
 
 [<Fact>]
 let ``a session still running can be exported`` () =
@@ -781,6 +786,9 @@ let ``key bytes an older build logged in the clear are masked in the copy`` () =
                 """{"t":"2026-12-09T23:43:52Z","dir":"rx","cmd":"5E","hex":"C3 D4 E5 F6 00 00","note":"discarded"}"""
                 // A reader's identity stays readable.
                 """{"t":"2026-12-09T23:43:53Z","dir":"rx","cmd":"28","hex":"02 07 0B 28 55 0F 00 00 01 A1 00"}"""
+                // Pieces cut at a 02 inside key data, one even with 28 where a command would be.
+                """{"t":"2026-12-09T23:43:53Z","dir":"rx","cmd":"5E","hex":"02 A7 E3 4B 99 ** **"}"""
+                """{"t":"2026-12-09T23:43:53Z","dir":"rx","cmd":"5E","hex":"02 B1 C2 28 D3 E4 F5 06"}"""
                 // Cut short by a crash.
                 """{"t":"2026-12-09T23:43:53Z","dir":"rx","hex":"02 07 0B 5E 55 A1 B2"""
             ]
@@ -792,12 +800,11 @@ let ``key bytes an older build logged in the clear are masked in the copy`` () =
         let copy =
             File.ReadAllText(Path.Combine(store.Folder, "20261209-234351-keys", SessionFiles.Traffic))
 
-        test
-            <@
-                not (copy.Contains "A1 B2")
-                && not (copy.Contains "C3 D4")
-                && not (copy.Contains "E5 F6")
-            @>
+        let clear =
+            [ "A1 B2"; "C3 D4"; "E5 F6"; "A7 E3"; "4B 99"; "B1 C2"; "D3 E4" ]
+            |> List.filter copy.Contains
+
+        test <@ clear = [] @>
 
         test
             <@
@@ -805,11 +812,7 @@ let ``key bytes an older build logged in the clear are masked in the copy`` () =
                 && copy.Contains "02 07 0B 28 55 0F 00 00 01 A1 00"
             @>
 
-        test
-            <@
-                copy.Contains "02 07 0B 5E 55 ** ** ** ** ** **"
-                && copy.Contains "02 07 08 5E 03 AB CD"
-            @>)
+        test <@ copy.Contains "02 07 08 5E 03 AB CD" @>)
 
 [<Fact>]
 let ``an import cut short is finished by the next one, and what it finished stays`` () =
@@ -864,7 +867,9 @@ let ``a second import while one runs leaves it to the first`` () =
             )
 
         let store = SessionStore(root, FakeTimeProvider start)
-        test <@ store.ImportLegacy() = LegacyImport.Nothing @>
+        let result = store.ImportLegacy()
+        test <@ result.Sessions = 0 && result.Skipped.Length = 1 @>
+        test <@ result.Skipped[0].StartsWith "sessions/.import.lock: " @>
         test <@ not (File.Exists(Path.Combine(sessions, SessionFiles.ImportedMarker))) @>)
 
 [<Fact>]
