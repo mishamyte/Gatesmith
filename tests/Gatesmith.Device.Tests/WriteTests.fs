@@ -285,7 +285,16 @@ let ``a format 1 backup (hex strings, before section schemas) is still read`` ()
 
     let b = Backup.ofJson json
     test <@ b.Format = 1 && b.Params = hex "01 00 04 00 A2" && b.Filters = [||] @>
-    test <@ Backup.matchReader b Matrix2.info <> BackupMatch.OtherModel @>
+    test <@ Backup.matchReader b Matrix2.info = BackupMatch.Same @>
+    // Saved again, it is written in the current layout, so it says the current format and reads back.
+    let again = Backup.ofJson (Backup.toJson b)
+
+    test
+        <@
+            again.Format = Backup.CurrentFormat
+            && again.Params = b.Params
+            && again.Device = b.Device
+        @>
 
 [<Fact>]
 let ``a backup from a newer format or with broken hex is refused`` () =
@@ -295,7 +304,106 @@ let ``a backup from a newer format or with broken hex is refused`` () =
     raises<FormatException> <@ Backup.ofJson (json.Replace("\"format\": 2", "\"format\": 3")) @>
     raises<FormatException> <@ Backup.ofJson (json.Replace("\"schema\": 1", "\"schema\": 9")) @>
     raises<FormatException> <@ Backup.ofJson (json.Replace("01 00 00 00 A6", "01 00 ZZ")) @>
+    raises<FormatException> <@ Backup.ofJson (json.Replace("01 00 00 00 A6", "01 00 0")) @>
     raises<FormatException> <@ Backup.ofJson "{" @>
+
+[<Fact>]
+let ``a newer schema in the filter section alone makes the whole backup unreadable`` () =
+    let json =
+        Backup.toJson (
+            Backup.create Matrix2.info Matrix2.block (FilterBlock(Array.init 32 byte)) "t" DateTimeOffset.UnixEpoch
+        )
+
+    let last = json.LastIndexOf "\"schema\": 1"
+    test <@ last > json.IndexOf "\"schema\": 1" @>
+    let newerFilters = json.Remove(last, 11).Insert(last, "\"schema\": 9")
+    raises<FormatException> <@ Backup.ofJson newerFilters @>
+
+[<Fact>]
+let ``each write result has one outcome`` () =
+    let changed = ParamBlock(hex "01 00 04 00 A2")
+
+    let mismatch =
+        [
+            {
+                Field = "f"
+                Before = "a"
+                After = "b"
+            }
+        ]
+
+    let p status (after: ParamBlock | null) mismatches : ParamWriteResult =
+        {
+            Frame = [||]
+            ReplyStatus = status
+            ReplyFrameType = 0x0Buy
+            Before = Matrix2.block
+            Expected = changed
+            After = after
+            Mismatches = mismatches
+            ChangedElsewhere = []
+            ReadBackProblem = null
+        }
+
+    let params' =
+        [
+            p Status.Ok changed []
+            p Status.Ok changed mismatch
+            p Status.Ok null []
+            p 0x00uy Matrix2.block []
+            p 0x00uy changed []
+            p 0x00uy null []
+        ]
+        |> List.map _.Outcome
+
+    test
+        <@
+            params' =
+                [
+                    WriteOutcome.Verified
+                    WriteOutcome.NotVerified
+                    WriteOutcome.NotVerified
+                    WriteOutcome.Refused
+                    WriteOutcome.RefusedButChanged
+                    WriteOutcome.RefusedUnchecked
+                ]
+        @>
+
+    let a = FilterBlock(Array.init 32 byte)
+    let b = FilterBlock(Array.init 32 (fun i -> byte (i + 1)))
+
+    let auto status (before: FilterBlock | null) (after: FilterBlock | null) : AutoSetResult =
+        {
+            Frame = [||]
+            ReplyStatus = status
+            Before = before
+            After = after
+            ReadBackProblem = null
+        }
+
+    let autoSet =
+        [
+            auto Status.Ok a b
+            auto Status.Ok a null
+            auto 0x00uy null null
+            auto 0x00uy a a
+            auto 0x00uy a b
+            auto 0x00uy a null
+        ]
+        |> List.map _.Outcome
+
+    test
+        <@
+            autoSet =
+                [
+                    WriteOutcome.Applied
+                    WriteOutcome.NotVerified
+                    WriteOutcome.Refused
+                    WriteOutcome.Refused
+                    WriteOutcome.RefusedButChanged
+                    WriteOutcome.RefusedUnchecked
+                ]
+        @>
 
 [<Fact>]
 let ``a backup with values of the wrong kind is a FormatException, not a crash`` () =

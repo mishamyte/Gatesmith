@@ -28,9 +28,10 @@ dotnet run --project src/Gatesmith.Cli -- archive <session> --technical       # 
 ```
 
 Every command that opens a port is a session: its steps, backups and JSONL traffic log go to one folder under
-`%LOCALAPPDATA%/Gatesmith/sessions` (printed at the end). `archive` lists them, shows one, or zips one with
-`--export`. Key bytes never reach the log. The `logs` and `backups` folders of earlier versions are copied in once;
-the originals stay where they are.
+`%LOCALAPPDATA%/Gatesmith/sessions` (`~/.local/share/Gatesmith/sessions` on Linux), printed at the end. `--log <file>`
+sends the traffic log elsewhere; `--no-log` (reads only) writes none. `archive` lists the sessions, shows one, or zips
+one with `--export`. Key bytes never reach the log. The `logs` and `backups` folders of earlier versions are copied
+in once; the originals stay where they are.
 
 `write` sends exactly the bytes the original sends for the same edits, and only lets you set what the original
 offers for the connected model and firmware. Before sending it shows every field the write changes (including what

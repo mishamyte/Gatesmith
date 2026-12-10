@@ -31,18 +31,23 @@ type KeySlotResult =
 
     member r.Refused = r.Status <> Status.Ok || r.Key.Length = 0
 
-/// How a write ended: the exit code, the session record and the UI read this.
+/// How a write ended, as the session record and the archive show it. `Commands.ExitCode` maps it to 0, 1 or 3.
 type WriteOutcome =
-    /// Accepted, and the read-back shows what was sent (automatic setup: accepted and read back).
+    /// Accepted, the read-back shows every field as sent, and nothing else changed.
     | Verified = 0
-    /// Accepted, but the read-back differs from what was sent, or it failed.
-    | NotVerified = 1
-    /// Refused, and the read-back proves nothing changed.
-    | Refused = 2
-    /// Refused, yet the block changed, or no read-back proves it did not.
-    | RefusedButChanged = 3
-    /// Sent, but no reply confirmed it: the reader may or may not have stored it.
-    | Unconfirmed = 4
+    /// Automatic setup accepted and read back. There is nothing to compare the result with.
+    | Applied = 1
+    /// Accepted, but the read-back differs from what was sent, another field changed, or the read-back failed.
+    | NotVerified = 2
+    /// Refused, and the read-back proves nothing changed (automatic setup: also when 2B was not readable before).
+    | Refused = 3
+    /// Refused, yet the read-back shows the block changed.
+    | RefusedButChanged = 4
+    /// Refused, and no read-back shows whether anything changed.
+    | RefusedUnchecked = 5
+    /// Sent, but no reply confirmed it: the reader may or may not have stored it. No result has this outcome: the
+    /// session record gives it to a write that ended in WriteUnconfirmed.
+    | Unconfirmed = 6
 
 /// What one Write param did. `After` is null when the read-back was refused or failed; `ReadBackProblem` says why.
 type ParamWriteResult =
@@ -83,6 +88,7 @@ type ParamWriteResult =
         if r.Verified then WriteOutcome.Verified
         elif r.Accepted then WriteOutcome.NotVerified
         elif r.NothingWritten then WriteOutcome.Refused
+        elif isNull r.After then WriteOutcome.RefusedUnchecked
         else WriteOutcome.RefusedButChanged
 
 /// What one TLV filter write did. `After` is null when the read-back was refused, failed or had no AA 55 header;
@@ -117,6 +123,7 @@ type FilterWriteResult =
         if r.Verified then WriteOutcome.Verified
         elif r.Accepted then WriteOutcome.NotVerified
         elif r.NothingWritten then WriteOutcome.Refused
+        elif isNull r.After then WriteOutcome.RefusedUnchecked
         else WriteOutcome.RefusedButChanged
 
 /// What 2C 00 did. Before/After are 2B reads around it: null where the reader refused 2B, did not answer it or sent
@@ -144,14 +151,16 @@ type AutoSetResult =
                 | null -> false
                 | a -> a.Raw = b.Raw)
 
-    /// Automatic setup has nothing to compare against, so "verified" means accepted and read back.
+    /// Automatic setup has nothing to compare against: accepted and read back is Applied, not Verified.
     member r.Outcome =
         if r.Accepted then
             match r.After with
             | null -> WriteOutcome.NotVerified
-            | _ -> WriteOutcome.Verified
+            | _ -> WriteOutcome.Applied
         elif r.NothingWritten then
             WriteOutcome.Refused
+        elif isNull r.After then
+            WriteOutcome.RefusedUnchecked
         else
             WriteOutcome.RefusedButChanged
 

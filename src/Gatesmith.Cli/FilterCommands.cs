@@ -202,9 +202,8 @@ public static class FilterCommands
             return stop;
         }
 
-        var what = source is null ? "filters" : "filters from a backup";
-        var w = await SentAsync(run, what, changes, frame, reader.WriteFiltersAsync(r.Device, before, edited, ct));
-        run.Steps.Result(w);
+        var kind = source is null ? WriteKind.Filters : WriteKind.FiltersRestore;
+        var w = await run.Steps.RecordWriteAsync(kind, changes, frame, reader.WriteFiltersAsync(r.Device, before, edited, ct));
         return PrintFilterWriteResult(w);
     }
 
@@ -237,8 +236,7 @@ public static class FilterCommands
         }
 
         var frame = Requests.FilterAutoSet();
-        var a = await SentAsync(run, "automatic filter setup", [], frame, reader.AutoSetFiltersAsync(r.Device, ct));
-        run.Steps.Result(a);
+        var a = await run.Steps.RecordWriteAsync(frame, reader.AutoSetFiltersAsync(r.Device, ct));
         return PrintAutoSetResult(a, r.Capabilities.ZeroInverted);
     }
 

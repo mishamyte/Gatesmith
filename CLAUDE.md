@@ -33,14 +33,15 @@ dotnet tool restore && dotnet fantomas src tests                                
    resync, logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys,
    `WriteParamsAsync`, `WriteFiltersAsync`, `AutoSetFiltersAsync`), `Backup` (versioned JSON restore point,
    no reflection), `SessionStore` (one folder per session: `steps.jsonl`, `traffic.jsonl`, backups; the archive
-   reads it; `ImportLegacy` copies the old `logs`/`backups` folders in once).
+   reads it; `ImportLegacy` copies the old `logs`/`backups` folders in once). `SessionRecorder.RecordWriteAsync`
+   records a write as sent only once it went out.
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a channel, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
 4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`, `filters`, `archive`. Each run that opens a
-   port is one session (`Run.Steps`; refusals go through `Commands.Refuse` so the session records them). Refuses
-   non-FTDI ports unless `--any-port`. `ParamEdits` allows only the fields the original shows for the connected
-   model and firmware; `FilterPlan.decide` is the original's Set filter decision table (checked against every
-   harness run).
+   port is one session (`Run.Steps`, also `Commands.Journal`): reads, refusals (`Commands.Refuse`), writes and the
+   exit are recorded as its steps. Refuses non-FTDI ports unless `--any-port`. `ParamEdits` allows only the fields
+   the original shows for the connected model and firmware; `FilterPlan.decide` is the original's Set filter
+   decision table (checked against every harness run).
 5. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.

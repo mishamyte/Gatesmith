@@ -24,7 +24,10 @@ public static class Commands
     /// <summary>Show raw bytes, frames and status codes (<c>--technical</c>).</summary>
     internal static bool Technical { get; set; }
 
-    /// <summary>Gets or sets the record of this run's session, once a port is open; refusals are noted in it.</summary>
+    /// <summary>
+    /// Gets or sets the record of this run's session. Set once the port is picked, before it opens; it records the
+    /// reads, refusals, writes and, last, how the run ended.
+    /// </summary>
     internal static SessionRecorder? Journal { get; set; }
 
     public static int Help()
@@ -137,7 +140,7 @@ public static class Commands
             return 1;
         }
 
-        if (backup.RefusalFor(r.Device, before.Length) is { } refusal)
+        if (backup.ParamsRefusalFor(r.Device, before.Length) is { } refusal)
         {
             Refuse("Restore", refusal);
             return 1;
@@ -242,10 +245,9 @@ public static class Commands
             return stop;
         }
 
-        var what = notRestored is null ? "parameters" : "restore";
+        var kind = notRestored is null ? WriteKind.Params : WriteKind.Restore;
         var write = reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.Compatible, ct);
-        var w = await SentAsync(run, what, changes, frame, write);
-        run.Steps.Result(w);
+        var w = await run.Steps.RecordWriteAsync(kind, changes, frame, write);
         var code = PrintWriteResult(w);
         if (code != 0 || left.Count == 0)
         {
@@ -389,29 +391,12 @@ public static class Commands
     }
 
     /// <summary>
-    /// Awaits a write and records it in the session as sent once it went out: when it returns, or ends unconfirmed.
-    /// A write that stopped earlier (the reader changed, a refusal) sent nothing and is not recorded as sent.
+    /// The exit code for a write's outcome: 0 verified (or automatic setup applied), 1 refused with nothing written,
+    /// otherwise 3.
     /// </summary>
-    internal static async Task<T> SentAsync<T>(
-        Run run, string what, IEnumerable<ParamChange> changes, byte[] frame, Task<T> write)
-    {
-        try
-        {
-            var result = await write;
-            run.Steps.Sent(what, changes, frame);
-            return result;
-        }
-        catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
-        {
-            run.Steps.Sent(what, changes, frame);
-            throw;
-        }
-    }
-
-    /// <summary>The exit code for a write's outcome: 0 verified, 1 refused with nothing written, otherwise 3.</summary>
     internal static int ExitCode(WriteOutcome outcome) => outcome switch
     {
-        WriteOutcome.Verified => 0,
+        WriteOutcome.Verified or WriteOutcome.Applied => 0,
         WriteOutcome.Refused => 1,
         _ => 3,
     };

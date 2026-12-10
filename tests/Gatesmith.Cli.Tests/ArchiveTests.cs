@@ -2,7 +2,7 @@ namespace Gatesmith.Cli.Tests;
 
 using Gatesmith.Device;
 
-/// <summary>How the archive words a session's result and length.</summary>
+/// <summary>How the archive words a session's result and length, and the exit code of each write outcome.</summary>
 public class ArchiveTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
@@ -11,12 +11,18 @@ public class ArchiveTests
     {
         { WriteOutcome.Verified, 0, 1, false, "verified" },
         { WriteOutcome.Verified, 3, 1, false, "verified, restore incomplete" },
+        { WriteOutcome.Applied, 0, 1, false, "applied and read back" },
         { WriteOutcome.NotVerified, 3, 2, false, "written, NOT verified (the last of 2 writes)" },
+        { WriteOutcome.Refused, 1, 1, false, "refused: nothing written" },
+        { WriteOutcome.RefusedButChanged, 3, 1, false, "refused, but the reader changed" },
+        { WriteOutcome.RefusedUnchecked, 3, 1, false, "refused; not read back, so it may have changed" },
         { WriteOutcome.Unconfirmed, 3, 1, false, "sent, not confirmed: read the reader again" },
         { null, 0, 0, false, "done" },
         { null, 1, 0, false, "refused or reader error: nothing written" },
+        { null, 2, 0, false, "stopped: usage, a bad file or no converter" },
         { null, 130, 0, false, "cancelled: nothing sent" },
         { null, null, 0, false, "did not finish: stopped or crashed" },
+        { null, null, 1, false, "did not finish after sending a write: read the reader again" },
         { null, null, 1, true, "copied in; 1 write(s) sent" },
     };
 
@@ -26,6 +32,37 @@ public class ArchiveTests
         WriteOutcome? outcome, int? exit, int writes, bool imported, string expected)
     {
         Assert.Equal(expected, ArchiveCommands.ResultText(Summary(outcome, exit, writes, imported)));
+    }
+
+    [Fact]
+    public void A_session_whose_record_cannot_be_read_says_so()
+    {
+        Assert.Equal("record not readable", ArchiveCommands.ResultText(Summary(null, null, 0, false, problem: "in use")));
+    }
+
+    [Theory]
+    [InlineData(WriteOutcome.Verified, 0)]
+    [InlineData(WriteOutcome.Applied, 0)]
+    [InlineData(WriteOutcome.Refused, 1)]
+    [InlineData(WriteOutcome.NotVerified, 3)]
+    [InlineData(WriteOutcome.RefusedButChanged, 3)]
+    [InlineData(WriteOutcome.RefusedUnchecked, 3)]
+    [InlineData(WriteOutcome.Unconfirmed, 3)]
+    public void Each_outcome_has_one_exit_code(WriteOutcome outcome, int code)
+    {
+        Assert.Equal(code, Commands.ExitCode(outcome));
+    }
+
+    [Fact]
+    public void Every_outcome_and_write_kind_has_words()
+    {
+        foreach (var o in Enum.GetValues<WriteOutcome>())
+        {
+            Assert.NotEqual(o.ToString(), ArchiveCommands.OutcomeText(o));
+        }
+
+        var kinds = Enum.GetValues<WriteKind>().Select(k => ArchiveCommands.WriteText(k)).ToList();
+        Assert.Equal(kinds.Count, kinds.Distinct().Count());
     }
 
     [Theory]
@@ -38,7 +75,7 @@ public class ArchiveTests
     }
 
     private static SessionSummary Summary(
-        WriteOutcome? outcome, int? exit, int writes, bool imported, int seconds = 0) =>
+        WriteOutcome? outcome, int? exit, int writes, bool imported, int seconds = 0, string problem = "") =>
         new(
             "20261210-120000-000-write",
             "sessions/20261210-120000-000-write",
@@ -50,5 +87,6 @@ public class ArchiveTests
             outcome,
             exit,
             imported,
-            0);
+            0,
+            problem);
 }

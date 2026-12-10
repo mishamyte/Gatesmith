@@ -3,7 +3,7 @@ namespace Gatesmith.Cli;
 using Gatesmith.Device;
 using Gatesmith.Transport.Serial;
 
-/// <summary>One CLI run: the chosen port, its session and the traffic log.</summary>
+/// <summary>One CLI run that opens a port: the port's protocol session, the session record and the traffic log.</summary>
 public sealed class Run : IAsyncDisposable
 {
     private readonly SerialLink link;
@@ -23,7 +23,10 @@ public sealed class Run : IAsyncDisposable
 
     public Session Session { get; }
 
-    /// <summary>Gets this run's session record: its folder holds the steps, the backups and the traffic log.</summary>
+    /// <summary>
+    /// Gets this run's session record: its folder holds the steps, the backups and (unless <c>--log</c> names another
+    /// file) the traffic log.
+    /// </summary>
     public SessionRecorder Steps { get; }
 
     /// <summary>Gets why the traffic log stopped, or null while it works (or when there is none).</summary>
@@ -71,7 +74,11 @@ public sealed class Run : IAsyncDisposable
     /// <summary>Prints where the session went and whether its log is complete, then closes the port and the log.</summary>
     public async ValueTask DisposeAsync()
     {
-        Console.WriteLine($"{"Session",-9} {Steps.Folder}");
+        if (Directory.Exists(Steps.Folder))
+        {
+            Console.WriteLine($"{"Session",-9} {Steps.Folder}");
+        }
+
         if (log is not null && log.Path != Steps.TrafficLogPath)
         {
             Console.WriteLine($"{"Log",-9} {log.Path}");
@@ -100,8 +107,8 @@ public sealed class Run : IAsyncDisposable
     }
 
     /// <summary>
-    /// Copies the logs and backups an older Gatesmith kept into the archive, once, and says so. A failure leaves them
-    /// where they are and does not stop the command.
+    /// Copies the logs and backups an older Gatesmith kept into the archive, once, and says so. Any failure leaves them
+    /// where they are, is reported, and does not stop the command; the next run tries again.
     /// </summary>
     internal static void ImportOld(SessionStore store)
     {
@@ -115,7 +122,7 @@ public sealed class Run : IAsyncDisposable
                     + "the old logs and backups folders, which were left as they were");
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Console.Error.WriteLine($"The old logs and backups could not be copied into the archive ({ex.Message}).");
         }

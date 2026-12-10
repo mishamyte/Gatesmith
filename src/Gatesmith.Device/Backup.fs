@@ -10,7 +10,7 @@ open Gatesmith.Protocol
 type BackupMatch =
     /// Same model and firmware.
     | Same = 0
-    /// Same model, other firmware: may be restored, with a warning.
+    /// Same model, other firmware: may be restored; restore and filters --from warn first.
     | OtherFirmware = 1
     /// Another model: never restored.
     | OtherModel = 2
@@ -38,7 +38,8 @@ module Backup =
     [<Literal>]
     let CurrentFormat = 2
 
-    /// The layout of a section's data. A newer one makes that section unreadable, not the format.
+    /// The layout of one section's data, versioned apart from the file format. Any other schema makes the whole
+    /// backup unreadable; the FormatException names the section.
     [<Literal>]
     let SectionSchema = 1
 
@@ -67,7 +68,8 @@ module Backup =
             use w = new Utf8JsonWriter(ms, JsonWriterOptions(Indented = true))
             let d = b.Device
             w.WriteStartObject()
-            w.WriteNumber("format", b.Format)
+            // Always the current layout, so always the current format (also for a backup read from format 1).
+            w.WriteNumber("format", CurrentFormat)
             w.WriteString("created", b.Created.ToUniversalTime().ToString("O"))
             w.WriteString("tool", b.Tool)
             w.WriteStartObject("reader")
@@ -119,8 +121,9 @@ module Backup =
 
             try
                 Hex.parse (v.GetString() |> string)
-            with :? FormatException ->
-                bad $"'{n}' is not a hex string"
+            with
+            | :? FormatException
+            | :? ArgumentException -> bad $"'{n}' is not a hex string"
 
         // JsonElement accessors throw InvalidOperationException for a value of the wrong kind.
         let typed (f: unit -> 'T) =
@@ -199,7 +202,8 @@ module Backup =
         else
             BackupMatch.Same
 
-    /// None when `b` may be restored onto `device`; otherwise the reason it may not.
+    /// None when `device` is the backup's model; otherwise the reason. Enough for a filter block (the caller checks
+    /// the block itself); a parameter restore uses `paramsRefusal`.
     [<CompiledName("Refusal")>]
     let refusal (b: Backup) (device: DeviceInfo) : string option =
         let saved = b.Device
@@ -234,14 +238,15 @@ type Backup with
 
     member b.ToJson() = Backup.toJson b
 
-    /// Null when this backup's filters may be written to `device`; otherwise the reason they may not.
+    /// Null when `device` is the backup's model; otherwise the reason. Enough for a filter block (the caller checks
+    /// the block itself); a parameter restore uses ParamsRefusalFor.
     member b.RefusalFor(device) : string | null =
         match Backup.refusal b device with
         | Some reason -> reason
         | None -> null
 
     /// Null when this backup's parameters may be written to `device`, whose 2A data is `paramsLength` bytes long.
-    member b.RefusalFor(device, paramsLength: int) : string | null =
+    member b.ParamsRefusalFor(device, paramsLength: int) : string | null =
         match Backup.paramsRefusal b device paramsLength with
         | Some reason -> reason
         | None -> null

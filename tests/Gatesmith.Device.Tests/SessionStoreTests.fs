@@ -5,6 +5,7 @@ module Gatesmith.Device.Tests.SessionStoreTests
 open System
 open System.IO
 open System.IO.Compression
+open System.Threading.Tasks
 open Microsoft.Extensions.Time.Testing
 open Xunit
 open Swensen.Unquote
@@ -39,6 +40,36 @@ let private matrix2Read: ReadResult =
 let private kinds (r: SessionRecord) =
     r.Steps |> Array.map _.Kind |> List.ofArray
 
+let private frame = hex "02 0B 09 1C 00 00 00 32 00"
+
+let private change =
+    {
+        Field = "Open time"
+        Before = "100 ms"
+        After = "3000 ms"
+    }
+
+let private written (after: ParamBlock | null) : ParamWriteResult =
+    {
+        Frame = frame
+        ReplyStatus = Status.Ok
+        ReplyFrameType = 0x0Buy
+        Before = Matrix2.block
+        Expected = Matrix2.block
+        After = after
+        Mismatches = []
+        ChangedElsewhere = []
+        ReadBackProblem = null
+    }
+
+/// The code of the DeviceException a write ended with, or None when it returned.
+let private endedWith (write: Task<ParamWriteResult>) =
+    try
+        write.GetAwaiter().GetResult() |> ignore
+        None
+    with :? DeviceException as e ->
+        Some e.Code
+
 [<Fact>]
 let ``a session records its steps in order, and the archive sums them up`` () =
     withRoot (fun root ->
@@ -47,27 +78,17 @@ let ``a session records its steps in order, and the archive sums them up`` () =
         let s = store.Start("write", "COM11 0403:1237")
         s.ReaderRead matrix2Read
         let backup = s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start)
-
-        let change =
-            {
-                Field = "Open time"
-                Before = "100 ms"
-                After = "3000 ms"
-            }
-
-        s.Sent("parameters", [ change ], hex "02 0B 09 1C 00 00 00 32 00")
         time.Advance(TimeSpan.FromSeconds 2.0)
 
-        s.Record
-            { SessionStep.Of(time.GetLocalNow(), StepKind.Result, "") with
-                Outcome = Nullable WriteOutcome.Verified
-            }
+        let w =
+            s.RecordWriteAsync(WriteKind.Params, [ change ], frame, Task.FromResult(written Matrix2.block)).Result
 
         s.Closed(0, null)
 
         let record = store.Load s.Id
         let sum = record.Summary
         let sent = record.Steps[3]
+        let result = record.Steps[4]
 
         test
             <@
@@ -83,7 +104,25 @@ let ``a session records its steps in order, and the archive sums them up`` () =
             @>
 
         test <@ File.Exists backup && Path.GetDirectoryName backup = s.Folder @>
-        test <@ sent.Changes = [| change |] && sent.Technical = "02 0B 09 1C 00 00 00 32 00" @>
+
+        test
+            <@
+                w.Verified
+                && sent.Changes = [| change |]
+                && sent.Technical = "02 0B 09 1C 00 00 00 32 00"
+            @>
+
+        test
+            <@
+                sent.Write = Nullable WriteKind.Params
+                && result.Write = Nullable WriteKind.Params
+            @>
+
+        test
+            <@
+                result.Changes = [||]
+                && result.Technical = $"reply 55; read back {Hex.format Matrix2.block.Raw}"
+            @>
 
         test
             <@
@@ -106,6 +145,157 @@ let ``a session records its steps in order, and the archive sums them up`` () =
             @>
 
         test <@ store.List() |> Array.map _.Id = [| s.Id |] @>)
+
+[<Fact>]
+let ``a write that ended unconfirmed is recorded as sent, and its error passes on`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("write", "COM11")
+
+        let failed =
+            Task.FromException<ParamWriteResult>(DeviceException(ErrorCode.WriteUnconfirmed, "no reply to 1C"))
+
+        let code =
+            endedWith (s.RecordWriteAsync(WriteKind.Restore, [ change ], frame, failed))
+
+        let record = store.Load s.Id
+        let result = record.Steps[2]
+        test <@ code = Some ErrorCode.WriteUnconfirmed @>
+        test <@ kinds record = [ StepKind.Opened; StepKind.Sent; StepKind.Result ] @>
+
+        test
+            <@
+                result.Outcome = Nullable WriteOutcome.Unconfirmed
+                && result.Text = "no reply to 1C"
+            @>
+
+        test <@ result.Write = Nullable WriteKind.Restore && record.Summary.Writes = 1 @>)
+
+[<Fact>]
+let ``a write that stopped before sending records nothing, and its error passes on`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("write", "COM11")
+
+        let stopped =
+            Task.FromException<ParamWriteResult>(DeviceException(ErrorCode.ReaderChanged, "changed"))
+
+        let code =
+            endedWith (s.RecordWriteAsync(WriteKind.Params, [ change ], frame, stopped))
+
+        let record = store.Load s.Id
+        test <@ code = Some ErrorCode.ReaderChanged && kinds record = [ StepKind.Opened ] @>)
+
+[<Fact>]
+let ``every step kind, write kind and outcome reads back as written`` () =
+    let steps =
+        [
+            for k in Enum.GetValues<StepKind>() -> SessionStep.Of(start, k, "t")
+            for w in Enum.GetValues<WriteKind>() ->
+                { SessionStep.Of(start, StepKind.Sent, "") with
+                    Write = Nullable w
+                }
+            for o in Enum.GetValues<WriteOutcome>() ->
+                { SessionStep.Of(start, StepKind.Result, "") with
+                    Outcome = Nullable o
+                }
+        ]
+
+    let back = steps |> List.map (StepJson.write >> StepJson.tryRead)
+    test <@ back = List.map Some steps @>
+
+[<Fact>]
+let ``a step is written as this exact line`` () =
+    let step =
+        { SessionStep.Of(start, StepKind.Result, "no read-back") with
+            Write = Nullable WriteKind.FiltersRestore
+            Changes = [| change |]
+            Outcome = Nullable WriteOutcome.RefusedUnchecked
+            ExitCode = Nullable 3
+            File = "b.json"
+            Technical = "reply 00"
+        }
+
+    let line = StepJson.write step
+
+    test
+        <@
+            line =
+                "{\"t\":\"2026-12-10T12:00:00.0000000\\u002B00:00\",\"kind\":\"result\",\"text\":\"no read-back\","
+                + "\"write\":\"filters-restore\",\"changes\":[{\"field\":\"Open time\",\"before\":\"100 ms\","
+                + "\"after\":\"3000 ms\"}],\"outcome\":\"refused-unchecked\",\"exit\":3,\"file\":\"b.json\","
+                + "\"technical\":\"reply 00\"}"
+        @>
+
+[<Fact>]
+let ``a command name that is not a plain word cannot name a session`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+
+        for command in [ ""; "../x"; "a b"; "read." ] do
+            raises<ArgumentException> <@ store.Start(command, "COM11") @>)
+
+[<Fact>]
+let ``a session whose folder cannot be made still runs, records nothing and cannot save a backup`` () =
+    withRoot (fun root ->
+        File.WriteAllText(Path.Combine(root, "sessions"), "a file where the folder goes")
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("read", "COM11")
+        s.Closed(0, null)
+        let failure = s.Failure
+        test <@ not (isNull failure) @>
+        raises<IOException> <@ s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start) @>)
+
+[<Fact>]
+let ``the archive reads a session while it is recorded, and lists one it cannot read with why`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let live = store.Start("read", "COM11")
+        let liveSteps = Path.Combine(live.Folder, SessionFiles.Steps)
+
+        do
+            // The archive reading the record while the session appends to it.
+            use _reading =
+                new FileStream(liveSteps, FileMode.Open, FileAccess.Read, FileShare.ReadWrite ||| FileShare.Delete)
+
+            live.Refused "while it was read"
+
+            // The session appending while the archive reads.
+            use _appending =
+                new FileStream(liveSteps, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)
+
+            test <@ kinds (store.Load live.Id) = [ StepKind.Opened; StepKind.Refused ] @>
+
+        let liveFailure = live.Failure
+        test <@ isNull liveFailure @>
+
+        let locked = store.Start("keys", "COM11")
+
+        use _held =
+            new FileStream(
+                Path.Combine(locked.Folder, SessionFiles.Steps),
+                FileMode.Open,
+                FileAccess.ReadWrite,
+                FileShare.None
+            )
+
+        let listed =
+            store.List() |> Array.map (fun x -> x.Id, x.Problem <> "") |> Array.sort
+
+        test <@ listed = Array.sort [| live.Id, false; locked.Id, true |] @>)
+
+[<Fact>]
+let ``an export that fails leaves no zip behind`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("read", "COM11")
+        let out = Directory.CreateDirectory(Path.Combine(root, "out")).FullName
+
+        use _held =
+            new FileStream(Path.Combine(s.Folder, "held.bin"), FileMode.Create, FileAccess.Write, FileShare.None)
+
+        raises<IOException> <@ store.Export(s.Id, Path.Combine(out, "s.zip")) @>
+        test <@ Directory.GetFiles out = [||] @>)
 
 [<Fact>]
 let ``two sessions started in the same millisecond get their own folders`` () =
@@ -145,7 +335,7 @@ let ``a session id with path parts, or one that does not exist, is refused`` () 
         let store = SessionStore(root, FakeTimeProvider start)
         store.Start("read", "COM11") |> ignore
 
-        for id in [ ".."; "../x"; "a\\b"; "C:"; ""; "missing" ] do
+        for id in [ ".."; "../x"; "a\\b"; "C:"; ""; "missing"; "..."; ". "; " .." ] do
             raises<ArgumentException> <@ store.Load id @>)
 
 [<Fact>]
@@ -203,7 +393,7 @@ let ``the old logs and backups are copied in once, each backup with the run that
         let meta =
             """{"meta":{"tool":"gatesmith","command":"write","port":"COM11","usb":"0403:1237"}}"""
 
-        let frame = "02 0B 09 1C 00 00 00 32 00"
+        let frame = Hex.format frame
 
         // Two runs in one file (the old names had no milliseconds); the first names its backup and writes 1C.
         File.WriteAllLines(
@@ -231,12 +421,18 @@ let ``the old logs and backups are copied in once, each backup with the run that
         backup "during.json" (at 10.5)
         backup "alone.json" (at -86400.0)
 
+        let originals () =
+            [ logs; backups ]
+            |> List.collect (fun d -> Directory.GetFiles d |> Array.sort |> List.ofArray)
+            |> List.map (fun f -> f, File.ReadAllBytes f)
+
+        let before = originals ()
         let store = SessionStore(root, FakeTimeProvider start)
         let first = store.ImportLegacy()
         let again = store.ImportLegacy()
         test <@ first = { Sessions = 3; Backups = 3 } && again = { Sessions = 0; Backups = 0 } @>
-        test <@ File.Exists(Path.Combine(logs, "20261210-120000-write.jsonl")) @>
-        test <@ File.Exists(Path.Combine(backups, "named.json")) @>
+        let after = originals ()
+        test <@ after = before @>
 
         let one = store.Load "20261210-120000-write"
         let two = store.Load "20261210-120000-write-2"
@@ -248,7 +444,7 @@ let ``the old logs and backups are copied in once, each backup with the run that
         let sent = one.Steps |> Array.find (fun x -> x.Kind = StepKind.Sent)
 
         test <@ one.Summary.Imported && one.Summary.Command = "write" && one.Summary.Writes = 1 @>
-        test <@ sent.Text = "parameters" && sent.Technical = frame @>
+        test <@ sent.Write = Nullable WriteKind.Params && sent.Technical = frame @>
         test <@ one.Summary.Readers = [| $"MatrixII_MFI, firmware {Matrix2.info.Firmware}" |] @>
 
         test
@@ -269,3 +465,61 @@ let ``with no old folders there is nothing to import, and no marker`` () =
         let store = SessionStore(root, FakeTimeProvider start)
         test <@ store.ImportLegacy() = { Sessions = 0; Backups = 0 } @>
         test <@ not (Directory.Exists(Path.Combine(root, "sessions"))) @>)
+
+[<Fact>]
+let ``lines an older log cannot explain are kept, and never stop the import`` () =
+    withRoot (fun root ->
+        let logs = Directory.CreateDirectory(Path.Combine(root, "logs")).FullName
+        let backups = Directory.CreateDirectory(Path.Combine(root, "backups")).FullName
+
+        File.WriteAllLines(
+            Path.Combine(logs, "20261210-120000-read.jsonl"),
+            [
+                "cut short before any meta"
+                "42"
+                """{"meta":null}"""
+                "[1,2]"
+                """{"t":"2026-12-10T12:00:00Z","dir":"tx","cmd":"1C","hex":"02 0B 0"}"""
+                """{"t":"not a time","dir":"rx"}"""
+            ]
+        )
+
+        File.WriteAllText(Path.Combine(backups, "empty.json"), "")
+
+        let store = SessionStore(root, FakeTimeProvider start)
+        test <@ store.ImportLegacy() = { Sessions = 3; Backups = 1 } @>
+
+        let traffic id =
+            File.ReadAllLines(Path.Combine(store.Folder, id, SessionFiles.Traffic)).Length
+
+        let one = store.Load "20261210-120000-read"
+        let two = store.Load "20261210-120000-read-2"
+        let empty = store.Load "empty-backup"
+        let saved = empty.Steps |> Array.find (fun x -> x.Kind = StepKind.BackupSaved)
+        test <@ traffic one.Summary.Id = 2 && traffic two.Summary.Id = 4 @>
+        test <@ one.Summary.Writes = 0 && two.Summary.Writes = 0 @>
+        test <@ saved.File = "empty.json" && saved.Text.StartsWith "not readable: " @>
+        test <@ File.Exists(Path.Combine(empty.Summary.Folder, "empty.json")) @>)
+
+[<Fact>]
+let ``an interrupted import is built again, and its leftovers never show in the archive`` () =
+    withRoot (fun root ->
+        let backups = Directory.CreateDirectory(Path.Combine(root, "backups")).FullName
+
+        File.WriteAllText(
+            Path.Combine(backups, "b.json"),
+            Backup.toJson (Backup.create Matrix2.info Matrix2.block null "t" start)
+        )
+
+        let sessions = Directory.CreateDirectory(Path.Combine(root, "sessions")).FullName
+
+        let leftover =
+            Directory.CreateDirectory(Path.Combine(sessions, "b-backup" + SessionFiles.Staging)).FullName
+
+        File.WriteAllText(Path.Combine(leftover, SessionFiles.Steps), "")
+        let store = SessionStore(root, FakeTimeProvider start)
+        test <@ store.List() = [||] @>
+        test <@ store.ImportLegacy() = { Sessions = 1; Backups = 1 } @>
+        test <@ not (Directory.Exists leftover) @>
+        test <@ File.Exists(Path.Combine(sessions, "b-backup", "b.json")) @>
+        test <@ store.List() |> Array.map _.Id = [| "b-backup" |] @>)

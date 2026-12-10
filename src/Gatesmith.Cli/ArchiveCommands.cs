@@ -18,12 +18,13 @@ public static class ArchiveCommands
 
         if (options.ExportPath is { } zip)
         {
+            Load(store, id);
             store.Export(id, zip);
             Row("Exported", Path.GetFullPath(zip));
             return 0;
         }
 
-        PrintSession(store.Load(id));
+        PrintSession(Load(store, id));
         return 0;
     }
 
@@ -39,7 +40,8 @@ public static class ArchiveCommands
         foreach (var s in sessions)
         {
             var readers = s.Readers.Length == 0 ? "-" : string.Join("; ", s.Readers);
-            Console.WriteLine($"{s.Id,-34} {Took(s),6}  {readers,-32} {ResultText(s)}");
+            var damaged = s.Unreadable > 0 ? " (record damaged)" : string.Empty;
+            Console.WriteLine($"{s.Id,-34} {Took(s),6}  {readers,-32} {ResultText(s)}{damaged}");
         }
 
         Console.WriteLine("'gatesmith archive <session>' shows its steps");
@@ -68,6 +70,11 @@ public static class ArchiveCommands
             }
         }
 
+        if (s.Problem.Length > 0)
+        {
+            Row("Note", $"the record could not be read: {s.Problem}");
+        }
+
         if (s.Unreadable > 0)
         {
             Row("Note", $"{s.Unreadable} line(s) of the record could not be read");
@@ -79,6 +86,11 @@ public static class ArchiveCommands
     /// <summary>A session's result in a few words, for the list and the end of the steps.</summary>
     internal static string ResultText(SessionSummary s)
     {
+        if (s.Problem.Length > 0)
+        {
+            return "record not readable";
+        }
+
         if (s.Imported)
         {
             return s.Writes > 0 ? $"copied in; {s.Writes} write(s) sent" : "copied in";
@@ -87,6 +99,8 @@ public static class ArchiveCommands
         if (s.Outcome is { } o)
         {
             var text = OutcomeText(o);
+
+            // Only a restore exits 3 after a verified write: some fields of the backup could not be set.
             if (o == WriteOutcome.Verified && s.ExitCode == 3)
             {
                 text += ", restore incomplete";
@@ -97,6 +111,7 @@ public static class ArchiveCommands
 
         return s.ExitCode switch
         {
+            null when s.Writes > 0 => "did not finish after sending a write: read the reader again",
             null => "did not finish: stopped or crashed",
             0 => "done",
             1 => "refused or reader error: nothing written",
@@ -109,11 +124,24 @@ public static class ArchiveCommands
     internal static string OutcomeText(WriteOutcome outcome) => outcome switch
     {
         WriteOutcome.Verified => "verified",
+        WriteOutcome.Applied => "applied and read back",
         WriteOutcome.NotVerified => "written, NOT verified",
         WriteOutcome.Refused => "refused: nothing written",
         WriteOutcome.RefusedButChanged => "refused, but the reader changed",
+        WriteOutcome.RefusedUnchecked => "refused; not read back, so it may have changed",
         WriteOutcome.Unconfirmed => "sent, not confirmed: read the reader again",
         _ => outcome.ToString(),
+    };
+
+    /// <summary>What a write changes, in a few words.</summary>
+    internal static string WriteText(WriteKind? kind) => kind switch
+    {
+        WriteKind.Params => "parameters",
+        WriteKind.Restore => "parameters from a backup",
+        WriteKind.Filters => "filters",
+        WriteKind.FiltersRestore => "filters from a backup",
+        WriteKind.FilterAutoSet => "automatic filter setup",
+        _ => "a write frame",
     };
 
     internal static string Took(SessionSummary s)
@@ -128,8 +156,10 @@ public static class ArchiveCommands
     {
         StepKind.Opened => ("Opened", step.Text),
         StepKind.ReaderRead => ("Reader", step.Reader),
-        StepKind.BackupSaved => ("Backup", step.File),
-        StepKind.Sent => ("Sent", step.Changes.Length > 0 ? $"{step.Text}, {step.Changes.Length} change(s)" : step.Text),
+        StepKind.BackupSaved => ("Backup", step.Text.Length > 0 ? $"{step.File} ({step.Text})" : step.File),
+        StepKind.Sent => ("Sent", step.Changes.Length > 0
+            ? $"{WriteText(step.Write)}, {step.Changes.Length} change(s)"
+            : WriteText(step.Write)),
         StepKind.Result when step.Outcome is { } o => ("Result", step.Text.Length > 0 ? $"{OutcomeText(o)} ({step.Text})" : OutcomeText(o)),
         StepKind.Refused => ("Refused", step.Text),
         StepKind.Closed when step.ExitCode is null => ("Closed", "end of the copied log"),
@@ -137,4 +167,16 @@ public static class ArchiveCommands
         StepKind.Imported => ("Imported", $"from {step.Text}"),
         _ => (step.Kind.ToString(), step.Text),
     };
+
+    private static SessionRecord Load(SessionStore store, string id)
+    {
+        try
+        {
+            return store.Load(id);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new ArgumentException($"{ex.Message}: 'gatesmith archive' lists them", ex);
+        }
+    }
 }

@@ -16,7 +16,8 @@ public sealed class CliOptions
           gatesmith archive [<session>]         earlier sessions, newest first; with a session, its steps
                                                 (--export <file.zip> saves its folder as one file)
 
-        Each command that opens a port is a session: its steps, backups and traffic log go to one folder.
+        Each command that opens a port is a session: its steps, backups and traffic log go to one folder
+        (printed at the end); 'gatesmith archive' lists them.
 
         fields (write; only those the connected reader has):
           --protocol <n>       Wiegand protocol index (0 = factory settings)

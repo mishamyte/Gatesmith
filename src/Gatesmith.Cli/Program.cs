@@ -46,10 +46,6 @@ catch (Exception ex) when (ExitCodes.Describe(ex) is { } outcome)
 
     code = outcome.Code;
     error = ex.Message;
-    if (ex is DeviceException { Code: ErrorCode.WriteUnconfirmed })
-    {
-        Commands.Journal?.Unconfirmed(ex.Message);
-    }
 }
 
 // The session's last step: how it ended.
@@ -58,7 +54,7 @@ if (Commands.Journal is { } journal)
     journal.Closed(code, error);
     if (journal.Failure is { } failure)
     {
-        Console.Error.WriteLine($"The session record stopped early ({failure.Message}): the archive may miss steps of this run.");
+        Console.Error.WriteLine($"The session record stopped ({failure.Message}): the archive may miss steps of this run.");
     }
 }
 
