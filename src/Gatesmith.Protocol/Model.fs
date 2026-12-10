@@ -171,6 +171,10 @@ type Capabilities =
         LongWriteFrame: bool
         /// Filters (2B) are read, and only in protected mode (models 1, 2, 15, 16).
         ReadsFilters: bool
+        /// Gatesmith also reads 2B in protected mode where the original does not, as the reader answers it: the CP-Z-2
+        /// (model 4; 1.7.28 on hardware, SPEC §8 row 19), whose filters are otherwise set only automatically. Their
+        /// switches use the layout known from models 1 and 2 (B §2.1), unconfirmed on this model.
+        AlsoReadsFilters: bool
         /// The Zero filter bit means "off" (models 1, 2).
         ZeroInverted: bool
         FilterWrite: FilterWriteKind
@@ -206,6 +210,7 @@ module Capabilities =
                 else WritePath.Full
             LongWriteFrame = nfc
             ReadsFilters = matrix23 || m = 15 || m = 16
+            AlsoReadsFilters = m = 4
             ZeroInverted = matrix23
             FilterWrite =
                 match m with

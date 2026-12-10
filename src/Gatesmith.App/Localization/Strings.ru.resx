@@ -448,13 +448,13 @@
     <value>Ни один фильтр не включён.</value>
   </data>
   <data name="Filters_AutoIntro" xml:space="preserve">
-    <value>Фильтры этого считывателя нельзя включать по одному, но он может настроить их автоматически.</value>
+    <value>Фильтры этого считывателя нельзя включать по одному. Автоматическая настройка позволяет ему установить их самому; что изменилось, видно после неё.</value>
   </data>
   <data name="Filters_AutoTitle" xml:space="preserve">
     <value>Автоматическая настройка</value>
   </data>
   <data name="Filters_AutoStep1" xml:space="preserve">
-    <value>Переведите считыватель в мастер-режим, как описано в его инструкции. Он остаётся в нём около 15 секунд.</value>
+    <value>Переведите считыватель в мастер-режим, как описано в его инструкции (обычно мастер-картой). Он остаётся в нём около 15 секунд.</value>
   </data>
   <data name="Filters_AutoStep2" xml:space="preserve">
     <value>Сразу нажмите «Начать». Enter тоже подходит.</value>
@@ -466,7 +466,7 @@
     <value>На этом считывателе это нельзя отменить. Что изменилось, будет видно здесь и в истории.</value>
   </data>
   <data name="Filters_AutoDone" xml:space="preserve">
-    <value>Готово: считыватель настроил свои фильтры.</value>
+    <value>Готово: считыватель принял автоматическую настройку.</value>
   </data>
   <data name="Filters_AutoRefused" xml:space="preserve">
     <value>Считыватель не принял команду, и ничего не изменилось. Вероятно, он не был в мастер-режиме или 15 секунд истекли: нажмите «Готово», снова переведите его в мастер-режим и нажмите «Начать».</value>
@@ -477,8 +477,11 @@
   <data name="Filters_Changed" xml:space="preserve">
     <value>Переключатели фильтров, которые изменились:</value>
   </data>
-  <data name="Filters_NoSwitchChanged" xml:space="preserve">
-    <value>Ни один переключатель фильтров не изменился.</value>
+  <data name="Filters_NothingChanged" xml:space="preserve">
+    <value>В фильтрах считывателя ничего не изменилось.</value>
+  </data>
+  <data name="Filters_HiddenChanged" xml:space="preserve">
+    <value>Ни один фильтр, показанный здесь, не изменился: считыватель изменил настройку, которую Gatesmith пока не может назвать (технические подробности показывают её байты).</value>
   </data>
   <data name="Filters_NotDecoded" xml:space="preserve">
     <value>Фильтры, прочитанные до или после, не удаётся показать как переключатели, поэтому что изменилось, не показано.</value>

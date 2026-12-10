@@ -139,13 +139,15 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, _, ports) = Connect(temp, SimReader.Cpz2AutoSetting(CounterOn));
         ShowFilters(window);
+        Assert.True(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
+        Assert.True(Named<TextBlock>(window, "FiltersUnsure").IsEffectivelyVisible);
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
         Assert.False(Named<Border>(window, "ResultCard").IsEffectivelyVisible);
         Snapshot(window, "Light-English-filters-auto");
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.Equal("Done: the reader set up its filters.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("Done: the reader accepted automatic setup.", Named<TextBlock>(window, "Headline").Text);
         Assert.Equal(["Counter", "Off", "On"], Texts(Named<ItemsControl>(window, "AutoChanges")));
         Assert.Contains(
             "On this reader model, Gatesmith cannot yet confirm what every filter means.",
@@ -218,7 +220,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Assert.Single(reader.Commands, c => c == 0x2C);
-        Assert.Equal("Done: the reader set up its filters.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("Done: the reader accepted automatic setup.", Named<TextBlock>(window, "Headline").Text);
     });
 
     [Fact]
@@ -229,13 +231,24 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Press(window, Key.Enter, PhysicalKey.Enter);
 
-        Assert.Equal("No filter switch changed.", Named<TextBlock>(window, "AutoEffect").Text);
+        Assert.StartsWith("No filter shown here changed", Named<TextBlock>(window, "AutoEffect").Text);
         Assert.False(Named<SelectableTextBlock>(window, "AutoBytes").IsVisible);
 
         vm.Preferences.SetTechnical(true);
         Dispatch();
 
         Assert.Equal("Bytes changed: 0x11 35 → 75", Named<SelectableTextBlock>(window, "AutoBytes").Text);
+    });
+
+    [Fact]
+    public Task Automatic_setup_that_changes_nothing_says_so() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, SimReader.Cpz2AutoSetting(SimReader.DefaultFilters));
+        ShowFilters(window);
+
+        Press(window, Key.Enter, PhysicalKey.Enter);
+
+        Assert.Equal("Nothing in the reader's filters changed.", Named<TextBlock>(window, "AutoEffect").Text);
     });
 
     [Fact]

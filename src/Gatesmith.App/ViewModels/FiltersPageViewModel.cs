@@ -94,6 +94,9 @@ public sealed partial class FiltersPageViewModel : PageViewModel
         ? L.Format("Filters_Off", string.Join(", ", off.Select(FilterTexts.Caption)))
         : null;
 
+    /// <summary>The filters as read come from a model whose filter layout Gatesmith knows only by assumption.</summary>
+    public bool FiltersUnsure => ShowsFiltersNow && Last is { Capabilities.ReadsFilters: false };
+
     /// <summary>No filter is on, as read.</summary>
     public bool NoneOn => NowSet is { } s && !FilterFields.All.Any(s.Get);
 
@@ -148,11 +151,15 @@ public sealed partial class FiltersPageViewModel : PageViewModel
 
     public bool HasAutoChanges => AutoChanges.Count > 0;
 
-    /// <summary>What automatic setup did to the switches when none is listed: none changed, or unknown.</summary>
+    /// <summary>
+    /// What automatic setup did to the filters when no switch is listed: nothing, a setting no switch shows (as it
+    /// does on a CP-Z-2, SPEC §8 row 19), or unknown.
+    /// </summary>
     public string? AutoEffect => autoSet?.Write is { Before: { } b, After: { } a }
         ? !(b.HasValidHeader && a.HasValidHeader) ? L["Filters_NotDecoded"]
-        : AutoChanges.Count == 0 ? L["Filters_NoSwitchChanged"]
-        : null
+        : AutoChanges.Count > 0 ? null
+        : b.Equals(a) ? L["Filters_NothingChanged"]
+        : L["Filters_HiddenChanged"]
         : null;
 
     /// <summary>

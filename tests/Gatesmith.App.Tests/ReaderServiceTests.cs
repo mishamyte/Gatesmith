@@ -640,7 +640,7 @@ public sealed class ReaderServiceTests : IDisposable
         ports.Reader = SimReader.Cpz2AutoSetting(SimReader.AutoSetFilters);
         var service = await Connected();
         var r = service.Last!;
-        Assert.Null(r.Filters);
+        Assert.Equal(Hex.Parse(SimReader.DefaultFilters), r.Filters!.Raw);
 
         var applied = await service.AutoSetFiltersAsync(r.Device, r.Params!);
 
@@ -653,6 +653,7 @@ public sealed class ReaderServiceTests : IDisposable
         var session = Assert.Single(new SessionStore(temp.Path).List());
         Assert.Equal(WriteKind.FilterAutoSet, session.LastWrite);
         Assert.Single(Directory.GetFiles(session.Folder, "*.json"));
+        Assert.Equal(Hex.Parse(SimReader.AutoSetFilters), service.Last!.Filters!.Raw);
     }
 
     [Fact]

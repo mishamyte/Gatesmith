@@ -33,16 +33,39 @@ let private cpz2 =
         ]
 
 [<Fact>]
-let ``CP-Z-2: a read sends 28 and 2A only (reference-traffic)`` () =
+let ``CP-Z-2 in protected mode: a read sends 28 and 2A, as the original does, then 2B (hardware)`` () =
     task {
         let s, link, _, _ = session cpz2
         let! r = Reader(s).ReadAllAsync(false, ct)
-        test <@ link.Written = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00" ] @>
-        test <@ r.Device.Is Model.Cpz2Mfi && not r.FiltersReadByDefault @>
+
+        test <@ link.Written = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00"; "02 07 07 2B 00 3B 00" ] @>
+
+        test
+            <@
+                r.Device.Is Model.Cpz2Mfi
+                && not r.FiltersReadByDefault
+                && r.FiltersRead = BlockRead.Read
+            @>
+
+        test
+            <@
+                (filtersOf r).HasValidHeader
+                && (paramsOf r).Mode = 1
+                && r.ParamsRead = BlockRead.Read
+            @>
+    }
+
+[<Fact>]
+let ``a CP-Z-2 that does not answer 2B is read without its filters`` () =
+    task {
+        let s, _, _, _ =
+            session (byCommand [ Command.Version, [ Cpz2.version ]; Command.ReadParams, [ Cpz2.parameters ] ])
+
+        let! r = Reader(s).ReadAllAsync(false, ct)
         let filtersStatus = Option.ofNullable r.FiltersStatus
         let hasFilters = present r.Filters
         test <@ filtersStatus = None && not hasFilters && r.FiltersRead = BlockRead.NotSent @>
-        test <@ (paramsOf r).Mode = 1 && r.ParamsRead = BlockRead.Read @>
+        test <@ r.ParamsRead = BlockRead.Read @>
     }
 
 [<Fact>]

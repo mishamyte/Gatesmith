@@ -268,20 +268,38 @@ type Reader(session: Session) =
                 block <- paramsOf r
                 paramsRead <- readOf r block
 
-            let filtersByDefault =
+            let inProtectedMode =
                 match block with
                 | null -> false
-                | b -> caps.ReadsFilters && b.Mode = 1
+                | b -> b.Mode = 1
 
-            let mutable filtersRead = BlockRead.NotSent
-            let mutable filtersStatus = Nullable()
-            let mutable filters: FilterBlock | null = null
+            let filtersByDefault = caps.ReadsFilters && inProtectedMode
+            let filtersToo = caps.AlsoReadsFilters && inProtectedMode
 
-            if filtersByDefault || probeFilters then
-                let! r = session.TransactAsync(Requests.readFilters (), ct)
-                filtersStatus <- Nullable r.Status
-                filters <- filtersOf r
-                filtersRead <- readOf r filters
+            let notRead: Nullable<byte> * (FilterBlock | null) * BlockRead =
+                Nullable(), null, BlockRead.NotSent
+
+            let readFilters () =
+                task {
+                    let! r = session.TransactAsync(Requests.readFilters (), ct)
+                    let f = filtersOf r
+                    return Nullable r.Status, f, readOf r f
+                }
+
+            let! filtersStatus, filters, filtersRead =
+                if filtersByDefault || probeFilters then
+                    readFilters ()
+                elif filtersToo then
+                    // Beyond the original's read: a reader that does not answer it is read without its filters.
+                    task {
+                        try
+                            return! readFilters ()
+                        with :? DeviceException as e when e.Code = ErrorCode.NoReply ->
+                            session.Note "no reply to 2B: the filters are not read"
+                            return notRead
+                    }
+                else
+                    Task.FromResult notRead
 
             return
                 {

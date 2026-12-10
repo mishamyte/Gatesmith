@@ -448,13 +448,13 @@
     <value>Жоден фільтр не ввімкнено.</value>
   </data>
   <data name="Filters_AutoIntro" xml:space="preserve">
-    <value>Фільтри цього зчитувача не можна вмикати поодинці, але він може налаштувати їх автоматично.</value>
+    <value>Фільтри цього зчитувача не можна вмикати поодинці. Автоматичне налаштування дає йому встановити їх самому; що змінилося, видно після нього.</value>
   </data>
   <data name="Filters_AutoTitle" xml:space="preserve">
     <value>Автоматичне налаштування</value>
   </data>
   <data name="Filters_AutoStep1" xml:space="preserve">
-    <value>Переведіть зчитувач у майстер-режим, як описано в його інструкції. Він залишається в ньому близько 15 секунд.</value>
+    <value>Переведіть зчитувач у майстер-режим, як описано в його інструкції (зазвичай майстер-картою). Він залишається в ньому близько 15 секунд.</value>
   </data>
   <data name="Filters_AutoStep2" xml:space="preserve">
     <value>Одразу натисніть «Почати». Enter теж підходить.</value>
@@ -466,7 +466,7 @@
     <value>На цьому зчитувачі це не можна скасувати. Що змінилося, буде видно тут і в історії.</value>
   </data>
   <data name="Filters_AutoDone" xml:space="preserve">
-    <value>Готово: зчитувач налаштував свої фільтри.</value>
+    <value>Готово: зчитувач прийняв автоматичне налаштування.</value>
   </data>
   <data name="Filters_AutoRefused" xml:space="preserve">
     <value>Зчитувач не прийняв команду, і нічого не змінилося. Імовірно, він не був у майстер-режимі або 15 секунд минули: натисніть «Готово», знову переведіть його в майстер-режим і натисніть «Почати».</value>
@@ -477,8 +477,11 @@
   <data name="Filters_Changed" xml:space="preserve">
     <value>Перемикачі фільтрів, що змінилися:</value>
   </data>
-  <data name="Filters_NoSwitchChanged" xml:space="preserve">
-    <value>Жоден перемикач фільтрів не змінився.</value>
+  <data name="Filters_NothingChanged" xml:space="preserve">
+    <value>У фільтрах зчитувача нічого не змінилося.</value>
+  </data>
+  <data name="Filters_HiddenChanged" xml:space="preserve">
+    <value>Жоден фільтр, показаний тут, не змінився: зчитувач змінив налаштування, яке Gatesmith поки не може назвати (технічні подробиці показують його байти).</value>
   </data>
   <data name="Filters_NotDecoded" xml:space="preserve">
     <value>Фільтри, прочитані до або після, не вдається показати як перемикачі, тож що змінилося, не показано.</value>
