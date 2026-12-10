@@ -94,6 +94,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public string? Note => reader.Last switch
     {
         null => null,
+        _ when reader.InUpdateMode && reader.RecordProblem is not null => Localizer.Instance["Firmware_BootModeStuck"],
         _ when reader.InUpdateMode => Localizer.Instance["Reader_NoteUpdateMode"],
         _ when reader.IsStale => Localizer.Instance["Reader_NoteStale"],
         { Device.Model: null } => Localizer.Instance["Reader_NoteUnknown"],

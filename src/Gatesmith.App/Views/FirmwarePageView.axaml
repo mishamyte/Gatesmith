@@ -199,9 +199,9 @@
                 <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Name="BackToReader" Classes="accent" Content="{l:Tr Firmware_BackToReader}"
-                            Command="{Binding BackToReaderCommand}" IsVisible="{Binding IsDone}"/>
+                            Command="{Binding BackToReaderCommand}" IsVisible="{Binding !CanAgain}"/>
                     <Button Name="Again" Classes="accent" Content="{l:Tr Firmware_Again}"
-                            Command="{Binding AgainCommand}" IsVisible="{Binding !IsDone}"
+                            Command="{Binding AgainCommand}" IsVisible="{Binding CanAgain}"
                             IsEnabled="{Binding !IsBusy}"/>
                 </StackPanel>
             </StackPanel>

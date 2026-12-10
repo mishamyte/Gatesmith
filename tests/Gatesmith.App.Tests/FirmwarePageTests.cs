@@ -227,6 +227,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal("Update stopped", Named<TextBlock>(window, "ResultTitle").Text);
         Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
+        Assert.False(Named<Button>(window, "Again").IsEffectivelyVisible);
+        Assert.True(Named<Button>(window, "BackToReader").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -253,7 +255,11 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
             Assert.NotNull(vm.Reader.RecordProblem);
             Assert.True(vm.Reader.InUpdateMode);
             Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
-            Click(window, Named<Button>(window, "Again"));
+            Assert.False(Named<Button>(window, "Again").IsEffectivelyVisible);
+            Click(window, Named<Button>(window, "BackToReader"));
+            Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "Note").Text);
+            ShowFirmware(window);
+            Click(window, Named<Button>(window, "ChooseFile"));
             Assert.False(Named<Border>(window, "InUpdateMode").IsEffectivelyVisible);
             Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
             Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);

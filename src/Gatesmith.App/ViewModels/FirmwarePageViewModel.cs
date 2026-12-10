@@ -74,7 +74,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     public bool IsStale => IsChoosing && reader.IsStale && !reader.InUpdateMode;
 
     /// <summary>The last update did not finish: the reader may wait in update mode, and one may start again.</summary>
-    public bool InUpdateMode => IsChoosing && reader.InUpdateMode && reader.RecordProblem is null;
+    public bool InUpdateMode => IsChoosing && CanRestart;
 
     /// <summary>Why no update can start on this connection (the record or its log stopped), or null.</summary>
     public string? RecordProblem => IsChoosing && reader.RecordProblem is { } why
@@ -200,6 +200,15 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     public bool IsDone => IsFinished && run?.End == FlashEnd.Done;
 
+    /// <summary>
+    /// The update did not finish, the reader may wait in update mode, and no update can start again here (the
+    /// connection closed or its record stopped): back to the reader, not to the file.
+    /// </summary>
+    public bool IsStuck => IsFinished && !IsDone && !CanRestart && (run?.MayWait == true || reader.InUpdateMode);
+
+    /// <summary>After an update that did not finish, the file can be started again.</summary>
+    public bool CanAgain => IsFinished && !IsDone && !IsStuck;
+
     public string? ResultTitle => IsFinished ? L[run?.End switch
     {
         FlashEnd.Done => "Firmware_Done",
@@ -210,8 +219,8 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     /// <summary>What the reader runs now, or that it may still be in update mode.</summary>
     public string? ResultText => run is not { } r || !IsFinished ? null
         : IsDone ? r.After is { } after ? L.Format("Firmware_DoneVersion", after.Firmware) : L["Firmware_DoneReadAgain"]
-        : reader.InUpdateMode && reader.RecordProblem is null ? L["Firmware_BootMode"]
-        : r.MayWait || reader.InUpdateMode ? L["Firmware_BootModeStuck"]
+        : CanRestart ? L["Firmware_BootMode"]
+        : IsStuck ? L["Firmware_BootModeStuck"]
         : L["Firmware_NothingSent"];
 
     public string? ResultProblem => IsFinished ? run?.Problem?.Text(Technical) : null;
@@ -219,6 +228,9 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     private static Localizer L => Localizer.Instance;
 
     private bool Technical => preferences.Current.ShowTechnical;
+
+    /// <summary>The reader may wait in update mode, and an update can start on it on this connection.</summary>
+    private bool CanRestart => reader.InUpdateMode && reader.RecordProblem is null;
 
     private RomFit? Fit => image is { } i && reader.Last?.Device is { } d ? Rom.Fit(d, i) : null;
 
