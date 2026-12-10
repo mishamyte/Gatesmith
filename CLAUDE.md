@@ -44,14 +44,14 @@ dotnet tool restore && dotnet fantomas src tests                                
    once the record or the traffic log has stopped. Refuses non-FTDI ports unless `--any-port`. `ParamEdits` allows
    only the fields the original shows for the connected model and firmware; `FilterPlan.decide` is the original's
    Set filter decision table (checked against every harness run).
-5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences), shared by the
-   heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes `crash-*.txt` next to `sessions`, or in a
-   `Gatesmith` folder in the temp folder). A head gives the shell an `IPlatform`; `GatesmithApp.CreateMain` loads
-   and applies the preferences (`preferences.json` next to `sessions`). Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark, always
-   `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is
-   `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its properties
-   when the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live, on the
-   UI thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection holds its
+5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences), shared by the heads;
+   `Gatesmith.Desktop` is the desktop head (on a crash it writes `crash-*.txt` next to `sessions`, or in a `Gatesmith`
+   folder in the temp folder). A head gives the shell an `IPlatform`; `GatesmithApp.CreateMain` loads and applies the
+   preferences (`preferences.json` next to `sessions`). Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and
+   dark, always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`.
+   Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its
+   properties when the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live,
+   on the UI thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection holds its
    state: `NavItem` and `Choice` ask their owner and tell it through a command. Bind state one way and actions to
    commands, never to a setter: Avalonia swallows what a binding's setter throws, so a bug there would leave no trace.
 6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
