@@ -101,8 +101,8 @@ type SessionSummary =
         Writes: int
         /// How the last write ended, if one was sent and its end recorded.
         Outcome: Nullable<WriteOutcome>
-        /// A backup was saved or a write sent, and no result or refusal came after it. In a session that never
-        /// closed, a write may have gone out.
+        /// A backup was saved or a write sent, and no result or refusal came after it (never for a copied-in
+        /// session). In a session that never closed, a write may have gone out.
         WriteInFlight: bool
         /// Null when the session never closed (killed or crashed) or was copied in.
         ExitCode: Nullable<int>
@@ -119,7 +119,8 @@ type SessionRecord =
         Steps: SessionStep[]
     }
 
-/// What a legacy import copied, and the old files it could not read (`<folder>/<name>: why`).
+/// What a legacy import copied, or the old files it could not open (`<folder>/<name>: why`): then it copied nothing,
+/// and the next import tries again.
 type LegacyImport =
     {
         Sessions: int
@@ -154,7 +155,7 @@ module SessionFiles =
 module internal StepJson =
 
     // The words on disk, indexed by enum value: each array follows its enum. Never rename or drop a word, or older
-    // records stop reading; a test pins every word.
+    // records lose that step or field; a test pins every word.
     let private kinds =
         [|
             "opened"
@@ -358,8 +359,8 @@ module internal StepJson =
 
 /// Records one session's steps in its folder (a line each, appended as they happen) and saves its backups there; the
 /// session's traffic log usually goes there too (`TrafficLogPath`). Recording never stops the session: the first
-/// failure stops the record, and Failure says why. SaveBackup is the exception: it throws, also once the record has
-/// stopped, so no write goes out without its backup or its record.
+/// failure stops the record, and Failure says why. SaveBackup is the exception: it throws when the backup cannot be
+/// saved or the record has stopped (before or while saving it), so no write starts without both.
 [<Sealed>]
 type SessionRecorder internal (folder: string, time: TimeProvider, initialFailure: exn | null) =
     let gate = obj ()
@@ -414,7 +415,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
 
     /// Awaits the write, then records it as sent and its result. A write that ended unconfirmed is recorded as sent
     /// with an Unconfirmed result, and its exception rethrown; one that stopped before sending (the reader changed,
-    /// a model without that write, a stopped traffic log, cancellation) records nothing here.
+    /// a failed re-read, a model without that write, a stopped traffic log, cancellation) records nothing here.
     let recordWrite (kind: WriteKind) (changes: ParamChange seq) (frame: byte[]) (write: Task<'T>) (ended: 'T -> unit) =
         task {
             try
@@ -469,7 +470,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             }
 
     /// Saves `b` in the session folder (never over another file), records it and returns its path. Throws when it
-    /// cannot be saved, or once the record has stopped, and leaves no partial file: the caller then sends nothing.
+    /// cannot be saved (leaving no partial file) or when the record has stopped: the caller then sends nothing.
     member _.SaveBackup(b: Backup) : string =
         match failure with
         | null -> ()
@@ -501,7 +502,10 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
                 File = Path.GetFileName path
             }
 
-        path
+        // The backup is kept, but a write that starts now would not be recorded.
+        match failure with
+        | null -> path
+        | f -> raise (IOException($"the session record stopped: {f.Message}", f))
 
     /// Awaits a parameter write the caller started and records it: Sent and Result once it returned, Sent and an
     /// Unconfirmed result when it ended unconfirmed (rethrown), nothing when it stopped before sending.
@@ -563,6 +567,8 @@ module internal Legacy =
             mutable First: DateTimeOffset option
             mutable Last: DateTimeOffset option
             mutable ReaderSeen: bool
+            /// A 5E request went out: from then on, every reply of the run may hold key bytes.
+            mutable KeysAsked: bool
             mutable Notes: string list
         }
 
@@ -597,6 +603,36 @@ module internal Legacy =
 
                     m.Value.Substring(0, keys.Index - m.Index)
                     + Regex.Replace(keys.Value, "[0-9A-F]{2}", "**")
+            )
+
+    let private hexField =
+        Regex("\"hex\":\"([0-9A-F* ]*)", RegexOptions.CultureInvariant)
+
+    /// Masks a reply line of a run that asked for keys: a piece of a key reply split across reads has no header to
+    /// find it by. Only a 28 reply (the reader's identity) and the header of any other frame stay readable.
+    let internal maskReplies (line: string) =
+        if line.Contains "\"dir\":\"tx\"" then
+            line
+        else
+            hexField.Replace(
+                line,
+                fun m ->
+                    let tokens = m.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+
+                    let shown =
+                        if tokens.Length >= 4 && tokens[0] = "02" && tokens[3] = "28" then
+                            tokens.Length
+                        elif tokens.Length >= 5 && tokens[0] = "02" then
+                            5
+                        else
+                            0
+
+                    let masked =
+                        tokens
+                        |> Array.mapi (fun i t -> if i < shown then t else "**")
+                        |> String.concat " "
+
+                    $"\"hex\":\"{masked}"
             )
 
     let private kindOf (frame: byte[]) =
@@ -636,6 +672,7 @@ module internal Legacy =
                     First = None
                     Last = None
                     ReaderSeen = false
+                    KeysAsked = false
                     Notes = []
                 }
 
@@ -656,6 +693,9 @@ module internal Legacy =
 
                 match str e "dir" with
                 | "tx" when bytes.Length >= 6 ->
+                    if bytes[3] = Command.ReadKeySlot then
+                        run.KeysAsked <- true
+
                     match Requests.riskOf bytes[3] with
                     | Risk.ConfigWrite
                     | Risk.Disruptive ->
@@ -679,6 +719,9 @@ module internal Legacy =
                 | "note" -> run.Notes <- str e "note" :: run.Notes
                 | _ -> ()
             | _ -> ()
+
+        let keep (run: Run) (line: string) =
+            run.Lines.Add(if run.KeysAsked then maskReplies line else line)
 
         for line in File.ReadAllLines path |> Array.map maskKeys do
             if line.Trim() <> "" then
@@ -705,17 +748,18 @@ module internal Legacy =
                     match meta with
                     | Some m ->
                         start (if m.ValueKind = JsonValueKind.Object then Some m else None)
-                        current().Lines.Add line
+                        keep (current ()) line
                     | None ->
                         let run = current ()
-                        run.Lines.Add line
                         entry run e
-                | None -> current().Lines.Add line
+                        keep run line
+                | None -> keep (current ()) line
 
         runs
 
-    /// Copies the old folders into session folders, then writes `marker` unless a log could not be read (the next
-    /// import tries it again). The old files stay where they are. Each session is built under a staging name and
+    /// Copies the old folders into session folders, then writes `marker`; when an old file cannot be opened it copies
+    /// nothing, and the next import tries again. The old files stay where they are. Each session is built under a
+    /// staging name and
     /// renamed when complete, so an interrupted import leaves no half-made session in the archive (List skips
     /// staging folders); the next import removes them and builds those sessions again.
     let import (sessions: string) (logs: string) (backups: string) (marker: string) : LegacyImport =
@@ -739,20 +783,23 @@ module internal Legacy =
                     skipped.Add $"logs/{Path.GetFileName p}: {e.Message}"
                     [||])
 
-        let orphans = ResizeArray<string * DateTimeOffset * string * bool>()
-
-        for path in files backups "*.json" do
-            let name = Path.GetFileName path
-
-            // A backup that cannot be parsed is copied with a note; one that cannot be opened is noted, not copied.
-            let created, problem, copy =
+        // A backup that cannot be parsed is copied with a note; one that cannot be opened stops this import.
+        let found =
+            files backups "*.json"
+            |> Array.choose (fun path ->
                 try
-                    (Backup.ofJson (File.ReadAllText path)).Created, "", true
-                with
-                | :? FormatException as e ->
-                    DateTimeOffset(File.GetLastWriteTime path), $"not readable: {e.Message}", true
-                | e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
-                    DateTimeOffset(File.GetLastWriteTime path), $"could not be copied: {e.Message}", false
+                    try
+                        Some(path, (Backup.ofJson (File.ReadAllText path)).Created, "")
+                    with :? FormatException as e ->
+                        Some(path, DateTimeOffset(File.GetLastWriteTime path), $"not readable: {e.Message}")
+                with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+                    skipped.Add $"backups/{Path.GetFileName path}: {e.Message}"
+                    None)
+
+        let orphans = ResizeArray<string * DateTimeOffset * string>()
+
+        for path, created, problem in found do
+            let name = Path.GetFileName path
 
             // The run whose log names the backup; otherwise the one running when it was saved.
             let named =
@@ -768,14 +815,13 @@ module internal Legacy =
 
             match Option.orElse during named with
             | Some r ->
-                if copy then
-                    r.Backups.Add path
+                r.Backups.Add path
 
                 r.Steps.Add
                     { SessionStep.Of(created, StepKind.BackupSaved, problem) with
                         File = name
                     }
-            | None -> orphans.Add(path, created, problem, copy)
+            | None -> orphans.Add(path, created, problem)
 
         let write (id: string) (lines: string seq) (steps: SessionStep seq) (copies: string seq) =
             let final = Path.Combine(sessions, id)
@@ -798,57 +844,60 @@ module internal Legacy =
                 Directory.Move(staging, final)
                 1
 
-        let mutable sessionsMade = 0
-        let mutable backupsCopied = 0
+        // All or nothing: with an old file unreadable, a backup could land in the wrong session or twice.
+        if skipped.Count > 0 then
+            { LegacyImport.Nothing with
+                Skipped = skipped.ToArray()
+            }
+        else
+            let mutable sessionsMade = 0
+            let mutable backupsCopied = 0
 
-        for r in runs do
-            let started =
-                r.First
-                |> Option.defaultValue (DateTimeOffset(File.GetLastWriteTime(Path.Combine(logs, r.File))))
+            for r in runs do
+                let started =
+                    r.First
+                    |> Option.defaultValue (DateTimeOffset(File.GetLastWriteTime(Path.Combine(logs, r.File))))
 
-            let steps =
-                [
-                    SessionStep.Of(started, StepKind.Imported, $"logs/{r.File}")
-                    { SessionStep.Of(started, StepKind.Opened, r.Command) with
-                        Technical = r.Port
-                    }
-                    yield! r.Steps
-                    // The end of the copied log; the run's exit code was not recorded then.
-                    SessionStep.Of(r.Last |> Option.defaultValue started, StepKind.Closed, "")
-                ]
+                let steps =
+                    [
+                        SessionStep.Of(started, StepKind.Imported, $"logs/{r.File}")
+                        { SessionStep.Of(started, StepKind.Opened, r.Command) with
+                            Technical = r.Port
+                        }
+                        yield! r.Steps
+                        // The end of the copied log; the run's exit code was not recorded then.
+                        SessionStep.Of(r.Last |> Option.defaultValue started, StepKind.Closed, "")
+                    ]
 
-            if write r.Id r.Lines steps r.Backups = 1 then
-                sessionsMade <- sessionsMade + 1
-                backupsCopied <- backupsCopied + r.Backups.Count
+                if write r.Id r.Lines steps r.Backups = 1 then
+                    sessionsMade <- sessionsMade + 1
+                    backupsCopied <- backupsCopied + r.Backups.Count
 
-        for path, created, problem, copy in orphans do
-            let name = Path.GetFileName path
+            for path, created, problem in orphans do
+                let name = Path.GetFileName path
 
-            let steps =
-                [
-                    SessionStep.Of(created, StepKind.Imported, $"backups/{name}")
-                    { SessionStep.Of(created, StepKind.BackupSaved, problem) with
-                        File = name
-                    }
-                ]
+                let steps =
+                    [
+                        SessionStep.Of(created, StepKind.Imported, $"backups/{name}")
+                        { SessionStep.Of(created, StepKind.BackupSaved, problem) with
+                            File = name
+                        }
+                    ]
 
-            let copies = if copy then [ path ] else []
+                if write $"{Path.GetFileNameWithoutExtension path}-backup" [] steps [ path ] = 1 then
+                    sessionsMade <- sessionsMade + 1
+                    backupsCopied <- backupsCopied + 1
 
-            if write $"{Path.GetFileNameWithoutExtension path}-backup" [] steps copies = 1 then
-                sessionsMade <- sessionsMade + 1
-                backupsCopied <- backupsCopied + copies.Length
-
-        if skipped.Count = 0 then
             File.WriteAllText(
                 marker,
                 $"Imported {DateTimeOffset.Now:O} from {logs} and {backups}; the originals were kept.\n"
             )
 
-        {
-            Sessions = sessionsMade
-            Backups = backupsCopied
-            Skipped = skipped.ToArray()
-        }
+            {
+                Sessions = sessionsMade
+                Backups = backupsCopied
+                Skipped = skipped.ToArray()
+            }
 
 /// One folder per session under `root/sessions`. `root` is Gatesmith's own folder in the platform's per-user data
 /// folder (the CLI uses LocalApplicationData/Gatesmith).
@@ -951,8 +1000,8 @@ type SessionStore(root: string, time: TimeProvider) =
 
         read folder
 
-    /// The session folder (steps, traffic log, backups) as one zip file. Never overwrites a file, and leaves no
-    /// partial zip when it fails.
+    /// The session folder (steps, traffic log, backups) as one zip file, also while the session runs. Never
+    /// overwrites a file; when it fails, it removes its partial zip if it can.
     member this.Export(id: string, zipPath: string) =
         let source = (this.Load id).Summary.Folder
         let target = Path.GetFullPath zipPath
@@ -990,9 +1039,10 @@ type SessionStore(root: string, time: TimeProvider) =
 
             reraise ()
 
-    /// Imports the `logs` and `backups` folders an older Gatesmith kept next to `sessions`, once (a marker file says
-    /// it is done): one session per run, each backup in the run that names or saved it, and a session of its own
-    /// for a backup no run claims. The old files stay where they are.
+    /// Imports the `logs` and `backups` folders an older Gatesmith kept next to `sessions`, once every old file can be
+    /// opened (a marker file then says it is done): one session per run, each backup in the run that names or saved
+    /// it, and a session of its own for a backup no run claims. Key bytes are masked in the copies; the old files stay
+    /// where they are. Returns Nothing while another Gatesmith imports.
     member _.ImportLegacy() : LegacyImport =
         let logs = Path.Combine(root, "logs")
         let backups = Path.Combine(root, "backups")

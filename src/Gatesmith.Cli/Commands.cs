@@ -338,13 +338,13 @@ public static class Commands
         Row("Read back", $"failed ({problem}): run 'gatesmith read' to see what the reader holds");
 
     /// <summary>
-    /// The last steps before a write: a working traffic log, a saved backup, the user's yes, a note in the log.
-    /// Returns the exit code to stop with, or null to send. Once sending starts, the session refuses the write if
-    /// the log fails.
+    /// The last steps before a write: a working traffic log and session record, a saved backup, the user's yes, a
+    /// note in the log. Returns the exit code to stop with, or null to send. Once sending starts, the session refuses
+    /// the write if the log fails.
     /// </summary>
     internal static int? ArmWrite(Run run, ReadResult r, ParamBlock backup, CliOptions options, string question, string note)
     {
-        if (LogStopped(run) || TrySaveBackup(run, r, backup) is not { } backupPath)
+        if (LogStopped(run) || RecordStopped(run) || TrySaveBackup(run, r, backup) is not { } backupPath)
         {
             return 1;
         }
@@ -353,6 +353,12 @@ public static class Commands
         {
             Row("Cancelled", "nothing sent");
             return 130;
+        }
+
+        // The record may have stopped while the question waited.
+        if (RecordStopped(run))
+        {
+            return 1;
         }
 
         run.Session.Note($"{note}; backup {Path.GetFileName(backupPath)}");
@@ -512,7 +518,19 @@ public static class Commands
             return false;
         }
 
-        Refuse("Write", $"the traffic log stopped working ({why}). Nothing sent");
+        Refuse("Write", $"the traffic log is not working ({why}). Nothing sent");
+        return true;
+    }
+
+    /// <summary>Refuses a write once the session record stopped: the archive would not show that it was sent.</summary>
+    internal static bool RecordStopped(Run run)
+    {
+        if (run.Steps.Failure is not { } failure)
+        {
+            return false;
+        }
+
+        Refuse("Write", $"the session record stopped ({failure.Message}). Nothing sent");
         return true;
     }
 

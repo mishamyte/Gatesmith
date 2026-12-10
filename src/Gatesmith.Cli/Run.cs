@@ -53,7 +53,8 @@ public sealed class Run : IAsyncDisposable
         ITrafficLog traffic = new NullTrafficLog();
         if (!options.NoLog && options.LogPath is null && steps.Failure is { } failure)
         {
-            // The session folder could not be made, so neither can its log: reads go on, writes are refused.
+            // The session record could not start (usually its folder could not be made), so its log cannot either:
+            // reads go on, writes are refused.
             traffic = new FailedTrafficLog(failure);
         }
         else if (!options.NoLog)
@@ -137,7 +138,9 @@ public sealed class Run : IAsyncDisposable
 
             foreach (var skipped in imported.Skipped)
             {
-                Console.Error.WriteLine($"Not copied into the archive yet (the next run tries again): {skipped}");
+                Console.Error.WriteLine(
+                    $"Old files not copied into the archive yet (the next run tries again; move the file away to stop "
+                    + $"this): {skipped}");
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

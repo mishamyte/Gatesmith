@@ -385,6 +385,31 @@ let ``a session exports as one zip file, never over an existing one`` () =
         raises<IOException> <@ store.Export(s.Id, zip) @>)
 
 [<Fact>]
+let ``a backup whose step cannot be recorded is kept, but no write may start`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("write", "COM11")
+
+        let saved =
+            // Another program holds the record: appends fail after their retries.
+            use _held =
+                new FileStream(
+                    Path.Combine(s.Folder, SessionFiles.Steps),
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read
+                )
+
+            try
+                s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start) |> Some
+            with :? IOException ->
+                None
+
+        let failure = s.Failure
+        test <@ saved = None && not (isNull failure) @>
+        test <@ Directory.GetFiles(s.Folder, "*.json").Length = 1 @>)
+
+[<Fact>]
 let ``a session still running can be exported`` () =
     withRoot (fun root ->
         let store = SessionStore(root, FakeTimeProvider start)
@@ -752,6 +777,10 @@ let ``key bytes an older build logged in the clear are masked in the copy`` () =
                 """{"t":"2026-12-09T23:43:51Z","dir":"tx","cmd":"5E","hex":"02 07 08 5E 03 AB CD"}"""
                 // A late 5E reply, logged under the next request's command.
                 """{"t":"2026-12-09T23:43:52Z","dir":"rx","cmd":"28","hex":"02 07 0B 5E 55 A1 B2 C3 D4 E5 F6"}"""
+                // The rest of a key reply split across reads: no header to find it by.
+                """{"t":"2026-12-09T23:43:52Z","dir":"rx","cmd":"5E","hex":"C3 D4 E5 F6 00 00","note":"discarded"}"""
+                // A reader's identity stays readable.
+                """{"t":"2026-12-09T23:43:53Z","dir":"rx","cmd":"28","hex":"02 07 0B 28 55 0F 00 00 01 A1 00"}"""
                 // Cut short by a crash.
                 """{"t":"2026-12-09T23:43:53Z","dir":"rx","hex":"02 07 0B 5E 55 A1 B2"""
             ]
@@ -763,7 +792,18 @@ let ``key bytes an older build logged in the clear are masked in the copy`` () =
         let copy =
             File.ReadAllText(Path.Combine(store.Folder, "20261209-234351-keys", SessionFiles.Traffic))
 
-        test <@ not (copy.Contains "A1 B2") && not (copy.Contains "C3 D4") @>
+        test
+            <@
+                not (copy.Contains "A1 B2")
+                && not (copy.Contains "C3 D4")
+                && not (copy.Contains "E5 F6")
+            @>
+
+        test
+            <@
+                copy.Contains "\"hex\":\"** ** ** ** ** **\""
+                && copy.Contains "02 07 0B 28 55 0F 00 00 01 A1 00"
+            @>
 
         test
             <@
@@ -828,7 +868,7 @@ let ``a second import while one runs leaves it to the first`` () =
         test <@ not (File.Exists(Path.Combine(sessions, SessionFiles.ImportedMarker))) @>)
 
 [<Fact>]
-let ``an old file that cannot be opened is skipped, and the next import tries the log again`` () =
+let ``an old file that cannot be opened stops the import, and the next one copies everything`` () =
     withRoot (fun root ->
         let logs = Directory.CreateDirectory(Path.Combine(root, "logs")).FullName
         let backups = Directory.CreateDirectory(Path.Combine(root, "backups")).FullName
@@ -852,24 +892,17 @@ let ``an old file that cannot be opened is skipped, and the next import tries th
         let marker = Path.Combine(store.Folder, SessionFiles.ImportedMarker)
 
         let first =
-            use _log = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.None)
             use _backup = new FileStream(backup, FileMode.Open, FileAccess.Read, FileShare.None)
             store.ImportLegacy()
 
-        let noted =
-            (store.Load "b-backup").Steps
-            |> Array.find (fun x -> x.Kind = StepKind.BackupSaved)
-
-        test <@ first.Sessions = 1 && first.Backups = 0 && first.Skipped.Length = 1 @>
-
         test
             <@
-                first.Skipped[0].StartsWith "logs/20261210-120000-read.jsonl: "
-                && not (File.Exists marker)
+                first.Sessions = 0
+                && first.Skipped.Length = 1
+                && first.Skipped[0].StartsWith "backups/b.json: "
             @>
 
-        test <@ noted.Text.StartsWith "could not be copied: " @>
-        test <@ not (File.Exists(Path.Combine(store.Folder, "b-backup", "b.json"))) @>
+        test <@ store.List() = [||] && not (File.Exists marker) @>
 
         let second = store.ImportLegacy()
 
@@ -877,9 +910,11 @@ let ``an old file that cannot be opened is skipped, and the next import tries th
             <@
                 second =
                     {
-                        Sessions = 1
-                        Backups = 0
+                        Sessions = 2
+                        Backups = 1
                         Skipped = [||]
                     }
                 && File.Exists marker
-            @>)
+            @>
+
+        test <@ File.Exists(Path.Combine(store.Folder, "b-backup", "b.json")) @>)
