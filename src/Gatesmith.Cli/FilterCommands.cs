@@ -40,7 +40,7 @@ public static class FilterCommands
     internal static int PrintFilterWriteResult(FilterWriteResult w)
     {
         TechRow("Sent", Hex.Format(w.Frame));
-        if (!w.Accepted)
+        if (IsRefused(w.Outcome))
         {
             const string changed = "the filters changed although the reader refused: run 'gatesmith read --probe-filters'";
             return PrintRefused(w.ReplyStatus, w.Outcome, w.ReadBackProblem, changed);
@@ -60,7 +60,7 @@ public static class FilterCommands
             Field(m.Caption, $"sent {m.BeforeText}, the reader holds {m.AfterText}");
         }
 
-        var result = w.Verified
+        var result = w.Outcome == WriteOutcome.Verified
             ? "verified: the reader holds the switches sent"
             : "NOT verified: see above. 'gatesmith filters --from <backup>' writes the old switches back";
         Row("Result", result);

@@ -41,8 +41,8 @@ let ``CP-Z-2: a read sends 28 and 2A only (reference-traffic)`` () =
         test <@ r.Device.Model = Model.Cpz2Mfi && not r.FiltersReadByDefault @>
         let filtersStatus = Option.ofNullable r.FiltersStatus
         let hasFilters = present r.Filters
-        test <@ filtersStatus = None && not hasFilters @>
-        test <@ (paramsOf r).Mode = 1 @>
+        test <@ filtersStatus = None && not hasFilters && r.FiltersRead = BlockRead.NotSent @>
+        test <@ (paramsOf r).Mode = 1 && r.ParamsRead = BlockRead.Read @>
     }
 
 [<Fact>]
@@ -89,7 +89,24 @@ let ``a refused 2A leaves Params empty and keeps the status`` () =
         let! r = Reader(s).ReadAllAsync(false, ct)
         let status = Option.ofNullable r.ParamsStatus
         let hasParams = present r.Params
-        test <@ not hasParams && status = Some 0x02uy @>
+        test <@ not hasParams && status = Some 0x02uy && r.ParamsRead = BlockRead.Refused @>
+    }
+
+[<Fact>]
+let ``an accepted 2A too short to decode is told apart from a refusal`` () =
+    task {
+        let s, _, _, _ =
+            session (
+                byCommand
+                    [
+                        Command.Version, [ Cpz2.version ]
+                        Command.ReadParams, [ replyFrame Command.ReadParams 0x55uy (hex "01 00") ]
+                    ]
+            )
+
+        let! r = Reader(s).ReadAllAsync(false, ct)
+        let hasParams = present r.Params
+        test <@ not hasParams && r.ParamsRead = BlockRead.TooShort @>
     }
 
 [<Fact>]
@@ -142,6 +159,7 @@ let ``Z2USB-MF: a read sends 28 only; probeParams and probeFilters add 2A and 2B
             <@
                 plain.Device.Model = Model.Z2UsbMf
                 && Option.ofNullable plain.ParamsStatus = None
+                && plain.ParamsRead = BlockRead.NotSent
             @>
 
         let s, link, _, _ = session z2
@@ -150,4 +168,5 @@ let ``Z2USB-MF: a read sends 28 only; probeParams and probeFilters add 2A and 2B
         test <@ link.Written = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00"; "02 07 07 2B 00 3B 00" ] @>
         test <@ Option.ofNullable probed.ParamsStatus = Some 0x02uy && not hasParams @>
         test <@ Option.ofNullable probed.FiltersStatus = Some 0x02uy && not hasFilters @>
+        test <@ probed.ParamsRead = BlockRead.Refused && probed.FiltersRead = BlockRead.Refused @>
     }

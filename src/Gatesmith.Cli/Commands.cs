@@ -187,7 +187,7 @@ public static class Commands
 
         if (r.Params is not { } p)
         {
-            var why = r.ParamsStatus == Status.Ok
+            var why = r.ParamsRead == BlockRead.TooShort
                 ? "the parameter reply was too short to decode"
                 : "the reader did not give its parameters";
             Refuse("Write", why);
@@ -286,7 +286,7 @@ public static class Commands
     internal static int PrintWriteResult(ParamWriteResult w)
     {
         TechRow("Sent", Hex.Format(w.Frame));
-        if (!w.Accepted)
+        if (IsRefused(w.Outcome))
         {
             const string changed = "the parameters changed although the reader refused: run 'gatesmith read'";
             return PrintRefused(w.ReplyStatus, w.Outcome, w.ReadBackProblem, changed);
@@ -310,12 +310,16 @@ public static class Commands
             Field(e.Caption, $"{e.BeforeText} -> {e.AfterText}   (outside the write)");
         }
 
-        var result = w.Verified
+        var result = w.Outcome == WriteOutcome.Verified
             ? "verified: the reader holds what was written"
             : "NOT verified: see the fields above. 'gatesmith restore <backup>' writes back what it can";
         Row("Result", result);
         return ExitCode(w.Outcome);
     }
+
+    /// <summary>The reader said no: what its read-back shows is in the outcome.</summary>
+    internal static bool IsRefused(WriteOutcome outcome) =>
+        outcome is WriteOutcome.Refused or WriteOutcome.RefusedButChanged or WriteOutcome.RefusedUnchecked;
 
     /// <summary>A refused write and what its read-back shows; returns the outcome's exit code.</summary>
     internal static int PrintRefused(byte status, WriteOutcome outcome, string? problem, string changed)
@@ -465,16 +469,16 @@ public static class Commands
 
     internal static void PrintFilters(ReadResult r)
     {
-        if (r.FiltersStatus is not { } status)
-        {
-            Row("Filters", "not read for this model and mode (--probe-filters asks anyway)");
-            return;
-        }
-
         if (r.Filters is not { } f)
         {
-            Row("Filters", status == Status.Ok ? "the reply was too short to decode" : "refused: enter master mode and read again");
-            TechField("Status", $"{status:X2}");
+            var why = r.FiltersRead switch
+            {
+                BlockRead.NotSent => "not read for this model and mode (--probe-filters asks anyway)",
+                BlockRead.TooShort => "the reply was too short to decode",
+                _ => "refused: enter master mode and read again",
+            };
+            Row("Filters", why);
+            Optional(Technical && r.FiltersStatus.HasValue, "Status", $"{r.FiltersStatus:X2}");
             return;
         }
 

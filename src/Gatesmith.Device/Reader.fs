@@ -5,17 +5,30 @@ open System.Threading
 open System.Threading.Tasks
 open Gatesmith.Protocol
 
-/// Everything one Read param pass learned. Params/Filters are null when not read or refused.
+/// How the read of one block (2A parameters, 2B filters) went.
+type BlockRead =
+    /// Not asked: this model and mode skip it, and no probe asked for it.
+    | NotSent = 0
+    /// Read and decoded.
+    | Read = 1
+    /// The reader answered with a status other than 55.
+    | Refused = 2
+    /// The reader accepted the request but sent too little to decode.
+    | TooShort = 3
+
+/// Everything one Read param pass learned. Params and Filters are set exactly when their read is BlockRead.Read.
 type ReadResult =
     {
         Device: DeviceInfo
         Capabilities: Capabilities
-        /// Status of the 2A reply; null if 2A was not sent (Z-2 desktop readers).
+        ParamsRead: BlockRead
+        /// Status of the 2A reply, for technical details; null when 2A was not sent (Z-2 desktop readers).
         ParamsStatus: Nullable<byte>
         Params: ParamBlock | null
         /// 2B is part of the normal read here (models 1/2/15/16 in protected mode), not a probe.
         FiltersReadByDefault: bool
-        /// Status of the 2B reply; null if 2B was not sent.
+        FiltersRead: BlockRead
+        /// Status of the 2B reply, for technical details; null when 2B was not sent.
         FiltersStatus: Nullable<byte>
         Filters: FilterBlock | null
     }
@@ -183,6 +196,12 @@ type Reader(session: Session) =
         else
             null
 
+    /// How a read went, given the block decoded from its reply.
+    let readOf (r: Reply) (block: obj | null) =
+        if not r.IsOk then BlockRead.Refused
+        elif isNull block then BlockRead.TooShort
+        else BlockRead.Read
+
     /// Why a read-back gave no block.
     let whyNot (read: Result<Reply, string>) : string | null =
         match read with
@@ -238,6 +257,7 @@ type Reader(session: Session) =
                 | None -> raise (DeviceException(ErrorCode.Incomplete, "the version reply is too short"))
 
             let caps = Capabilities.ofDevice info
+            let mutable paramsRead = BlockRead.NotSent
             let mutable paramsStatus = Nullable()
             let mutable block: ParamBlock | null = null
 
@@ -245,12 +265,14 @@ type Reader(session: Session) =
                 let! r = session.TransactAsync(Requests.readParams (), ct)
                 paramsStatus <- Nullable r.Status
                 block <- paramsOf r
+                paramsRead <- readOf r block
 
             let filtersByDefault =
                 match block with
                 | null -> false
                 | b -> caps.ReadsFilters && b.Mode = 1
 
+            let mutable filtersRead = BlockRead.NotSent
             let mutable filtersStatus = Nullable()
             let mutable filters: FilterBlock | null = null
 
@@ -258,14 +280,17 @@ type Reader(session: Session) =
                 let! r = session.TransactAsync(Requests.readFilters (), ct)
                 filtersStatus <- Nullable r.Status
                 filters <- filtersOf r
+                filtersRead <- readOf r filters
 
             return
                 {
                     Device = info
                     Capabilities = caps
+                    ParamsRead = paramsRead
                     ParamsStatus = paramsStatus
                     Params = block
                     FiltersReadByDefault = filtersByDefault
+                    FiltersRead = filtersRead
                     FiltersStatus = filtersStatus
                     Filters = filters
                 }

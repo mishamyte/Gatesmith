@@ -31,9 +31,11 @@ let private matrix2Read: ReadResult =
     {
         Device = Matrix2.info
         Capabilities = Capabilities.ofDevice Matrix2.info
+        ParamsRead = BlockRead.Read
         ParamsStatus = Nullable 0x55uy
         Params = Matrix2.block
         FiltersReadByDefault = false
+        FiltersRead = BlockRead.NotSent
         FiltersStatus = Nullable()
         Filters = null
     }
