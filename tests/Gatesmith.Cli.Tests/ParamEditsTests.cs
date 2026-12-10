@@ -2,7 +2,7 @@ namespace Gatesmith.Cli.Tests;
 
 using Gatesmith.Protocol;
 
-/// <summary>Parameter edits: only what the original offers for the model, and restore through the same checks.</summary>
+/// <summary>Parameter edits: only what the original offers for the model; restore through the same checks.</summary>
 public class ParamEditsTests
 {
     private static readonly ParamBlock Nfc = Devices.Block("01 00 00 00 00 0A 00 00 00");
@@ -59,7 +59,7 @@ public class ParamEditsTests
     {
         var target = Nfc.WithProtocol(4).WithLock(true).WithLockPolarity(true).WithOpenTime100ms(30).WithCodeType(2);
 
-        var edits = ParamEdits.Between(Nfc, target).ToList();
+        var edits = Between(Nfc, target).ToList();
         var restored = Apply(Devices.Matrix3Nfc, Nfc, [.. edits]);
 
         Assert.Equal(5, edits.Count);
@@ -70,16 +70,24 @@ public class ParamEditsTests
     [Fact]
     public void Between_identical_blocks_is_empty()
     {
-        Assert.Empty(ParamEdits.Between(Nfc, Nfc));
+        Assert.Empty(Between(Nfc, Nfc));
     }
 
-    [Fact]
-    public void A_backup_with_a_field_the_model_does_not_offer_is_refused()
+    [Theory]
+    [InlineData("HID analysis")]
+    [InlineData("Convert for Z5000")]
+    public void A_field_the_model_does_not_offer_is_left_out_and_listed_as_not_restored(string field)
     {
-        var target = Nfc.WithBcc7Uid(true);
-        var edits = ParamEdits.Between(Nfc, target).ToArray();
+        // A backup made before a write that cleared a hidden bit: restore must still put the open time back.
+        var hidden = field == "HID analysis" ? Nfc.WithHidAnalysis(true) : Nfc.WithBcc7Uid(true);
+        var target = hidden.WithOpenTime100ms(30);
+        var caps = CapabilitiesModule.Of(Devices.Matrix3Nfc);
 
-        Assert.Throws<ArgumentException>(() => Apply(Devices.Matrix3Nfc, Nfc, edits));
+        var edits = Between(Nfc, target).ToArray();
+        var frame = Apply(Devices.Matrix3Nfc, Nfc, edits).ToWriteFrame(caps, WritePolicy.Compatible);
+
+        Assert.Equal([new ParamEdit("--open-time", "3000")], edits);
+        Assert.Equal([field], Commands.NotRestorable(Nfc, frame, target).Select(x => x.Field));
     }
 
     [Fact]
@@ -87,9 +95,21 @@ public class ParamEditsTests
     {
         var target = Devices.Block("02 00 00 00 00 0A 00 00 00");
 
-        Assert.Empty(ParamEdits.Between(Nfc, target));
+        Assert.Empty(Between(Nfc, target));
         Assert.Contains(ParamWrite.Differences(Nfc, target), d => d.Field == "Mode");
     }
+
+    [Fact]
+    public void A_derived_check_byte_is_not_reported_as_a_difference()
+    {
+        var a = Devices.Block("01 00 00 00 A6");
+        var b = Devices.Block("01 01 00 00 A5");
+
+        Assert.Equal(["Protocol"], ParamWrite.Differences(a, b).Select(x => x.Field));
+    }
+
+    private static IEnumerable<ParamEdit> Between(ParamBlock before, ParamBlock target) =>
+        ParamEdits.Between(before, target, CapabilitiesModule.Of(Devices.Matrix3Nfc), Devices.Matrix3Nfc);
 
     private static ParamBlock Apply(DeviceInfo d, ParamBlock b, params ParamEdit[] edits) =>
         ParamEdits.Apply(b, CapabilitiesModule.Of(d), d, edits);

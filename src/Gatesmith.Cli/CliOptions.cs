@@ -40,8 +40,9 @@ public sealed class CliOptions
           --dry-run            write, restore, filters: show the changes, send nothing
           --yes                write, restore, filters: do not ask for confirmation
 
-        exit codes: 0 done (writes: verified), 1 reader error or refusal (nothing written), 2 usage,
-        3 written but not verified, or maybe written (read the reader again), 130 cancelled before sending
+        exit codes: 0 done (writes: verified), 1 reader error or refusal (nothing written), 2 usage, a bad file
+        or no converter, 3 written but not verified, maybe written (read the reader again), or a restore that
+        could not set every field, 130 cancelled before sending
         """;
 
     public string Command { get; private init; } = "help";

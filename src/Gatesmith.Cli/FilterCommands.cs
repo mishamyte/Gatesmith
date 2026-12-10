@@ -42,6 +42,105 @@ public static class FilterCommands
         }
     }
 
+    /// <summary>Prints what a TLV filter write did and returns the exit code.</summary>
+    internal static int PrintFilterWriteResult(FilterWriteResult w)
+    {
+        TechRow("Sent", Hex.Format(w.Frame));
+        if (!w.Accepted)
+        {
+            Row("Reply", "refused: the reader did not accept the write. It may need master mode");
+            TechField("Status", $"{w.ReplyStatus:X2}");
+            if (w.After is { } a && Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
+            {
+                Row("Read back", "the filters changed although the reader refused: run 'gatesmith read --probe-filters'");
+                return 3;
+            }
+
+            return 1;
+        }
+
+        Row("Reply", "accepted");
+        if (w.After is not { } after)
+        {
+            Row("Read back", $"failed ({w.ReadBackProblem}): run 'gatesmith read' to see what the reader holds");
+            return 3;
+        }
+
+        TechRow("Read back", Hex.Format(after.Raw[..16]));
+        TechRow(string.Empty, Hex.Format(after.Raw[16..]));
+        foreach (var m in w.Mismatches)
+        {
+            Field(m.Field, $"sent {m.Before}, the reader holds {m.After}");
+        }
+
+        if (w.Verified)
+        {
+            Row("Result", "verified: the reader holds the switches sent");
+            return 0;
+        }
+
+        Row("Result", "NOT verified: see above. 'gatesmith filters --from <backup>' writes the old switches back");
+        return 3;
+    }
+
+    /// <summary>Prints what automatic setup did and returns the exit code.</summary>
+    internal static int PrintAutoSetResult(AutoSetResult a, bool zeroInverted)
+    {
+        TechRow("Sent", Hex.Format(a.Frame));
+        Row("Reply", a.Accepted ? "accepted" : "refused: it may need master mode");
+        TechField("Status", $"{a.ReplyStatus:X2}");
+        if (a.Before is { } b && a.After is { } f)
+        {
+            if (Hex.Format(b.Raw) == Hex.Format(f.Raw))
+            {
+                Row("Filters", "unchanged");
+            }
+            else
+            {
+                TechRow("Before", Hex.Format(b.Raw));
+                TechRow("After", Hex.Format(f.Raw));
+                var switches = FilterPlan.Changes(b.Decode(zeroInverted), f.Decode(zeroInverted)).ToList();
+                foreach (var x in switches)
+                {
+                    Field(x.Field, $"{x.Before} -> {x.After}");
+                }
+
+                var before = b.Raw;
+                var after = f.Raw;
+                var bytes = Enumerable.Range(0, 32).Where(i => before[i] != after[i])
+                    .Select(i => $"0x{i:X2} {before[i]:X2}->{after[i]:X2}");
+                var list = string.Join(", ", bytes);
+                if (switches.Count == 0)
+                {
+                    Field("Switches", "none changed; only internal bytes did");
+                }
+
+                TechField("Bytes", list);
+            }
+        }
+        else
+        {
+            var which = (a.Before, a.After) switch
+            {
+                (null, null) => "before and after",
+                (null, _) => "before",
+                _ => "after",
+            };
+            Row("Filters", $"not readable {which}: the effect cannot be shown");
+            if (a.After is null)
+            {
+                Field("Read back", $"failed ({a.ReadBackProblem})");
+            }
+        }
+
+        // An accepted setup whose result could not be read is "written but not verified"; a refused one whose
+        // filters changed anyway wrote something.
+        var changed = a.Before is { } was && a.After is { } now && Hex.Format(was.Raw) != Hex.Format(now.Raw);
+        return a.Accepted
+            ? a.After is null ? 3 : 0
+            : changed ? 3 : 1;
+    }
+
     private static async Task<int> TlvAsync(
         Run run,
         Reader reader,
@@ -118,43 +217,12 @@ public static class FilterCommands
         }
 
         run.Session.Note($"filter write confirmed; backup {Path.GetFileName(backupPath)}");
-        var w = await reader.WriteFiltersAsync(r.Device, before, edited, ct);
-        TechRow("Sent", Hex.Format(w.Frame));
-        if (!w.Accepted)
+        if (LogStopped(run))
         {
-            Row("Reply", "refused: the reader did not accept the write. It may need master mode");
-            TechField("Status", $"{w.ReplyStatus:X2}");
-            if (w.After is { } a && Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
-            {
-                Row("Read back", "the filters changed although the reader refused: run 'gatesmith read --probe-filters'");
-                return 3;
-            }
-
             return 1;
         }
 
-        Row("Reply", "accepted");
-        if (w.After is not { } after)
-        {
-            Row("Read back", "failed: run 'gatesmith read' to see what the reader holds");
-            return 3;
-        }
-
-        TechRow("Read back", Hex.Format(after.Raw[..16]));
-        TechRow(string.Empty, Hex.Format(after.Raw[16..]));
-        foreach (var m in w.Mismatches)
-        {
-            Field(m.Field, $"sent {m.Before}, the reader holds {m.After}");
-        }
-
-        if (w.Verified)
-        {
-            Row("Result", "verified: the reader holds the switches sent");
-            return 0;
-        }
-
-        Row("Result", "NOT verified: see above. 'gatesmith filters --from <backup>' writes the old switches back");
-        return 3;
+        return PrintFilterWriteResult(await reader.WriteFiltersAsync(r.Device, before, edited, ct));
     }
 
     private static async Task<int> AutoSetAsync(
@@ -192,53 +260,12 @@ public static class FilterCommands
         }
 
         run.Session.Note($"2C 00 confirmed; backup {Path.GetFileName(backupPath)}");
-        var a = await reader.AutoSetFiltersAsync(r.Device, ct);
-        TechRow("Sent", Hex.Format(a.Frame));
-        Row("Reply", a.Accepted ? "accepted" : "refused: it may need master mode");
-        TechField("Status", $"{a.ReplyStatus:X2}");
-        if (a.Before is { } b && a.After is { } f)
+        if (LogStopped(run))
         {
-            if (Hex.Format(b.Raw) == Hex.Format(f.Raw))
-            {
-                Row("Filters", "unchanged");
-            }
-            else
-            {
-                TechRow("Before", Hex.Format(b.Raw));
-                TechRow("After", Hex.Format(f.Raw));
-                var zero = r.Capabilities.ZeroInverted;
-                var switches = FilterPlan.Changes(b.Decode(zero), f.Decode(zero)).ToList();
-                foreach (var x in switches)
-                {
-                    Field(x.Field, $"{x.Before} -> {x.After}");
-                }
-
-                var before = b.Raw;
-                var after = f.Raw;
-                var bytes = Enumerable.Range(0, 32).Where(i => before[i] != after[i])
-                    .Select(i => $"0x{i:X2} {before[i]:X2}->{after[i]:X2}");
-                var list = string.Join(", ", bytes);
-                if (switches.Count == 0)
-                {
-                    Field("Switches", "none changed; only internal bytes did");
-                }
-
-                TechField("Bytes", list);
-            }
-        }
-        else
-        {
-            var which = (a.Before, a.After) switch
-            {
-                (null, null) => "before and after",
-                (null, _) => "before",
-                _ => "after",
-            };
-            Row("Filters", $"not readable {which}: the effect cannot be shown");
+            return 1;
         }
 
-        // An accepted setup whose result could not be read is "written but not verified".
-        return !a.Accepted ? 1 : a.After is null ? 3 : 0;
+        return PrintAutoSetResult(await reader.AutoSetFiltersAsync(r.Device, ct), r.Capabilities.ZeroInverted);
     }
 
     private static bool SaveBackupOrRefuse(ReadResult r, out string path)
@@ -250,8 +277,12 @@ public static class FilterCommands
             return false;
         }
 
-        path = SaveBackup(r, p);
-        Row("Backup", path);
+        if (TrySaveBackup(r, p) is not { } saved)
+        {
+            return false;
+        }
+
+        path = saved;
         return true;
     }
 }

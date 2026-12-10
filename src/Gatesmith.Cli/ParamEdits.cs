@@ -6,8 +6,8 @@ using Gatesmith.Protocol;
 /// <summary>
 /// Applies <c>write</c> options to a parameter block. Only the settings the original configurator offers for this
 /// model and firmware can be edited (Capabilities.*Visible, A §3). The write keeps some hidden settings as read
-/// (Lock, Lock polarity, Wiegand no parity on models 0/1/2/4) and drops others (Convert for Z5000, HID analysis on
-/// the full path).
+/// (Lock and Lock polarity on models 0/1/2/4; Wiegand no parity on 0, 4, 13–16 and on 1/2 before build 10) and
+/// drops others (Convert for Z5000, HID analysis on the full path).
 /// </summary>
 public static class ParamEdits
 {
@@ -29,12 +29,16 @@ public static class ParamEdits
 
     /// <summary>
     /// The options that turn one block into another, field by field, so a restore passes the same checks as
-    /// <c>write</c>. Fields no option sets (the mode, unused bits, check bytes) are left out.
+    /// <c>write</c>. Left out: fields no option sets (mode and master key, RS-485, unused bits, check and unknown
+    /// bytes) and options this model and firmware do not offer. The caller lists what still differs.
     /// </summary>
     /// <param name="before">The block the reader holds.</param>
     /// <param name="target">The block to restore.</param>
-    /// <returns>One edit per differing field.</returns>
-    public static IEnumerable<ParamEdit> Between(ParamBlock before, ParamBlock target)
+    /// <param name="caps">The reader's capabilities.</param>
+    /// <param name="device">The reader.</param>
+    /// <returns>One edit per differing field that <see cref="Apply"/> accepts.</returns>
+    public static IEnumerable<ParamEdit> Between(
+        ParamBlock before, ParamBlock target, Capabilities caps, DeviceInfo device)
     {
         static string Flag(bool on) => on ? "on" : "off";
         var c = CultureInfo.InvariantCulture;
@@ -62,7 +66,20 @@ public static class ParamEdits
             edits.Add(new ParamEdit("--open-time", (t * 100).ToString(c)));
         }
 
-        return edits;
+        return edits.Where(Offered).ToList();
+
+        bool Offered(ParamEdit edit)
+        {
+            try
+            {
+                Apply(before, caps, device, [edit]);
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
     }
 
     public static ParamBlock Apply(ParamBlock block, Capabilities caps, DeviceInfo device, IEnumerable<ParamEdit> edits)

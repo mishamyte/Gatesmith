@@ -164,19 +164,10 @@ public static class Commands
                 Row("Filters", "saved in the backup, not restored here: 'gatesmith filters --from <backup>' (models 15/16)");
             }
 
-            // The backup goes through the same checks as 'write': nothing this firmware does not offer is set.
+            // Only what 'write' could set here is sent; what still differs is listed before the confirmation.
             var target = new ParamBlock(backup.Params);
-            ParamBlock edited;
-            try
-            {
-                edited = ParamEdits.Apply(before, r.Capabilities, r.Device, ParamEdits.Between(before, target));
-            }
-            catch (ArgumentException ex)
-            {
-                Row("Restore", $"refused: the backup sets something this reader does not offer ({ex.Message})");
-                return 1;
-            }
-
+            var edits = ParamEdits.Between(before, target, r.Capabilities, r.Device);
+            var edited = ParamEdits.Apply(before, r.Capabilities, r.Device, edits);
             return await ApplyAsync(run, reader, r, before, edited, null, options, ct, target);
         }
         finally
@@ -202,7 +193,10 @@ public static class Commands
 
         if (r.Params is not { } p)
         {
-            Row("Write", $"refused: the reader did not give its parameters ({Refusal(r.ParamsStatus)})");
+            var why = r.ParamsStatus == 0x55
+                ? "refused: the parameter reply was too short to decode"
+                : "refused: the reader did not give its parameters";
+            Row("Write", why);
             TechField("Status", $"{r.ParamsStatus:X2}");
             return null;
         }
@@ -225,10 +219,23 @@ public static class Commands
     {
         var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
         var changes = ParamWrite.Changes(before, frame).ToList();
+        List<ParamChange> left = restoring is null ? [] : NotRestorable(before, frame, restoring);
+        if (left.Count > 0)
+        {
+            Row("Not restored", "this reader's write cannot set these, so they keep their current values:");
+            foreach (var x in left)
+            {
+                Field(x.Field, $"{x.Before}, the backup has {x.After}");
+            }
+        }
+
         if (changes.Count == 0)
         {
-            Row("Changes", "none: the reader already holds these values. Nothing sent");
-            return 0;
+            var none = left.Count > 0
+                ? "none of what this write can set differs. Nothing sent"
+                : "none: the reader already holds these values. Nothing sent";
+            Row("Changes", none);
+            return left.Count > 0 ? 1 : 0;
         }
 
         Row("Changes", string.Empty);
@@ -245,13 +252,11 @@ public static class Commands
             return 0;
         }
 
-        if (LogStopped(run))
+        if (LogStopped(run) || TrySaveBackup(r, before) is not { } backupPath)
         {
             return 1;
         }
 
-        var backupPath = SaveBackup(r, before);
-        Row("Backup", backupPath);
         var model = ModelName.Code(r.Device.Model);
         if (!Confirm(options, $"Write {changes.Count} change(s) to {model} on {run.Session.Name}?"))
         {
@@ -260,22 +265,21 @@ public static class Commands
         }
 
         run.Session.Note($"write confirmed; backup {Path.GetFileName(backupPath)}");
+        if (LogStopped(run))
+        {
+            return 1;
+        }
+
         var w = await reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.Compatible, ct);
         var code = PrintWriteResult(w);
-        if (restoring is null || w.After is not { } after)
-        {
-            return code;
-        }
 
-        // A write cannot set everything (the mode, bits the frame drops): say what still differs from the backup.
-        var left = ParamWrite.Differences(after, restoring).ToList();
-        foreach (var x in left)
-        {
-            Field(x.Field, $"{x.Before}, the backup has {x.After}   (not restored)");
-        }
-
+        // A verified restore that could not set every field still leaves the reader different from the backup.
         return code == 0 && left.Count > 0 ? 3 : code;
     }
+
+    /// <summary>Fields where the reader will still differ from <paramref name="target"/> after this frame.</summary>
+    internal static List<ParamChange> NotRestorable(ParamBlock before, byte[] frame, ParamBlock target) =>
+        ParamWrite.Differences(ParamWrite.ExpectedAfter(before, frame), target).ToList();
 
     internal static int PrintWriteResult(ParamWriteResult w)
     {
@@ -296,7 +300,7 @@ public static class Commands
         Row("Reply", Technical ? $"accepted (status 55, frame type {w.ReplyFrameType:X2})" : "accepted");
         if (w.After is not { } after)
         {
-            Row("Read back", "failed: run 'gatesmith read' to see what the reader holds");
+            Row("Read back", $"failed ({w.ReadBackProblem}): run 'gatesmith read' to see what the reader holds");
             return 3;
         }
 
@@ -317,8 +321,24 @@ public static class Commands
             return 0;
         }
 
-        Row("Result", "NOT verified: see the fields above. 'gatesmith restore <backup>' writes the old values back");
+        Row("Result", "NOT verified: see the fields above. 'gatesmith restore <backup>' writes back what it can");
         return 3;
+    }
+
+    /// <summary>Saves the backup and prints its path, or says why not and returns null: nothing is sent then.</summary>
+    internal static string? TrySaveBackup(ReadResult r, ParamBlock p)
+    {
+        try
+        {
+            var path = SaveBackup(r, p);
+            Row("Backup", path);
+            return path;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Row("Write", $"refused: the backup could not be saved ({ex.Message}). Nothing sent");
+            return null;
+        }
     }
 
     internal static string SaveBackup(ReadResult r, ParamBlock p)

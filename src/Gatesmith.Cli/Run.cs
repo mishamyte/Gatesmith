@@ -69,7 +69,7 @@ public sealed class Run : IAsyncDisposable
 
         if (LogProblem is { } why)
         {
-            Console.Error.WriteLine($"The traffic log stopped early: {why}");
+            Console.Error.WriteLine($"The traffic log stopped early ({why}): it may be missing frames of this run.");
         }
     }
 

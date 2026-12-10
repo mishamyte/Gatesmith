@@ -287,9 +287,11 @@ module ParamWrite =
 
         compare (derived >> not) before (expectedAfter before frame)
 
-    /// Every field where two blocks differ.
+    /// Every field where two blocks differ. A derived check byte (d4 on 5-byte replies) is not listed: it follows
+    /// the other bytes.
     [<CompiledName("Differences")>]
-    let differences (a: ParamBlock) (b: ParamBlock) = compare (fun _ -> true) a b
+    let differences (a: ParamBlock) (b: ParamBlock) =
+        compare (fun bytes -> not (derivedCheckByte a && bytes = [ 4 ])) a b
 
     /// Fields in the written bytes where the read-back is not what was written.
     [<CompiledName("Mismatches")>]
