@@ -475,7 +475,7 @@
     <value>Готово: считыватель настроил свои фильтры.</value>
   </data>
   <data name="Filters_AutoRefused" xml:space="preserve">
-    <value>Считыватель не принял команду, и ничего не изменилось. Вероятно, он не был в мастер-режиме или 15 секунд истекли: снова переведите его в мастер-режим и нажмите «Начать».</value>
+    <value>Считыватель не принял команду, и ничего не изменилось. Вероятно, он не был в мастер-режиме или 15 секунд истекли: нажмите «Готово», снова переведите его в мастер-режим и нажмите «Начать».</value>
   </data>
   <data name="Filters_AutoNotReadBack" xml:space="preserve">
     <value>Считыватель принял команду, но потом его фильтры не удалось прочитать, поэтому неизвестно, что изменилось.</value>
@@ -761,5 +761,20 @@
   </data>
   <data name="Reader_SeeAll" xml:space="preserve">
     <value>Всё в истории</value>
+  </data>
+  <data name="History_RestoreNotHere" xml:space="preserve">
+    <value>Gatesmith не может менять настройки этого считывателя, поэтому не может их вернуть.</value>
+  </data>
+  <data name="History_StepsUnreadable" xml:space="preserve">
+    <value>Некоторые шаги записи не удалось прочитать, поэтому здесь их нет.</value>
+  </data>
+  <data name="History_ExportNotLocal" xml:space="preserve">
+    <value>Gatesmith не может сохранить туда. Выберите папку на этом компьютере.</value>
+  </data>
+  <data name="Write_Unfinished" xml:space="preserve">
+    <value>Изменение, которое могло не завершиться</value>
+  </data>
+  <data name="Event_UnfinishedDetail" xml:space="preserve">
+    <value>Настройки сохранены перед ним, но запись остановилась раньше, чем отметила, отправлено ли оно.</value>
   </data>
 </root>

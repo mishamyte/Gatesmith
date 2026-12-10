@@ -152,7 +152,9 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     /// backup undoes it on a reader whose filters cannot be written.
     /// </summary>
     /// <returns>What it did, or null when another operation was running and nothing started.</returns>
-    /// <exception cref="ArgumentException">The reader has no automatic filter setup.</exception>
+    /// <exception cref="ArgumentException">
+    /// The reader does not set its filters only automatically (models 4, 13 and 14 do; 15 and 16 take switches here).
+    /// </exception>
     public Task<ChangeApply<AutoSetResult>?> AutoSetFiltersAsync(DeviceInfo device, ParamBlock settings)
     {
         if (CapabilitiesModule.Of(device).FilterWrite != FilterWriteKind.AutoOnly)
@@ -203,9 +205,9 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         e.Message);
 
     /// <summary>
-    /// Runs a change: refuses unless the last read is still <paramref name="device"/> with <paramref name="before"/>
-    /// and passes <paramref name="holds"/>, then writes, then reads the reader again (marking the last read stale if
-    /// that fails after a send).
+    /// Runs a change: refuses unless the last read is up to date, still <paramref name="device"/> with
+    /// <paramref name="before"/>, and passes <paramref name="holds"/>; then writes, then reads the reader again
+    /// (marking the last read stale if that fails after a send).
     /// </summary>
     private async Task<ChangeApply<T>?> ChangeAsync<T>(
         DeviceInfo device,
@@ -218,12 +220,14 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         ChangeApply<T>? applied = null;
         await Run(async () =>
         {
-            if (connection is not { } c || Last is not { } r || !Holds(device, before) || !holds(r))
+            // A stale read may not be what the reader holds: its backup would not be either.
+            var (key, why) = IsStale
+                ? ("Reader_NoteStale", "the read after the last change failed, so the reader may hold something else")
+                : ("Error_ReaderChanged", "the reader was read again since the change was reviewed");
+            if (connection is not { } c || Last is not { } r || IsStale || !Holds(device, before) || !holds(r))
             {
-                const string why = "the reader was read again since the change was reviewed";
                 connection?.Steps.Refused($"nothing sent: {why}");
-                applied = ChangeApply<T>.NotSent(
-                    device, before, ApplyStep.Save, new Problem("Error_ReaderChanged", why));
+                applied = ChangeApply<T>.NotSent(device, before, ApplyStep.Save, new Problem(key, why));
                 return;
             }
 

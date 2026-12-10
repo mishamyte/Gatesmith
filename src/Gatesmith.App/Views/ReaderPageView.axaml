@@ -111,7 +111,7 @@
                 </Button>
             </UniformGrid>
 
-            <!-- This session's last changes. -->
+            <!-- This run's last changes. -->
             <Border Name="Recent" Classes="card" Padding="0,6" IsVisible="{Binding HasRecent}">
                 <StackPanel>
                     <Grid ColumnDefinitions="*,Auto" Margin="20,6,12,8">

@@ -7,7 +7,10 @@ public abstract class PageViewModel(string titleKey) : LocalizedObject
 {
     public string Title => Localizer.Instance[titleKey];
 
-    /// <summary>The page is shown, as the user navigated to it: a page that shows stored data reads it again.</summary>
+    /// <summary>
+    /// The shell shows the page (<c>MainViewModel.Show</c>, also when another page leads here), though not the page the
+    /// app opens on: a page that shows stored data reads it again.
+    /// </summary>
     internal virtual void OnShown()
     {
     }

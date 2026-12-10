@@ -475,7 +475,7 @@
     <value>Готово: зчитувач налаштував свої фільтри.</value>
   </data>
   <data name="Filters_AutoRefused" xml:space="preserve">
-    <value>Зчитувач не прийняв команду, і нічого не змінилося. Імовірно, він не був у майстер-режимі або 15 секунд минули: знову переведіть його в майстер-режим і натисніть «Почати».</value>
+    <value>Зчитувач не прийняв команду, і нічого не змінилося. Імовірно, він не був у майстер-режимі або 15 секунд минули: натисніть «Готово», знову переведіть його в майстер-режим і натисніть «Почати».</value>
   </data>
   <data name="Filters_AutoNotReadBack" xml:space="preserve">
     <value>Зчитувач прийняв команду, але потім його фільтри не вдалося прочитати, тож невідомо, що змінилося.</value>
@@ -761,5 +761,20 @@
   </data>
   <data name="Reader_SeeAll" xml:space="preserve">
     <value>Усе в історії</value>
+  </data>
+  <data name="History_RestoreNotHere" xml:space="preserve">
+    <value>Gatesmith не може змінювати налаштування цього зчитувача, тож не може їх повернути.</value>
+  </data>
+  <data name="History_StepsUnreadable" xml:space="preserve">
+    <value>Деякі кроки запису не вдалося прочитати, тож тут їх немає.</value>
+  </data>
+  <data name="History_ExportNotLocal" xml:space="preserve">
+    <value>Gatesmith не може зберегти туди. Виберіть теку на цьому комп'ютері.</value>
+  </data>
+  <data name="Write_Unfinished" xml:space="preserve">
+    <value>Зміна, яка могла не завершитися</value>
+  </data>
+  <data name="Event_UnfinishedDetail" xml:space="preserve">
+    <value>Налаштування збережено перед нею, але запис зупинився раніше, ніж зазначив, чи її надіслано.</value>
   </data>
 </root>

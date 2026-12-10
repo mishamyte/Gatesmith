@@ -7,7 +7,8 @@ using Gatesmith.Protocol;
 /// A reader on a link that answers at once: 28 with its identity, 2A with its parameters, 1C by storing them (a
 /// 5-byte block keeps d0..d4 summing to A7, as the Matrix-II does), 2B with <see cref="Filters"/> when set, 2C by
 /// storing the switches (TLV, as models 15/16 do) or with <see cref="AutoSetsTo"/> (2C 00), and anything else with a
-/// refusal. By default a Matrix-II MF-I 0.0.15 in protected mode, as captured on hardware, that refuses 2B. Nothing
+/// refusal. By default a Matrix-II MF-I 0.0.15 in protected mode, as captured on hardware, which refuses 2B here
+/// unless <see cref="Filters"/> is set. Nothing
 /// waits unless <see cref="Gate"/> is set, so a test on the UI thread sees an operation finish.
 /// </summary>
 public sealed class SimReader(string identity = "0F 00 00 01", string parameters = "01 00 00 00 A6") : ILink
@@ -25,7 +26,10 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     public const string DefaultFilters =
         "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
 
-    /// <summary>The block after automatic setup on a CP-Z-2 in master mode: bit 0x11.6 set (SPEC §8 row 19).</summary>
+    /// <summary>
+    /// <see cref="DefaultFilters"/> with bit 0x11.6 set, the switch automatic setup set on the CP-Z-2 captured in
+    /// master mode (SPEC §8 row 19); the rest of that reader's block differs.
+    /// </summary>
     public const string AutoSetFilters =
         "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 75 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
 
@@ -62,6 +66,9 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// <summary>Gets or sets a value indicating whether the reply to 1C comes with a bad checksum.</summary>
     public bool GarbleWrites { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the reply to 2C comes with a bad checksum.</summary>
+    public bool GarbleFilterWrites { get; set; }
+
     /// <summary>Gets or sets a value indicating whether 2A replies come with a bad checksum.</summary>
     public bool GarbleReads { get; set; }
 
@@ -78,8 +85,8 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     public string? StoresInstead { get; set; }
 
     /// <summary>
-    /// Gets or sets what happens once the 1C reply is queued, before it is read: <see cref="Unplugged"/> loses the
-    /// reply, and the read settings shape the read-back.
+    /// Gets or sets what happens once the 1C or 2C reply is queued, before it is read: <see cref="Unplugged"/> loses
+    /// the reply, and the read settings shape the read-back.
     /// </summary>
     public Action<SimReader>? AfterWrite { get; set; }
 
@@ -106,7 +113,7 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
         var request = frame.ToArray();
         Written.Add(Hex.Format(request));
         incoming.Enqueue(Reply(request));
-        if (request[3] == Command.WriteParams)
+        if (request[3] is Command.WriteParams or Command.WriteFilters)
         {
             AfterWrite?.Invoke(this);
         }
@@ -177,7 +184,8 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
                     Filters = request is [_, _, _, _, 0x00, _, _] ? AutoSetsTo ?? Filters : SetSwitches(request);
                 }
 
-                return Frame.Build(FrameType.Normal, command, [FilterWriteStatus]);
+                var written = Frame.Build(FrameType.Normal, command, [FilterWriteStatus]);
+                return GarbleFilterWrites ? Garbled(written) : written;
             default:
                 return Frame.Build(FrameType.Normal, command, [Refused]);
         }

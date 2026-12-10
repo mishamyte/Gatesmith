@@ -84,8 +84,10 @@ public sealed partial class FiltersPageViewModel : PageViewModel
         _ => null,
     };
 
-    /// <summary>The filters as read, beside a page that cannot switch them one by one.</summary>
-    public bool ShowsFiltersNow => NowSet is not null && !CanSwitch;
+    /// <summary>
+    /// The filters as read, beside a page that cannot switch them one by one; not while the read may be out of date.
+    /// </summary>
+    public bool ShowsFiltersNow => NowSet is not null && !CanSwitch && !IsStale;
 
     /// <summary>The filters that are on, as read.</summary>
     public IReadOnlyList<string> On =>
@@ -107,9 +109,11 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     /// <summary>The result of the last change or automatic setup is shown.</summary>
     public bool IsResult => review is null && Result is not null;
 
-    /// <summary>Automatic setup is this reader's way to set its filters.</summary>
-    public bool IsAuto =>
-        Last is { Capabilities.FilterWrite: FilterWriteKind.AutoOnly } && (CanAutoSet || autoSet is not null);
+    /// <summary>
+    /// Automatic setup is this reader's way to set its filters, and no result of it is shown: Done comes first, so
+    /// that Enter cannot send it again.
+    /// </summary>
+    public bool IsAuto => CanAutoSet && autoSet is null;
 
     /// <summary>What to do for automatic setup: master mode, then Start.</summary>
     public IReadOnlyList<HelpStep> AutoSteps { get; } = [new(1, "Filters_AutoStep1"), new(2, "Filters_AutoStep2")];
@@ -130,7 +134,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     public bool CanReview => HasChanges && reader.RecordProblem is null && !reader.IsBusy;
 
     /// <summary>Automatic setup can start now.</summary>
-    public bool CanStart => CanAutoSet && reader.RecordProblem is null && !reader.IsBusy;
+    public bool CanStart => IsAuto && reader.RecordProblem is null && !reader.IsBusy;
 
     /// <summary>The switches the change under review sets.</summary>
     public IReadOnlyList<ChangeRow> Changes { get; private set; } = [];
@@ -166,8 +170,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel
                 CultureInfo.InvariantCulture, $"0x{i:X2} {b.Raw[i]:X2} → {a.Raw[i]:X2}"))))
         : null;
 
-    /// <summary>The last change is done with: the page can go back to editing.</summary>
-    public bool CanDone => applied is not null && review is null;
+    /// <summary>The last change or automatic setup is done with: back to editing, or to Start.</summary>
+    public bool CanDone => (applied is not null || autoSet is not null) && review is null;
 
     /// <summary>A note about the last action, such as that another operation was running.</summary>
     public string? Notice => notice is { } key ? L[key] : null;
@@ -201,7 +205,10 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     /// <summary>Gets a value indicating whether the last read is not the reader the edits were made for.</summary>
     private bool OtherReader => Last is not { } r || (editsFor is { } d && !d.Equals(r.Device));
 
-    /// <summary>The other switches allow changing <paramref name="field"/> (B §5.3).</summary>
+    /// <summary>
+    /// The other switches allow changing <paramref name="field"/> (B §5.3, except that Filter 2 also locks OTP 2 Plus,
+    /// which B §5.3's rule 4 unlocks whenever OTP 2 is on).
+    /// </summary>
     internal bool Allows(FilterField field) => Shown is { } s && field switch
     {
         FilterField.Filter2Exception => s.Filter2,
@@ -221,6 +228,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     {
         if (!IsEditing || Current is not { } current || Shown is not { } shown || !Allows(field))
         {
+            // The switch the user moved shows what the page holds again.
+            RefreshRows();
             return;
         }
 
@@ -438,7 +447,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     [RelayCommand]
     private Task DoneAsync()
     {
-        (applied, Result) = (null, null);
+        (applied, autoSet, Result) = (null, null, null);
         notice = null;
         ListResult();
         Rebuild();

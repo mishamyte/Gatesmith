@@ -14,19 +14,20 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
         return topLevel() is { } top && await top.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder));
     }
 
-    public async Task<string?> PickZipToSaveAsync(string name)
+    public async Task<SaveChoice?> PickZipToSaveAsync(string name)
     {
-        if (topLevel() is not { } top)
+        if (topLevel() is not { StorageProvider.CanSave: true } top)
         {
-            return null;
+            return new SaveChoice(null);
         }
 
-        var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        using var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             SuggestedFileName = name,
             DefaultExtension = "zip",
             FileTypeChoices = [new FilePickerFileType("Zip") { Patterns = ["*.zip"] }],
+            ShowOverwritePrompt = true,
         });
-        return file?.TryGetLocalPath();
+        return file is null ? null : new SaveChoice(file.TryGetLocalPath());
     }
 }

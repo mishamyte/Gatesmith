@@ -2,6 +2,7 @@ namespace Gatesmith.App.Tests;
 
 using Avalonia.Controls;
 using Avalonia.Input;
+using Gatesmith.App.ViewModels;
 using Gatesmith.Protocol;
 
 /// <summary>
@@ -150,8 +151,74 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
             "On this reader model, Gatesmith cannot yet confirm what every filter means.",
             Texts(Named<Border>(window, "ResultCard")));
         Assert.Single(ports.Reader!.Commands, c => c == 0x2C);
-        Assert.False(Named<Button>(window, "Done").IsVisible);
+        Assert.False(Named<Button>(window, "Start").IsEffectivelyVisible);
         Snapshot(window, "Light-English-filters-auto-done");
+
+        // A second Enter, as a key held down, sends nothing: Done comes first.
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        Assert.Single(ports.Reader.Commands, c => c == 0x2C);
+        Click(window, Named<Button>(window, "Done"));
+        Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Assert.False(Named<Border>(window, "ResultCard").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Automatic_setup_left_unconfirmed_is_sent_once_and_claims_nothing() => Run(temp =>
+    {
+        var reader = Cpz2(CounterOn);
+        reader.GarbleFilterWrites = true;
+        var (window, vm, _) = Connect(temp, reader);
+        ShowFilters(window);
+
+        Click(window, Named<Button>(window, "Start"));
+
+        Assert.Equal("The reader did not confirm the change.", Named<TextBlock>(window, "Headline").Text);
+        Assert.False(Named<ItemsControl>(window, "AutoChanges").IsEffectivelyVisible);
+        Assert.Null(((FiltersPageViewModel)vm.FiltersNav.Page).AutoEffect);
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        Assert.Single(reader.Commands, c => c == 0x2C);
+    });
+
+    [Fact]
+    public Task A_switch_change_left_unconfirmed_says_so_and_is_not_sent_again() => Run(temp =>
+    {
+        var reader = Nfc();
+        reader.GarbleFilterWrites = true;
+        var (window, _, _) = Connect(temp, reader);
+        ShowFilters(window);
+        Toggle(window, "Counter").IsChecked = true;
+        Dispatch();
+        Click(window, Named<Button>(window, "Review"));
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal("The reader did not confirm the change.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Single(reader.Commands, c => c == 0x2C);
+        Click(window, Named<Button>(window, "Done"));
+        Assert.False(Named<Button>(window, "Review").IsEnabled);
+        Assert.Equal(
+            (Hex.Parse(reader.Filters!)[0x10] & 0x01) != 0, Toggle(window, "Counter").IsChecked);
+    });
+
+    [Fact]
+    public Task Automatic_setup_cannot_start_twice_while_it_runs() => Run(temp =>
+    {
+        var reader = Cpz2(CounterOn);
+        var (window, _, _) = Connect(temp, reader);
+        ShowFilters(window);
+        var gate = new TaskCompletionSource();
+        reader.Gate = gate.Task;
+
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Press(window, Key.Enter, PhysicalKey.Enter);
+        Click(window, Named<Button>(window, "Start"));
+        gate.SetResult();
+        Dispatch();
+
+        Assert.Single(reader.Commands, c => c == 0x2C);
+        Assert.Equal("Done: the reader set up its filters.", Named<TextBlock>(window, "Headline").Text);
     });
 
     [Fact]
@@ -184,7 +251,8 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.StartsWith("The reader did not accept it", Named<TextBlock>(window, "Headline").Text);
         Assert.Single(reader.Commands, c => c == 0x2C);
         Assert.Equal(SimReader.DefaultFilters, reader.Filters);
-        Assert.True(Named<Button>(window, "Start").IsEnabled);
+        Click(window, Named<Button>(window, "Done"));
+        Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
     });
 
     private static SimReader Nfc() => new(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };

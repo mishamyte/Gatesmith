@@ -5,7 +5,8 @@ using Gatesmith.Protocol;
 
 /// <summary>
 /// One filter switch on the filters page. Its owner holds the switches; the row asks it and tells it what the user
-/// set. A switch the others rule out is shown but cannot be changed, as on the reader (B §5.3).
+/// set. A switch the others rule out is shown but cannot be changed, as the original configurator's interlocks have it
+/// (B §5.3), except that Filter 2 also locks OTP 2 Plus.
 /// </summary>
 public sealed class FilterRow(FiltersPageViewModel owner, FilterField filter) : LocalizedObject
 {

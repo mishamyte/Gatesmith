@@ -416,6 +416,26 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_change_reviewed_before_a_failed_read_gets_nothing()
+    {
+        ports.Reader = new SimReader(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };
+        var service = await Connected();
+        var r = service.Last!;
+        var edited = r.Filters!.Decode(false).With(FilterField.MPlus, true);
+        ports.Reader.AfterWrite = s => s.GarbleReads = true;
+        await Apply(service, ParamField.Protocol, 1);
+        Assert.True(service.IsStale);
+        ports.Reader.GarbleReads = false;
+
+        // The read before the change still holds what the review was made against; the reader may not.
+        var applied = await service.ApplyFiltersAsync(r.Device, r.Params!, r.Filters, edited);
+
+        Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
+        Assert.Equal("Reader_NoteStale", applied.Problem!.Key);
+        Assert.DoesNotContain(Command.WriteFilters, ports.Reader.Commands);
+    }
+
+    [Fact]
     public async Task Filters_that_changed_since_the_review_get_nothing()
     {
         ports.Reader = new SimReader(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };

@@ -7,8 +7,9 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// One line of a session's history: a step, or a write with how it ended (its Sent and Result steps together). Texts
-/// follow the language; the technical text (frames, status, port) shows only while technical details are on.
+/// One line of a session's history: a step, or a write with how it ended (its Sent and Result steps together, or the
+/// backup saved for a write the record stopped before noting). Texts follow the language; the technical text (frames,
+/// status, port) shows only while technical details are on.
 /// </summary>
 public sealed partial class HistoryRow : LocalizedObject
 {
@@ -59,14 +60,14 @@ public sealed partial class HistoryRow : LocalizedObject
     public string? Technical => showTechnical() && technical.Length > 0 ? technical : null;
 
     /// <summary>The line is a write: it has a badge saying how it ended.</summary>
-    public bool IsWrite => Sent is not null || Result is not null;
+    public bool IsWrite => Sent is not null || Result is not null || IsUnfinished;
 
     /// <summary>
-    /// The write changed settings (or may have), and the settings saved before it are in the session: they can be
-    /// set back.
+    /// The write changed settings (or may have: one not finished is not known), and the settings saved before it are
+    /// in the session: they can be set back.
     /// </summary>
     public bool CanRestore => OnRestore is not null && BackupPath is not null
-        && (Sent ?? Result)?.Write is WriteKind.Params or WriteKind.Restore
+        && (IsUnfinished || (Sent ?? Result)?.Write is WriteKind.Params or WriteKind.Restore)
         && Result?.Outcome is not WriteOutcome.Refused;
 
     /// <summary>The ReaderRead step last before a write.</summary>
@@ -81,7 +82,16 @@ public sealed partial class HistoryRow : LocalizedObject
     /// <summary>The backup saved before a write, in its session folder.</summary>
     internal string? BackupPath { get; private init; }
 
-    /// <summary>What the read-back after a write showed (its 2A data), or null when there was none.</summary>
+    /// <summary>
+    /// A backup was saved for a write, and then the record stopped (or the app ended) before it said whether the write
+    /// went out.
+    /// </summary>
+    internal bool IsUnfinished { get; private init; }
+
+    /// <summary>
+    /// What the read-back after a write showed (2A data for a settings write, 2B for a filter write), or null when
+    /// there was none.
+    /// </summary>
     internal byte[]? After => Result is { } r ? ReadBack(r.Technical) : null;
 
     /// <summary>Where Restore goes; null where the page offers none.</summary>
@@ -102,11 +112,7 @@ public sealed partial class HistoryRow : LocalizedObject
 
         void Add(SessionStep? s, SessionStep? result)
         {
-            // A backup recorded as unreadable (copied in) cannot be restored.
-            var path = backup is { File.Length: > 0, Text.Length: 0 } b
-                ? Path.Combine(record.Summary.Folder, b.File)
-                : null;
-            rows.Add(Write(s, result, reader, technical, path, restore));
+            rows.Add(Write(s, result, reader, technical, BackupIn(record, backup), restore));
             (sent, backup) = (null, null);
         }
 
@@ -139,6 +145,11 @@ public sealed partial class HistoryRow : LocalizedObject
                     {
                         backup = step;
                     }
+                    else if (step.Kind == StepKind.Refused)
+                    {
+                        // Nothing was sent: the backup saved for it belongs to no write.
+                        backup = null;
+                    }
 
                     if (!writesOnly)
                     {
@@ -150,18 +161,41 @@ public sealed partial class HistoryRow : LocalizedObject
         }
 
         Flush();
+
+        // The last backup, with no word of its write after it: the write may have gone out.
+        if (backup is { } last && record.Summary.WriteInFlight)
+        {
+            rows.Add(Unfinished(last, reader, technical, BackupIn(record, last), restore));
+        }
+
         return rows;
     }
 
-    /// <summary>The writes of the sessions <paramref name="reader"/> started since the app opened, newest first.
+    /// <summary>
+    /// The writes of the sessions <paramref name="reader"/> started since the app opened, newest first. A session whose
+    /// folder could not be made is left out: nothing of it was recorded.
     /// </summary>
-    /// <exception cref="IOException">A session record could not be read.</exception>
     internal static List<HistoryRow> ThisRun(
-        ReaderService reader, Func<bool> technical, Action<HistoryRow>? restore = null) =>
-        [
-            .. reader.Sessions.SelectMany(id => Of(reader.Store.Load(id), true, technical, restore))
-                .OrderByDescending(r => r.Time),
-        ];
+        ReaderService reader, Func<bool> technical, Action<HistoryRow>? restore = null)
+    {
+        var rows = new List<HistoryRow>();
+        foreach (var id in reader.Sessions)
+        {
+            SessionRecord record;
+            try
+            {
+                record = reader.Store.Load(id);
+            }
+            catch (ArgumentException)
+            {
+                continue;
+            }
+
+            rows.AddRange(Of(record, true, technical, restore));
+        }
+
+        return [.. rows.OrderByDescending(r => r.Time)];
+    }
 
     internal void Refresh() => OnPropertyChanged(string.Empty);
 
@@ -213,6 +247,37 @@ public sealed partial class HistoryRow : LocalizedObject
             Result = result,
             BackupPath = backupPath,
             OnRestore = restore,
+        };
+    }
+
+    /// <summary>
+    /// The file of <paramref name="backup"/> in <paramref name="record"/>'s folder; null when it was recorded as
+    /// unreadable (copied in), or names anything but a backup file right in that folder.
+    /// </summary>
+    private static string? BackupIn(SessionRecord record, SessionStep? backup) =>
+        backup is { File: { Length: > 0 } file, Text.Length: 0 } && Path.GetFileName(file) == file
+            && file.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(record.Summary.Folder, file)
+            : null;
+
+    /// <summary>A write the record stopped before noting: only its backup is known.</summary>
+    private static HistoryRow Unfinished(
+        SessionStep backup, SessionStep? reader, Func<bool> technical, string? backupPath, Action<HistoryRow>? restore)
+    {
+        var loc = Localizer.Instance;
+        return new HistoryRow(
+            backup.Time,
+            () => loc["Write_Unfinished"],
+            () => loc["Event_UnfinishedDetail"],
+            () => loc["Outcome_Unfinished"],
+            backup.File,
+            technical)
+        {
+            IsWarn = true,
+            ReaderStep = reader,
+            BackupPath = backupPath,
+            OnRestore = restore,
+            IsUnfinished = true,
         };
     }
 

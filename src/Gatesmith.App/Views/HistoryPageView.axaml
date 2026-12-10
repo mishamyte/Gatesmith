@@ -62,7 +62,7 @@
             </StackPanel>
         </Border>
 
-        <!-- This session: the changes it made. -->
+        <!-- This session (this run of the app): the changes it made. -->
         <StackPanel Name="ThisSession" Spacing="16" IsVisible="{Binding IsSession}">
             <WrapPanel ItemSpacing="20" LineSpacing="6">
                 <TextBlock Name="Started" Classes="muted small" Text="{Binding Started}"/>
@@ -126,7 +126,7 @@
             </UniformGrid>
         </StackPanel>
 
-        <!-- The archive: earlier sessions. -->
+        <!-- The archive: the sessions this run did not start. -->
         <StackPanel Name="Archive" Spacing="12" IsVisible="{Binding IsArchive}">
             <TextBlock Name="Imported" Classes="optional" Text="{Binding Imported}" TextWrapping="Wrap"/>
             <TextBlock Name="ImportProblem" Classes="problem" Text="{Binding ImportProblem}"/>

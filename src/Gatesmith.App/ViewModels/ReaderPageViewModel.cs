@@ -13,7 +13,7 @@ using Gatesmith.Protocol;
 /// </summary>
 public sealed partial class ReaderPageViewModel : PageViewModel
 {
-    /// <summary>How many of this session's changes the page lists.</summary>
+    /// <summary>How many of this run's changes the page lists.</summary>
     private const int RecentCount = 4;
 
     private readonly ReaderService reader;
@@ -50,7 +50,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
     public TaskCard HistoryTask { get; }
 
-    /// <summary>This session's last changes, newest first.</summary>
+    /// <summary>This run's last changes (since the app opened, on any connection), newest first.</summary>
     public IReadOnlyList<HistoryRow> Recent { get; private set; } = [];
 
     public bool HasRecent => Recent.Count > 0;
@@ -119,19 +119,10 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     internal static string Label(ReaderPort p) =>
         Localizer.Instance.Format(p.IsZ397 ? "Reader_PortZ397" : "Reader_PortOther", p.Name);
 
-    /// <summary>Lists this session's last changes again: one may have been made on another page.</summary>
+    /// <summary>Lists this run's last changes again: one may have been made on another page.</summary>
     internal override void OnShown()
     {
-        try
-        {
-            Recent = [.. HistoryRow.ThisRun(reader, () => preferences.Current.ShowTechnical).Take(RecentCount)];
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            // The list is a shortcut: History says why the record cannot be read.
-            Recent = [];
-        }
-
+        Recent = [.. HistoryRow.ThisRun(reader, () => preferences.Current.ShowTechnical).Take(RecentCount)];
         Refresh();
     }
 

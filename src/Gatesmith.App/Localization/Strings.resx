@@ -475,7 +475,7 @@
     <value>Done: the reader set up its filters.</value>
   </data>
   <data name="Filters_AutoRefused" xml:space="preserve">
-    <value>The reader did not accept it, and nothing changed. It was probably not in master mode, or the 15 seconds ran out: put it into master mode again and press Start.</value>
+    <value>The reader did not accept it, and nothing changed. It was probably not in master mode, or the 15 seconds ran out: press Done, put it into master mode again and press Start.</value>
   </data>
   <data name="Filters_AutoNotReadBack" xml:space="preserve">
     <value>The reader accepted it, but its filters could not be read afterwards, so what changed is not known.</value>
@@ -761,5 +761,20 @@
   </data>
   <data name="Reader_SeeAll" xml:space="preserve">
     <value>See all in History</value>
+  </data>
+  <data name="History_RestoreNotHere" xml:space="preserve">
+    <value>Gatesmith cannot change this reader's settings, so it cannot set them back.</value>
+  </data>
+  <data name="History_StepsUnreadable" xml:space="preserve">
+    <value>Some steps of the record could not be read, so they are left out here.</value>
+  </data>
+  <data name="History_ExportNotLocal" xml:space="preserve">
+    <value>Gatesmith cannot save to that place. Choose a folder on this computer.</value>
+  </data>
+  <data name="Write_Unfinished" xml:space="preserve">
+    <value>A change that may not have finished</value>
+  </data>
+  <data name="Event_UnfinishedDetail" xml:space="preserve">
+    <value>The settings were saved before it, then the record stopped before saying whether it was sent.</value>
   </data>
 </root>

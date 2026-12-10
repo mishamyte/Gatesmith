@@ -59,7 +59,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     public bool IsReviewing => review is not null;
 
-    /// <summary>The result of the last change is shown (a review of its undo shows instead).</summary>
+    /// <summary>The result of the last change is shown (a review of its undo or a restore shows instead).</summary>
     public bool IsResult => review is null && applied is not null;
 
     public bool IsBusy => reader.IsBusy;
@@ -171,10 +171,22 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     }
 
     /// <summary>
-    /// Stages the change back to <paramref name="target"/>, settings saved before an earlier change, for review (from
-    /// History, which checked the reader is the one they were saved from). Edits in progress stay for after it.
+    /// Stages the change back to <paramref name="target"/>, settings saved from <paramref name="from"/> before an
+    /// earlier change, for review: only while the last read is a reader of that model and firmware, up to date, and
+    /// one this page offers settings for. Apply replaces edits in progress, as any change does; Back keeps them.
     /// </summary>
-    internal void StageRestore(ParamBlock target) => StageBack(target, false);
+    /// <returns>Whether the reader allowed it; when not, nothing is staged.</returns>
+    internal bool StageRestore(DeviceInfo from, ParamBlock target)
+    {
+        if (Last is not { Params: not null } r || !r.Device.Equals(from) || reader.IsStale || reader.IsBusy
+            || Rows.Count == 0)
+        {
+            return false;
+        }
+
+        StageBack(target, false);
+        return true;
+    }
 
     private void ReaderChanged(string? property)
     {
@@ -347,7 +359,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         return Task.CompletedTask;
     }
 
-    /// <summary>Leaves the review: back to editing, or to the result an undo started from.</summary>
+    /// <summary>Leaves the review: back to editing, or to the result an undo (or a restore) started from.</summary>
     [RelayCommand]
     private Task BackAsync()
     {

@@ -7,10 +7,11 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// What Gatesmith did: this session (every connection since the app opened) as the changes it made, and the archive,
-/// every earlier session, one opened at a time as a timeline that can be exported. Read from the session store each
-/// time the page is shown. A settings change can be set back: History checks the reader and stages the change on the
-/// Settings page, for review there.
+/// What Gatesmith did: this run (every connection since the app opened, which the page calls this session) as the
+/// changes it made, and the archive, every session this run did not start (earlier runs, the command line, copied-in
+/// ones), one opened at a time as a timeline that can be exported. Read from the session store each time the page is
+/// shown. A settings change can be set back: History checks the reader and stages the change on the Settings page,
+/// for review there.
 /// </summary>
 public sealed partial class HistoryPageViewModel : PageViewModel
 {
@@ -23,11 +24,12 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     private IReadOnlyList<string> readers = [];
     private SessionSummary? opened;
     private string? exportedTo;
+    private Problem? listProblem;
     private Problem? problem;
     private Problem? importProblem;
     private LegacyImport? imported;
     private string? notice;
-    private (HistoryRow Row, Backup Backup)? pending;
+    private (DeviceInfo From, ParamBlock Target)? pending;
 
     public HistoryPageViewModel(
         ReaderService reader, PreferencesViewModel preferences, SettingsPageViewModel settings, Action showSettings)
@@ -54,7 +56,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         };
     }
 
-    /// <summary>This session, or the archive.</summary>
+    /// <summary>This session (this run), or the archive.</summary>
     public IReadOnlyList<Choice> Tabs { get; }
 
     public bool IsSession => !archive;
@@ -67,20 +69,20 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     /// <summary>What the tab shows.</summary>
     public string About => L[archive ? "History_ArchiveAbout" : "History_SessionAbout"];
 
-    /// <summary>When this session's first connection started, or that none did yet.</summary>
+    /// <summary>When this run's first connection started, or that none did yet.</summary>
     public string Started => started is { } t
         ? L.Format("History_Started", t.ToLocalTime().ToString("t", L.Culture))
         : L["History_NotStarted"];
 
-    /// <summary>The readers this session read, by model.</summary>
+    /// <summary>The readers this run read, by model.</summary>
     public string? Readers => readers.Count > 0 ? L.Format("History_Readers", string.Join(", ", readers)) : null;
 
-    /// <summary>The changes this session made, newest first.</summary>
+    /// <summary>The changes this run made, newest first.</summary>
     public IReadOnlyList<HistoryRow> Changes { get; private set; } = [];
 
     public bool HasNoChanges => Changes.Count == 0;
 
-    /// <summary>The earlier sessions, newest first.</summary>
+    /// <summary>The sessions this run did not start, newest first.</summary>
     public IReadOnlyList<ArchiveRow> Sessions { get; private set; } = [];
 
     public bool HasNoSessions => Sessions.Count == 0;
@@ -90,7 +92,10 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         ? L.Format("History_Imported", i.Sessions, i.Backups)
         : null;
 
-    /// <summary>The older Gatesmith's files that could not be read, so none were copied in yet.</summary>
+    /// <summary>
+    /// The older Gatesmith's files that could not be read (or another Gatesmith was copying them in), so none were
+    /// copied in yet.
+    /// </summary>
     public string? ImportSkipped => imported is { Skipped.Length: > 0 } ? L["History_ImportSkipped"] : null;
 
     /// <summary>Those files, one a line, with why each could not be read.</summary>
@@ -117,22 +122,27 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     /// <summary>Where the open session was exported to.</summary>
     public string? Exported => exportedTo is { } path ? L.Format("History_Exported", path) : null;
 
-    public string? Problem => problem?.Text(preferences.Current.ShowTechnical);
+    /// <summary>What went wrong last: reading the history, or what the user asked for since.</summary>
+    public string? Problem => (problem ?? listProblem)?.Text(preferences.Current.ShowTechnical);
 
     /// <summary>Why the settings before a change cannot be set back now.</summary>
     public string? Notice => notice is { } key ? L[key] : null;
 
-    /// <summary>The reader does not hold what the change to set back left: going on needs the user's word.</summary>
+    /// <summary>
+    /// The reader does not hold what the change to set back left, or the record does not say what it left: going on
+    /// needs the user's word.
+    /// </summary>
     public bool IsConfirming => pending is not null;
 
     private static Localizer L => Localizer.Instance;
 
     /// <summary>
     /// Copies in what an older Gatesmith kept, until that is done, then reads the session store again: the page shows
-    /// what it holds now.
+    /// what it holds now. A question or notice from before is dropped: the reader may have changed since.
     /// </summary>
     internal override void OnShown()
     {
+        (notice, pending, problem) = (null, null, null);
         var store = reader.Store;
         var own = reader.Sessions.ToHashSet();
         Import(store);
@@ -144,11 +154,13 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             started = mine.FirstOrDefault()?.Started;
             readers = [.. mine.SelectMany(s => s.Readers).Select(RecordTexts.Model).Distinct()];
             Changes = HistoryRow.ThisRun(reader, Technical, Restore);
-            problem = null;
+            listProblem = mine.FirstOrDefault(s => s.Problem.Length > 0) is { } bad
+                ? new Problem("History_ListFailed", bad.Problem)
+                : mine.Any(s => s.Unreadable > 0) ? new Problem("History_StepsUnreadable", null) : null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            problem = new Problem("History_ListFailed", e.Message);
+            listProblem = new Problem("History_ListFailed", e.Message);
         }
 
         Refresh();
@@ -179,9 +191,9 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             {
                 File.Delete(fresh);
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Left behind: a dot file next to the one chosen.
+                // Left behind: a dot file next to the one chosen. Why the replace failed is what the user sees.
             }
 
             throw;
@@ -206,8 +218,9 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
             importProblem = null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
+            // ArgumentException: an old log names a time out of range.
             importProblem = new Problem("History_ImportFailed", e.Message);
         }
     }
@@ -228,63 +241,75 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     }
 
     /// <summary>
-    /// Sets back the settings saved before <paramref name="row"/>'s change: only to the reader they were saved from
-    /// (same model and firmware), and, unless it still holds what the change left, only once the user says to go on.
-    /// The change goes to the Settings page, for review.
+    /// Sets back the settings saved before <paramref name="row"/>'s change: only to a reader of the model and
+    /// firmware they were saved from, and, unless the change's read-back shows it still holds what the change left,
+    /// only once the user says to go on. The change goes to the Settings page, for review.
     /// </summary>
     private void Restore(HistoryRow row)
     {
         (notice, pending, problem) = (null, null, null);
-        if (reader is not { Last: { Params: { } now } r, IsStale: false, IsBusy: false })
+        notice = Blocker(null);
+        if (notice is null && Load(row) is { } saved)
         {
-            notice = "History_RestoreConnect";
-        }
-        else if (Load(row) is { } backup)
-        {
-            if (!backup.Device.Equals(r.Device))
+            notice = Blocker(saved.From);
+            if (notice is null && row.After is { } after && after.AsSpan().SequenceEqual(reader.Last!.Params!.Raw))
             {
-                notice = "History_RestoreOtherReader";
-            }
-            else if (row.After is { } after && after.AsSpan().SequenceEqual(now.Raw))
-            {
-                Stage(backup);
+                Stage(saved.From, saved.Target);
                 return;
             }
-            else
-            {
-                pending = (row, backup);
-            }
+
+            pending = notice is null ? saved : null;
         }
 
         Refresh();
     }
 
-    /// <summary>The backup saved before <paramref name="row"/>'s change; null (and a problem) if unreadable.</summary>
-    private Backup? Load(HistoryRow row)
+    /// <summary>
+    /// Why settings saved from <paramref name="from"/> cannot be set back on the reader now (any reader when null);
+    /// null when they can.
+    /// </summary>
+    private string? Blocker(DeviceInfo? from) => reader switch
+    {
+        { Last: not { Params: not null } } or { IsStale: true } or { IsBusy: true } => "History_RestoreConnect",
+        { Last.Device: var now } when from is not null && !from.Equals(now) => "History_RestoreOtherReader",
+        _ => null,
+    };
+
+    /// <summary>
+    /// The reader and settings of the backup saved before <paramref name="row"/>'s change; null (and a problem) if
+    /// unreadable.
+    /// </summary>
+    private (DeviceInfo From, ParamBlock Target)? Load(HistoryRow row)
     {
         try
         {
             var backup = Backup.OfJson(File.ReadAllText(row.BackupPath!));
-            _ = new ParamBlock(backup.Params);
-            return backup;
+            return (backup.Device, new ParamBlock(backup.Params));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException
-            or ArgumentException or System.Text.Json.JsonException)
+            or ArgumentException or NotSupportedException or System.Text.Json.JsonException)
         {
             problem = new Problem("History_RestoreUnreadable", e.Message);
             return null;
         }
     }
 
-    private void Stage(Backup backup)
+    /// <summary>Stages the restore on the Settings page and goes there, if the page takes it for this reader.</summary>
+    private void Stage(DeviceInfo from, ParamBlock target)
     {
         (notice, pending) = (null, null);
-        settings.StageRestore(new ParamBlock(backup.Params));
+        if (settings.StageRestore(from, target))
+        {
+            Refresh();
+            showSettings();
+            return;
+        }
+
+        notice = "History_RestoreNotHere";
         Refresh();
-        showSettings();
     }
 
-    /// <summary>Opens <paramref name="row"/>'s session as a timeline.</summary>
+    /// <summary>Opens <paramref name="row"/>'s session as a timeline, saying when any of it is unreadable.</summary>
     private void Open(ArchiveRow row)
     {
         try
@@ -293,7 +318,12 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             opened = record.Summary;
             Timeline = HistoryRow.Of(record, false, Technical, Restore);
             exportedTo = null;
-            problem = null;
+            problem = record.Summary switch
+            {
+                { Problem.Length: > 0 } s => new Problem("History_LoadFailed", s.Problem),
+                { Unreadable: > 0 } => new Problem("History_StepsUnreadable", null),
+                _ => null,
+            };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -305,13 +335,25 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
     private void Refresh() => OnPropertyChanged(string.Empty);
 
-    /// <summary>Sets back the settings asked about, although the reader holds something else now.</summary>
+    /// <summary>
+    /// Sets back the settings asked about, although the reader may hold something else now: checked again, as the
+    /// reader may have changed since the question.
+    /// </summary>
     [RelayCommand]
     private Task GoOnAsync()
     {
-        if (pending is { Backup: var backup } && reader is { Last.Params: not null, IsStale: false, IsBusy: false })
+        if (pending is { } saved)
         {
-            Stage(backup);
+            pending = null;
+            notice = Blocker(saved.From);
+            if (notice is null)
+            {
+                Stage(saved.From, saved.Target);
+            }
+            else
+            {
+                Refresh();
+            }
         }
 
         return Task.CompletedTask;
@@ -341,9 +383,16 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             return;
         }
 
-        var path = await preferences.Platform.PickZipToSaveAsync($"gatesmith-{session.Id}.zip");
-        if (path is null)
+        var choice = await preferences.Platform.PickZipToSaveAsync($"gatesmith-{session.Id}.zip");
+        if (choice is null)
         {
+            return;
+        }
+
+        if (choice.Path is not { } path)
+        {
+            (exportedTo, problem) = (null, new Problem("History_ExportNotLocal", null));
+            Refresh();
             return;
         }
 

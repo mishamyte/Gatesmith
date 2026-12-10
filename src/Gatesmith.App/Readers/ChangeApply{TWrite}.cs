@@ -37,7 +37,10 @@ public sealed class ChangeApply<TWrite>
     /// <summary>Gets the reader the change was for.</summary>
     public DeviceInfo Device { get; }
 
-    /// <summary>Gets the settings the change started from: the backup holds them once Save is done.</summary>
+    /// <summary>
+    /// Gets the settings (2A) the change started from, for a filter change too: the backup holds them once Save is
+    /// done.
+    /// </summary>
     public ParamBlock Before { get; }
 
     /// <summary>Gets the step that failed, or null when every step worked.</summary>

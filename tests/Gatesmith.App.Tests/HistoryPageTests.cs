@@ -240,8 +240,8 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("Copied in", Texts(Named<ItemsControl>(window, "Sessions")));
         Assert.True(File.Exists(file));
 
-        Click(window, Radio(window, "This session"));
-        Click(window, Radio(window, "Archive"));
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowHistory(window);
         Assert.Single(Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>());
     });
 
@@ -263,6 +263,114 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.StartsWith("backups/locked.json", Named<SelectableTextBlock>(window, "SkippedFiles").Text);
         Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
         Assert.True(File.Exists(file));
+    });
+
+    [Fact]
+    public Task Going_on_checks_the_reader_again_and_a_new_visit_asks_afresh() => Run(temp =>
+    {
+        var (window, vm, ports) = Connect(temp);
+        ChangeProtocol(window);
+        ports.Reader!.Store("01 02 00 00 A4");
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Click(window, Named<Button>(window, "ReadAgain"));
+        ShowHistory(window);
+        Click(window, RestoreButton(window, "Changes"));
+        Assert.True(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+
+        // Another firmware is read while the question is open: going on stages nothing.
+        ports.Reader.Identity = "10 00 00 01";
+        _ = vm.Reader.ReadAsync();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Click(window, Named<Button>(window, "GoOn"));
+
+        Assert.Same(vm.HistoryNav.Page, vm.Current);
+        Assert.StartsWith("The connected reader is not the model", Named<TextBlock>(window, "HistoryNotice").Text);
+        Assert.False(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+
+        // A question left open is dropped when the page is shown again.
+        ports.Reader.Identity = "0F 00 00 01";
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Click(window, Named<Button>(window, "ReadAgain"));
+        ShowHistory(window);
+        Click(window, RestoreButton(window, "Changes"));
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowHistory(window);
+
+        Assert.False(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+        Assert.False(((SettingsPageViewModel)vm.SettingsNav.Page).IsReviewing);
+        Assert.Single(ports.Reader.Commands, c => c == 0x1C);
+    });
+
+    [Fact]
+    public Task A_change_left_unconfirmed_warns_and_restore_asks_first() => Run(temp =>
+    {
+        var (window, vm, ports) = Connect(temp);
+        ports.Reader!.GarbleWrites = true;
+        ChangeProtocol(window);
+        ShowHistory(window);
+
+        var row = Assert.Single(((HistoryPageViewModel)vm.HistoryNav.Page).Changes);
+        Assert.Equal("Not confirmed", row.Badge);
+        Assert.True(row.IsWarn);
+        Click(window, RestoreButton(window, "Changes"));
+
+        // The reader holds what was sent, but the record cannot say so: no read-back.
+        Assert.True(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task A_write_the_record_stopped_before_noting_still_shows_with_its_backup() => Run(temp =>
+    {
+        var (window, vm, ports) = Connect(temp);
+        var steps = Directory.GetFiles(Path.Combine(temp.Path, "sessions"), "steps.jsonl", SearchOption.AllDirectories)
+            .Single();
+        ports.Reader!.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
+        try
+        {
+            ChangeProtocol(window);
+            ShowHistory(window);
+
+            var row = Assert.Single(((HistoryPageViewModel)vm.HistoryNav.Page).Changes);
+            Assert.Equal("A change that may not have finished", row.Title);
+            Assert.Equal("Unfinished", row.Badge);
+            Click(window, RestoreButton(window, "Changes"));
+            Assert.True(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+            Click(window, Named<Button>(window, "GoOn"));
+            Assert.Same(vm.SettingsNav.Page, vm.Current);
+        }
+        finally
+        {
+            File.SetAttributes(steps, FileAttributes.Normal);
+        }
+    });
+
+    [Fact]
+    public Task Export_that_cannot_go_where_chosen_says_so_and_keeps_the_old_file() => Run(temp =>
+    {
+        var (first, _, _) = Connect(temp);
+        Click(first, Named<Button>(first, "Disconnect"));
+        first.Close();
+        var target = temp.File("old.zip");
+        File.WriteAllText(target, "not a zip");
+        var platform = new FakePlatform { NotLocal = true };
+        var (window, _) = Open(temp, keepSaved: true, platform: platform);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+
+        Click(window, Named<Button>(window, "Export"));
+        Assert.StartsWith("Gatesmith cannot save to that place.", Named<TextBlock>(window, "Problem").Text);
+
+        (platform.NotLocal, platform.SaveTo) = (false, target);
+        using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Click(window, Named<Button>(window, "Export"));
+        }
+
+        Assert.Equal("The session could not be exported.", Named<TextBlock>(window, "Problem").Text);
+        Assert.False(Named<TextBlock>(window, "Exported").IsVisible);
+        Assert.Equal("not a zip", File.ReadAllText(target));
+        Assert.Equal([target], Directory.GetFiles(temp.Path, "*.zip"));
     });
 
     /// <summary>The one Restore button shown in the list named <paramref name="list"/>.</summary>

@@ -72,7 +72,9 @@ internal static class RecordTexts
         _ => "Outcome_Unconfirmed",
     }];
 
-    /// <summary>The write changed what it was meant to, or nothing at all, as known.</summary>
+    /// <summary>
+    /// The write was accepted and read back: every field as sent (Verified), or automatic setup applied (Applied).
+    /// </summary>
     public static bool IsOk(WriteOutcome? outcome) => outcome is WriteOutcome.Verified or WriteOutcome.Applied;
 
     /// <summary>What the reader holds after the write is not known, or not as sent.</summary>
