@@ -392,6 +392,37 @@ let ``a session exports as one zip file, never over an existing one`` () =
         raises<IOException> <@ store.Export(s.Id, zip) @>)
 
 [<Fact>]
+let ``an export asked to replace a file does so only once its zip is complete`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("read", "COM11")
+        s.Closed(0, null)
+        let zip = Path.Combine(root, "out.zip")
+        File.WriteAllText(zip, "not a zip")
+
+        // A file in use cannot be replaced (Windows says access is denied).
+        let failed =
+            use _locked = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.None)
+
+            try
+                store.Export(s.Id, zip, true)
+                false
+            with
+            | :? IOException
+            | :? UnauthorizedAccessException -> true
+
+        test <@ failed @>
+
+        let kept = File.ReadAllText zip
+        store.Export(s.Id, zip, true)
+
+        let names =
+            using (ZipFile.OpenRead zip) (fun z -> z.Entries |> Seq.map _.FullName |> List.ofSeq)
+
+        test <@ kept = "not a zip" && names = [ SessionFiles.Steps ] @>
+        test <@ Directory.GetFiles(root) = [| zip |] @>)
+
+[<Fact>]
 let ``a backup whose step cannot be recorded is kept, but no write may start`` () =
     withRoot (fun root ->
         let store = SessionStore(root, FakeTimeProvider start)

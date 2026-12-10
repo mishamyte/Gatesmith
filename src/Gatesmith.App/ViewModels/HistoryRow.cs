@@ -92,7 +92,7 @@ public sealed partial class HistoryRow : LocalizedObject
     /// What the read-back after a write showed (2A data for a settings write, 2B for a filter write), or null when
     /// there was none.
     /// </summary>
-    internal byte[]? After => Result is { } r ? ReadBack(r.Technical) : null;
+    internal byte[]? After => Result is { } r ? RecordTexts.Data("read back", r.Technical) : null;
 
     /// <summary>Where Restore goes; null where the page offers none.</summary>
     private Action<HistoryRow>? OnRestore { get; init; }
@@ -142,20 +142,15 @@ public sealed partial class HistoryRow : LocalizedObject
                     break;
                 default:
                     Flush();
-                    if (step.Kind == StepKind.ReaderRead)
-                    {
-                        reader = step;
-                    }
-                    else if (step.Kind == StepKind.BackupSaved)
-                    {
-                        backup = step;
-                    }
-                    else if (step.Kind == StepKind.Refused)
-                    {
-                        // Nothing was sent: the backup saved for it belongs to no write.
-                        backup = null;
-                    }
 
+                    // A refusal sent nothing: the backup saved for it belongs to no write.
+                    (reader, backup) = step.Kind switch
+                    {
+                        StepKind.ReaderRead => (step, backup),
+                        StepKind.BackupSaved => (reader, step),
+                        StepKind.Refused => (reader, null),
+                        _ => (reader, backup),
+                    };
                     if (!writesOnly)
                     {
                         rows.Add(Step(step, technical));
@@ -199,12 +194,7 @@ public sealed partial class HistoryRow : LocalizedObject
                 continue;
             }
 
-            problem ??= record.Summary switch
-            {
-                { Problem.Length: > 0 } s => new Problem("History_ListFailed", s.Problem),
-                { Unreadable: > 0 } => new Problem("History_StepsUnreadable", null),
-                _ => null,
-            };
+            problem ??= RecordTexts.Problem(record.Summary, "History_ListFailed");
             rows.AddRange(Of(record, true, technical, restore, id == live));
         }
 
@@ -222,8 +212,8 @@ public sealed partial class HistoryRow : LocalizedObject
         Action<HistoryRow>? restore)
     {
         var any = (sent ?? result)!;
-        var kind = any.Write is { } k ? k : (WriteKind?)null;
-        var outcome = result?.Outcome is { } o ? o : (WriteOutcome?)null;
+        var kind = any.Write;
+        var outcome = result?.Outcome;
         var changes = sent?.Changes ?? [];
         var noParity = RecordTexts.NoParity(reader);
         var parity = changes.FirstOrDefault(c => c.Field == ParamFields.Caption(ParamField.WiegandNoParity));
@@ -293,21 +283,6 @@ public sealed partial class HistoryRow : LocalizedObject
             OnRestore = restore,
             IsUnfinished = true,
         };
-    }
-
-    /// <summary>The bytes a Result step's technical text says were read back ("reply 55; read back …").</summary>
-    private static byte[]? ReadBack(string technical)
-    {
-        const string ReadBackPrefix = "read back ";
-        var part = technical.Split("; ").FirstOrDefault(p => p.StartsWith(ReadBackPrefix, StringComparison.Ordinal));
-        try
-        {
-            return part is null ? null : Hex.Parse(part[ReadBackPrefix.Length..]);
-        }
-        catch (Exception e) when (e is FormatException or ArgumentException)
-        {
-            return null;
-        }
     }
 
     private static HistoryRow Step(SessionStep step, Func<bool> technical)

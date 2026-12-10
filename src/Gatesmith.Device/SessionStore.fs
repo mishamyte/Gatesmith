@@ -1079,11 +1079,15 @@ type SessionStore(root: string, time: TimeProvider) =
 
     /// The session folder (steps, traffic log, backups) as one zip file, also while the session runs. Never
     /// overwrites a file; when it fails, it removes its partial zip if it can.
-    member this.Export(id: string, zipPath: string) =
+    member this.Export(id: string, zipPath: string) = this.Export(id, zipPath, false)
+
+    /// As Export, but with `replace` a file at `zipPath` is replaced (the user agreed to that), only once the new zip
+    /// is complete: it stays as it was when the export fails.
+    member this.Export(id: string, zipPath: string, replace: bool) =
         let source = (this.Load id).Summary.Folder
         let target = Path.GetFullPath zipPath
 
-        if File.Exists target then
+        if not replace && File.Exists target then
             raise (IOException $"{zipPath} exists already")
 
         let dir =
@@ -1106,7 +1110,7 @@ type SessionStore(root: string, time: TimeProvider) =
                     use output = zip.CreateEntry(Path.GetFileName file).Open()
                     input.CopyTo output
 
-            File.Move(partial, target)
+            File.Move(partial, target, replace)
         with _ ->
             tryDelete partial
             reraise ()

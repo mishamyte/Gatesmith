@@ -71,7 +71,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Assert.False(Named<SelectableTextBlock>(window, "Technical").IsVisible);
         vm.Preferences.SetTechnical(true);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Dispatch();
 
         var technical = Named<SelectableTextBlock>(window, "Technical").Text;
         Assert.Contains("28 0F 00 00 01", technical);
@@ -192,10 +192,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         var (window, vm, _) = Connect(temp);
         Assert.False(Named<Border>(window, "Recent").IsEffectivelyVisible);
 
-        Click(window, Named<RadioButton>(window, "SettingsButton"));
-        Pick(window, "Protocol", "Wiegand 26");
-        Click(window, Named<Button>(window, "Review"));
-        Click(window, Named<Button>(window, "Apply"));
+        ChangeProtocol(window);
         Click(window, Named<RadioButton>(window, "ReaderButton"));
 
         Snapshot(window, "Light-English-reader-recent");

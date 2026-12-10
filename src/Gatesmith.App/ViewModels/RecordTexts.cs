@@ -18,7 +18,7 @@ internal static class RecordTexts
         FilterFields.All.ToDictionary(f => FilterFields.Caption(f));
 
     /// <summary>Models by the code names the record uses.</summary>
-    private static readonly Dictionary<string, Model> Models = Enum.GetValues<Model>()
+    private static readonly Dictionary<string, Model> ByCode = Enum.GetValues<Model>()
         .Where(m => ModelName.Code(m) != "unknown")
         .ToDictionary(m => ModelName.Code(m));
 
@@ -32,15 +32,28 @@ internal static class RecordTexts
 
     /// <summary>The reader a ReaderRead step names: its 28 data when recorded, else the name as recorded.</summary>
     public static string Reader(SessionStep read) =>
-        Identity(read.Technical) is { } d
-            ? $"{ReaderPageViewModel.ModelText(d)} · {ReaderPageViewModel.FirmwareText(d)}"
+        Data("28", read.Technical) is { } raw && DeviceInfo.TryDecode(raw) is { } d
+            ? ReaderPageViewModel.Identity(d)
             : read.Reader;
+
+    /// <summary>The readers a session read, as summaries name them: their product names, each once.</summary>
+    public static string Models(IEnumerable<string> recorded) => string.Join(", ", recorded.Select(Model).Distinct());
+
+    /// <summary>
+    /// What kept a session's record from being read, whole (<paramref name="key"/>) or in part; null when nothing did.
+    /// </summary>
+    public static Problem? Problem(SessionSummary summary, string key) => summary switch
+    {
+        { Problem.Length: > 0 } s => new Problem(key, s.Problem),
+        { Unreadable: > 0 } => new Problem("History_StepsUnreadable", null),
+        _ => null,
+    };
 
     /// <summary>A reader as a session summary names it ("code name, firmware x"): its product name.</summary>
     public static string Model(string recorded)
     {
         var code = recorded.Split(", firmware ")[0];
-        return Models.TryGetValue(code, out var m) ? ModelName.Display(m)
+        return ByCode.TryGetValue(code, out var m) ? ModelName.Display(m)
             : code.StartsWith("unknown model", StringComparison.Ordinal) ? L["Reader_Unknown"]
             : code;
     }
@@ -80,6 +93,30 @@ internal static class RecordTexts
     /// <summary>What the reader holds after the write is not known, or not as sent.</summary>
     public static bool IsWarn(WriteOutcome? outcome) => !IsOk(outcome) && outcome is not WriteOutcome.Refused;
 
+    /// <summary>
+    /// The bytes after <paramref name="label"/> in a step's technical text: "28 …; 2A …" for a ReaderRead step, "reply
+    /// 55; read back …" for a Result step. Null when there are none, or they do not parse.
+    /// </summary>
+    internal static byte[]? Data(string label, string technical)
+    {
+        foreach (var part in technical.Split("; "))
+        {
+            if (part.StartsWith(label + " ", StringComparison.Ordinal))
+            {
+                try
+                {
+                    return Hex.Parse(part[(label.Length + 1)..]);
+                }
+                catch (Exception e) when (e is FormatException or ArgumentException)
+                {
+                    return null;
+                }
+            }
+        }
+
+        return null;
+    }
+
     private static string Caption(string field) =>
         ParamCaptions.TryGetValue(field, out var p) ? ParamTexts.Caption(p)
         : FilterCaptions.TryGetValue(field, out var f) ? FilterTexts.Caption(f)
@@ -116,30 +153,5 @@ internal static class RecordTexts
             _ => -1,
         };
         return value == -1 ? recorded : ParamTexts.Value(p, value, noParity);
-    }
-
-    private static DeviceInfo? Identity(string technical) =>
-        Data("28", technical) is { } raw ? DeviceInfo.TryDecode(raw) : null;
-
-    /// <summary>The bytes after <paramref name="command"/> in a ReaderRead step's technical text ("28 …; 2A …").
-    /// </summary>
-    private static byte[]? Data(string command, string technical)
-    {
-        foreach (var part in technical.Split("; "))
-        {
-            if (part.StartsWith(command + " ", StringComparison.Ordinal))
-            {
-                try
-                {
-                    return Hex.Parse(part[(command.Length + 1)..]);
-                }
-                catch (Exception e) when (e is FormatException or ArgumentException)
-                {
-                    return null;
-                }
-            }
-        }
-
-        return null;
     }
 }

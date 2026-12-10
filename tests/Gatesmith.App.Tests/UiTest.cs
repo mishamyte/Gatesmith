@@ -70,6 +70,18 @@ public abstract class UiTest(UiSession ui)
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Runs the jobs posted to the UI thread, as the app's dispatcher would next.</summary>
+    protected static void Dispatch() => Dispatcher.UIThread.RunJobs();
+
+    /// <summary>Sets the protocol to Wiegand 26 on the settings page and applies it.</summary>
+    protected static void ChangeProtocol(Window window)
+    {
+        Click(window, Named<RadioButton>(window, "SettingsButton"));
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+    }
+
     protected static void ShowPreferences(Window window) =>
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
 

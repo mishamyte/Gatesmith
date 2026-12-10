@@ -131,7 +131,7 @@
             <TextBlock Name="Imported" Classes="optional" Text="{Binding Imported}" TextWrapping="Wrap"/>
             <TextBlock Name="ImportProblem" Classes="problem" Text="{Binding ImportProblem}"/>
             <StackPanel Spacing="6" IsVisible="{Binding SkippedFiles, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Name="ImportSkipped" Text="{Binding ImportSkipped}" TextWrapping="Wrap"/>
+                <TextBlock Name="ImportSkipped" Text="{l:Tr History_ImportSkipped}" TextWrapping="Wrap"/>
                 <SelectableTextBlock Name="SkippedFiles" Classes="muted small" Text="{Binding SkippedFiles}"
                                      TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
             </StackPanel>

@@ -115,7 +115,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
                 plan.Changes,
                 plan.Frame,
                 c.Reader.WriteParamsAsync(device, before, plan.Edited, WritePolicy.Compatible, CancellationToken.None)),
-            w => w.Outcome);
+            w => (w.Outcome, w.After is not null));
     }
 
     /// <summary>
@@ -133,9 +133,8 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
             throw new ArgumentException("this reader takes no filter switches", nameof(device));
         }
 
-        var sent = edited.WithInterlocks();
-        var changes = FilterPlan.Changes(before.Decode(CapabilitiesModule.Of(device).ZeroInverted), sent);
-        var frame = FilterWrite.Tlv(sent);
+        var changes = FilterChanges(device, before, edited);
+        var frame = FilterWrite.Tlv(edited.WithInterlocks());
         return ChangeAsync(
             device,
             settings,
@@ -145,7 +144,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
                 changes,
                 frame,
                 c.Reader.WriteFiltersAsync(device, before, edited, CancellationToken.None)),
-            w => w.Outcome);
+            w => (w.Outcome, w.After is not null));
     }
 
     /// <summary>
@@ -171,7 +170,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
             _ => true,
             c => c.Steps.RecordWriteAsync(
                 FilterWrite.AutoSet(), c.Reader.AutoSetFiltersAsync(device, CancellationToken.None)),
-            a => a.Outcome);
+            a => (a.Outcome, a.After is not null));
     }
 
     /// <summary>
@@ -191,6 +190,13 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     /// <exception cref="ArgumentException">An edit this reader does not offer or a value it does not take.</exception>
     internal static ParamPlan Plan(DeviceInfo device, ParamBlock before, IEnumerable<ParamEdit> edits) =>
         ParamEdits.Plan(device, before, edits, WritePolicy.Compatible);
+
+    /// <summary>
+    /// The switches <see cref="ApplyFiltersAsync"/> changes from <paramref name="before"/> to set
+    /// <paramref name="edited"/> (after the interlocks), so a review shows exactly what it sends.
+    /// </summary>
+    internal static FilterChange[] FilterChanges(DeviceInfo device, FilterBlock before, FilterSet edited) =>
+        FilterPlan.Changes(before.Decode(CapabilitiesModule.Of(device).ZeroInverted), edited.WithInterlocks());
 
     /// <summary>The problem to show for a device failure.</summary>
     internal static Problem Describe(DeviceException e) => new(
@@ -217,7 +223,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         ParamBlock before,
         Func<ReadResult, bool> holds,
         Func<ReaderConnection, Task<T>> send,
-        Func<T, WriteOutcome> outcome)
+        Func<T, (WriteOutcome Outcome, bool ReadBack)> outcome)
         where T : class
     {
         ChangeApply<T>? applied = null;
@@ -259,7 +265,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         ReadResult r,
         ParamBlock before,
         Func<ReaderConnection, Task<T>> send,
-        Func<T, WriteOutcome> outcome)
+        Func<T, (WriteOutcome Outcome, bool ReadBack)> outcome)
         where T : class
     {
         var device = r.Device;
@@ -291,7 +297,8 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         try
         {
             var w = await send(c);
-            return ChangeApply<T>.Sent(device, before, w, outcome(w), c.Steps.Failure is not null);
+            var (ended, readBack) = outcome(w);
+            return ChangeApply<T>.Sent(device, before, w, ended, readBack, c.Steps.Failure is not null);
         }
         catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
         {

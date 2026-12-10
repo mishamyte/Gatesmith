@@ -37,8 +37,8 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         HistoryTask = new TaskCard("Nav_History", "Task_History", history);
         reader.PropertyChanged += (_, e) =>
         {
-            // A change made while the page was left mid-write is listed once it ends.
-            if (e.PropertyName == nameof(ReaderService.IsBusy) && !reader.IsBusy)
+            // A write that ran while the page was shown is listed once it ends (a hidden page lists when shown).
+            if (e.PropertyName == nameof(ReaderService.IsBusy) && !reader.IsBusy && IsShown)
             {
                 ListRecent();
             }
@@ -108,6 +108,9 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public string? Problem => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
     private DeviceInfo? Device => reader.Last?.Device;
+
+    /// <summary>The reader's product name and firmware: "Matrix-II MF-I · Firmware 0.0.15".</summary>
+    internal static string Identity(DeviceInfo d) => $"{ModelText(d)} · {FirmwareText(d)}";
 
     /// <summary>The reader's product name, or that the model is unknown.</summary>
     internal static string ModelText(DeviceInfo d) =>

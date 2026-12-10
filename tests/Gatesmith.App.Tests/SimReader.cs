@@ -105,6 +105,14 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// <summary>Gets or sets a value indicating whether the link was closed.</summary>
     public bool Closed { get; set; }
 
+    /// <summary>A Matrix3-NFC in protected mode with the default switches: it reads and takes switches.</summary>
+    public static SimReader NfcWithFilters() => new(Nfc, NfcParams) { Filters = DefaultFilters };
+
+    /// <summary>A CP-Z-2 with the default switches; automatic setup leaves the block <paramref name="after"/>.
+    /// </summary>
+    public static SimReader Cpz2AutoSetting(string after) =>
+        new(Cpz2) { Filters = DefaultFilters, AutoSetsTo = after };
+
     /// <summary>Changes the parameters behind the app's back, as another program would.</summary>
     public void Store(string hex) => data = Hex.Parse(hex);
 

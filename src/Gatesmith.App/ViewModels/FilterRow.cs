@@ -10,8 +10,6 @@ using Gatesmith.Protocol;
 /// </summary>
 public sealed class FilterRow(FiltersPageViewModel owner, FilterField filter) : LocalizedObject
 {
-    public FilterField Field => filter;
-
     public string Caption => FilterTexts.Caption(filter);
 
     public bool IsOn

@@ -71,7 +71,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_switch_change_is_reviewed_then_sent_once_and_read_back() => Run(temp =>
     {
-        var (window, _, ports) = Connect(temp, Nfc());
+        var (window, _, ports) = Connect(temp, SimReader.NfcWithFilters());
         ShowFilters(window);
         Snapshot(window, "Light-English-filters-edit");
 
@@ -98,7 +98,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Filter_2_turns_off_what_it_excludes_and_offers_its_exception() => Run(temp =>
     {
-        var (window, _, _) = Connect(temp, Nfc());
+        var (window, _, _) = Connect(temp, SimReader.NfcWithFilters());
         ShowFilters(window);
         Assert.False(Toggle(window, "Filter 2 exception").IsEnabled);
         Assert.False(Toggle(window, "Counter: create").IsEnabled);
@@ -120,7 +120,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Edits_are_dropped_when_another_reader_is_read() => Run(temp =>
     {
-        var (window, _, ports) = Connect(temp, Nfc());
+        var (window, _, ports) = Connect(temp, SimReader.NfcWithFilters());
         ShowFilters(window);
         Toggle(window, "Counter").IsChecked = true;
         Dispatch();
@@ -137,7 +137,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Automatic_setup_runs_once_per_start_and_shows_what_it_changed() => Run(temp =>
     {
-        var (window, _, ports) = Connect(temp, Cpz2(CounterOn));
+        var (window, _, ports) = Connect(temp, SimReader.Cpz2AutoSetting(CounterOn));
         ShowFilters(window);
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
         Assert.False(Named<Border>(window, "ResultCard").IsEffectivelyVisible);
@@ -165,7 +165,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Automatic_setup_left_unconfirmed_is_sent_once_and_claims_nothing() => Run(temp =>
     {
-        var reader = Cpz2(CounterOn);
+        var reader = SimReader.Cpz2AutoSetting(CounterOn);
         reader.GarbleFilterWrites = true;
         var (window, vm, _) = Connect(temp, reader);
         ShowFilters(window);
@@ -182,7 +182,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_switch_change_left_unconfirmed_says_so_and_is_not_sent_again() => Run(temp =>
     {
-        var reader = Nfc();
+        var reader = SimReader.NfcWithFilters();
         reader.GarbleFilterWrites = true;
         var (window, _, _) = Connect(temp, reader);
         ShowFilters(window);
@@ -203,7 +203,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Automatic_setup_cannot_start_twice_while_it_runs() => Run(temp =>
     {
-        var reader = Cpz2(CounterOn);
+        var reader = SimReader.Cpz2AutoSetting(CounterOn);
         var (window, _, _) = Connect(temp, reader);
         ShowFilters(window);
         var gate = new TaskCompletionSource();
@@ -224,7 +224,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Automatic_setup_that_changes_no_switch_says_so_and_shows_bytes_only_when_asked() => Run(temp =>
     {
-        var (window, vm, _) = Connect(temp, Cpz2(SimReader.AutoSetFilters));
+        var (window, vm, _) = Connect(temp, SimReader.Cpz2AutoSetting(SimReader.AutoSetFilters));
         ShowFilters(window);
 
         Press(window, Key.Enter, PhysicalKey.Enter);
@@ -241,7 +241,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Automatic_setup_the_reader_refuses_says_to_try_master_mode_again() => Run(temp =>
     {
-        var reader = Cpz2(SimReader.AutoSetFilters);
+        var reader = SimReader.Cpz2AutoSetting(SimReader.AutoSetFilters);
         reader.FilterWriteStatus = 0x02;
         var (window, _, _) = Connect(temp, reader);
         ShowFilters(window);
@@ -255,12 +255,5 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
     });
 
-    private static SimReader Nfc() => new(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };
-
-    private static SimReader Cpz2(string after) =>
-        new(SimReader.Cpz2) { Filters = SimReader.DefaultFilters, AutoSetsTo = after };
-
     private static void ShowFilters(Window window) => Click(window, Named<RadioButton>(window, "FiltersButton"));
-
-    private static void Dispatch() => Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 }

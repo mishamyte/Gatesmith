@@ -27,8 +27,6 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     private FilterReview? review;
     private ChangeApply<FilterWriteResult>? applied;
     private ChangeApply<AutoSetResult>? autoSet;
-    private string? autoEffect;
-    private int[] autoBytes = [];
     private bool applying;
     private string? notice;
 
@@ -69,9 +67,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     public bool IsBusy => reader.IsBusy;
 
     /// <summary>The reader the filters belong to: its model and firmware.</summary>
-    public string? Subtitle => Last?.Device is { } d
-        ? $"{ReaderPageViewModel.ModelText(d)} · {ReaderPageViewModel.FirmwareText(d)}"
-        : null;
+    public string? Subtitle => Last?.Device is { } d ? ReaderPageViewModel.Identity(d) : null;
 
     /// <summary>Why this page cannot change the reader's filters; null when it can, or no reader was read.</summary>
     public string? Note => Last is not { } r || reader.IsStale ? null : r switch
@@ -153,7 +149,11 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     public bool HasAutoChanges => AutoChanges.Count > 0;
 
     /// <summary>What automatic setup did to the switches when none is listed: none changed, or unknown.</summary>
-    public string? AutoEffect => autoEffect is { } key ? L[key] : null;
+    public string? AutoEffect => autoSet?.Write is { Before: { } b, After: { } a }
+        ? !(b.HasValidHeader && a.HasValidHeader) ? L["Filters_NotDecoded"]
+        : AutoChanges.Count == 0 ? L["Filters_NoSwitchChanged"]
+        : null
+        : null;
 
     /// <summary>
     /// The switches were read on a model whose filter block Gatesmith knows only by assumption (the original reads
@@ -162,16 +162,22 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     public bool AutoUnsure => HasAutoChanges && autoSet?.Device is { } d && !CapabilitiesModule.Of(d).ReadsFilters;
 
     /// <summary>The bytes of the filter block automatic setup changed, with technical details on.</summary>
-    public string? AutoBytes => preferences.Current.ShowTechnical && autoBytes.Length > 0
-        && autoSet?.Write is { Before: { } b, After: { } a }
-        ? L.Format(
-            "Filters_Bytes",
-            string.Join(", ", autoBytes.Select(i => string.Create(
-                CultureInfo.InvariantCulture, $"0x{i:X2} {b.Raw[i]:X2} → {a.Raw[i]:X2}"))))
-        : null;
+    public string? AutoBytes
+    {
+        get
+        {
+            if (!preferences.Current.ShowTechnical || autoSet?.Write is not { Before: { } b, After: { } a })
+            {
+                return null;
+            }
 
-    /// <summary>The last change or automatic setup is done with: back to editing, or to Start.</summary>
-    public bool CanDone => (applied is not null || autoSet is not null) && review is null;
+            var (before, after) = (b.Raw, a.Raw);
+            var changed = Enumerable.Range(0, before.Length).Where(i => before[i] != after[i])
+                .Select(i => string.Create(CultureInfo.InvariantCulture, $"0x{i:X2} {before[i]:X2} → {after[i]:X2}"))
+                .ToList();
+            return changed.Count > 0 ? L.Format("Filters_Bytes", string.Join(", ", changed)) : null;
+        }
+    }
 
     /// <summary>A note about the last action, such as that another operation was running.</summary>
     public string? Notice => notice is { } key ? L[key] : null;
@@ -307,16 +313,12 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     private void ListResult()
     {
         Differs = applied?.Write is { } w ? [.. w.Mismatches.Select(c => ChangeRow.Of(c))] : [];
-        (AutoChanges, autoEffect, autoBytes) = ([], null, []);
-        if (autoSet is { Write: { Before: { } b, After: { } a } })
+        AutoChanges = [];
+        if (autoSet is { Write: { Before: { } b, After: { } a } } && b.HasValidHeader && a.HasValidHeader)
         {
             var zeroInverted = CapabilitiesModule.Of(autoSet.Device).ZeroInverted;
-            var decodable = b.HasValidHeader && a.HasValidHeader;
-            AutoChanges = decodable
-                ? [.. FilterPlan.Changes(b.Decode(zeroInverted), a.Decode(zeroInverted)).Select(c => ChangeRow.Of(c))]
-                : [];
-            autoEffect = !decodable ? "Filters_NotDecoded" : AutoChanges.Count == 0 ? "Filters_NoSwitchChanged" : null;
-            autoBytes = [.. Enumerable.Range(0, b.Raw.Length).Where(i => b.Raw[i] != a.Raw[i])];
+            AutoChanges =
+                [.. FilterPlan.Changes(b.Decode(zeroInverted), a.Decode(zeroInverted)).Select(c => ChangeRow.Of(c))];
         }
     }
 
@@ -327,9 +329,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
             && edited is { } e)
         {
             review = new FilterReview(r.Device, settings, before, e);
-            var sent = e.WithInterlocks();
-            var held = before.Decode(r.Capabilities.ZeroInverted);
-            Changes = [.. FilterPlan.Changes(held, sent).Select(c => ChangeRow.Of(c))];
+            Changes = [.. ReaderService.FilterChanges(r.Device, before, e).Select(c => ChangeRow.Of(c))];
             notice = null;
             Refresh();
         }
@@ -386,7 +386,6 @@ public sealed partial class FiltersPageViewModel : PageViewModel
         applied = result;
         Result = ChangeResult.Of(
             result,
-            result.Write?.After is not null,
             () => preferences.Current.ShowTechnical,
             result.Outcome == WriteOutcome.Verified ? "Filters_Verified" : null);
         review = null;
@@ -437,8 +436,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
             WriteOutcome.NotVerified => "Filters_AutoNotReadBack",
             _ => null,
         };
-        Result = ChangeResult.Of(
-            result, result.Write?.After is not null, () => preferences.Current.ShowTechnical, headline);
+        Result = ChangeResult.Of(result, () => preferences.Current.ShowTechnical, headline);
         notice = null;
         ListResult();
         Rebuild();

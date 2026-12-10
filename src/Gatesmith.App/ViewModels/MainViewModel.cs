@@ -93,7 +93,17 @@ public sealed partial class MainViewModel : LocalizedObject
 
     private NavItem Nav(PageViewModel page) => new(page, item => item.Page == Current, Show);
 
-    partial void OnCurrentChanged(PageViewModel value) => OnPropertyChanged(nameof(Notice));
+    partial void OnCurrentChanged(PageViewModel oldValue, PageViewModel newValue)
+    {
+        // Null before the first page is set.
+        if (oldValue is not null)
+        {
+            oldValue.IsShown = false;
+        }
+
+        newValue.IsShown = true;
+        OnPropertyChanged(nameof(Notice));
+    }
 
     [RelayCommand]
     private Task OpenPreferencesAsync()

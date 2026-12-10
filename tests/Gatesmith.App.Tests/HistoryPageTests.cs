@@ -87,7 +87,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("Matrix-II MF-I", sessions);
         Snapshot(window, "Light-English-history-archive");
 
-        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+        OpenOnlySession(window);
 
         var history = (HistoryPageViewModel)vm.HistoryNav.Page;
         Assert.Equal(
@@ -99,7 +99,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.DoesNotContain(timeline, t => t!.StartsWith("1C", StringComparison.Ordinal));
 
         vm.Preferences.SetTechnical(true);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Dispatch();
         Assert.Contains(
             Texts(Named<ItemsControl>(window, "Timeline")), t => t!.Contains("reply 55", StringComparison.Ordinal));
         Snapshot(window, "Light-English-history-opened");
@@ -109,7 +109,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.Equal($"Saved: {platform.SaveTo}", Named<TextBlock>(window, "Exported").Text);
         using (var zip = ZipFile.OpenRead(platform.SaveTo!))
         {
-            Assert.Contains(zip.Entries, e => e.Name == "steps.jsonl");
+            Assert.Contains(zip.Entries, e => e.Name == SessionFiles.Steps);
             Assert.Contains(zip.Entries, e => e.Name == "traffic.jsonl");
         }
 
@@ -129,7 +129,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var (window, _) = Open(temp, keepSaved: true, platform: platform);
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
-        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+        OpenOnlySession(window);
 
         Click(window, Named<Button>(window, "Export"));
 
@@ -140,7 +140,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Export"));
 
         using var zip = ZipFile.OpenRead(target);
-        Assert.Contains(zip.Entries, e => e.Name == "steps.jsonl");
+        Assert.Contains(zip.Entries, e => e.Name == SessionFiles.Steps);
         Assert.Single(Directory.GetFiles(temp.Path, "*.zip"));
     });
 
@@ -205,7 +205,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp, keepSaved: true, ports: ports);
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
-        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+        OpenOnlySession(window);
 
         Click(window, RestoreButton(window, "Timeline"));
         Assert.StartsWith("Connect and read the reader first", Named<TextBlock>(window, "HistoryNotice").Text);
@@ -280,7 +280,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         // Another firmware is read while the question is open: going on stages nothing.
         ports.Reader.Identity = "10 00 00 01";
         _ = vm.Reader.ReadAsync();
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Dispatch();
         Click(window, Named<Button>(window, "GoOn"));
 
         Assert.Same(vm.HistoryNav.Page, vm.Current);
@@ -334,7 +334,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var history = (HistoryPageViewModel)vm.HistoryNav.Page;
         Assert.Empty(history.Changes);
         gate.SetResult();
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Dispatch();
 
         Assert.Equal("Settings changed", Assert.Single(history.Changes).Title);
         Assert.Contains("Verified", Texts(Named<ItemsControl>(window, "Changes")));
@@ -356,7 +356,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, Radio(window, "Archive"));
 
         Assert.DoesNotContain("Unfinished", Texts(Named<ItemsControl>(window, "Sessions")));
-        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+        OpenOnlySession(window);
         Assert.DoesNotContain(
             ((HistoryPageViewModel)vm.HistoryNav.Page).Timeline, r => r.IsWrite);
     });
@@ -367,13 +367,12 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var (first, _, _) = Connect(temp);
         Click(first, Named<Button>(first, "Disconnect"));
         first.Close();
-        var steps = Directory.GetFiles(Path.Combine(temp.Path, "sessions"), "steps.jsonl", SearchOption.AllDirectories)
-            .Single();
+        var steps = StepsFile(temp);
         File.AppendAllText(steps, "{ not json\n");
         var (window, _) = Open(temp, keepSaved: true);
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
-        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+        OpenOnlySession(window);
 
         const string Unreadable = "Some steps of the record could not be read, so they are left out here.";
         Assert.Equal(Unreadable, Named<TextBlock>(window, "Problem").Text);
@@ -391,8 +390,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     public Task A_write_the_record_stopped_before_noting_still_shows_with_its_backup() => Run(temp =>
     {
         var (window, vm, ports) = Connect(temp);
-        var steps = Directory.GetFiles(Path.Combine(temp.Path, "sessions"), "steps.jsonl", SearchOption.AllDirectories)
-            .Single();
+        var steps = StepsFile(temp);
         ports.Reader!.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
         try
         {
@@ -425,7 +423,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var (window, _) = Open(temp, keepSaved: true, platform: platform);
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
-        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+        OpenOnlySession(window);
 
         Click(window, Named<Button>(window, "Export"));
         Assert.StartsWith("Gatesmith cannot save to that place.", Named<TextBlock>(window, "Problem").Text);
@@ -449,12 +447,12 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
     private static void ShowHistory(Window window) => Click(window, Named<RadioButton>(window, "HistoryButton"));
 
-    /// <summary>Sets the protocol to Wiegand 26 on the settings page and applies it.</summary>
-    private static void ChangeProtocol(Window window)
-    {
-        Click(window, Named<RadioButton>(window, "SettingsButton"));
-        Pick(window, "Protocol", "Wiegand 26");
-        Click(window, Named<Button>(window, "Review"));
-        Click(window, Named<Button>(window, "Apply"));
-    }
+    /// <summary>Opens the one session the archive lists.</summary>
+    private static void OpenOnlySession(Window window) =>
+        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+
+    /// <summary>The steps file of the one session recorded in <paramref name="temp"/>.</summary>
+    private static string StepsFile(TempFolder temp) =>
+        Directory.GetFiles(Path.Combine(temp.Path, "sessions"), SessionFiles.Steps, SearchOption.AllDirectories)
+            .Single();
 }

@@ -57,10 +57,10 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             Refresh();
         };
 
-        // A change made while the page was left mid-write is listed once it ends.
+        // A write that ran while the page was shown is listed once it ends (a hidden page lists when shown).
         reader.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ReaderService.IsBusy) && !reader.IsBusy)
+            if (e.PropertyName == nameof(ReaderService.IsBusy) && !reader.IsBusy && IsShown)
             {
                 ListThisRun();
                 Refresh();
@@ -87,7 +87,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         : L["History_NotStarted"];
 
     /// <summary>The readers this run read, by model.</summary>
-    public string? Readers => readers.Count > 0 ? L.Format("History_Readers", string.Join(", ", readers)) : null;
+    public string? Readers => readers.Count > 0 ? L.Format("History_Readers", RecordTexts.Models(readers)) : null;
 
     /// <summary>The changes this run made, newest first.</summary>
     public IReadOnlyList<HistoryRow> Changes { get; private set; } = [];
@@ -106,11 +106,8 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
     /// <summary>
     /// The older Gatesmith's files that could not be read (or another Gatesmith was copying them in), so none were
-    /// copied in yet.
+    /// copied in yet: one a line, with why each could not be read.
     /// </summary>
-    public string? ImportSkipped => imported is { Skipped.Length: > 0 } ? L["History_ImportSkipped"] : null;
-
-    /// <summary>Those files, one a line, with why each could not be read.</summary>
     public string? SkippedFiles => imported is { Skipped: { Length: > 0 } files } ? string.Join("\n", files) : null;
 
     public string? ImportProblem => importProblem?.Text(preferences.Current.ShowTechnical);
@@ -120,12 +117,12 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
     /// <summary>The open session's day and span.</summary>
     public string? OpenedTitle => opened is { } s
-        ? $"{s.Started.ToLocalTime().ToString("d MMM yyyy", L.Culture)}, {ArchiveRow.Format(s)}"
+        ? $"{ArchiveRow.Day(s)}, {ArchiveRow.Format(s)}"
         : null;
 
     /// <summary>The readers the open session read, by model.</summary>
     public string? OpenedReaders => opened is { Readers.Length: > 0 } s
-        ? L.Format("History_Readers", string.Join(", ", s.Readers.Select(RecordTexts.Model).Distinct()))
+        ? L.Format("History_Readers", RecordTexts.Models(s.Readers))
         : null;
 
     /// <summary>Every step of the open session.</summary>
@@ -175,7 +172,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             var mine = all.Where(s => own.Contains(s.Id)).OrderBy(s => s.Started).ToList();
             Sessions = [.. all.Where(s => !own.Contains(s.Id)).Select(s => new ArchiveRow(s, Open))];
             started = mine.FirstOrDefault()?.Started;
-            readers = [.. mine.SelectMany(s => s.Readers).Select(RecordTexts.Model).Distinct()];
+            readers = [.. mine.SelectMany(s => s.Readers)];
             storeProblem = null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -189,40 +186,6 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         }
 
         Refresh();
-    }
-
-    /// <summary>
-    /// Exports to <paramref name="path"/>; a file there is replaced (the user agreed to that), but only once the new
-    /// one is complete.
-    /// </summary>
-    private static void Export(SessionStore store, string id, string path)
-    {
-        if (!File.Exists(path))
-        {
-            store.Export(id, path);
-            return;
-        }
-
-        var folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
-        var fresh = Path.Combine(folder, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.zip");
-        store.Export(id, fresh);
-        try
-        {
-            File.Move(fresh, path, overwrite: true);
-        }
-        catch
-        {
-            try
-            {
-                File.Delete(fresh);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Left behind: a dot file next to the one chosen. Why the replace failed is what the user sees.
-            }
-
-            throw;
-        }
     }
 
     private bool Technical() => preferences.Current.ShowTechnical;
@@ -275,7 +238,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     /// </summary>
     private void Restore(HistoryRow row)
     {
-        (notice, pending, problem) = (null, null, null);
+        (pending, problem) = (null, null);
         notice = settings.RestoreBlocker(null);
         if (notice is null && Load(row) is { } saved)
         {
@@ -311,11 +274,14 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         }
     }
 
-    /// <summary>Stages the restore on the Settings page and goes there, if the page takes it for this reader.</summary>
+    /// <summary>
+    /// Stages the restore on the Settings page and goes there, if the page takes it for this reader; while another
+    /// operation runs, a question asked stays.
+    /// </summary>
     private void Stage(DeviceInfo from, ParamBlock target)
     {
-        pending = null;
         notice = settings.StageRestore(from, target);
+        pending = notice == "Settings_Busy" ? pending : null;
         Refresh();
         if (notice is null)
         {
@@ -342,12 +308,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             var record = reader.Store.Load(session.Id);
             opened = record.Summary;
             Timeline = HistoryRow.Of(record, false, Technical, Restore);
-            openedProblem = record.Summary switch
-            {
-                { Problem.Length: > 0 } s => new Problem("History_LoadFailed", s.Problem),
-                { Unreadable: > 0 } => new Problem("History_StepsUnreadable", null),
-                _ => null,
-            };
+            openedProblem = RecordTexts.Problem(record.Summary, "History_LoadFailed");
         }
         catch (ArgumentException e)
         {
@@ -368,16 +329,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     {
         if (pending is { } saved)
         {
-            notice = settings.RestoreBlocker(saved.From);
-            if (notice is null)
-            {
-                Stage(saved.From, saved.Target);
-            }
-            else
-            {
-                pending = notice == "Settings_Busy" ? pending : null;
-                Refresh();
-            }
+            Stage(saved.From, saved.Target);
         }
 
         return Task.CompletedTask;
@@ -422,7 +374,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
         try
         {
-            Export(reader.Store, session.Id, path);
+            reader.Store.Export(session.Id, path, replace: true);
             (exportedTo, problem) = (path, null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)

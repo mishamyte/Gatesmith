@@ -196,7 +196,7 @@
                                      TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
                 <TextBlock Name="ResultNote" Classes="optional" Text="{Binding Result.Note}" TextWrapping="Wrap"/>
                 <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
-                        Command="{Binding DoneCommand}" IsVisible="{Binding CanDone}" IsEnabled="{Binding !IsBusy}"/>
+                        Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>
             </StackPanel>
         </Border>
     </StackPanel>

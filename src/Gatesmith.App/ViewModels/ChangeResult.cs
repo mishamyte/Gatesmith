@@ -52,13 +52,12 @@ public sealed class ChangeResult : LocalizedObject
 
     /// <summary>
     /// The result of <paramref name="applied"/>. <paramref name="headline"/> is the key of what it did, or null for the
-    /// usual sentence for its outcome; <paramref name="readBack"/> says whether the reader was read back after it.
+    /// usual sentence for its outcome.
     /// </summary>
-    internal static ChangeResult Of<T>(
-        ChangeApply<T> applied, bool readBack, Func<bool> technical, string? headline = null)
+    internal static ChangeResult Of<T>(ChangeApply<T> applied, Func<bool> technical, string? headline = null)
         where T : class =>
         new(
-            headline ?? UsualHeadline(applied.Outcome, readBack),
+            headline ?? UsualHeadline(applied.Outcome, applied.ReadBack),
             applied.StoppedAt,
             applied.Outcome,
             applied.Problem,

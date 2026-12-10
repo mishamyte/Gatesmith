@@ -8,12 +8,12 @@ using Gatesmith.Device;
 public sealed partial class ArchiveRow(SessionSummary summary, Action<ArchiveRow> open) : LocalizedObject
 {
     /// <summary>The day it started, as the language writes it.</summary>
-    public string Date => summary.Started.ToLocalTime().ToString("d MMM yyyy", L.Culture);
+    public string Date => Day(summary);
 
     /// <summary>From when to when, and how long, in minutes.</summary>
     public string Span => Format(summary);
 
-    public string Readers => string.Join(", ", summary.Readers.Select(RecordTexts.Model).Distinct());
+    public string Readers => RecordTexts.Models(summary.Readers);
 
     public string What => summary switch
     {
@@ -40,6 +40,9 @@ public sealed partial class ArchiveRow(SessionSummary summary, Action<ArchiveRow
     internal SessionSummary Summary => summary;
 
     private static Localizer L => Localizer.Instance;
+
+    /// <summary>The day <paramref name="s"/> started, as the language writes it.</summary>
+    internal static string Day(SessionSummary s) => s.Started.ToLocalTime().ToString("d MMM yyyy", L.Culture);
 
     /// <summary>"23:30–23:52 · 22 min" for <paramref name="s"/>.</summary>
     internal static string Format(SessionSummary s) => L.Format(

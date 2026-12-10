@@ -262,7 +262,7 @@ public sealed class ReaderServiceTests : IDisposable
     {
         var service = await Connected();
         var session = Assert.Single(new SessionStore(temp.Path).List());
-        var steps = Path.Combine(session.Folder, "steps.jsonl");
+        var steps = Path.Combine(session.Folder, SessionFiles.Steps);
         File.SetAttributes(steps, FileAttributes.ReadOnly);
         try
         {
@@ -286,7 +286,7 @@ public sealed class ReaderServiceTests : IDisposable
     public async Task A_record_that_stops_during_the_write_marks_it_unrecorded_and_stops_the_next()
     {
         var service = await Connected();
-        var steps = Path.Combine(Assert.Single(new SessionStore(temp.Path).List()).Folder, "steps.jsonl");
+        var steps = Path.Combine(Assert.Single(new SessionStore(temp.Path).List()).Folder, SessionFiles.Steps);
         ports.Reader.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
         try
         {
@@ -398,7 +398,7 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task Filter_switches_are_backed_up_first_sent_once_and_verified()
     {
-        ports.Reader = new SimReader(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };
+        ports.Reader = SimReader.NfcWithFilters();
         var service = await Connected();
         var r = service.Last!;
         var edited = r.Filters!.Decode(false).With(FilterField.MPlus, true);
@@ -418,7 +418,7 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task A_change_reviewed_before_a_failed_read_gets_nothing()
     {
-        ports.Reader = new SimReader(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };
+        ports.Reader = SimReader.NfcWithFilters();
         var service = await Connected();
         var r = service.Last!;
         var edited = r.Filters!.Decode(false).With(FilterField.MPlus, true);
@@ -438,7 +438,7 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task Filters_that_changed_since_the_review_get_nothing()
     {
-        ports.Reader = new SimReader(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };
+        ports.Reader = SimReader.NfcWithFilters();
         var service = await Connected();
         var r = service.Last!;
         var edited = r.Filters!.Decode(false).With(FilterField.MPlus, true);
@@ -456,11 +456,7 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task Automatic_filter_setup_is_backed_up_first_sent_once_and_shows_its_effect()
     {
-        ports.Reader = new SimReader(SimReader.Cpz2)
-        {
-            Filters = SimReader.DefaultFilters,
-            AutoSetsTo = SimReader.AutoSetFilters,
-        };
+        ports.Reader = SimReader.Cpz2AutoSetting(SimReader.AutoSetFilters);
         var service = await Connected();
         var r = service.Last!;
         Assert.Null(r.Filters);
@@ -481,11 +477,7 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task Automatic_filter_setup_the_reader_refuses_changes_nothing()
     {
-        ports.Reader = new SimReader(SimReader.Cpz2)
-        {
-            Filters = SimReader.DefaultFilters,
-            AutoSetsTo = SimReader.AutoSetFilters,
-        };
+        ports.Reader = SimReader.Cpz2AutoSetting(SimReader.AutoSetFilters);
         ports.Reader.FilterWriteStatus = 0x02;
         var service = await Connected();
 
