@@ -1,6 +1,7 @@
 namespace Gatesmith.App.ViewModels;
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Readers;
 
@@ -8,6 +9,7 @@ using Gatesmith.App.Readers;
 public sealed partial class MainViewModel : LocalizedObject
 {
     private readonly ReaderService reader;
+    private bool noticeDismissed;
 
     public MainViewModel(PreferencesViewModel preferences, ReaderService reader)
     {
@@ -39,11 +41,20 @@ public sealed partial class MainViewModel : LocalizedObject
                 OnPropertyChanged(nameof(Status));
             }
         };
+
+        // Technical details on or off changes what the notice says.
+        preferences.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Notice));
     }
 
     public PreferencesViewModel Preferences { get; }
 
     public bool IsConnected => reader.Port is not null;
+
+    /// <summary>
+    /// That the saved preferences could not be read, on every page but Preferences (which says so itself) until
+    /// dismissed; null otherwise.
+    /// </summary>
+    public string? Notice => noticeDismissed || Current == PreferencesNav.Page ? null : Preferences.ReadProblem;
 
     /// <summary>The connection, as the sidebar shows it.</summary>
     public string Status => reader.Port is { } p ? ReaderPageViewModel.Label(p) : Localizer.Instance["Status_NoReader"];
@@ -79,6 +90,23 @@ public sealed partial class MainViewModel : LocalizedObject
     }
 
     private NavItem Nav(PageViewModel page) => new(page, item => item.Page == Current, Show);
+
+    partial void OnCurrentChanged(PageViewModel value) => OnPropertyChanged(nameof(Notice));
+
+    [RelayCommand]
+    private Task OpenPreferencesAsync()
+    {
+        Show(PreferencesNav);
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task DismissNoticeAsync()
+    {
+        noticeDismissed = true;
+        OnPropertyChanged(nameof(Notice));
+        return Task.CompletedTask;
+    }
 
     private void ShowReaderPage() => Show(ReaderNav);
 }

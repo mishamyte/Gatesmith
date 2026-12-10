@@ -124,7 +124,7 @@ public sealed partial class PreferencesViewModel : PageViewModel
     {
         try
         {
-            // The platform says no more than that it failed (Avalonia logs why, which only a debugger sees for now).
+            // The platform says no more than that it failed; Avalonia logs why in app.log, in the log folder.
             var opened = await platform.OpenFolderAsync(LogFolder);
             folderProblem = opened ? null : new Problem("Prefs_FolderNotOpened", null);
         }

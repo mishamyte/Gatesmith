@@ -2,7 +2,9 @@ namespace Gatesmith.Desktop;
 
 using System.Globalization;
 using Avalonia;
+using Avalonia.Logging;
 using Gatesmith.App;
+using Gatesmith.App.Diagnostics;
 using Gatesmith.Device;
 
 internal static class Program
@@ -22,12 +24,17 @@ internal static class Program
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
-    /// <summary>Also used by the XAML previewer.</summary>
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure(() => new GatesmithApp(new SerialReaderPorts()))
+    /// <summary>
+    /// Also used by the XAML previewer. Avalonia's warnings and errors go to <c>app.log</c> in the sessions folder,
+    /// which the diagnostic log for support includes.
+    /// </summary>
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        Logger.Sink = new FileLogSink(Path.Combine(new SessionStore(SessionStore.DefaultRoot).Folder, "app.log"));
+        return AppBuilder.Configure(() => new GatesmithApp(new SerialReaderPorts()))
             .UsePlatformDetect()
-            .WithInterFont()
-            .LogToTrace();
+            .WithInterFont();
+    }
 
     /// <summary>
     /// Writes crash-&lt;time&gt;.txt into Gatesmith's data folder, or into a Gatesmith folder in the temp folder when

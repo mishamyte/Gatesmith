@@ -46,18 +46,23 @@ dotnet tool restore && dotnet fantomas src tests                                
    once the record or the traffic log has stopped. Refuses non-FTDI ports unless `--any-port`. `ParamOptions` turns
    the `write` options into `ParamEdits`; `FilterPlan.decide` is the original's Set filter decision table (checked
    against every harness run).
-5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences), shared by the heads;
-   `Gatesmith.Desktop` is the desktop head (on a crash it writes `crash-*.txt` next to `sessions`, or in a `Gatesmith`
-   folder in the temp folder). A head gives the shell an `IPlatform`; `GatesmithApp.CreateMain` loads and applies the
-   preferences (`preferences.json` next to `sessions`). Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and
-   dark, always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`.
-   Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its
-   properties when the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live,
-   on the UI thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection holds its
-   state: `NavItem` and `Choice` ask their owner and tell it when picked. Whatever a view calls synchronously only
-   posts its work: a two-way binding's setter calls `FromView.Apply`, and a command is async. Avalonia drops what a
-   binding's setter or getter throws, and UI Automation what its call throws, while an error in a dispatcher job or
-   an async command reaches the crash handler (`ViewModelTests` checks setters and commands). Getters must not throw.
+5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences, Reader, Settings),
+   shared by the heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes `crash-*.txt` next to `sessions`,
+   or in a `Gatesmith` folder in the temp folder; Avalonia's warnings go to `sessions/app.log`). A head gives the shell
+   an `IPlatform` and an `IReaderPorts` (the desktop lists FTDI ports only); `GatesmithApp.CreateMain` loads and applies
+   the preferences (`preferences.json` next to `sessions`). `ReaderService` holds the connection (one session per
+   connection, as a CLI run) and the last read, runs one operation at a time and turns `DeviceException` into a
+   `Problem`; `ApplyParamsAsync` is the app's only write: backup, one send, read-back, then a fresh read. The Settings
+   page offers what `ParamEdits` allows, reviews every field `ParamWrite.Changes` lists, and its undo stages the reverse
+   change for a new review. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark, always
+   `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is
+   `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its properties when
+   the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live, on the UI
+   thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection holds its state:
+   `NavItem` and `Choice` ask their owner and tell it when picked. Whatever a view calls synchronously only posts its
+   work: a two-way binding's setter calls `FromView.Apply`, and a command is async. Avalonia drops what a binding's
+   setter or getter throws, and UI Automation what its call throws, while an error in a dispatcher job or an async
+   command reaches the crash handler (`ViewModelTests` checks setters and commands). Getters must not throw.
 6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.
@@ -91,11 +96,13 @@ dotnet tool restore && dotnet fantomas src tests                                
   Do not promote a `spec-only` value without a capture. Harness captures (`reference-sim`) count as
   `reference-traffic` / `reference-screen`: they show what the original does, not what a reader accepts.
 - Device tests use `FakeLink` on `FakeTimeProvider`: silence advances the clock, so timeouts run instantly.
-- `Gatesmith.App.Tests` (C#) runs the shell on Avalonia's headless platform with Skia, driven by mouse and keyboard.
-  UI tests share one session in the `Ui` collection, but each test gets a new app: only the static `Localizer`
-  carries over, so `ShellTests.Run` resets it. `StringTableTests` require the same keys and placeholders in all three
-  languages, every key used and defined (a key in C# is a `Word_Word` literal), and no literal text in views. Set
-  `GATESMITH_SNAPSHOTS` to a folder to get PNGs of every page in both themes, in English and Ukrainian.
+- `Gatesmith.App.Tests` (C#) runs the shell on Avalonia's headless platform with Skia, driven by mouse and keyboard. UI
+  tests derive from `UiTest` and share one session in the `Ui` collection, but each test gets a new app: only the static
+  `Localizer` carries over, so `UiTest.Run` resets it. `SimReader` is a reader that answers at once (no waits, so an
+  operation finishes inside a click); `FakeReaderPorts` lists it. `StringTableTests` require the same keys and
+  placeholders in all three languages, every key used and defined (a key in C# is a `Word_Word` literal), and no literal
+  text in views. Set `GATESMITH_SNAPSHOTS` to a folder to get PNGs of every page in both themes, in English and
+  Ukrainian.
 
 ## Build telemetry
 

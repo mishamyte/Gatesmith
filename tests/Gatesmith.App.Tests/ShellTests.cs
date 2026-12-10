@@ -379,6 +379,37 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Assert.True(shown!.Length > notRead.Length + 3);
     });
 
+    /// <summary>The notice shows on every page but Preferences, which says so itself, until dismissed.</summary>
+    [Fact]
+    public Task A_damaged_preferences_file_is_noticed_outside_Preferences_until_dismissed() => Run(temp =>
+    {
+        File.WriteAllText(Store(temp).Path, "{ not json");
+        var (window, vm) = Open(temp, keepSaved: true);
+        var notice = Named<Border>(window, "NoticeBar");
+
+        Assert.True(notice.IsVisible);
+        Assert.Equal(Localizer.Instance["Prefs_NotRead"], Named<TextBlock>(window, "Notice").Text);
+        Click(window, Named<Button>(window, "OpenPreferences"));
+        Assert.Same(vm.PreferencesNav.Page, vm.Current);
+        Assert.False(notice.IsVisible);
+
+        Click(window, Named<RadioButton>(window, "SettingsButton"));
+        Assert.True(notice.IsVisible);
+        Click(window, Named<Button>(window, "DismissNotice"));
+
+        Assert.False(notice.IsVisible);
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Assert.False(notice.IsVisible);
+    });
+
+    [Fact]
+    public Task Readable_preferences_show_no_notice() => Run(temp =>
+    {
+        var (window, _) = Open(temp);
+
+        Assert.False(Named<Border>(window, "NoticeBar").IsVisible);
+    });
+
     [Fact]
     public Task Opening_the_log_folder_says_when_it_fails_and_why_with_technical_details() => Run(temp =>
     {

@@ -103,8 +103,23 @@
         </Border>
 
         <ScrollViewer Grid.Column="1">
-            <ContentControl Name="Page" Content="{Binding Current}" Margin="36,28,36,40" MaxWidth="900"
-                            HorizontalAlignment="Stretch"/>
+            <StackPanel Margin="36,28,36,40" MaxWidth="900" Spacing="20" HorizontalAlignment="Stretch">
+                <Border Name="NoticeBar" Classes="card" Padding="16,12" Background="{DynamicResource Gs.AccentSoft}"
+                        BorderThickness="0"
+                        IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Name="Notice" Text="{Binding Notice}" TextWrapping="Wrap"
+                                   VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="16,0,0,0">
+                            <Button Name="OpenPreferences" Classes="quiet" Content="{l:Tr Shell_OpenPreferences}"
+                                    Command="{Binding OpenPreferencesCommand}"/>
+                            <Button Name="DismissNotice" Classes="quiet" Content="{l:Tr Shell_Dismiss}"
+                                    Command="{Binding DismissNoticeCommand}"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <ContentControl Name="Page" Content="{Binding Current}" HorizontalAlignment="Stretch"/>
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </UserControl>

@@ -393,4 +393,10 @@
   <data name="CodeType_7Reverse" xml:space="preserve">
     <value>7UID reversed</value>
   </data>
+  <data name="Shell_OpenPreferences" xml:space="preserve">
+    <value>Open Preferences</value>
+  </data>
+  <data name="Shell_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
 </root>
