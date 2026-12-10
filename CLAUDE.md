@@ -29,7 +29,9 @@ dotnet tool restore && dotnet fantomas src tests                                
 "F# knows the protocol, C# knows a platform."
 
 1. `Gatesmith.Protocol` (F#, pure, `--reflectionfree`): `Bytes` → `Frame` → `Commands` → `Model` →
-   `Params` → `Filters` → `Keys`. Compile order is the dependency graph.
+   `Params` → `ParamEdits` → `Filters` → `Keys`. Compile order is the dependency graph. Diffs name fields by enum
+   (`ParamField`, `FilterField`) and hold values, not text; `ParamEdits` allows only the settings the original shows
+   for the model and firmware, for the CLI and the app alike.
 2. `Gatesmith.Device` (F#): `ILink` (a byte pipe), `Session` (one exchange at a time, owns all timeouts,
    resync, logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys,
    `WriteParamsAsync`, `WriteFiltersAsync`, `AutoSetFiltersAsync`), `Backup` (versioned JSON restore point,
@@ -41,9 +43,9 @@ dotnet tool restore && dotnet fantomas src tests                                
 4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`, `filters`, `archive`. Each run that opens a
    port is one session (`Run.Steps`, also `Commands.Journal`): reads, refusals (`Commands.Refuse`, or
    `Journal.Refused` where the report prints apart), writes and the exit are recorded as its steps; no write starts
-   once the record or the traffic log has stopped. Refuses non-FTDI ports unless `--any-port`. `ParamEdits` allows
-   only the fields the original shows for the connected model and firmware; `FilterPlan.decide` is the original's
-   Set filter decision table (checked against every harness run).
+   once the record or the traffic log has stopped. Refuses non-FTDI ports unless `--any-port`. `ParamOptions` turns
+   the `write` options into `ParamEdits`; `FilterPlan.decide` is the original's Set filter decision table (checked
+   against every harness run).
 5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences), shared by the heads;
    `Gatesmith.Desktop` is the desktop head (on a crash it writes `crash-*.txt` next to `sessions`, or in a `Gatesmith`
    folder in the temp folder). A head gives the shell an `IPlatform`; `GatesmithApp.CreateMain` loads and applies the

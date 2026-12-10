@@ -57,7 +57,7 @@ public static class FilterCommands
         TechRow(string.Empty, Hex.Format(after.Raw[16..]));
         foreach (var m in w.Mismatches)
         {
-            Field(m.Field, $"sent {m.Before}, the reader holds {m.After}");
+            Field(m.Caption, $"sent {m.BeforeText}, the reader holds {m.AfterText}");
         }
 
         var result = w.Verified
@@ -91,7 +91,7 @@ public static class FilterCommands
                     : [];
                 foreach (var x in switches)
                 {
-                    Field(x.Field, $"{x.Before} -> {x.After}");
+                    Field(x.Caption, $"{x.BeforeText} -> {x.AfterText}");
                 }
 
                 var before = b.Raw;
@@ -141,7 +141,7 @@ public static class FilterCommands
         var zeroInverted = r.Capabilities.ZeroInverted;
         var current = before.Decode(zeroInverted);
         FilterSet edited;
-        HashSet<string>? asked;
+        HashSet<FilterField>? asked;
         if (source is not null)
         {
             if (source.RefusalFor(r.Device) is { } refusal)
@@ -176,7 +176,7 @@ public static class FilterCommands
         foreach (var x in changes)
         {
             var note = asked is null || asked.Contains(x.Field) ? string.Empty : "   (not asked: follows from the other switches)";
-            Field(x.Field, $"{x.Before} -> {x.After}{note}");
+            Field(x.Caption, $"{x.BeforeText} -> {x.AfterText}{note}");
         }
 
         if (!edited.Filter1 && !edited.Filter2)

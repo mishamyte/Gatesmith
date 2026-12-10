@@ -108,7 +108,7 @@ let ``TLV write: the compatible frame, read back and verified`` () =
         test
             <@ link.Written |> List.take 3 = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00"; "02 07 07 2B 00 3B 00" ] @>
 
-        test <@ r.Verified && r.Mismatches = [] @>
+        test <@ r.Verified && r.Mismatches = [||] @>
     }
 
 [<Fact>]
@@ -118,7 +118,7 @@ let ``TLV write matches the original for Filter 1 + Filter 2 Exc (reference-traf
     task {
         let start =
             FilterSet.Default
-            |> fun s -> FilterPlan.fields |> List.fold (fun (a: FilterSet) f -> a.With(f, false)) s
+            |> fun s -> FilterFields.all |> Array.fold (fun (a: FilterSet) f -> a.With(f, false)) s
             |> fun s -> s.With(FilterField.Filter1, true).With(FilterField.Filter2Exception, true)
 
         let s, link, _, _ = session (nfcReader 1uy start None)
@@ -269,7 +269,7 @@ let ``a TLV read-back without the AA 55 header is not decoded, so the write is n
         let s, _, _, _ = session (on2B 2 [ zeros ] (nfcReader 1uy start None))
 
         let edited =
-            FilterPlan.fields |> List.fold (fun (a: FilterSet) f -> a.With(f, false)) start
+            FilterFields.all |> Array.fold (fun (a: FilterSet) f -> a.With(f, false)) start
 
         let! r = Reader(s).WriteFiltersAsync(m15, block start, edited, ct)
         let after, problem = r.After, r.ReadBackProblem

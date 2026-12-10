@@ -113,12 +113,13 @@ let ``unknown model bytes`` () =
     test <@ not d.IsKnownModel && ModelName.code d.Model = "unknown" @>
     test <@ not (device 0x11uy 0uy 0uy).IsKnownModel @>
 
-let private change field before after =
-    {
-        Field = field
-        Before = before
-        After = after
-    }
+let private change (field: string) (before: string) (after: string) = field, before, after
+
+/// Changes as (caption, before, after) text, as the CLI shows them.
+let private texts (changes: ParamChange[]) =
+    changes
+    |> Array.map (fun c -> c.Caption, c.BeforeText, c.AfterText)
+    |> List.ofArray
 
 [<Fact>]
 let ``the write diff shows what the rebuild drops without being asked`` () =
@@ -126,15 +127,19 @@ let ``the write diff shows what the rebuild drops without being asked`` () =
     let p = ParamBlock [| 1uy; 0uy; 0x02uy; 0x07uy |]
     let frame = p.ToWriteFrame(caps 4uy 22uy 6uy, WritePolicy.Compatible)
 
-    test <@ ParamWrite.changes p frame = [ change "HID analysis" "on" "off"; change "Convert for Z5000" "on" "off" ] @>
+    test
+        <@
+            texts (ParamWrite.changes p frame) =
+                [ change "HID analysis" "on" "off"; change "Convert for Z5000" "on" "off" ]
+        @>
 
 [<Fact>]
 let ``long frame: written bytes cover d1..d7, and the 0 -> 1 open time shows in the diff`` () =
     // reference-traffic (harness m15-1.0.1-zero-write): t = 0 is sent as 1
     let p = ParamBlock(Array.zeroCreate 9)
     let frame = p.ToWriteFrame(caps 15uy 1uy 0uy, WritePolicy.Compatible)
-    test <@ ParamWrite.writtenIndexes p frame = [ 1..7 ] @>
-    test <@ ParamWrite.changes p frame = [ change "Open time" "0 ms" "100 ms" ] @>
+    test <@ ParamWrite.writtenIndexes p frame = [| 1..7 |] @>
+    test <@ texts (ParamWrite.changes p frame) = [ change "Open time" "0 ms" "100 ms" ] @>
 
 [<Fact>]
 let ``short frame on a 5-byte block writes d1..d3 and predicts the check byte d4 (hardware: A6 -> A5)`` () =
@@ -143,9 +148,9 @@ let ``short frame on a 5-byte block writes d1..d3 and predicts the check byte d4
     let frame =
         p.WithRestrictTm(true).ToWriteFrame(caps 1uy 15uy 0uy, WritePolicy.Compatible)
 
-    test <@ ParamWrite.writtenIndexes p frame = [ 1; 2; 3 ] @>
+    test <@ ParamWrite.writtenIndexes p frame = [| 1; 2; 3 |] @>
     test <@ Hex.format (ParamWrite.expectedAfter p frame).Raw = "01 00 01 00 A5" @>
-    test <@ ParamWrite.changes p frame = [ change "Restrict TM" "off" "on" ] @>
+    test <@ texts (ParamWrite.changes p frame) = [ change "Restrict TM" "off" "on" ] @>
 
 [<Fact>]
 let ``read-back checks split into written fields and everything else`` () =
@@ -155,8 +160,8 @@ let ``read-back checks split into written fields and everything else`` () =
         p.WithRestrictTm(true).ToWriteFrame(caps 1uy 15uy 0uy, WritePolicy.Compatible)
 
     let lost = ParamBlock(hex "00 00 00 00 A7")
-    test <@ ParamWrite.mismatches p frame lost = [ change "Restrict TM" "on" "off" ] @>
+    test <@ texts (ParamWrite.mismatches p frame lost) = [ change "Restrict TM" "on" "off" ] @>
 
-    test <@ ParamWrite.changedElsewhere p frame lost = [ change "Mode" "1" "0"; change "d4" "A5" "A7" ] @>
+    test <@ texts (ParamWrite.changedElsewhere p frame lost) = [ change "Mode" "1" "0"; change "d4" "A5" "A7" ] @>
 
-    test <@ ParamWrite.mismatches p frame (ParamBlock(hex "01 00 01 00")) = [ change "2A length" "5" "4" ] @>
+    test <@ texts (ParamWrite.mismatches p frame (ParamBlock(hex "01 00 01 00"))) = [ change "2A length" "5" "4" ] @>

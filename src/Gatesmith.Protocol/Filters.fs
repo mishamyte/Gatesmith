@@ -20,6 +20,49 @@ type FilterField =
     | LocalFilterEn = 15
     | AllowAllLocalFilterWork = 16
 
+/// Names of the filter switches.
+[<RequireQualifiedAccess>]
+module FilterFields =
+
+    /// Captions for diffs and messages.
+    [<CompiledName("Caption")>]
+    let caption (field: FilterField) =
+        match field with
+        | FilterField.Filter1 -> "Filter 1"
+        | FilterField.Filter2 -> "Filter 2"
+        | FilterField.Filter2Exception -> "Filter 2 Exc"
+        | FilterField.Zero -> "Zero"
+        | FilterField.Otp1 -> "OTP 1"
+        | FilterField.Otp2 -> "OTP 2"
+        | FilterField.Otp2Plus -> "OTP 2 Plus"
+        | FilterField.Mf3 -> "MF3"
+        | FilterField.SmKey -> "SMK"
+        | FilterField.SmKeyPlus -> "SMK Plus"
+        | FilterField.Counter -> "Counter"
+        | FilterField.CounterMake -> "cMake"
+        | FilterField.CounterDelete -> "cDelete"
+        | FilterField.ILogic -> "Only ILogic"
+        | FilterField.MPlus -> "Only MPlus"
+        | FilterField.LocalFilterEn -> "Local filter EN"
+        | FilterField.AllowAllLocalFilterWork -> "Allow all local filters"
+        | _ -> invalidArg (nameof field) "not a filter field"
+
+    /// Every switch, in display order.
+    [<CompiledName("All")>]
+    let all: FilterField[] = [| for i in 0..16 -> enum<FilterField> i |]
+
+/// One filter switch that differs between two sets.
+type FilterChange =
+    {
+        Field: FilterField
+        Before: bool
+        After: bool
+    }
+
+    member c.Caption = FilterFields.caption c.Field
+    member c.BeforeText = if c.Before then "on" else "off"
+    member c.AfterText = if c.After then "on" else "off"
+
 /// The filter switches (B §2.1). Zero is "on" in the UI sense, after model polarity.
 type FilterSet =
     {
@@ -188,11 +231,11 @@ module FilterWrite =
             0x8Cuy, s.AllowAllLocalFilterWork
         |]
 
-    /// 02 07 3C 2C 02 EB 33 [tag 01 val]×17 SUM16. Zero is sent as "1 = on".
+    /// 02 07 3C 2C 02 EB 33 [tag 01 val]×17 SUM16, for the switches after the interlocks. Zero is sent as "1 = on".
     [<CompiledName("Tlv")>]
     let tlv (s: FilterSet) =
         let items =
-            tags s
+            tags (s.WithInterlocks())
             |> Array.collect (fun (tag, on) -> [| tag; 1uy; (if on then 1uy else 0uy) |])
 
         Frame.request Command.WriteFilters (Array.append [| 0x02uy; 0xEBuy; byte items.Length |] items)
@@ -200,8 +243,8 @@ module FilterWrite =
     /// The Z-2 op-code list (B §4), in send order. FilterSet.Default gives 01 08 0D 13 19 17, which the original
     /// configurator sends for an unedited Set filter (reference-traffic, harness).
     [<CompiledName("Z2OpCodes")>]
-    let z2OpCodes (s: FilterSet) : byte list =
-        [
+    let z2OpCodes (s: FilterSet) : byte[] =
+        [|
             if s.Filter1 then
                 0x01uy
 
@@ -245,13 +288,13 @@ module FilterWrite =
             if s.MPlus then 0x12uy else 0x13uy
             if s.AllowAllLocalFilterWork then 0x18uy else 0x19uy
             if s.LocalFilterEn then 0x16uy else 0x17uy
-        ]
+        |]
 
     /// One 1F frame per op-code: 02 07 07 1F code SUM16.
     [<CompiledName("Z2Frames")>]
     let z2Frames (s: FilterSet) =
         z2OpCodes s
-        |> List.map (fun code -> Frame.request Command.Z2FilterCode [| code |])
+        |> Array.map (fun code -> Frame.request Command.Z2FilterCode [| code |])
 
     /// 2C 00: automatic setup. Known effect: SPEC §8 row 19, B §2.1; open question B §7.1.
     [<CompiledName("AutoSet")>]
@@ -276,47 +319,16 @@ type FilterWritePlan =
 [<RequireQualifiedAccess>]
 module FilterPlan =
 
-    /// Captions for diffs and messages.
-    [<CompiledName("Caption")>]
-    let caption (field: FilterField) =
-        match field with
-        | FilterField.Filter1 -> "Filter 1"
-        | FilterField.Filter2 -> "Filter 2"
-        | FilterField.Filter2Exception -> "Filter 2 Exc"
-        | FilterField.Zero -> "Zero"
-        | FilterField.Otp1 -> "OTP 1"
-        | FilterField.Otp2 -> "OTP 2"
-        | FilterField.Otp2Plus -> "OTP 2 Plus"
-        | FilterField.Mf3 -> "MF3"
-        | FilterField.SmKey -> "SMK"
-        | FilterField.SmKeyPlus -> "SMK Plus"
-        | FilterField.Counter -> "Counter"
-        | FilterField.CounterMake -> "cMake"
-        | FilterField.CounterDelete -> "cDelete"
-        | FilterField.ILogic -> "Only ILogic"
-        | FilterField.MPlus -> "Only MPlus"
-        | FilterField.LocalFilterEn -> "Local filter EN"
-        | FilterField.AllowAllLocalFilterWork -> "Allow all local filters"
-        | _ -> invalidArg (nameof field) "not a filter field"
-
-    /// Every switch, in display order.
-    [<CompiledName("Fields")>]
-    let fields: FilterField list = [ for i in 0..16 -> enum<FilterField> i ]
-
-    /// The switches that differ, as on/off text.
+    /// The switches that differ.
     [<CompiledName("Changes")>]
-    let changes (before: FilterSet) (after: FilterSet) : ParamChange list =
-        [
-            for f in fields do
+    let changes (before: FilterSet) (after: FilterSet) : FilterChange[] =
+        [|
+            for f in FilterFields.all do
                 let a, b = before.Get f, after.Get f
 
                 if a <> b then
-                    {
-                        Field = caption f
-                        Before = (if a then "on" else "off")
-                        After = (if b then "on" else "off")
-                    }
-        ]
+                    { Field = f; Before = a; After = b }
+        |]
 
     let private plan path reason = { Path = path; Reason = reason }
 

@@ -12,6 +12,12 @@ open Gatesmith.Device.Tests.FakeLink
 
 let private ct = CancellationToken.None
 
+/// Changes as (caption, before, after) text, as the CLI shows them.
+let private texts (changes: ParamChange[]) =
+    changes
+    |> Array.map (fun c -> c.Caption, c.BeforeText, c.AfterText)
+    |> List.ofArray
+
 /// Matrix-II MF-I 0.0.15, as captured on hardware (tests/fixtures/captures/matrix2-mfi-0.0.15).
 module Matrix2 =
     let version = hex "02 07 0B 28 55 0F 00 00 01 A1 00"
@@ -77,7 +83,7 @@ let ``unchanged Matrix-II block: the compatible frame, reply type 0B, verified (
             @>
 
         test <@ r.Verified && r.ReplyFrameType = 0x0Buy && r.Outcome = WriteOutcome.Verified @>
-        test <@ r.Mismatches = [] && r.ChangedElsewhere = [] @>
+        test <@ r.Mismatches = [||] && r.ChangedElsewhere = [||] @>
     }
 
 [<Fact>]
@@ -92,28 +98,14 @@ let ``an edit is written once and shows in the read-back`` () =
         test <@ writes link = [ "02 0B 09 1C 01 04 00 37 00" ] @>
 
         test
-            <@
-                ParamWrite.changes Matrix2.block r.Frame =
-                    [
-                        {
-                            Field = "Protocol"
-                            Before = "0"
-                            After = "1"
-                        }
-                        {
-                            Field = "Reverse code"
-                            Before = "off"
-                            After = "on"
-                        }
-                    ]
-            @>
+            <@ texts (ParamWrite.changes Matrix2.block r.Frame) = [ "Protocol", "0", "1"; "Reverse code", "off", "on" ] @>
 
         let after =
             match box r.After with
             | :? ParamBlock as a -> Hex.format a.Raw
             | _ -> "none"
 
-        test <@ r.Verified && after = "01 01 04 00 A1" && r.ChangedElsewhere = [] @>
+        test <@ r.Verified && after = "01 01 04 00 A1" && r.ChangedElsewhere = [||] @>
     }
 
 [<Fact>]
@@ -195,14 +187,7 @@ let ``a read-back that lost a written bit is a mismatch`` () =
             <@
                 r.Accepted
                 && not r.Verified
-                && r.Mismatches =
-                    [
-                        {
-                            Field = "Reverse code"
-                            Before = "on"
-                            After = "off"
-                        }
-                    ]
+                && texts r.Mismatches = [ "Reverse code", "on", "off" ]
             @>
     }
 
@@ -222,18 +207,7 @@ let ``a byte the write does not cover that changes anyway is reported, and the w
         let! r =
             Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct)
 
-        test
-            <@
-                not r.Verified
-                && r.ChangedElsewhere =
-                    [
-                        {
-                            Field = "d4"
-                            Before = "A6"
-                            After = "00"
-                        }
-                    ]
-            @>
+        test <@ not r.Verified && texts r.ChangedElsewhere = [ "d4", "A6", "00" ] @>
     }
 
 [<Fact>]
@@ -323,14 +297,14 @@ let ``a newer schema in the filter section alone makes the whole backup unreadab
 let ``each write result has one outcome`` () =
     let changed = ParamBlock(hex "01 00 04 00 A2")
 
-    let mismatch =
-        [
+    let mismatch: ParamChange[] =
+        [|
             {
-                Field = "f"
-                Before = "a"
-                After = "b"
+                Field = ParamField.Protocol
+                Before = Nullable 0
+                After = Nullable 1
             }
-        ]
+        |]
 
     let p status (after: ParamBlock | null) mismatches : ParamWriteResult =
         {
@@ -341,18 +315,18 @@ let ``each write result has one outcome`` () =
             Expected = changed
             After = after
             Mismatches = mismatches
-            ChangedElsewhere = []
+            ChangedElsewhere = [||]
             ReadBackProblem = null
         }
 
     let params' =
         [
-            p Status.Ok changed []
+            p Status.Ok changed [||]
             p Status.Ok changed mismatch
-            p Status.Ok null []
-            p 0x00uy Matrix2.block []
-            p 0x00uy changed []
-            p 0x00uy null []
+            p Status.Ok null [||]
+            p 0x00uy Matrix2.block [||]
+            p 0x00uy changed [||]
+            p 0x00uy null [||]
         ]
         |> List.map _.Outcome
 

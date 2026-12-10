@@ -29,10 +29,10 @@ public static class FilterEdits
 
     public static bool IsOption(string option) => option == "--mode" || Fields.ContainsKey(option);
 
-    /// <summary>The edited switches after the interlock, and the captions the user asked to change.</summary>
-    public static (FilterSet Set, HashSet<string> Asked) Apply(FilterSet set, IEnumerable<ParamEdit> edits)
+    /// <summary>The edited switches after the interlock, and the switches the user asked to change.</summary>
+    public static (FilterSet Set, HashSet<FilterField> Asked) Apply(FilterSet set, IEnumerable<OptionEdit> edits)
     {
-        var asked = new HashSet<string>();
+        var asked = new HashSet<FilterField>();
         foreach (var (option, value) in edits)
         {
             if (option == "--mode")
@@ -44,23 +44,23 @@ public static class FilterEdits
                     _ => throw new ArgumentException($"--mode takes 1 (Filter 1) or 2 (Filter 2), not '{value}'"),
                 };
                 set = set.With(FilterField.Filter1, f1).With(FilterField.Filter2, f2);
-                asked.Add(FilterPlan.Caption(FilterField.Filter1));
-                asked.Add(FilterPlan.Caption(FilterField.Filter2));
+                asked.Add(FilterField.Filter1);
+                asked.Add(FilterField.Filter2);
                 continue;
             }
 
             var field = Fields[option];
             set = set.With(field, OnOff(option, value));
-            asked.Add(FilterPlan.Caption(field));
+            asked.Add(field);
         }
 
         var locked = set.WithInterlocks();
-        foreach (var f in FilterPlan.Fields)
+        foreach (var f in FilterFields.All)
         {
-            if (locked.Get(f) != set.Get(f) && asked.Contains(FilterPlan.Caption(f)))
+            if (locked.Get(f) != set.Get(f) && asked.Contains(f))
             {
                 throw new ArgumentException(
-                    $"{FilterPlan.Caption(f)} {(set.Get(f) ? "on" : "off")} is undone by the interlock "
+                    $"{FilterFields.Caption(f)} {(set.Get(f) ? "on" : "off")} is undone by the interlock "
                     + "(Filter 2 clears Filter 1; Filter 1 clears Filter 2 Exc): Filter 2 Exc needs --mode 2");
             }
         }

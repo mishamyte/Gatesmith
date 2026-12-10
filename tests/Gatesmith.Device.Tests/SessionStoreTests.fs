@@ -47,11 +47,11 @@ let private kinds (r: SessionRecord) =
 
 let private frame = hex "02 0B 09 1C 00 00 00 32 00"
 
-let private change =
+let private change: ParamChange =
     {
-        Field = "Open time"
-        Before = "100 ms"
-        After = "3000 ms"
+        Field = ParamField.OpenTime
+        Before = Nullable 100
+        After = Nullable 3000
     }
 
 let private written (after: ParamBlock | null) : ParamWriteResult =
@@ -62,8 +62,8 @@ let private written (after: ParamBlock | null) : ParamWriteResult =
         Before = Matrix2.block
         Expected = Matrix2.block
         After = after
-        Mismatches = []
-        ChangedElsewhere = []
+        Mismatches = [||]
+        ChangedElsewhere = [||]
         ReadBackProblem = null
     }
 
@@ -113,7 +113,7 @@ let ``a session records its steps in order, and the archive sums them up`` () =
         test
             <@
                 w.Verified
-                && sent.Changes = [| change |]
+                && sent.Changes = [| StepChange.Of change |]
                 && sent.Technical = "02 0B 09 1C 00 00 00 32 00"
             @>
 
@@ -215,7 +215,7 @@ let ``a step is written as this exact line`` () =
     let step =
         { SessionStep.Of(start, StepKind.Result, "no read-back") with
             Write = Nullable WriteKind.FiltersRestore
-            Changes = [| change |]
+            Changes = [| StepChange.Of change |]
             Outcome = Nullable WriteOutcome.RefusedUnchecked
             ExitCode = Nullable 3
             File = "b.json"
@@ -456,17 +456,17 @@ let ``a parameter write that is not verified records the fields that differ`` ()
         let store = SessionStore(root, FakeTimeProvider start)
         let s = store.Start("write", "COM11")
 
-        let elsewhere =
+        let elsewhere: ParamChange =
             {
-                Field = "Beep"
-                Before = "on"
-                After = "off"
+                Field = ParamField.Mode
+                Before = Nullable 1
+                After = Nullable 0
             }
 
         let w =
             { written Matrix2.block with
-                Mismatches = [ change ]
-                ChangedElsewhere = [ elsewhere ]
+                Mismatches = [| change |]
+                ChangedElsewhere = [| elsewhere |]
             }
 
         s.RecordWriteAsync(WriteKind.Params, [ change ], frame, Task.FromResult w).Result
@@ -474,7 +474,7 @@ let ``a parameter write that is not verified records the fields that differ`` ()
 
         let result = (store.Load s.Id).Steps |> Array.last
         test <@ result.Outcome = Nullable WriteOutcome.NotVerified @>
-        test <@ result.Changes = [| change; elsewhere |] @>)
+        test <@ result.Changes = [| StepChange.Of change; StepChange.Of elsewhere |] @>)
 
 [<Fact>]
 let ``filter writes and automatic setup are recorded with their own kinds`` () =
@@ -490,7 +490,7 @@ let ``filter writes and automatic setup are recorded with their own kinds`` () =
                 Before = block
                 Expected = block.Decode false
                 After = null
-                Mismatches = []
+                Mismatches = [||]
                 ReadBackProblem = "no reply"
             }
 

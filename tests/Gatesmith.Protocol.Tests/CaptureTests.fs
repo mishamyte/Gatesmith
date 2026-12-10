@@ -245,8 +245,8 @@ let ``Matrix-II Write param: the original sent what the core predicts and the re
     test <@ filters.Length = 2 && filters[1] = filters[0] @>
     let before, after = ParamBlock paramsData[0], ParamBlock paramsData[1]
     let frame = hex predicted
-    test <@ ParamWrite.mismatches before frame after = [] @>
-    test <@ ParamWrite.changedElsewhere before frame after = [] @>
+    test <@ ParamWrite.mismatches before frame after = [||] @>
+    test <@ ParamWrite.changedElsewhere before frame after = [||] @>
 
 /// TX frames and RX replies of a gatesmith traffic log, in order.
 let private traffic (file: string) =
@@ -293,10 +293,10 @@ let ``Matrix-II round trip by Gatesmith: Reverse code on, then restore (hardware
                 ]
         @>
 
-    test <@ ParamWrite.mismatches original frame afterWrite = [] @>
+    test <@ ParamWrite.mismatches original frame afterWrite = [||] @>
     // d4 is a check byte the reader recomputes; Gatesmith predicts it, so nothing is "changed elsewhere".
     test <@ Hex.format afterWrite.Raw = "01 00 04 00 A2" @>
-    test <@ ParamWrite.changedElsewhere original frame afterWrite = [] @>
+    test <@ ParamWrite.changedElsewhere original frame afterWrite = [||] @>
 
     // The restore sends the unchanged-block frame and the reader is back to the original bytes.
     test <@ sent restore |> List.filter (fun f -> f.StartsWith "02 0B") = [ "02 0B 09 1C 00 00 00 32 00" ] @>
@@ -353,7 +353,7 @@ let ``CP-Z-2 round trip by Gatesmith: Restrict TM on, then restore (hardware, TE
     test <@ Hex.format frame = "02 0B 09 1C 00 01 00 33 00" @>
     test <@ writeReply.Status = 0x55uy && writeReply.FrameType = 0x0Buy @>
     test <@ Hex.format afterWrite.Raw = Hex.format (ParamWrite.expectedAfter original frame).Raw @>
-    test <@ ParamWrite.changedElsewhere original frame afterWrite = [] @>
+    test <@ ParamWrite.changedElsewhere original frame afterWrite = [||] @>
     test <@ restored = "01 00 00 00 A6" @>
 
 [<Fact>]
@@ -406,7 +406,7 @@ let ``CP-Z-2 in master mode accepts 2C 00: it sets 0x11 bit 0x40 and its check b
     // Each 16-byte half of the CP-Z-2 block sums to A6, before and after: 0x1F is a check byte.
     test <@ halfSums before = (0xA6, 0xA6) && halfSums after = (0xA6, 0xA6) @>
     // No displayed switch changed.
-    test <@ FilterPlan.changes ((FilterBlock before).Decode false) ((FilterBlock after).Decode false) = [] @>
+    test <@ FilterPlan.changes ((FilterBlock before).Decode false) ((FilterBlock after).Decode false) = [||] @>
 
 [<Fact>]
 let ``CP-Z-2 refuses 5E right after the user entered master mode, and the log holds no key bytes (hardware, TESTPLAN L4)``

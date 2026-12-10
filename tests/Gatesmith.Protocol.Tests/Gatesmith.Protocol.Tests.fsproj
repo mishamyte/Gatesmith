@@ -9,6 +9,7 @@
     <Compile Include="Fixtures.fs" />
     <Compile Include="FrameTests.fs" />
     <Compile Include="ParamsTests.fs" />
+    <Compile Include="ParamEditsTests.fs" />
     <Compile Include="FiltersTests.fs" />
     <Compile Include="Properties.fs" />
     <Compile Include="CaptureTests.fs" />

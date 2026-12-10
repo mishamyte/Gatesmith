@@ -120,8 +120,8 @@ public static class Commands
             return 1;
         }
 
-        var edited = ParamEdits.Apply(before, r.Capabilities, r.Device, options.Edits);
-        var asked = options.Edits.Select(e => ParamEdits.Fields[e.Option]).ToHashSet();
+        var edited = ParamOptions.Apply(before, r.Device, options.Edits);
+        var asked = options.Edits.Select(e => ParamOptions.Fields[e.Option]).ToHashSet();
         return await ApplyAsync(run, reader, r, before, edited, asked, options, ct);
     }
 
@@ -158,8 +158,8 @@ public static class Commands
 
         // Only what 'write' could set here is sent; what still differs is listed before the confirmation.
         var target = new ParamBlock(backup.Params);
-        var edits = ParamEdits.Between(before, target, r.Capabilities, r.Device);
-        var edited = ParamEdits.Apply(before, r.Capabilities, r.Device, edits);
+        var edits = ParamEdits.Between(r.Device, before, target);
+        var edited = ParamEdits.Apply(r.Device, before, edits);
         var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
         if (NothingToRestore(before, frame, target) is { } done)
         {
@@ -209,7 +209,7 @@ public static class Commands
         ReadResult r,
         ParamBlock before,
         ParamBlock edited,
-        HashSet<string>? asked,
+        HashSet<ParamField>? asked,
         CliOptions options,
         CancellationToken ct,
         IReadOnlyList<ParamChange>? notRestored = null)
@@ -229,7 +229,7 @@ public static class Commands
         foreach (var x in changes)
         {
             var note = asked is null || asked.Contains(x.Field) ? string.Empty : "   (not asked: the write always does this)";
-            Field(x.Field, $"{x.Before} -> {x.After}{note}");
+            Field(x.Caption, $"{x.BeforeText} -> {x.AfterText}{note}");
         }
 
         TechRow("Frame", Hex.Format(frame));
@@ -302,12 +302,12 @@ public static class Commands
         TechRow("Read back", Hex.Format(after.Raw));
         foreach (var m in w.Mismatches)
         {
-            Field(m.Field, $"wrote {m.Before}, the reader holds {m.After}");
+            Field(m.Caption, $"wrote {m.BeforeText}, the reader holds {m.AfterText}");
         }
 
         foreach (var e in w.ChangedElsewhere)
         {
-            Field(e.Field, $"{e.Before} -> {e.After}   (outside the write)");
+            Field(e.Caption, $"{e.BeforeText} -> {e.AfterText}   (outside the write)");
         }
 
         var result = w.Verified
@@ -551,7 +551,7 @@ public static class Commands
         Row("Not restored", heading);
         foreach (var x in fields)
         {
-            Field(x.Field, $"{x.Before}, the backup has {x.After}");
+            Field(x.Caption, $"{x.BeforeText}, the backup has {x.AfterText}");
         }
     }
 }

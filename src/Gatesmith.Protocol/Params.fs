@@ -175,76 +175,158 @@ type ParamBlock(data: byte[]) =
 
         | _ -> invalidOp "unknown model: Gatesmith does not write it"
 
-/// One parameter field that differs between two blocks, as display text.
+/// One field of the 2A data (A §2.1), for edits and diffs. The D… fields hold bits and bytes with no known meaning;
+/// Length is the number of data bytes, which only a read-back can show changed.
+type ParamField =
+    | Mode = 0
+    | MasterKey = 1
+    | Protocol = 2
+    | Interface = 3
+    | Lock = 4
+    | LockPolarity = 5
+    | RestrictTm = 6
+    | HidAnalysis = 7
+    | ReverseCode = 8
+    | WiegandNoParity = 9
+    | Rs485 = 10
+    | CodeType = 11
+    | Bcc7Uid = 12
+    | OpenTime = 13
+    | D1Unused = 14
+    | D2Unused = 15
+    | D3Unused = 16
+    | D4 = 17
+    | D7 = 18
+    | D8 = 19
+    | Length = 20
+
+/// What each parameter field holds and how it reads. A field's value is a number: 0 or 1 for a switch, the list
+/// index for a choice, milliseconds for the open time, the masked bits for the unknown fields; null where the reader
+/// sent no such byte.
+[<RequireQualifiedAccess>]
+module ParamFields =
+
+    type private Kind =
+        | Switch
+        | Number
+        | Bits
+        | Milliseconds
+
+    let private at i (raw: byte[]) f =
+        if raw.Length > i then Nullable(f raw[i]) else Nullable()
+
+    let private flag i (mask: byte) =
+        Switch, (fun raw -> at i raw (fun b -> if b &&& mask <> 0uy then 1 else 0))
+
+    let private number i (mask: byte) (shift: int) =
+        Number, (fun raw -> at i raw (fun b -> int ((b &&& mask) >>> shift)))
+
+    let private bits i (mask: byte) =
+        Bits, (fun raw -> at i raw (fun b -> int (b &&& mask)))
+
+    let private openTime =
+        Milliseconds,
+        fun (raw: byte[]) ->
+            if raw.Length > 6 then
+                Nullable((int raw[5] ||| (int raw[6] <<< 8)) * 100)
+            else
+                Nullable()
+
+    /// Every field of the 2A data in display order, with the data indexes it lives in.
+    let private table: (ParamField * string * int list * (Kind * (byte[] -> Nullable<int>))) list =
+        [
+            ParamField.Mode, "Mode", [ 0 ], number 0 0x7Fuy 0
+            ParamField.MasterKey, "Master key", [ 0 ], flag 0 0x80uy
+            ParamField.Protocol, "Protocol", [ 1 ], number 1 0x07uy 0
+            ParamField.Interface, "Interface", [ 1 ], number 1 0x18uy 3
+            ParamField.D1Unused, "d1.5 (unused)", [ 1 ], flag 1 0x20uy
+            ParamField.Lock, "Lock", [ 1 ], flag 1 0x40uy
+            ParamField.LockPolarity, "Lock polarity", [ 1 ], flag 1 0x80uy
+            ParamField.RestrictTm, "Restrict TM", [ 2 ], flag 2 0x01uy
+            ParamField.HidAnalysis, "HID analysis", [ 2 ], flag 2 0x02uy
+            ParamField.ReverseCode, "Reverse code", [ 2 ], flag 2 0x04uy
+            ParamField.WiegandNoParity, "Wiegand no parity", [ 2 ], flag 2 0x08uy
+            ParamField.Rs485, "RS-485", [ 2 ], flag 2 0x10uy
+            ParamField.D2Unused, "d2.5-7 (unused)", [ 2 ], bits 2 0xE0uy
+            ParamField.CodeType, "Code type", [ 3 ], number 3 0x03uy 0
+            ParamField.Bcc7Uid, "Convert for Z5000", [ 3 ], flag 3 0x04uy
+            ParamField.D3Unused, "d3.3-7 (unused)", [ 3 ], bits 3 0xF8uy
+            ParamField.D4, "d4", [ 4 ], bits 4 0xFFuy
+            ParamField.OpenTime, "Open time", [ 5; 6 ], openTime
+            ParamField.D7, "d7 (unknown)", [ 7 ], bits 7 0xFFuy
+            ParamField.D8, "d8 (unknown)", [ 8 ], bits 8 0xFFuy
+        ]
+
+    let private entry (field: ParamField) =
+        match table |> List.tryFind (fun (f, _, _, _) -> f = field) with
+        | Some e -> e
+        | None when field = ParamField.Length -> field, "2A length", [], (Number, (fun raw -> Nullable raw.Length))
+        | None -> invalidArg (nameof field) "not a parameter field"
+
+    /// Every field of the 2A data in display order, with the data indexes each lives in (Length is not one).
+    let internal layout = table |> List.map (fun (f, _, bytes, _) -> f, bytes)
+
+    /// The field's English name, as the CLI, the logs and the session record show it.
+    [<CompiledName("Caption")>]
+    let caption field =
+        let _, name, _, _ = entry field
+        name
+
+    /// The field's value in 2A data; null where the data has no such byte.
+    let internal read field (raw: byte[]) =
+        let _, _, _, (_, reader) = entry field
+        reader raw
+
+    /// The field's value in a block; null where the block has no such byte.
+    [<CompiledName("Value")>]
+    let value (block: ParamBlock) field = read field block.Raw
+
+    /// A value as English text: "on"/"off" for a switch, "N ms" for the open time, hex for unknown bits, "absent"
+    /// for null.
+    [<CompiledName("Text")>]
+    let text field (v: Nullable<int>) =
+        let _, _, _, (kind, _) = entry field
+
+        if not v.HasValue then
+            "absent"
+        else
+            match kind with
+            | Switch -> if v.Value <> 0 then "on" else "off"
+            | Number -> string v.Value
+            | Bits -> v.Value.ToString("X2")
+            | Milliseconds -> $"{v.Value} ms"
+
+/// One parameter field that differs between two blocks. Values as ParamFields.value reads them.
 type ParamChange =
     {
-        Field: string
-        Before: string
-        After: string
+        Field: ParamField
+        Before: Nullable<int>
+        After: Nullable<int>
     }
+
+    member c.Caption = ParamFields.caption c.Field
+    member c.BeforeText = ParamFields.text c.Field c.Before
+    member c.AfterText = ParamFields.text c.Field c.After
 
 /// What a Write param (1C) does to the stored block, and whether a read-back shows it (A §4).
 [<RequireQualifiedAccess>]
 module ParamWrite =
 
-    /// Every bit of the 2A data, by field. Bytes the reader did not send show as "absent".
-    let private fields: (string * int list * (byte[] -> string)) list =
-        let at i (raw: byte[]) f =
-            if raw.Length > i then f raw[i] else "absent"
-
-        let flag i (mask: byte) =
-            fun (raw: byte[]) -> at i raw (fun b -> if b &&& mask <> 0uy then "on" else "off")
-
-        let number i (mask: byte) (shift: int) =
-            fun (raw: byte[]) -> at i raw (fun b -> string (int ((b &&& mask) >>> shift)))
-
-        let bits i (mask: byte) =
-            fun (raw: byte[]) -> at i raw (fun b -> (b &&& mask).ToString("X2"))
-
-        [
-            "Mode", [ 0 ], number 0 0x7Fuy 0
-            "Master key", [ 0 ], flag 0 0x80uy
-            "Protocol", [ 1 ], number 1 0x07uy 0
-            "Interface", [ 1 ], number 1 0x18uy 3
-            "d1.5 (unused)", [ 1 ], flag 1 0x20uy
-            "Lock", [ 1 ], flag 1 0x40uy
-            "Lock polarity", [ 1 ], flag 1 0x80uy
-            "Restrict TM", [ 2 ], flag 2 0x01uy
-            "HID analysis", [ 2 ], flag 2 0x02uy
-            "Reverse code", [ 2 ], flag 2 0x04uy
-            "Wiegand no parity", [ 2 ], flag 2 0x08uy
-            "RS-485", [ 2 ], flag 2 0x10uy
-            "d2.5-7 (unused)", [ 2 ], bits 2 0xE0uy
-            "Code type", [ 3 ], number 3 0x03uy 0
-            "Convert for Z5000", [ 3 ], flag 3 0x04uy
-            "d3.3-7 (unused)", [ 3 ], bits 3 0xF8uy
-            "d4", [ 4 ], bits 4 0xFFuy
-            "Open time",
-            [ 5; 6 ],
-            fun raw ->
-                if raw.Length > 6 then
-                    $"{(int raw[5] ||| (int raw[6] <<< 8)) * 100} ms"
-                else
-                    "absent"
-            "d7 (unknown)", [ 7 ], bits 7 0xFFuy
-            "d8 (unknown)", [ 8 ], bits 8 0xFFuy
-        ]
-
     let private compare (include': int list -> bool) (a: ParamBlock) (b: ParamBlock) =
         let ra, rb = a.Raw, b.Raw
 
-        [
-            for name, bytes, show in fields do
+        [|
+            for field, bytes in ParamFields.layout do
                 if include' bytes then
-                    let before, after = show ra, show rb
+                    let before, after = ParamFields.read field ra, ParamFields.read field rb
 
                     if before <> after then
                         {
-                            Field = name
+                            Field = field
                             Before = before
                             After = after
                         }
-        ]
+        |]
 
     /// The 1C data bytes of a write frame.
     let private payload (frame: byte[]) =
@@ -256,7 +338,7 @@ module ParamWrite =
     /// The 2A data indexes a frame writes: its data bytes land on d1, d2, … in order.
     [<CompiledName("WrittenIndexes")>]
     let writtenIndexes (before: ParamBlock) (frame: byte[]) =
-        [ 1 .. min (payload frame).Length (before.Length - 1) ]
+        [| 1 .. min (payload frame).Length (before.Length - 1) |]
 
     /// On a 5-byte reply d4 is a check byte the reader keeps so that d0..d4 sum to the same value (hardware:
     /// Matrix-II 0.0.15 and CP-Z-2 1.7.28, SPEC §8 rows 16–17). A 1C frame never writes it there.
@@ -299,29 +381,29 @@ module ParamWrite =
     /// time 0 is sent as 100 ms, dropped bits), so only then is a restore worth sending.
     [<CompiledName("BringsCloser")>]
     let bringsCloser (before: ParamBlock) (frame: byte[]) (target: ParamBlock) =
-        let left = notRestorable before frame target |> List.map _.Field |> set
-        changes before frame |> List.exists (fun c -> not (left.Contains c.Field))
+        let left = notRestorable before frame target |> Array.map _.Field |> set
+        changes before frame |> Array.exists (fun c -> not (left.Contains c.Field))
 
     /// Fields in the written bytes where the read-back is not what was written.
     [<CompiledName("Mismatches")>]
     let mismatches (before: ParamBlock) (frame: byte[]) (readBack: ParamBlock) =
         let written = set (writtenIndexes before frame)
 
-        let mutable result =
+        let result =
             compare (List.forall written.Contains) (expectedAfter before frame) readBack
 
         if readBack.Length <> before.Length then
-            result <-
+            Array.append
                 result
-                @ [
+                [|
                     {
-                        Field = "2A length"
-                        Before = string before.Length
-                        After = string readBack.Length
+                        Field = ParamField.Length
+                        Before = Nullable before.Length
+                        After = Nullable readBack.Length
                     }
-                ]
-
-        result
+                |]
+        else
+            result
 
     /// Fields outside the written bytes that the read-back shows differently from what was expected
     /// (d0, a check byte that broke its rule, …). Before = expected, After = read back.

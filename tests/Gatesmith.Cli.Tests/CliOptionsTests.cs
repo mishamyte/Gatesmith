@@ -22,7 +22,7 @@ public class CliOptionsTests
     {
         var o = CliOptions.Parse(["write", "--lock", "on", "--protocol", "2", "--port", "COM11"]);
 
-        Assert.Equal([new ParamEdit("--lock", "on"), new ParamEdit("--protocol", "2")], o.Edits);
+        Assert.Equal([new OptionEdit("--lock", "on"), new OptionEdit("--protocol", "2")], o.Edits);
         Assert.Equal("COM11", o.Port);
     }
 

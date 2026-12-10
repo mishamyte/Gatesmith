@@ -39,7 +39,7 @@ let ``all-installed mask`` () =
 
 [<Fact>]
 let ``Z-2 op-codes for the default Z-2 state (reference-traffic, harness)`` () =
-    test <@ FilterWrite.z2OpCodes FilterSet.Default = [ 0x01uy; 0x08uy; 0x0Duy; 0x13uy; 0x19uy; 0x17uy ] @>
+    test <@ FilterWrite.z2OpCodes FilterSet.Default = [| 0x01uy; 0x08uy; 0x0Duy; 0x13uy; 0x19uy; 0x17uy |] @>
 
 [<Fact>]
 let ``Z-2 op-codes: Filter 2 with exception, counter, everything off (spec-only)`` () =
@@ -56,7 +56,7 @@ let ``Z-2 op-codes: Filter 2 with exception, counter, everything off (spec-only)
 
     test
         <@
-            FilterWrite.z2OpCodes s =
+            FilterWrite.z2OpCodes s |> List.ofArray =
                 [
                     0x02uy
                     0x05uy
@@ -120,24 +120,15 @@ let ``filter diff uses the display captions`` () =
 
     test
         <@
-            FilterPlan.changes FilterSet.Default after =
-                [
-                    {
-                        Field = "Zero"
-                        Before = "on"
-                        After = "off"
-                    }
-                    {
-                        Field = "Counter"
-                        Before = "off"
-                        After = "on"
-                    }
-                ]
+            FilterPlan.changes FilterSet.Default after
+            |> Array.map (fun c -> c.Caption, c.BeforeText, c.AfterText)
+                =
+                [| "Zero", "on", "off"; "Counter", "off", "on" |]
         @>
 
 [<Fact>]
 let ``With and Get cover every field`` () =
-    for f in FilterPlan.fields do
+    for f in FilterFields.all do
         let off = FilterSet.Default.With(f, false)
         let on = off.With(f, true)
         test <@ not (off.Get f) && on.Get f @>

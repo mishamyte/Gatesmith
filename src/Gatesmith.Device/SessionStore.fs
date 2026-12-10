@@ -51,6 +51,29 @@ type WriteKind =
     /// A write frame Gatesmith has no name for (only in copied-in logs).
     | Other = 5
 
+/// One field a write changes, or did not set as sent, as the session record keeps it: English text, so records of
+/// every kind of write, and copied-in ones, read the same.
+type StepChange =
+    {
+        Field: string
+        Before: string
+        After: string
+    }
+
+    static member Of(c: ParamChange) =
+        {
+            Field = c.Caption
+            Before = c.BeforeText
+            After = c.AfterText
+        }
+
+    static member Of(c: FilterChange) =
+        {
+            Field = c.Caption
+            Before = c.BeforeText
+            After = c.AfterText
+        }
+
 /// One step of a session. Empty strings and arrays stand for "none".
 type SessionStep =
     {
@@ -61,7 +84,7 @@ type SessionStep =
         Reader: string
         /// What the write changes (Sent, Result).
         Write: Nullable<WriteKind>
-        Changes: ParamChange[]
+        Changes: StepChange[]
         Outcome: Nullable<WriteOutcome>
         ExitCode: Nullable<int>
         /// A file in the session folder (BackupSaved).
@@ -409,7 +432,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
                 with DiskError e ->
                     failure <- e)
 
-    let sent (kind: WriteKind) (changes: ParamChange seq) (frame: byte[]) =
+    let sent (kind: WriteKind) (changes: StepChange seq) (frame: byte[]) =
         record
             { SessionStep.Of(now (), StepKind.Sent, "") with
                 Write = Nullable kind
@@ -417,7 +440,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
                 Technical = Hex.format frame
             }
 
-    let result kind outcome (changes: ParamChange list) (status: byte) (after: byte[] option) (problem: string | null) =
+    let result kind outcome (changes: StepChange seq) (status: byte) (after: byte[] option) (problem: string | null) =
         let readBack =
             match after with
             | None -> "no read-back"
@@ -427,14 +450,14 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             { SessionStep.Of(now (), StepKind.Result, string problem) with
                 Write = Nullable kind
                 Outcome = Nullable outcome
-                Changes = Array.ofList changes
+                Changes = Array.ofSeq changes
                 Technical = $"reply {status:X2}; {readBack}"
             }
 
     /// Awaits the write, then records it as sent and its result. A write that ended unconfirmed is recorded as sent
     /// with an Unconfirmed result, and its exception rethrown; one that stopped before sending (the reader changed,
     /// a failed re-read, a model without that write, a stopped traffic log, cancellation) records nothing here.
-    let recordWrite (kind: WriteKind) (changes: ParamChange seq) (frame: byte[]) (write: Task<'T>) (ended: 'T -> unit) =
+    let recordWrite (kind: WriteKind) (changes: StepChange seq) (frame: byte[]) (write: Task<'T>) (ended: 'T -> unit) =
         task {
             try
                 let! r = write
@@ -539,17 +562,29 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     member _.RecordWriteAsync
         (kind: WriteKind, changes: ParamChange seq, frame: byte[], write: Task<ParamWriteResult>)
         : Task<ParamWriteResult> =
-        recordWrite kind changes frame write (fun w ->
+        recordWrite kind (changes |> Seq.map (fun (c: ParamChange) -> StepChange.Of c)) frame write (fun w ->
             let after = w.After |> Option.ofObj |> Option.map _.Raw
-            result kind w.Outcome (w.Mismatches @ w.ChangedElsewhere) w.ReplyStatus after w.ReadBackProblem)
+
+            let wrong =
+                Array.append w.Mismatches w.ChangedElsewhere
+                |> Array.map (fun (c: ParamChange) -> StepChange.Of c)
+
+            result kind w.Outcome wrong w.ReplyStatus after w.ReadBackProblem)
 
     /// As above, for a TLV filter write.
     member _.RecordWriteAsync
-        (kind: WriteKind, changes: ParamChange seq, frame: byte[], write: Task<FilterWriteResult>)
+        (kind: WriteKind, changes: FilterChange seq, frame: byte[], write: Task<FilterWriteResult>)
         : Task<FilterWriteResult> =
-        recordWrite kind changes frame write (fun w ->
+        recordWrite kind (changes |> Seq.map (fun (c: FilterChange) -> StepChange.Of c)) frame write (fun w ->
             let after = w.After |> Option.ofObj |> Option.map _.Raw
-            result kind w.Outcome w.Mismatches w.ReplyStatus after w.ReadBackProblem)
+
+            result
+                kind
+                w.Outcome
+                (w.Mismatches |> Array.map (fun (c: FilterChange) -> StepChange.Of c))
+                w.ReplyStatus
+                after
+                w.ReadBackProblem)
 
     /// As above, for automatic filter setup.
     member _.RecordWriteAsync(frame: byte[], write: Task<AutoSetResult>) : Task<AutoSetResult> =

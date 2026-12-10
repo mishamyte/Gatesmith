@@ -73,7 +73,7 @@ public sealed class CliOptions
     public bool Yes { get; private init; }
 
     /// <summary>Gets the field edits for <c>write</c>, in the order given.</summary>
-    public IReadOnlyList<ParamEdit> Edits { get; private init; } = [];
+    public IReadOnlyList<OptionEdit> Edits { get; private init; } = [];
 
     /// <summary>Gets a value indicating whether <c>filters</c> sends 2C 00.</summary>
     public bool Auto { get; private init; }
@@ -102,17 +102,17 @@ public sealed class CliOptions
 
         string? port = null, log = null, backup = null, session = null, export = null;
         bool anyPort = false, probe = false, probeParams = false, reveal = false, technical = false, noLog = false, dryRun = false, yes = false, auto = false;
-        var edits = new List<ParamEdit>();
+        var edits = new List<OptionEdit>();
         var writes = command is "write" or "restore" or "filters";
         for (var i = 1; i < args.Count; i++)
         {
             switch (args[i])
             {
-                case var field when command == "write" && ParamEdits.Fields.ContainsKey(field):
-                    edits.Add(new ParamEdit(field, Value(args, ref i)));
+                case var field when command == "write" && ParamOptions.Fields.ContainsKey(field):
+                    edits.Add(new OptionEdit(field, Value(args, ref i)));
                     break;
                 case var field when command == "filters" && FilterEdits.IsOption(field):
-                    edits.Add(new ParamEdit(field, Value(args, ref i)));
+                    edits.Add(new OptionEdit(field, Value(args, ref i)));
                     break;
                 case "--auto" when command == "filters":
                     auto = true;

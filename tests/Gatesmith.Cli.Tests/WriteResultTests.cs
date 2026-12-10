@@ -1,7 +1,6 @@
 namespace Gatesmith.Cli.Tests;
 
 using Gatesmith.Protocol;
-using Microsoft.FSharp.Collections;
 using DeviceAutoSet = Gatesmith.Device.AutoSetResult;
 using DeviceFilterWrite = Gatesmith.Device.FilterWriteResult;
 using DeviceParamWrite = Gatesmith.Device.ParamWriteResult;
@@ -13,9 +12,9 @@ public class WriteResultTests
     private const byte Refused = 0x02;
     private static readonly ParamBlock Before = Devices.Block("01 00 00 00 A6");
     private static readonly ParamBlock Changed = Devices.Block("01 02 00 00 A4");
-    private static readonly FSharpList<ParamChange> None = FSharpList<ParamChange>.Empty;
+    private static readonly ParamChange[] None = [];
     private static readonly FilterSet Other = FilterSet.Default.With(FilterField.Zero, !FilterSet.Default.Zero);
-    private static readonly FSharpList<ParamChange> One = ListModule.OfArray([new ParamChange("Protocol", "0", "2")]);
+    private static readonly ParamChange[] One = [new ParamChange(ParamField.Protocol, 0, 2)];
 
     [Theory]
     [InlineData(Ok, true, false, false, 0)]
@@ -59,7 +58,7 @@ public class WriteResultTests
             start,
             FilterSet.Default,
             readBack,
-            after == "mismatch" ? One : None,
+            after == "mismatch" ? [new FilterChange(FilterField.Zero, true, false)] : [],
             after == "none" ? "no reply" : null);
 
         Assert.Equal(code, FilterCommands.PrintFilterWriteResult(w));
@@ -88,7 +87,7 @@ public class WriteResultTests
     }
 
     private static DeviceParamWrite Param(
-        byte status, ParamBlock? after, FSharpList<ParamChange> mismatches, FSharpList<ParamChange> elsewhere) =>
+        byte status, ParamBlock? after, ParamChange[] mismatches, ParamChange[] elsewhere) =>
         new(
             Hex.Parse("02 0B 09 1C 02 00 00 00 00"),
             status,

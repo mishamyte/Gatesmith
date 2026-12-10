@@ -73,9 +73,9 @@ type ParamWriteResult =
         Expected: ParamBlock
         After: ParamBlock | null
         /// Written fields the read-back does not show. Empty when the write was refused.
-        Mismatches: ParamChange list
+        Mismatches: ParamChange[]
         /// Fields outside the written bytes that changed anyway. Empty when the write was refused.
-        ChangedElsewhere: ParamChange list
+        ChangedElsewhere: ParamChange[]
         /// Why After is null, or null when it is not.
         ReadBackProblem: string | null
     }
@@ -86,8 +86,8 @@ type ParamWriteResult =
     member r.Verified =
         r.Accepted
         && not (isNull (box r.After))
-        && List.isEmpty r.Mismatches
-        && List.isEmpty r.ChangedElsewhere
+        && Array.isEmpty r.Mismatches
+        && Array.isEmpty r.ChangedElsewhere
 
     /// Refused, and the read-back shows the block as it was: the one outcome that proves nothing was written.
     member r.NothingWritten =
@@ -109,8 +109,8 @@ type FilterWriteResult =
         /// The switches sent: the edit after the interlocks.
         Expected: FilterSet
         After: FilterBlock | null
-        /// Switches the read-back does not show as sent.
-        Mismatches: ParamChange list
+        /// Switches the read-back does not show as sent (Filter 1 is not sent, so not checked).
+        Mismatches: FilterChange[]
         /// Why After is null, or null when it is not.
         ReadBackProblem: string | null
     }
@@ -118,7 +118,7 @@ type FilterWriteResult =
     member r.Accepted = r.ReplyStatus = Status.Ok
 
     member r.Verified =
-        r.Accepted && not (isNull (box r.After)) && List.isEmpty r.Mismatches
+        r.Accepted && not (isNull (box r.After)) && Array.isEmpty r.Mismatches
 
     /// Refused, and the read-back shows the block as it was: the one outcome that proves nothing was written.
     member r.NothingWritten =
@@ -343,7 +343,7 @@ type Reader(session: Session) =
                 match after with
                 | NonNull a when w.IsOk ->
                     ParamWrite.mismatches before frame a, ParamWrite.changedElsewhere before frame a
-                | _ -> [], []
+                | _ -> [||], [||]
 
             return
                 {
@@ -422,8 +422,8 @@ type Reader(session: Session) =
                 match after with
                 | NonNull a when w.IsOk ->
                     FilterPlan.changes expected (a.Decode caps.ZeroInverted)
-                    |> List.filter (fun c -> c.Field <> FilterPlan.caption FilterField.Filter1)
-                | _ -> []
+                    |> Array.filter (fun c -> c.Field <> FilterField.Filter1)
+                | _ -> [||]
 
             return
                 {
