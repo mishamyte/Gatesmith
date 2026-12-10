@@ -21,6 +21,14 @@ module Hex =
 
         Convert.FromHexString s
 
+    /// Parses hex pairs, or None when the text is not hex.
+    let tryParse (text: string) : byte[] option =
+        try
+            Some(parse text)
+        with
+        | :? FormatException
+        | :? ArgumentException -> None
+
 /// The checksum of every normal-mode frame: the plain 16-bit sum of all preceding bytes, no seed, sent
 /// little-endian (00_core §3).
 [<RequireQualifiedAccess>]

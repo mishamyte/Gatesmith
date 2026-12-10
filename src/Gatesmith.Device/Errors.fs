@@ -39,3 +39,20 @@ type DeviceException =
             inherit Exception(message, inner)
             Code = code
         }
+
+/// File-system failures Gatesmith reports rather than crashes on: I/O errors and denied access.
+[<AutoOpen>]
+module DiskErrors =
+
+    let (|DiskError|_|) (e: exn) =
+        match e with
+        | :? System.IO.IOException
+        | :? System.UnauthorizedAccessException -> Some e
+        | _ -> None
+
+    /// Deletes a file if it can; a cleanup that fails must not hide the error that led to it.
+    let internal tryDelete (path: string) =
+        try
+            System.IO.File.Delete path
+        with DiskError _ ->
+            ()

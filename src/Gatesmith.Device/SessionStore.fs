@@ -99,7 +99,9 @@ type SessionSummary =
         Readers: string[]
         /// Writes sent.
         Writes: int
-        /// How the last write ended, if one was sent and its end recorded.
+        /// What the last write whose end was recorded changes.
+        LastWrite: Nullable<WriteKind>
+        /// How that write ended.
         Outcome: Nullable<WriteOutcome>
         /// A backup was saved or a write sent, and no result or refusal came after it (never for a copied-in
         /// session). In a session that never closed, a write may have gone out.
@@ -147,6 +149,10 @@ module SessionFiles =
     /// Written once the old logs and backups folders were imported.
     [<Literal>]
     let ImportedMarker = "imported-legacy.txt"
+
+    /// How a session folder and a backup name start: when they were made, to the millisecond.
+    [<Literal>]
+    let Stamp = "yyyyMMdd-HHmmss-fff"
 
     /// A session folder the import is still building; it gets its real name only when complete.
     [<Literal>]
@@ -307,8 +313,17 @@ module internal StepJson =
             | Some s -> s.Time
             | None -> fallback
 
-        let ofKind k =
-            steps |> Array.filter (fun s -> s.Kind = k)
+        let lastOf k =
+            steps |> Array.tryFindBack (fun s -> s.Kind = k)
+
+        let lastIndex (ks: StepKind list) =
+            steps
+            |> Array.tryFindIndexBack (fun s -> List.contains s.Kind ks)
+            |> Option.defaultValue -1
+
+        let closed = lastOf StepKind.Closed
+        let result = lastOf StepKind.Result
+        let imported = steps |> Array.exists (fun s -> s.Kind = StepKind.Imported)
 
         {
             Id = Path.GetFileName folder
@@ -316,33 +331,36 @@ module internal StepJson =
             Started = started
             // The Closed step when there is one: a copied-in backup can carry a later time than the run's end.
             Ended =
-                match Array.tryLast (ofKind StepKind.Closed), Array.tryLast steps with
+                match closed, Array.tryLast steps with
                 | Some s, _
                 | None, Some s -> s.Time
                 | None, None -> started
             Command =
-                match Array.tryHead (ofKind StepKind.Opened) with
+                match steps |> Array.tryFind (fun s -> s.Kind = StepKind.Opened) with
                 | Some s -> s.Text
                 | None -> ""
-            Readers = ofKind StepKind.ReaderRead |> Array.map _.Reader |> Array.distinct
-            Writes = (ofKind StepKind.Sent).Length
+            Readers =
+                steps
+                |> Array.filter (fun s -> s.Kind = StepKind.ReaderRead)
+                |> Array.map _.Reader
+                |> Array.distinct
+            Writes = steps |> Array.sumBy (fun s -> if s.Kind = StepKind.Sent then 1 else 0)
+            LastWrite =
+                match result with
+                | Some s -> s.Write
+                | None -> Nullable()
             Outcome =
-                match Array.tryLast (ofKind StepKind.Result) with
+                match result with
                 | Some s -> s.Outcome
                 | None -> Nullable()
             WriteInFlight =
-                let last (ks: StepKind list) =
-                    steps
-                    |> Array.tryFindIndexBack (fun s -> List.contains s.Kind ks)
-                    |> Option.defaultValue -1
-
-                last [ StepKind.Imported ] < 0
-                && last [ StepKind.BackupSaved; StepKind.Sent ] > last [ StepKind.Result; StepKind.Refused ]
+                not imported
+                && lastIndex [ StepKind.BackupSaved; StepKind.Sent ] > lastIndex [ StepKind.Result; StepKind.Refused ]
             ExitCode =
-                match Array.tryLast (ofKind StepKind.Closed) with
+                match closed with
                 | Some s -> s.ExitCode
                 | None -> Nullable()
-            Imported = (ofKind StepKind.Imported).Length > 0
+            Imported = imported
             Unreadable = unreadable
             Problem = problem
         }
@@ -388,7 +406,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             if isNull failure then
                 try
                     append line 5
-                with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+                with DiskError e ->
                     failure <- e)
 
     let sent (kind: WriteKind) (changes: ParamChange seq) (frame: byte[]) =
@@ -399,14 +417,14 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
                 Technical = Hex.format frame
             }
 
-    let result kind outcome (changes: ParamChange list) (status: byte) (after: byte[] | null) (problem: string | null) =
+    let result kind outcome (changes: ParamChange list) (status: byte) (after: byte[] option) (problem: string | null) =
         let readBack =
             match after with
-            | null -> "no read-back"
-            | a -> $"read back {Hex.format a}"
+            | None -> "no read-back"
+            | Some a -> $"read back {Hex.format a}"
 
         record
-            { SessionStep.Of(now (), StepKind.Result, (if isNull problem then "" else string problem)) with
+            { SessionStep.Of(now (), StepKind.Result, string problem) with
                 Write = Nullable kind
                 Outcome = Nullable outcome
                 Changes = Array.ofList changes
@@ -446,7 +464,11 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     /// Why the record stopped (or never started: the folder could not be made), or null while it works.
     member _.Failure = failure
 
-    member internal _.Record(step: SessionStep) = record step
+    member internal _.Opened(command: string, port: string) =
+        record
+            { SessionStep.Of(now (), StepKind.Opened, command) with
+                Technical = port
+            }
 
     member _.ReaderRead(r: ReadResult) =
         let d = r.Device
@@ -477,25 +499,30 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         | f -> raise (IOException($"the session record stopped ({f.Message})", f))
 
         let stamp =
-            b.Created.ToLocalTime().ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)
+            b.Created.ToLocalTime().ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)
 
         let path = Path.Combine(folder, $"{stamp}-model{b.Device.ModelByte}.json")
+
+        let notSaved (e: exn) =
+            IOException($"the backup could not be saved ({e.Message})", e)
+
         // CreateNew throws when the file exists; that file is not ours to remove.
-        let stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write)
+        let stream =
+            try
+                new FileStream(path, FileMode.CreateNew, FileAccess.Write)
+            with DiskError e ->
+                raise (notSaved e)
 
         try
             use writer = new StreamWriter(stream)
             writer.Write(Backup.toJson b)
-        with _ ->
+        with e ->
             stream.Dispose()
+            tryDelete path
 
-            try
-                File.Delete path
-            with
-            | :? IOException
-            | :? UnauthorizedAccessException -> ()
-
-            reraise ()
+            match e with
+            | DiskError e -> raise (notSaved e)
+            | _ -> reraise ()
 
         record
             { SessionStep.Of(now (), StepKind.BackupSaved, "") with
@@ -513,11 +540,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         (kind: WriteKind, changes: ParamChange seq, frame: byte[], write: Task<ParamWriteResult>)
         : Task<ParamWriteResult> =
         recordWrite kind changes frame write (fun w ->
-            let after =
-                match w.After with
-                | null -> null
-                | a -> a.Raw
-
+            let after = w.After |> Option.ofObj |> Option.map _.Raw
             result kind w.Outcome (w.Mismatches @ w.ChangedElsewhere) w.ReplyStatus after w.ReadBackProblem)
 
     /// As above, for a TLV filter write.
@@ -525,21 +548,13 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         (kind: WriteKind, changes: ParamChange seq, frame: byte[], write: Task<FilterWriteResult>)
         : Task<FilterWriteResult> =
         recordWrite kind changes frame write (fun w ->
-            let after =
-                match w.After with
-                | null -> null
-                | a -> a.Raw
-
+            let after = w.After |> Option.ofObj |> Option.map _.Raw
             result kind w.Outcome w.Mismatches w.ReplyStatus after w.ReadBackProblem)
 
     /// As above, for automatic filter setup.
     member _.RecordWriteAsync(frame: byte[], write: Task<AutoSetResult>) : Task<AutoSetResult> =
         recordWrite WriteKind.FilterAutoSet [] frame write (fun a ->
-            let after =
-                match a.After with
-                | null -> null
-                | f -> f.Raw
-
+            let after = a.After |> Option.ofObj |> Option.map _.Raw
             result WriteKind.FilterAutoSet a.Outcome [] a.ReplyStatus after a.ReadBackProblem)
 
     member _.Refused(why: string) =
@@ -547,7 +562,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
 
     member _.Closed(exitCode: int, error: string | null) =
         record
-            { SessionStep.Of(now (), StepKind.Closed, (if isNull error then "" else string error)) with
+            { SessionStep.Of(now (), StepKind.Closed, string error) with
                 ExitCode = Nullable exitCode
             }
 
@@ -581,19 +596,18 @@ module internal Legacy =
             | _ -> ""
 
     let private tryHex (s: string) =
-        try
-            Hex.parse s
-        with
-        | :? FormatException
-        | :? ArgumentException -> [||]
+        Hex.tryParse s |> Option.defaultValue [||]
+
+    /// A request line: requests carry no key bytes.
+    let private isTx (line: string) = line.Contains "\"dir\":\"tx\""
 
     let private keyReply =
         Regex(@"\b02 [0-9A-F]{2} [0-9A-F]{2} 5E [0-9A-F]{2}((?: (?:[0-9A-F]{2}|\*\*))+)", RegexOptions.CultureInvariant)
 
     /// Masks the key bytes of any 5E reply in a copied line, as the session log does: earlier builds could log a
     /// late one in the clear. Requests carry no key bytes and are kept as they are.
-    let internal maskKeys (line: string) =
-        if line.Contains "\"dir\":\"tx\"" then
+    let private maskKeys (line: string) =
+        if isTx line then
             line
         else
             keyReply.Replace(
@@ -614,8 +628,8 @@ module internal Legacy =
     /// Masks a reply line of a run that asked for keys. Only a complete frame with a valid checksum stays readable: a
     /// 28 reply (the reader's identity) whole, any other its header. A loose piece of a key reply has no header to
     /// find it by, and may even start with 02.
-    let internal maskReplies (line: string) =
-        if line.Contains "\"dir\":\"tx\"" then
+    let private maskReplies (line: string) =
+        if isTx line then
             line
         else
             hexField.Replace(
@@ -640,14 +654,14 @@ module internal Legacy =
 
     let private kindOf (frame: byte[]) =
         match frame[3] with
-        | 0x1Cuy -> WriteKind.Params
-        | 0x2Cuy when frame.Length = 7 && frame[4] = 0uy -> WriteKind.FilterAutoSet
-        | 0x2Cuy -> WriteKind.Filters
+        | Command.WriteParams -> WriteKind.Params
+        | Command.WriteFilters when frame.Length = 7 && frame[4] = 0uy -> WriteKind.FilterAutoSet
+        | Command.WriteFilters -> WriteKind.Filters
         | _ -> WriteKind.Other
 
     /// Splits one log file into runs (a meta line starts each) and turns their frames into steps. Every line is kept
     /// in its run's traffic (key bytes masked), also the ones that cannot be read.
-    let private runsOf (path: string) =
+    let private runsOf (path: string) (lines: string[]) =
         let file = Path.GetFileName path
         let stem = Path.GetFileNameWithoutExtension path
         let runs = ResizeArray<Run>()
@@ -728,12 +742,12 @@ module internal Legacy =
 
         let keep (run: Run) (line: string) =
             // Told from the raw line, so a request line too broken to read still marks the run.
-            if line.Contains "\"dir\":\"tx\"" && keyRequest.IsMatch line then
+            if isTx line && keyRequest.IsMatch line then
                 run.KeysAsked <- true
 
             run.Lines.Add(if run.KeysAsked then maskReplies line else line)
 
-        for line in File.ReadAllLines path |> Array.map maskKeys do
+        for line in lines |> Array.map maskKeys do
             if line.Trim() <> "" then
                 let parsed =
                     try
@@ -769,93 +783,33 @@ module internal Legacy =
 
     /// Copies the old folders into session folders, then writes `marker`; when an old file cannot be opened it copies
     /// nothing, and the next import tries again. The old files stay where they are. Each session is built under a
-    /// staging name and
-    /// renamed when complete, so an interrupted import leaves no half-made session in the archive (List skips
-    /// staging folders); the next import removes them and builds those sessions again.
+    /// staging name and renamed when complete, so an interrupted import leaves no half-made session in the archive
+    /// (List skips staging folders); the next import removes them and builds those sessions again.
     let import (sessions: string) (logs: string) (backups: string) (marker: string) : LegacyImport =
         for d in Directory.GetDirectories(sessions, "*" + SessionFiles.Staging) do
             try
                 Directory.Delete(d, true)
-            with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+            with DiskError e ->
                 raise (IOException($"an unfinished import in {d} could not be removed ({e.Message})", e))
-
-        let files (dir: string) pattern =
-            if Directory.Exists dir then
-                Directory.GetFiles(dir, pattern) |> Array.sort
-            else
-                [||]
 
         let skipped = ResizeArray<string>()
 
-        let runs =
-            files logs "*.jsonl"
-            |> Array.collect (fun p ->
-                try
-                    (runsOf p).ToArray()
-                with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
-                    skipped.Add $"logs/{Path.GetFileName p}: {e.Message}"
-                    [||])
-
-        // A backup that cannot be parsed is copied with a note; one that cannot be opened stops this import.
-        let found =
-            files backups "*.json"
-            |> Array.choose (fun path ->
-                try
+        // Every old file is read before any is parsed: one that cannot be opened stops the import at once.
+        let readAll (dir: string) pattern (load: string -> 'T) =
+            if Directory.Exists dir then
+                Directory.GetFiles(dir, pattern)
+                |> Array.sort
+                |> Array.choose (fun p ->
                     try
-                        Some(path, (Backup.ofJson (File.ReadAllText path)).Created, "")
-                    with :? FormatException as e ->
-                        Some(path, DateTimeOffset(File.GetLastWriteTime path), $"not readable: {e.Message}")
-                with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
-                    skipped.Add $"backups/{Path.GetFileName path}: {e.Message}"
-                    None)
-
-        let orphans = ResizeArray<string * DateTimeOffset * string>()
-
-        for path, created, problem in found do
-            let name = Path.GetFileName path
-
-            // The run whose log names the backup; otherwise the one running when it was saved.
-            let named =
-                runs
-                |> Array.tryFind (fun r -> r.Notes |> List.exists (fun n -> n.Contains name))
-
-            let during =
-                runs
-                |> Array.tryFindBack (fun r ->
-                    match r.First, r.Last with
-                    | Some a, Some b -> created >= a.AddSeconds -1.0 && created <= b.AddSeconds 5.0
-                    | _ -> false)
-
-            match Option.orElse during named with
-            | Some r ->
-                r.Backups.Add path
-
-                r.Steps.Add
-                    { SessionStep.Of(created, StepKind.BackupSaved, problem) with
-                        File = name
-                    }
-            | None -> orphans.Add(path, created, problem)
-
-        let write (id: string) (lines: string seq) (steps: SessionStep seq) (copies: string seq) =
-            let final = Path.Combine(sessions, id)
-
-            // A folder under its real name is complete: it was moved there only after everything was copied.
-            if Directory.Exists final then
-                0
+                        Some(p, load p)
+                    with DiskError e ->
+                        skipped.Add $"{Path.GetFileName dir}/{Path.GetFileName p}: {e.Message}"
+                        None)
             else
-                let staging = final + SessionFiles.Staging
-                Directory.CreateDirectory staging |> ignore
+                [||]
 
-                for c in copies do
-                    File.Copy(c, Path.Combine(staging, Path.GetFileName c))
-
-                if not (Seq.isEmpty lines) then
-                    File.WriteAllLines(Path.Combine(staging, SessionFiles.Traffic), lines)
-
-                let ordered = steps |> Seq.sortBy _.Time |> Seq.map StepJson.write
-                File.WriteAllLines(Path.Combine(staging, SessionFiles.Steps), ordered)
-                Directory.Move(staging, final)
-                1
+        let logFiles = readAll logs "*.jsonl" (fun p -> File.ReadAllLines p)
+        let backupFiles = readAll backups "*.json" (fun p -> File.ReadAllText p)
 
         // All or nothing: with an old file unreadable, a backup could land in the wrong session or twice.
         if skipped.Count > 0 then
@@ -863,6 +817,62 @@ module internal Legacy =
                 Skipped = skipped.ToArray()
             }
         else
+            let runs = logFiles |> Array.collect (fun (p, lines) -> (runsOf p lines).ToArray())
+            let orphans = ResizeArray<string * DateTimeOffset * string>()
+
+            for path, text in backupFiles do
+                let name = Path.GetFileName path
+
+                // A backup that cannot be parsed is still copied, with a note.
+                let created, problem =
+                    try
+                        (Backup.ofJson text).Created, ""
+                    with :? FormatException as e ->
+                        DateTimeOffset(File.GetLastWriteTime path), $"not readable: {e.Message}"
+
+                // The run whose log names the backup; otherwise the one running when it was saved.
+                let run =
+                    runs
+                    |> Array.tryFind (fun r -> r.Notes |> List.exists (fun n -> n.Contains name))
+                    |> Option.orElseWith (fun () ->
+                        runs
+                        |> Array.tryFindBack (fun r ->
+                            match r.First, r.Last with
+                            | Some a, Some b -> created >= a.AddSeconds -1.0 && created <= b.AddSeconds 5.0
+                            | _ -> false))
+
+                match run with
+                | Some r ->
+                    r.Backups.Add path
+
+                    r.Steps.Add
+                        { SessionStep.Of(created, StepKind.BackupSaved, problem) with
+                            File = name
+                        }
+                | None -> orphans.Add(path, created, problem)
+
+            /// Builds one session; false when it exists already (a folder under its real name is complete: it was
+            /// moved there only after everything was copied).
+            let write (id: string) (lines: string seq) (steps: SessionStep seq) (copies: string seq) =
+                let final = Path.Combine(sessions, id)
+
+                if Directory.Exists final then
+                    false
+                else
+                    let staging = final + SessionFiles.Staging
+                    Directory.CreateDirectory staging |> ignore
+
+                    for c in copies do
+                        File.Copy(c, Path.Combine(staging, Path.GetFileName c))
+
+                    if not (Seq.isEmpty lines) then
+                        File.WriteAllLines(Path.Combine(staging, SessionFiles.Traffic), lines)
+
+                    let ordered = steps |> Seq.sortBy _.Time |> Seq.map StepJson.write
+                    File.WriteAllLines(Path.Combine(staging, SessionFiles.Steps), ordered)
+                    Directory.Move(staging, final)
+                    true
+
             let mutable sessionsMade = 0
             let mutable backupsCopied = 0
 
@@ -882,7 +892,7 @@ module internal Legacy =
                         SessionStep.Of(r.Last |> Option.defaultValue started, StepKind.Closed, "")
                     ]
 
-                if write r.Id r.Lines steps r.Backups = 1 then
+                if write r.Id r.Lines steps r.Backups then
                     sessionsMade <- sessionsMade + 1
                     backupsCopied <- backupsCopied + r.Backups.Count
 
@@ -897,7 +907,7 @@ module internal Legacy =
                         }
                     ]
 
-                if write $"{Path.GetFileNameWithoutExtension path}-backup" [] steps [ path ] = 1 then
+                if write $"{Path.GetFileNameWithoutExtension path}-backup" [] steps [ path ] then
                     sessionsMade <- sessionsMade + 1
                     backupsCopied <- backupsCopied + 1
 
@@ -909,7 +919,7 @@ module internal Legacy =
             {
                 Sessions = sessionsMade
                 Backups = backupsCopied
-                Skipped = skipped.ToArray()
+                Skipped = [||]
             }
 
 /// One folder per session under `root/sessions`. `root` is Gatesmith's own folder in the platform's per-user data
@@ -943,15 +953,13 @@ type SessionStore(root: string, time: TimeProvider) =
                 Summary = StepJson.summarize folder steps (lines.Length - steps.Length) "" fallback
                 Steps = steps
             }
-        with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+        with DiskError e ->
             {
                 Summary = StepJson.summarize folder [||] 0 e.Message fallback
                 Steps = [||]
             }
 
     new(root: string) = SessionStore(root, TimeProvider.System)
-
-    member _.Root = root
 
     /// The folder that holds one folder per session.
     member _.Folder = sessions
@@ -967,7 +975,7 @@ type SessionStore(root: string, time: TimeProvider) =
             raise (ArgumentException $"'{command}' cannot name a session: use letters, digits and '-'")
 
         let name =
-            $"""{time.GetLocalNow().ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)}-{command}"""
+            $"""{time.GetLocalNow().ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)}-{command}"""
 
         let folder =
             Seq.initInfinite (fun n -> if n = 0 then name else $"{name}-{n + 1}")
@@ -978,13 +986,10 @@ type SessionStore(root: string, time: TimeProvider) =
             try
                 Directory.CreateDirectory folder |> ignore
                 SessionRecorder(folder, time, null)
-            with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+            with DiskError e ->
                 SessionRecorder(folder, time, e)
 
-        recorder.Record
-            { SessionStep.Of(time.GetLocalNow(), StepKind.Opened, command) with
-                Technical = port
-            }
+        recorder.Opened(command, port)
 
         recorder
 
@@ -1044,12 +1049,7 @@ type SessionStore(root: string, time: TimeProvider) =
 
             File.Move(partial, target)
         with _ ->
-            try
-                File.Delete partial
-            with
-            | :? IOException
-            | :? UnauthorizedAccessException -> ()
-
+            tryDelete partial
             reraise ()
 
     /// Imports the `logs` and `backups` folders an older Gatesmith kept next to `sessions`, once every old file can be
@@ -1079,7 +1079,7 @@ type SessionStore(root: string, time: TimeProvider) =
                             FileOptions.DeleteOnClose
                         )
                     )
-                with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+                with DiskError e ->
                     // Most likely another Gatesmith importing now; reported rather than hidden, in case it is not.
                     Error $"sessions/.import.lock: {e.Message}"
 

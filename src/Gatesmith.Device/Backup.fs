@@ -119,11 +119,9 @@ module Backup =
             if v.ValueKind <> JsonValueKind.String then
                 bad $"'{n}' is not a hex string"
 
-            try
-                Hex.parse (v.GetString() |> string)
-            with
-            | :? FormatException
-            | :? ArgumentException -> bad $"'{n}' is not a hex string"
+            match Hex.tryParse (v.GetString() |> string) with
+            | Some bytes -> bytes
+            | None -> bad $"'{n}' is not a hex string"
 
         // JsonElement accessors throw InvalidOperationException for a value of the wrong kind.
         let typed (f: unit -> 'T) =

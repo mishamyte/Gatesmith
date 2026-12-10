@@ -82,7 +82,7 @@ type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDict
                 if isNull failure then
                     try
                         stream.Write(ms.GetBuffer(), 0, int ms.Length)
-                    with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+                    with DiskError e ->
                         record e)
 
     do
@@ -138,5 +138,5 @@ type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDict
             lock gate (fun () ->
                 try
                     stream.Dispose()
-                with e when (e :? IOException) || (e :? UnauthorizedAccessException) ->
+                with DiskError e ->
                     record e)

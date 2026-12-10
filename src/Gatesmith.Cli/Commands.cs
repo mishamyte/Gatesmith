@@ -60,7 +60,7 @@ public static class Commands
     {
         await using var run = Run.Start(options, ct);
         var r = await new Reader(run.Session).ReadAllAsync(options.ProbeParams, options.ProbeFilters, ct);
-        Journal?.ReaderRead(r);
+        run.Steps.ReaderRead(r);
         var c = r.Capabilities;
         PrintReader(r.Device);
 
@@ -113,7 +113,7 @@ public static class Commands
         await using var run = Run.Start(options, ct);
         var reader = new Reader(run.Session);
         var r = await reader.ReadAllAsync(false, ct);
-        Journal?.ReaderRead(r);
+        run.Steps.ReaderRead(r);
         PrintReader(r.Device);
         if (Writable(r) is not { } before)
         {
@@ -133,7 +133,7 @@ public static class Commands
         Row("Backup", $"{file}  (saved {backup.Created.ToLocalTime():yyyy-MM-dd HH:mm} by {backup.Tool})");
         var reader = new Reader(run.Session);
         var r = await reader.ReadAllAsync(false, ct);
-        Journal?.ReaderRead(r);
+        run.Steps.ReaderRead(r);
         PrintReader(r.Device);
         if (Writable(r) is not { } before)
         {
@@ -289,8 +289,7 @@ public static class Commands
         if (!w.Accepted)
         {
             const string changed = "the parameters changed although the reader refused: run 'gatesmith read'";
-            PrintRefused(w.ReplyStatus, w.After is not null, w.NothingWritten, w.ReadBackProblem, changed);
-            return ExitCode(w.Outcome);
+            return PrintRefused(w.ReplyStatus, w.Outcome, w.ReadBackProblem, changed);
         }
 
         Row("Reply", Technical ? $"accepted (status 55, frame type {w.ReplyFrameType:X2})" : "accepted");
@@ -318,19 +317,21 @@ public static class Commands
         return ExitCode(w.Outcome);
     }
 
-    /// <summary>A refused write, and what its read-back shows.</summary>
-    internal static void PrintRefused(byte status, bool readBack, bool nothingWritten, string? problem, string changed)
+    /// <summary>A refused write and what its read-back shows; returns the outcome's exit code.</summary>
+    internal static int PrintRefused(byte status, WriteOutcome outcome, string? problem, string changed)
     {
         Row("Reply", "refused: the reader did not accept the write. It may need master mode");
         TechField("Status", $"{status:X2}");
-        if (!readBack)
+        if (outcome == WriteOutcome.RefusedUnchecked)
         {
             Row("Read back", $"failed ({problem}): cannot confirm nothing changed. Run 'gatesmith read'");
         }
-        else if (!nothingWritten)
+        else if (outcome == WriteOutcome.RefusedButChanged)
         {
             Row("Read back", changed);
         }
+
+        return ExitCode(outcome);
     }
 
     /// <summary>An accepted write whose read-back failed: written but not verified.</summary>
@@ -344,7 +345,7 @@ public static class Commands
     /// </summary>
     internal static int? ArmWrite(Run run, ReadResult r, ParamBlock backup, CliOptions options, string question, string note)
     {
-        if (LogStopped(run) || RecordStopped(run) || TrySaveBackup(run, r, backup) is not { } backupPath)
+        if (LogStopped(run) || TrySaveBackup(run, r, backup) is not { } backupPath)
         {
             return 1;
         }
@@ -377,9 +378,8 @@ public static class Commands
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A record that stopped while saving names the backup it kept.
-            var why = run.Steps.Failure is null ? $"the backup could not be saved ({ex.Message})" : ex.Message;
-            Refuse("Write", $"{why}. Nothing sent");
+            // The message says whether the backup could not be saved or the session record stopped.
+            Refuse("Write", $"{ex.Message}. Nothing sent");
             return null;
         }
     }
@@ -515,18 +515,6 @@ public static class Commands
         }
 
         Refuse("Write", $"the traffic log is not working ({why}). Nothing sent");
-        return true;
-    }
-
-    /// <summary>Refuses a write once the session record stopped: the archive would not show that it was sent.</summary>
-    internal static bool RecordStopped(Run run)
-    {
-        if (run.Steps.Failure is not { } failure)
-        {
-            return false;
-        }
-
-        Refuse("Write", $"the session record stopped ({failure.Message}). Nothing sent");
         return true;
     }
 

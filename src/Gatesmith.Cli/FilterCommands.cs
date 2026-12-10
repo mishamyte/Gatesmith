@@ -15,7 +15,7 @@ public static class FilterCommands
 
         // The usual reads; with --auto also 2B (read-only) so the backup and the comparison have the block.
         var r = await reader.ReadAllAsync(options.Auto, ct);
-        Journal?.ReaderRead(r);
+        run.Steps.ReaderRead(r);
         PrintReader(r.Device);
         PrintFilters(r);
 
@@ -43,8 +43,7 @@ public static class FilterCommands
         if (!w.Accepted)
         {
             const string changed = "the filters changed although the reader refused: run 'gatesmith read --probe-filters'";
-            PrintRefused(w.ReplyStatus, w.After is not null, w.NothingWritten, w.ReadBackProblem, changed);
-            return ExitCode(w.Outcome);
+            return PrintRefused(w.ReplyStatus, w.Outcome, w.ReadBackProblem, changed);
         }
 
         Row("Reply", "accepted");
@@ -127,8 +126,6 @@ public static class FilterCommands
             }
         }
 
-        // An accepted setup whose result could not be read is "written but not verified"; a refused one is "nothing
-        // written" only when nothing shows it changed the filters (AutoSetResult.NothingWritten).
         return ExitCode(a.Outcome);
     }
 

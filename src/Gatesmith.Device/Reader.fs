@@ -50,6 +50,17 @@ type WriteOutcome =
     /// session record gives it to a write that ended in WriteUnconfirmed.
     | Unconfirmed = 6
 
+module internal WriteOutcomes =
+
+    /// The outcome every write result shares: accepted and verified, accepted only, or refused with what the
+    /// read-back shows.
+    let classify accepted verified nothingWritten readBack =
+        if verified then WriteOutcome.Verified
+        elif accepted then WriteOutcome.NotVerified
+        elif nothingWritten then WriteOutcome.Refused
+        elif not readBack then WriteOutcome.RefusedUnchecked
+        else WriteOutcome.RefusedButChanged
+
 /// What one Write param did. `After` is null when the read-back was refused or failed; `ReadBackProblem` says why.
 type ParamWriteResult =
     {
@@ -86,11 +97,7 @@ type ParamWriteResult =
             | a -> a.Raw = r.Before.Raw)
 
     member r.Outcome =
-        if r.Verified then WriteOutcome.Verified
-        elif r.Accepted then WriteOutcome.NotVerified
-        elif r.NothingWritten then WriteOutcome.Refused
-        elif isNull r.After then WriteOutcome.RefusedUnchecked
-        else WriteOutcome.RefusedButChanged
+        WriteOutcomes.classify r.Accepted r.Verified r.NothingWritten (not (isNull r.After))
 
 /// What one TLV filter write did. `After` is null when the read-back was refused, failed or had no AA 55 header;
 /// `ReadBackProblem` says why.
@@ -121,11 +128,7 @@ type FilterWriteResult =
             | a -> a.Raw = r.Before.Raw)
 
     member r.Outcome =
-        if r.Verified then WriteOutcome.Verified
-        elif r.Accepted then WriteOutcome.NotVerified
-        elif r.NothingWritten then WriteOutcome.Refused
-        elif isNull r.After then WriteOutcome.RefusedUnchecked
-        else WriteOutcome.RefusedButChanged
+        WriteOutcomes.classify r.Accepted r.Verified r.NothingWritten (not (isNull r.After))
 
 /// What 2C 00 did. Before/After are 2B reads around it: null where the reader refused 2B, did not answer it or sent
 /// too little, and After also when its read failed (ReadBackProblem says why).
@@ -154,16 +157,10 @@ type AutoSetResult =
 
     /// Automatic setup has nothing to compare against: accepted and read back is Applied, not Verified.
     member r.Outcome =
-        if r.Accepted then
-            match r.After with
-            | null -> WriteOutcome.NotVerified
-            | _ -> WriteOutcome.Applied
-        elif r.NothingWritten then
-            WriteOutcome.Refused
-        elif isNull r.After then
-            WriteOutcome.RefusedUnchecked
+        if r.Accepted && not (isNull r.After) then
+            WriteOutcome.Applied
         else
-            WriteOutcome.RefusedButChanged
+            WriteOutcomes.classify r.Accepted false r.NothingWritten (not (isNull r.After))
 
 /// Operations built from the protocol core. Each holds the session lock for its whole run.
 [<Sealed>]

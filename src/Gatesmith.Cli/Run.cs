@@ -41,8 +41,7 @@ public sealed class Run : IAsyncDisposable
         var port = PickPort(SerialPorts.List(), options.Port, options.AnyPort);
         Console.WriteLine($"{"Port",-9} {port.Name}  {port.Description} {port.UsbId}".TrimEnd());
 
-        var store = new SessionStore(DataRoot);
-        ImportOld(store);
+        var store = OpenStore();
 
         // One session per run that opens a port. The USB serial number stays out of the record and the log: both
         // get shared, and fixtures get published.
@@ -88,7 +87,7 @@ public sealed class Run : IAsyncDisposable
     {
         if (Directory.Exists(Steps.Folder))
         {
-            Console.WriteLine($"{"Session",-9} {Steps.Folder}");
+            Commands.Row("Session", Steps.Folder);
         }
 
         if (log is not null && log.Path != Steps.TrafficLogPath)
@@ -120,6 +119,14 @@ public sealed class Run : IAsyncDisposable
         }
     }
 
+    /// <summary>The session store in <see cref="DataRoot"/>, with the old logs and backups copied in if they are not yet.</summary>
+    internal static SessionStore OpenStore()
+    {
+        var store = new SessionStore(DataRoot);
+        ImportOld(store);
+        return store;
+    }
+
     /// <summary>
     /// Copies the logs and backups an older Gatesmith kept into the archive, once, and says so. Any failure leaves them
     /// where they are, is reported, and does not stop the command; the next run tries again.
@@ -131,9 +138,9 @@ public sealed class Run : IAsyncDisposable
             var imported = store.ImportLegacy();
             if (imported.Sessions > 0)
             {
-                Console.WriteLine(
-                    $"{"Archive",-9} {imported.Sessions} earlier run(s) and {imported.Backups} backup(s) copied in from "
-                    + "the old logs and backups folders, which were left as they were");
+                var copied = $"{imported.Sessions} earlier run(s) and {imported.Backups} backup(s) copied in from the old "
+                    + "logs and backups folders, which were left as they were";
+                Commands.Row("Archive", copied);
             }
 
             if (imported.Skipped.Length > 0)

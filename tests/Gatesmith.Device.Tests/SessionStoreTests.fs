@@ -38,6 +38,10 @@ let private matrix2Read: ReadResult =
         Filters = null
     }
 
+/// A Matrix-II backup made at `at`.
+let private backupAt (at: DateTimeOffset) =
+    Backup.create Matrix2.info Matrix2.block null "t" at
+
 let private kinds (r: SessionRecord) =
     r.Steps |> Array.map _.Kind |> List.ofArray
 
@@ -78,7 +82,7 @@ let ``a session records its steps in order, and the archive sums them up`` () =
         let store = SessionStore(root, time)
         let s = store.Start("write", "COM11 0403:1237")
         s.ReaderRead matrix2Read
-        let backup = s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start)
+        let backup = s.SaveBackup(backupAt start)
         time.Advance(TimeSpan.FromSeconds 2.0)
 
         let w =
@@ -134,6 +138,7 @@ let ``a session records its steps in order, and the archive sums them up`` () =
         test
             <@
                 sum.Writes = 1
+                && sum.LastWrite = Nullable WriteKind.Params
                 && sum.Outcome = Nullable WriteOutcome.Verified
                 && sum.ExitCode = Nullable 0
             @>
@@ -245,7 +250,7 @@ let ``a session whose folder cannot be made still runs, records nothing and cann
         s.Closed(0, null)
         let failure = s.Failure
         test <@ not (isNull failure) @>
-        raises<IOException> <@ s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start) @>)
+        raises<IOException> <@ s.SaveBackup(backupAt start) @>)
 
 [<Fact>]
 let ``the archive reads a session while it is recorded, and lists one it cannot read with why`` () =
@@ -352,7 +357,7 @@ let ``a record that cannot be written stops quietly and says why`` () =
         let failure = s.Failure
         test <@ not (isNull failure) @>
         // Once the record stopped, no backup is saved, so no write can go out unrecorded.
-        raises<IOException> <@ s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start) @>
+        raises<IOException> <@ s.SaveBackup(backupAt start) @>
         test <@ Directory.GetFiles(s.Folder, "*.json") = [||] @>)
 
 [<Fact>]
@@ -360,7 +365,7 @@ let ``a backup never overwrites a file`` () =
     withRoot (fun root ->
         let store = SessionStore(root, FakeTimeProvider start)
         let s = store.Start("write", "COM11")
-        let b = Backup.create Matrix2.info Matrix2.block null "t" start
+        let b = backupAt start
         s.SaveBackup b |> ignore
         raises<IOException> <@ s.SaveBackup b @>
 
@@ -401,7 +406,7 @@ let ``a backup whose step cannot be recorded is kept, but no write may start`` (
                 )
 
             try
-                s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start) |> Ok
+                s.SaveBackup(backupAt start) |> Ok
             with :? IOException as e ->
                 Error e.Message
 
@@ -436,7 +441,7 @@ let ``a session that ends after its backup, with no result, shows a write in fli
     withRoot (fun root ->
         let store = SessionStore(root, FakeTimeProvider start)
         let s = store.Start("write", "COM11")
-        s.SaveBackup(Backup.create Matrix2.info Matrix2.block null "t" start) |> ignore
+        s.SaveBackup(backupAt start) |> ignore
         let flying = (store.Load s.Id).Summary.WriteInFlight
 
         s.RecordWriteAsync(WriteKind.Params, [ change ], frame, Task.FromResult(written Matrix2.block)).Result
@@ -627,10 +632,7 @@ let ``the old logs and backups are copied in once, each backup with the run that
         )
 
         let backup (name: string) (created: DateTimeOffset) =
-            File.WriteAllText(
-                Path.Combine(backups, name),
-                Backup.toJson (Backup.create Matrix2.info Matrix2.block null "t" created)
-            )
+            File.WriteAllText(Path.Combine(backups, name), Backup.toJson (backupAt created))
 
         // Saved while the second run ran, but the first run's log names it: the name wins.
         backup "named.json" (at 10.2)
@@ -742,10 +744,7 @@ let ``an interrupted import is built again, and its leftovers never show in the 
     withRoot (fun root ->
         let backups = Directory.CreateDirectory(Path.Combine(root, "backups")).FullName
 
-        File.WriteAllText(
-            Path.Combine(backups, "b.json"),
-            Backup.toJson (Backup.create Matrix2.info Matrix2.block null "t" start)
-        )
+        File.WriteAllText(Path.Combine(backups, "b.json"), Backup.toJson (backupAt start))
 
         let sessions = Directory.CreateDirectory(Path.Combine(root, "sessions")).FullName
 
@@ -841,10 +840,7 @@ let ``an import cut short is finished by the next one, and what it finished stay
         let backups = Directory.CreateDirectory(Path.Combine(root, "backups")).FullName
 
         for name in [ "a.json"; "b.json" ] do
-            File.WriteAllText(
-                Path.Combine(backups, name),
-                Backup.toJson (Backup.create Matrix2.info Matrix2.block null "t" start)
-            )
+            File.WriteAllText(Path.Combine(backups, name), Backup.toJson (backupAt start))
 
         let sessions = Directory.CreateDirectory(Path.Combine(root, "sessions")).FullName
 
@@ -909,10 +905,7 @@ let ``an old file that cannot be opened stops the import, and the next one copie
             ]
         )
 
-        File.WriteAllText(
-            backup,
-            Backup.toJson (Backup.create Matrix2.info Matrix2.block null "t" (start.AddDays -1.0))
-        )
+        File.WriteAllText(backup, Backup.toJson (backupAt (start.AddDays -1.0)))
 
         let store = SessionStore(root, FakeTimeProvider start)
         let marker = Path.Combine(store.Folder, SessionFiles.ImportedMarker)

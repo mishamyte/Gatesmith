@@ -10,7 +10,6 @@ public class ArchiveTests
     public static TheoryData<WriteOutcome?, int?, int, bool, string> Results => new()
     {
         { WriteOutcome.Verified, 0, 1, false, "verified" },
-        { WriteOutcome.Verified, 3, 1, false, "verified, restore incomplete" },
         { WriteOutcome.Applied, 0, 1, false, "applied and read back" },
         { WriteOutcome.NotVerified, 3, 2, false, "written, NOT verified (the last of 2 writes)" },
         { WriteOutcome.Refused, 1, 1, false, "refused: nothing written" },
@@ -31,6 +30,17 @@ public class ArchiveTests
         WriteOutcome? outcome, int? exit, int writes, bool imported, string expected)
     {
         Assert.Equal(expected, ArchiveCommands.ResultText(Summary(outcome, exit, writes, imported)));
+    }
+
+    [Fact]
+    public void Only_a_restore_that_exits_3_after_a_verified_write_is_incomplete()
+    {
+        Assert.Equal(
+            "verified, restore incomplete",
+            ArchiveCommands.ResultText(Summary(WriteOutcome.Verified, 3, 1, false, lastWrite: WriteKind.Restore)));
+        Assert.Equal(
+            "verified",
+            ArchiveCommands.ResultText(Summary(WriteOutcome.Verified, 3, 1, false, lastWrite: WriteKind.Params)));
     }
 
     [Fact]
@@ -89,7 +99,8 @@ public class ArchiveTests
         bool imported,
         int seconds = 0,
         string problem = "",
-        bool inFlight = false) =>
+        bool inFlight = false,
+        WriteKind? lastWrite = null) =>
         new(
             "20261210-120000-000-write",
             "sessions/20261210-120000-000-write",
@@ -98,6 +109,7 @@ public class ArchiveTests
             "write",
             [],
             writes,
+            lastWrite,
             outcome,
             inFlight,
             exit,

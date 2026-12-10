@@ -8,8 +8,7 @@ public static class ArchiveCommands
 {
     public static int Archive(CliOptions options)
     {
-        var store = new SessionStore(Run.DataRoot);
-        Run.ImportOld(store);
+        var store = Run.OpenStore();
         if (options.Session is not { } id)
         {
             PrintList(store.List());
@@ -100,8 +99,8 @@ public static class ArchiveCommands
         {
             var text = OutcomeText(o);
 
-            // Only a restore exits 3 after a verified write: some fields of the backup could not be set.
-            if (o == WriteOutcome.Verified && s.ExitCode == 3)
+            // A verified restore exits 3 when some fields of the backup could not be set.
+            if (o == WriteOutcome.Verified && s.LastWrite == WriteKind.Restore && s.ExitCode == 3)
             {
                 text += ", restore incomplete";
             }
