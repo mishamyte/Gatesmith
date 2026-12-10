@@ -32,14 +32,15 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     public partial DateTimeOffset? ReadAt { get; private set; }
 
     /// <summary>
-    /// <see cref="Last"/> is from before a change that reached the reader, because the read after it failed: the
-    /// reader may hold something else now. Cleared by the next read that works.
+    /// <see cref="Last"/> is from before a change that was sent, because the read after it failed: the reader may hold
+    /// something else now. Cleared by the next read that works, or when the connection closes.
     /// </summary>
     [ObservableProperty]
     public partial bool IsStale { get; private set; }
 
     /// <summary>
     /// Why the last listing, connect, read or disconnect failed, or the read after a change; null when it worked.
+    /// A change reports its own failures in the <see cref="ParamApply"/> it returns.
     /// </summary>
     [ObservableProperty]
     public partial Problem? Problem { get; private set; }
@@ -56,11 +57,12 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         try
         {
             Ports = ports.List();
+            Problem = null;
         }
         catch (DeviceException e)
         {
             Ports = [];
-            Problem = Describe(e);
+            Problem = new Problem("Error_ListPorts", e.Message);
         }
     }
 
@@ -84,7 +86,8 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     /// unless the last read is still that reader and those settings, then saves them as a backup, sends the change
     /// once (the reader is read again under the same lock and must still hold them) and reads it back. Never repeats
     /// the write. Afterwards the reader is read again so <see cref="Last"/> shows what it holds now; if that read
-    /// fails, <see cref="Problem"/> says why and <see cref="IsStale"/> is set.
+    /// fails, <see cref="Problem"/> says why, and <see cref="IsStale"/> is set when the change was sent (a lost link
+    /// closes the connection instead).
     /// </summary>
     /// <returns>What the change did, or null when another operation was running and nothing started.</returns>
     /// <exception cref="ArgumentException">An edit this reader does not offer or a value it does not take.</exception>
@@ -100,18 +103,22 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
             {
                 const string why = "the reader was read again since the change was reviewed";
                 connection?.Steps.Refused($"nothing sent: {why}");
-                applied = ParamApply.NotSent(device, before, ApplyStep.Check, new Problem("Error_ReaderChanged", why));
+                applied = ParamApply.NotSent(device, before, ApplyStep.Save, new Problem("Error_ReaderChanged", why));
                 return;
             }
 
-            applied = await WriteAsync(c, r, before, edited);
-            if (applied.StoppedAt != ApplyStep.Save)
+            var result = await WriteAsync(c, r, before, edited);
+            applied = result;
+            try
             {
-                // The reader was talked to: until a read works, the last one may not be what it holds.
-                IsStale = true;
+                await ReadCoreAsync();
             }
-
-            await ReadCoreAsync();
+            catch (DeviceException) when (result.WasSent)
+            {
+                // Until a read works, the last one may not be what the reader holds.
+                IsStale = true;
+                throw;
+            }
         });
         return applied;
     }
@@ -141,6 +148,8 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
 
         if (c.WriteBlocker is { } why)
         {
+            // Recorded only when the record itself still works (its traffic log stopped).
+            c.Steps.Refused($"nothing sent: {why}");
             return Stopped(ApplyStep.Save, new Problem("Apply_NoRecord", why));
         }
 
@@ -155,6 +164,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         {
             // When the record stopped while noting the backup, the backup itself was kept: the record is the problem.
             var key = c.Steps.Failure is null ? "Apply_NoBackup" : "Apply_NoRecord";
+            c.Steps.Refused($"nothing sent: {e.Message}");
             return Stopped(ApplyStep.Save, new Problem(key, e.Message));
         }
 
@@ -165,7 +175,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
             var write = c.Reader.WriteParamsAsync(
                 device, before, edited, WritePolicy.Compatible, CancellationToken.None);
             var w = await c.Steps.RecordWriteAsync(WriteKind.Params, changes, frame, write);
-            return ParamApply.Sent(device, before, w, c.Steps.Failure is not null);
+            return ParamApply.Sent(device, w, c.Steps.Failure is not null);
         }
         catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
         {
@@ -179,7 +189,8 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         }
         catch (InvalidOperationException e) when (c.WriteBlocker is { } stopped)
         {
-            // The traffic log failed during the re-read before the write: the session refused to send it.
+            // The traffic log failed after the check (during the re-read, or while logging the frame itself): the
+            // session did not send it.
             c.Steps.Refused($"nothing sent: {e.Message}");
             return Stopped(ApplyStep.Check, new Problem("Apply_NoRecord", stopped));
         }
@@ -195,8 +206,8 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         var r = await c.Reader.ReadAllAsync(false, CancellationToken.None);
         c.Steps.ReaderRead(r);
         ReadAt = DateTimeOffset.Now;
-        Last = r;
         IsStale = false;
+        Last = r;
     }
 
     private async Task CloseAsync(int exitCode, string? error)
@@ -204,10 +215,10 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
         if (connection is { } c)
         {
             connection = null;
-            Port = null;
-            Last = null;
-            ReadAt = null;
             IsStale = false;
+            ReadAt = null;
+            Last = null;
+            Port = null;
             await c.CloseAsync(exitCode, error);
         }
     }

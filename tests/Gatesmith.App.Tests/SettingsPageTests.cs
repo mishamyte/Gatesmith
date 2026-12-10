@@ -20,7 +20,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp);
         ShowSettings(window);
 
-        Assert.True(Named<Border>(window, "NotConnected").IsVisible);
+        Assert.True(Named<Border>(window, "NotConnected").IsEffectivelyVisible);
         Click(window, Named<Button>(window, "GoToReader"));
 
         Assert.Same(vm.ReaderNav.Page, vm.Current);
@@ -60,7 +60,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
                 "Send the change, once", "Done", "Read it back", "Done"],
             Texts(Named<ItemsControl>(window, "Steps")));
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
-        Assert.True(Named<Button>(window, "Undo").IsVisible);
+        Assert.True(Named<Button>(window, "Undo").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("No answer", Texts(Named<ItemsControl>(window, "Steps")));
         Assert.StartsWith("The reader did not confirm the change, so", Named<TextBlock>(window, "ResultProblem").Text);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
-        Assert.True(Named<Button>(window, "Undo").IsVisible);
+        Assert.True(Named<Button>(window, "Undo").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -146,7 +146,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
             "The reader's settings changed since they were read. Review the change again.",
             Named<TextBlock>(window, "ResultProblem").Text);
         Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
-        Assert.False(Named<Button>(window, "Undo").IsVisible);
+        Assert.False(Named<Button>(window, "Undo").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowSettings(window);
 
-        Assert.False(Named<Border>(window, "ReviewCard").IsVisible);
+        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
         Assert.Contains("was Wiegand 34", Texts(Named<ItemsControl>(window, "Rows")));
     });
 
@@ -211,8 +211,8 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Connect"));
         ShowSettings(window);
 
-        Assert.True(Named<Border>(window, "Unsupported").IsVisible);
-        Assert.False(Named<StackPanel>(window, "Edit").IsVisible);
+        Assert.True(Named<Border>(window, "Unsupported").IsEffectivelyVisible);
+        Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -317,12 +317,126 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(
-            "Another operation was running, so nothing was sent. Apply again when it finishes.",
+            "Another operation was running, so nothing was sent. Try again when it finishes.",
             Named<TextBlock>(window, "SettingsNotice").Text);
         gate.SetResult();
         Dispatcher.UIThread.RunJobs();
         Assert.True(reading.IsCompleted);
         Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
+
+        // The read found the reader as reviewed, so the review is still there to apply.
+        Assert.True(Named<Button>(window, "Apply").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Edits_made_for_one_reader_are_dropped_when_another_is_read() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+
+        ports.Reader.Identity = "0E 00 00 01";
+        ReadAgain(window);
+
+        Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
+        Assert.Equal("Factory settings", Selected(window, "Protocol"));
+    });
+
+    /// <summary>The read after the refused change comes while it is applied: it must still drop the edits.</summary>
+    [Fact]
+    public Task A_reader_swapped_between_review_and_apply_gets_nothing_and_keeps_no_edits() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        ports.Reader.Identity = "0E 00 00 01";
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal("Nothing was sent.", Named<TextBlock>(window, "Headline").Text);
+        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
+        Click(window, Named<Button>(window, "Done"));
+        Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
+        Assert.Equal("Factory settings", Selected(window, "Protocol"));
+    });
+
+    [Theory]
+    [InlineData(0, "The reader refused the change and holds what it held before.", false)]
+    [InlineData(1, "The reader refused the change, yet its settings changed. Check them.", true)]
+    [InlineData(2, "The reader refused the change, and reading it back failed.", false)]
+    public Task A_refused_change_says_how_and_offers_undo_only_when_something_changed(
+        int how, string headline, bool undo) => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        ports.Reader.WriteStatus = 0x02;
+        ports.Reader.StoresWrites = how == 1;
+        if (how == 2)
+        {
+            ports.Reader.AfterWrite = r => r.ReadStatus = 0x02;
+        }
+
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.StartsWith(headline, Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal(undo, Named<Button>(window, "Undo").IsEffectivelyVisible);
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+    });
+
+    [Fact]
+    public Task Undo_after_a_change_that_did_not_take_has_nothing_to_undo() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        ports.Reader.StoresInstead = "01 00 00 00 A6";
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+
+        Click(window, Named<Button>(window, "Undo"));
+
+        Assert.StartsWith("Nothing to undo", Named<TextBlock>(window, "SettingsNotice").Text);
+        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+    });
+
+    /// <summary>The reader kept its protocol but set a bit no setting uses: undo cannot clear it.</summary>
+    [Fact]
+    public Task A_bit_no_setting_uses_is_hidden_from_the_result_and_cannot_be_undone() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        ports.Reader.StoresInstead = "01 00 00 08 9E";
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Differs")));
+        Assert.Contains(
+            "Some bits no setting uses read back differently; technical details list them.",
+            Texts(Named<Border>(window, "ResultCard")));
+        Click(window, Named<Button>(window, "Undo"));
+
+        Assert.StartsWith(
+            "Undo cannot bring the earlier settings back", Named<TextBlock>(window, "SettingsNotice").Text);
+        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+    });
+
+    /// <summary>The compatible write sends an open time of 0 as 100 ms, so undo cannot go back to 0.</summary>
+    [Fact]
+    public Task Undo_never_stages_an_open_time_of_0() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp, new SimReader("01 00 01 0F", "01 00 00 00 00 00 00 00 00"));
+        var time = window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => Name(n) == "Open time");
+        time.Value = 1500;
+        Dispatcher.UIThread.RunJobs();
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+
+        Click(window, Named<Button>(window, "Undo"));
+
+        Assert.StartsWith(
+            "Undo cannot bring the earlier settings back", Named<TextBlock>(window, "SettingsNotice").Text);
+        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });
 
     private static string? Name(Control c) => AutomationProperties.GetName(c);

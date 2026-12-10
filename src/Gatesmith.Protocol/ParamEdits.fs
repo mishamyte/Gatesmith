@@ -58,8 +58,9 @@ module ParamEdits =
             |]
 
     /// The values a setting takes on this reader: list indexes for a choice, 0 and 1 for a switch. Empty for the
-    /// open time, which takes 0..MaxOpenTimeMs in steps of 100. UART / RS-485 (interface 2) is offered only on
-    /// CPZ2EH, the one model whose list labels it (A §3.1; open elsewhere, A §7).
+    /// open time, which takes 0..MaxOpenTimeMs in steps of 100 (the compatible write sends 0 as 100 ms; only
+    /// `KeepZeroOpenTime` sends it as 0), and for fields no setting covers. UART / RS-485 (interface 2) is offered
+    /// only on CPZ2EH, the one model whose list labels it (A §3.1; open elsewhere, A §7).
     [<CompiledName("Choices")>]
     let choices (device: DeviceInfo) (field: ParamField) : int[] =
         match field with
@@ -106,7 +107,8 @@ module ParamEdits =
         | _ -> invalidArg (nameof field) $"{ParamFields.caption field} is not a setting"
 
     /// The block with the edits made, in order. Throws ArgumentException for a setting this reader does not offer
-    /// or a value it does not take: nothing is rounded.
+    /// or a value it does not take: nothing is rounded here (the write frame may still change a value, see
+    /// `choices`).
     [<CompiledName("Apply")>]
     let apply (device: DeviceInfo) (block: ParamBlock) (edits: ParamEdit seq) : ParamBlock =
         let here = offered device block

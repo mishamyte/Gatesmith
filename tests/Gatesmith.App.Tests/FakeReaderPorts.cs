@@ -17,9 +17,12 @@ public sealed class FakeReaderPorts(params ReaderPort[] ports) : IReaderPorts
     /// <summary>Gets or sets what opening a port throws instead of giving <see cref="Reader"/>.</summary>
     public DeviceException? OpenFailure { get; set; }
 
+    /// <summary>Gets or sets what listing the ports throws instead.</summary>
+    public DeviceException? ListFailure { get; set; }
+
     public List<string> Opened { get; } = [];
 
-    public IReadOnlyList<ReaderPort> List() => [.. Ports];
+    public IReadOnlyList<ReaderPort> List() => ListFailure is { } e ? throw e : [.. Ports];
 
     public Task<ILink> OpenAsync(ReaderPort port, CancellationToken ct)
     {

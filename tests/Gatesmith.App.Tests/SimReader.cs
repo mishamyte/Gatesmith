@@ -48,7 +48,10 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// <summary>Gets or sets what 1C stores in place of what it gets, as hex; null stores what it gets.</summary>
     public string? StoresInstead { get; set; }
 
-    /// <summary>Gets or sets what happens right after 1C is answered, such as being unplugged.</summary>
+    /// <summary>
+    /// Gets or sets what happens once the 1C reply is queued, before it is read: <see cref="Unplugged"/> loses the
+    /// reply, and the read settings shape the read-back.
+    /// </summary>
     public Action<SimReader>? AfterWrite { get; set; }
 
     /// <summary>Gets or sets a task every read waits for: it holds an operation open until it completes.</summary>

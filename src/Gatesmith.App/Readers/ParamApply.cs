@@ -32,7 +32,7 @@ public sealed class ParamApply
     /// <summary>Gets the reader the change was for.</summary>
     public DeviceInfo Device { get; }
 
-    /// <summary>Gets the settings the change started from: the backup holds them, unless it stopped at Save.</summary>
+    /// <summary>Gets the settings the change started from: the backup holds them once Save is done.</summary>
     public ParamBlock Before { get; }
 
     /// <summary>Gets the step that failed, or null when every step worked.</summary>
@@ -60,7 +60,7 @@ public sealed class ParamApply
             : throw new ArgumentOutOfRangeException(nameof(at), at, "a change stops before sending at Save or Check");
 
     /// <summary>The write went out and the reader answered.</summary>
-    internal static ParamApply Sent(DeviceInfo device, ParamBlock before, ParamWriteResult write, bool unrecorded)
+    internal static ParamApply Sent(DeviceInfo device, ParamWriteResult write, bool unrecorded)
     {
         ApplyStep? at = write.Outcome switch
         {
@@ -68,7 +68,7 @@ public sealed class ParamApply
             WriteOutcome.NotVerified => ApplyStep.Confirm,
             _ => ApplyStep.Send,
         };
-        return new(device, before, at, write.Outcome, write, null, unrecorded);
+        return new(device, write.Before, at, write.Outcome, write, null, unrecorded);
     }
 
     /// <summary>The write went out and no answer confirmed it.</summary>

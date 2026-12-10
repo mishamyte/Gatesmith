@@ -168,6 +168,17 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task A_short_parameter_read_says_only_part_came() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader(parameters: "01") };
+        var (window, _) = Open(temp, ports: ports);
+
+        Click(window, Named<Button>(window, "Connect"));
+
+        Assert.StartsWith("The reader sent only part of its settings.", Named<TextBlock>(window, "Note").Text);
+    });
+
+    [Fact]
     public Task The_connected_page_is_all_Ukrainian() => Run(temp =>
     {
         Store(temp).Save(new AppPreferences(LanguageChoice.Ukrainian, ThemeChoice.Light, false));

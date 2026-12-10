@@ -50,6 +50,11 @@ public class ArchiveTests
             "did not finish during a write: read the reader again",
             ArchiveCommands.ResultText(Summary(null, null, 0, false, inFlight: true)));
         Assert.Equal("done", ArchiveCommands.ResultText(Summary(null, 0, 0, false, inFlight: true)));
+
+        // An earlier write's outcome does not speak for the one that may have gone out last.
+        Assert.Equal(
+            "did not finish during a write: read the reader again",
+            ArchiveCommands.ResultText(Summary(WriteOutcome.Verified, null, 2, false, inFlight: true)));
     }
 
     [Fact]

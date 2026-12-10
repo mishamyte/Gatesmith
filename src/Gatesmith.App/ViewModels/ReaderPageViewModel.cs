@@ -78,7 +78,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         ? Localizer.Instance.Format("Reader_ConnectedOn", Label(p), at.ToString("t", Localizer.Instance.Culture))
         : null;
 
-    /// <summary>What Gatesmith cannot do with this reader, if anything.</summary>
+    /// <summary>What to know about this read: out of date, settings not read, or what Gatesmith cannot do.</summary>
     public string? Note => reader.Last switch
     {
         null => null,

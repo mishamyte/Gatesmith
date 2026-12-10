@@ -32,7 +32,10 @@ public sealed class SerialLink : ILink
 
     public string Name => port.PortName;
 
-    /// <summary>Opens a port. Throws <see cref="DeviceException"/> with PortBusy or PortError.</summary>
+    /// <summary>
+    /// Opens a port. Throws <see cref="DeviceException"/> with PortBusy or PortError, or LinkLost when the converter
+    /// goes away right after opening.
+    /// </summary>
     public static SerialLink Open(string portName)
     {
         var port = new SerialPort(portName, BaudRate, Parity.None, 8, StopBits.One)
@@ -47,9 +50,6 @@ public sealed class SerialLink : ILink
         try
         {
             port.Open();
-
-            // Can fail too when the converter drops during the open: the port must not stay open behind the error.
-            port.DiscardInBuffer();
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -60,6 +60,19 @@ public sealed class SerialLink : ILink
         {
             port.Dispose();
             throw new DeviceException(ErrorCode.PortError, $"cannot open {portName}: {ex.Message}", ex);
+        }
+
+        try
+        {
+            port.DiscardInBuffer();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // The converter went away just after the open (an unplugged FTDI port throws UnauthorizedAccessException
+            // here too): the port must not stay open behind the error.
+            TryClose(port);
+            port.Dispose();
+            throw new DeviceException(ErrorCode.LinkLost, $"{portName}: the converter went away: {ex.Message}", ex);
         }
 
         return new SerialLink(port);
@@ -132,18 +145,23 @@ public sealed class SerialLink : ILink
         }
 
         disposed = true;
+        TryClose(port);
+        readerThread.Join(TimeSpan.FromSeconds(1));
+        port.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>Closes the port, best effort: the device may be gone, and that must not replace the error.</summary>
+    private static void TryClose(SerialPort port)
+    {
         try
         {
             port.Close();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            // The device may already be gone; closing is best effort and must not replace the command's own error.
+            // Nothing to do: the caller's own error, or none, is what counts.
         }
-
-        readerThread.Join(TimeSpan.FromSeconds(1));
-        port.Dispose();
-        return ValueTask.CompletedTask;
     }
 
     private int CopyAvailable(Span<byte> target)

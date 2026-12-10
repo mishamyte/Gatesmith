@@ -95,6 +95,12 @@ public static class ArchiveCommands
             return s.Writes > 0 ? $"copied in; {s.Writes} write(s) sent" : "copied in";
         }
 
+        // Before any outcome: an earlier write's outcome says nothing about the write that may have gone out last.
+        if (s.ExitCode is null && s.WriteInFlight)
+        {
+            return "did not finish during a write: read the reader again";
+        }
+
         if (s.Outcome is { } o)
         {
             var text = OutcomeText(o);
@@ -110,7 +116,6 @@ public static class ArchiveCommands
 
         return s.ExitCode switch
         {
-            null when s.WriteInFlight => "did not finish during a write: read the reader again",
             null => "did not finish: stopped or crashed",
             0 => "done",
             1 => "refused or reader error: nothing written",

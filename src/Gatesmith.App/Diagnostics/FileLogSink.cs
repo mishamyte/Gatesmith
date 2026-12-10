@@ -8,8 +8,8 @@ using Avalonia.Logging;
 /// <summary>
 /// Avalonia's own log in a text file, so a reason it gives (a folder that did not open, a binding that failed) reaches
 /// the diagnostic log for support. Only warnings and errors are kept. A line that would take the file past 1 MB starts
-/// a new one, the full one kept as <c>.old</c>. Logging never throws: once the file cannot be written, logging stops
-/// for the rest of the run.
+/// a new one, the full one kept as <c>.old</c> (while another program holds either file, the line is appended and the
+/// next one tries again). Logging never throws: once the file cannot be written, logging stops for the rest of the run.
 /// </summary>
 public sealed class FileLogSink : ILogSink
 {
@@ -108,8 +108,15 @@ public sealed class FileLogSink : ILogSink
 
         if (now > 0 && now + line.Length > maxBytes)
         {
-            File.Move(path, path + ".old", true);
-            now = 0;
+            try
+            {
+                File.Move(path, path + ".old", true);
+                now = 0;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Held open elsewhere (an editor, a second instance): keep appending, and try again with the next line.
+            }
         }
 
         using (var file = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))

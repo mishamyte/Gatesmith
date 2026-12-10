@@ -33,8 +33,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         reader.PropertyChanged += (_, e) => ReaderChanged(e.PropertyName);
         preferences.PropertyChanged += (_, _) =>
         {
-            // Technical details on or off changes what the review lists and what problems say.
+            // Technical details on or off changes what the review and the result list and what problems say.
             ListReview();
+            ListDiffers();
             Refresh();
         };
         Rebuild();
@@ -59,7 +60,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>The reader was read, but Gatesmith offers none of its settings.</summary>
     public bool Unsupported => Last is not null && Rows.Count == 0 && ParamsNote is null && !reader.IsStale;
 
-    /// <summary>A change reached the reader but the read after it failed: read again before anything else.</summary>
+    /// <summary>A change was sent but the read after it failed: read again before anything else.</summary>
     public bool IsStale => reader.IsStale;
 
     public bool IsEditing => Step == SettingsStep.Edit && Rows.Count > 0 && !reader.IsStale;
@@ -126,10 +127,16 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>Why the last change stopped, or why it is unconfirmed.</summary>
     public string? ResultProblem => applied?.Problem?.Text(preferences.Current.ShowTechnical);
 
-    /// <summary>The fields the read-back shows differently from what was sent.</summary>
+    /// <summary>
+    /// The fields the read-back shows other than expected: sent fields that did not take, and others that changed
+    /// (bits no setting uses only with technical details).
+    /// </summary>
     public IReadOnlyList<ChangeRow> Differs { get; private set; } = [];
 
     public bool HasDiffers => Differs.Count > 0;
+
+    /// <summary>Bits no setting uses read back other than expected, which only technical details list.</summary>
+    public bool DiffersHidesBits { get; private set; }
 
     /// <summary>Says when the session record stopped during the last change, so it is not fully recorded.</summary>
     public string? ResultNote => applied is { Unrecorded: true } ? Localizer.Instance["Result_Unrecorded"] : null;
@@ -183,6 +190,10 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         Refresh();
     }
 
+    /// <summary>The frame the app sends for <paramref name="edits"/>: always the compatible write.</summary>
+    private static byte[] Frame(ReadResult r, ParamBlock before, IEnumerable<ParamEdit> edits) =>
+        ParamEdits.Apply(r.Device, before, edits).ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
+
     private void ReaderChanged(string? property)
     {
         if (applying || property is not (nameof(ReaderService.Last) or nameof(ReaderService.Port) or null or ""))
@@ -191,11 +202,20 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             return;
         }
 
-        // A new read: what is under review may no longer be what the reader holds, and another reader drops it all.
-        review = null;
-        if (Last is not { } r || (editsFor is { } d && !d.Equals(r.Device)))
+        // A new read: a review stays only while the reader still holds what it was made against.
+        if (review is { } rv && !(Last is { Params: { } p } r && r.Device.Equals(rv.Device) && p.Equals(rv.Before)))
         {
-            edits.Clear();
+            if (rv.IsUndo)
+            {
+                edits.Clear();
+            }
+
+            review = null;
+        }
+
+        // Another reader, or none, drops the last result too (Rebuild drops the edits).
+        if (Last is not { } now || (editsFor is { } d && !d.Equals(now.Device)))
+        {
             applied = null;
             notice = null;
         }
@@ -203,10 +223,18 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         Rebuild();
     }
 
-    /// <summary>Builds the rows for the reader as last read, keeping the edits it takes that still change it.</summary>
+    /// <summary>
+    /// Builds the rows for the reader as last read, keeping the edits it takes that still change it. Edits made for
+    /// another reader are dropped, also when the read came during a change.
+    /// </summary>
     private void Rebuild()
     {
         var r = Last;
+        if (r is null || (editsFor is { } d && !d.Equals(r.Device)))
+        {
+            edits.Clear();
+        }
+
         editsFor = r?.Device;
         if (r is not { Params: { } p })
         {
@@ -249,7 +277,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     private bool Prepare(ReadResult r, ParamBlock before, bool isUndo)
     {
         ParamEdit[] list = [.. edits.Select(e => new ParamEdit(e.Key, e.Value))];
-        var frame = ParamEdits.Apply(r.Device, before, list).ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
+        var frame = Frame(r, before, list);
         var changes = ParamWrite.Changes(before, frame);
         var expected = ParamWrite.ExpectedAfter(before, frame);
         if (list.Any(e => !changes.Any(c => c.Field == e.Field && c.After == e.Value)))
@@ -288,6 +316,28 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         HidesBits = !technical && also.Any(c => ParamTexts.IsTechnical(c.Field));
     }
 
+    /// <summary>Lists the fields the last change's read-back shows other than expected.</summary>
+    private void ListDiffers()
+    {
+        if (applied?.Write is not { } w)
+        {
+            Differs = [];
+            DiffersHidesBits = false;
+            return;
+        }
+
+        var technical = preferences.Current.ShowTechnical;
+        var all = w.Mismatches.Concat(w.ChangedElsewhere).ToList();
+        Differs =
+        [
+            .. all.Where(c => technical || !ParamTexts.IsTechnical(c.Field)).Select(c => new ChangeRow(
+                () => ParamTexts.Caption(c.Field),
+                () => ParamTexts.Value(c.Field, c.Before, w.Expected.WiegandNoParity),
+                () => ParamTexts.Value(c.Field, c.After, w.After?.WiegandNoParity ?? false))),
+        ];
+        DiffersHidesBits = !technical && all.Any(c => ParamTexts.IsTechnical(c.Field));
+    }
+
     private void ShowResult(ParamApply result)
     {
         applied = result;
@@ -302,12 +352,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         };
 
         Steps = [.. Enum.GetValues<ApplyStep>().Select(s => new StepRow(s, State(s)))];
-        Differs = result.Write is { } w
-            ? [.. w.Mismatches.Concat(w.ChangedElsewhere).Select(c => new ChangeRow(
-                () => ParamTexts.Caption(c.Field),
-                () => ParamTexts.Value(c.Field, c.Before, w.Expected.WiegandNoParity),
-                () => ParamTexts.Value(c.Field, c.After, w.After?.WiegandNoParity ?? false)))]
-            : [];
+        ListDiffers();
 
         // A change that went out is done with; one that was not sent stays, to review again.
         if (result.WasSent)
@@ -392,7 +437,10 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             return Task.CompletedTask;
         }
 
+        // Only what the write can set as asked: the compatible write sends an open time of 0 as 100 ms.
         var back = ParamEdits.Between(r.Device, now, a.Before);
+        var changes = ParamWrite.Changes(now, Frame(r, now, back));
+        back = [.. back.Where(e => changes.Any(c => c.Field == e.Field && c.After == e.Value))];
         if (back.Length == 0)
         {
             notice = ParamWrite.Differences(now, a.Before).Length == 0
@@ -411,6 +459,12 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         if (!Prepare(r, now, true))
         {
             edits.Clear();
+        }
+        else if (ParamWrite.NotRestorable(now, Frame(r, now, back), a.Before).Length > 0)
+        {
+            // Some of the earlier settings stay out of reach (bits no setting uses, an open time of 0): say so.
+            notice = "Settings_UndoPartial";
+            Refresh();
         }
 
         RefreshRows();

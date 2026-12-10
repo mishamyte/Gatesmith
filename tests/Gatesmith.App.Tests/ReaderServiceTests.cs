@@ -72,7 +72,7 @@ public sealed class ReaderServiceTests : IDisposable
         Assert.Equal(before.Raw, backup.Params);
         Assert.Equal(service.Last.Device.Raw, backup.Version);
         var kinds = store.Load(session.Id).Steps.Select(s => s.Kind).ToList();
-        Assert.True(kinds.IndexOf(StepKind.BackupSaved) < kinds.IndexOf(StepKind.Sent));
+        Assert.InRange(kinds.IndexOf(StepKind.BackupSaved), 0, kinds.IndexOf(StepKind.Sent) - 1);
     }
 
     /// <summary>How the reader answers 1C, and what it stores, decide where the change stopped.</summary>
@@ -130,8 +130,26 @@ public sealed class ReaderServiceTests : IDisposable
         Assert.Equal("Error_ReaderChanged", applied.Problem!.Key);
         Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
         Assert.Equal(2, service.Last!.Params!.Protocol);
-        var session = Assert.Single(new SessionStore(temp.Path).List());
+        var store = new SessionStore(temp.Path);
+        var session = Assert.Single(store.List());
         Assert.Equal(0, session.Writes);
+        Assert.False(session.WriteInFlight);
+        Assert.Contains(store.Load(session.Id).Steps, s => s.Kind == StepKind.Refused);
+    }
+
+    [Fact]
+    public async Task A_failed_read_after_a_change_that_was_not_sent_is_not_stale()
+    {
+        var service = await Connected();
+        ports.Reader.GarbleReads = true;
+
+        var applied = await Apply(service, ParamField.Protocol, 1);
+
+        Assert.Equal(ApplyStep.Check, applied!.StoppedAt);
+        Assert.False(applied.WasSent);
+        Assert.Equal("Error_Garbled", service.Problem!.Key);
+        Assert.False(service.IsStale);
+        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
     }
 
     [Fact]
@@ -145,9 +163,27 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await service.ApplyParamsAsync(device, before, [new ParamEdit(ParamField.Protocol, 1)]);
 
-        Assert.Equal(ApplyStep.Check, applied!.StoppedAt);
+        Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
         Assert.Equal("Error_ReaderChanged", applied.Problem!.Key);
         Assert.Equal(sent, ports.Reader.Written.Count);
+    }
+
+    /// <summary>The device layer would let it through: reader B holds the same settings as reader A.</summary>
+    [Fact]
+    public async Task A_change_reviewed_on_another_reader_is_refused_without_talking_to_it()
+    {
+        var service = await Connected();
+        var (device, before) = (service.Last!.Device, service.Last.Params!);
+        ports.Reader.Identity = "0E 00 00 01";
+        await service.ReadAsync();
+        var sent = ports.Reader.Written.Count;
+
+        var applied = await service.ApplyParamsAsync(device, before, [new ParamEdit(ParamField.Protocol, 1)]);
+
+        Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
+        Assert.Equal("Error_ReaderChanged", applied.Problem!.Key);
+        Assert.Equal(sent, ports.Reader.Written.Count);
+        Assert.Empty(Directory.GetFiles(Assert.Single(new SessionStore(temp.Path).List()).Folder, "*.json"));
     }
 
     [Fact]
@@ -247,6 +283,29 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_record_that_stops_during_the_write_marks_it_unrecorded_and_stops_the_next()
+    {
+        var service = await Connected();
+        var steps = Path.Combine(Assert.Single(new SessionStore(temp.Path).List()).Folder, "steps.jsonl");
+        ports.Reader.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
+        try
+        {
+            var applied = await Apply(service, ParamField.Protocol, 1);
+
+            Assert.Equal(WriteOutcome.Verified, applied!.Outcome);
+            Assert.True(applied.Unrecorded);
+            var next = await Apply(service, ParamField.Protocol, 2);
+            Assert.Equal(ApplyStep.Save, next!.StoppedAt);
+            Assert.Equal("Apply_NoRecord", next.Problem!.Key);
+            Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+        }
+        finally
+        {
+            File.SetAttributes(steps, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
     public async Task A_change_asked_while_another_operation_runs_does_nothing()
     {
         var service = await Connected();
@@ -264,24 +323,57 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Exiting_records_the_end_once_and_says_when_an_operation_was_running()
+    public async Task Exiting_records_the_end_once()
     {
         var service = await Connected();
-        var gate = new TaskCompletionSource();
-        ports.Reader.Gate = gate.Task;
-        var reading = service.ReadAsync();
 
         service.EndOnExit();
         service.EndOnExit();
-        gate.SetResult();
-        await reading;
         await service.DisconnectAsync();
 
         var store = new SessionStore(temp.Path);
         var session = Assert.Single(store.List());
-        Assert.Equal(1, session.ExitCode);
+        Assert.Equal(0, session.ExitCode);
         Assert.Single(store.Load(session.Id).Steps, s => s.Kind == StepKind.Closed);
         Assert.True(ports.Reader.Closed);
+    }
+
+    /// <summary>The frame may have gone out: the record must not say the session ended with nothing written.</summary>
+    [Fact]
+    public async Task Exiting_during_a_change_leaves_the_record_unfinished_with_the_write_in_flight()
+    {
+        var service = await Connected();
+        var gate = new TaskCompletionSource();
+        ports.Reader.Gate = gate.Task;
+        var applying = Apply(service, ParamField.Protocol, 1);
+
+        service.EndOnExit();
+
+        var session = Assert.Single(new SessionStore(temp.Path).List());
+        Assert.Null(session.ExitCode);
+        Assert.True(session.WriteInFlight);
+        gate.SetResult();
+        await applying;
+        await service.DisconnectAsync();
+        Assert.Null(Assert.Single(new SessionStore(temp.Path).List()).ExitCode);
+    }
+
+    [Fact]
+    public async Task A_port_list_that_fails_is_a_problem_until_a_listing_works()
+    {
+        var service = Service();
+        ports.ListFailure = new DeviceException(ErrorCode.PortError, "registry unreadable");
+
+        service.ListPorts();
+
+        Assert.Empty(service.Ports);
+        Assert.Equal("Error_ListPorts", service.Problem!.Key);
+
+        ports.ListFailure = null;
+        service.ListPorts();
+
+        Assert.Null(service.Problem);
+        Assert.Single(service.Ports);
     }
 
     [Fact]
