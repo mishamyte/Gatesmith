@@ -2,7 +2,10 @@ namespace Gatesmith.App.Readers;
 
 using Gatesmith.Device;
 
-/// <summary>A platform with no way to reach a reader (the XAML previewer, a head that has none yet).</summary>
+/// <summary>
+/// No converter ports: for the XAML previewer and a head that cannot reach a reader yet. The list is empty, and opening
+/// a port fails with <see cref="ErrorCode.PortError"/>.
+/// </summary>
 public sealed class NoReaderPorts : IReaderPorts
 {
     public IReadOnlyList<ReaderPort> List() => [];

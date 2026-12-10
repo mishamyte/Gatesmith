@@ -12,7 +12,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // A crash would otherwise leave no trace: there is no console, and Avalonia logs only to a debugger.
+        // A crash would otherwise leave no trace: there is no console, and app.log keeps only Avalonia's warnings.
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             if (e.ExceptionObject is Exception crash)

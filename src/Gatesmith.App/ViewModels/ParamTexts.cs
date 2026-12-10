@@ -77,7 +77,10 @@ internal static class ParamTexts
         _ => L.Format("Mode_Other", mode),
     };
 
-    /// <summary>Fields no setting covers and that show as raw bits: listed only with technical details on.</summary>
+    /// <summary>
+    /// Fields no setting covers: unused bits and unknown bytes (shown in hex) and the data length. Listed only with
+    /// technical details on.
+    /// </summary>
     public static bool IsTechnical(ParamField field) =>
         field is ParamField.D1Unused or ParamField.D2Unused or ParamField.D3Unused or ParamField.D4 or ParamField.D7
             or ParamField.D8 or ParamField.Length;

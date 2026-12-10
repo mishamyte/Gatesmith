@@ -1,27 +1,35 @@
 namespace Gatesmith.App.Diagnostics;
 
 using System.Globalization;
+using System.Security;
 using System.Text;
 using Avalonia.Logging;
 
 /// <summary>
 /// Avalonia's own log in a text file, so a reason it gives (a folder that did not open, a binding that failed) reaches
-/// the diagnostic log for support. Only warnings and errors are kept. The file starts again once it passes 1 MB, the
-/// last one kept as <c>.old</c>. Logging never throws: once the file cannot be written, logging stops.
+/// the diagnostic log for support. Only warnings and errors are kept. A line that would take the file past 1 MB starts
+/// a new one, the full one kept as <c>.old</c>. Logging never throws: once the file cannot be written, logging stops
+/// for the rest of the run.
 /// </summary>
 public sealed class FileLogSink : ILogSink
 {
-    private const long MaxBytes = 1 << 20;
     private readonly string path;
     private readonly LogEventLevel minimum;
+    private readonly long maxBytes;
     private readonly Lock gate = new();
-    private bool started;
+    private long? size;
     private bool failed;
 
     public FileLogSink(string path, LogEventLevel minimum = LogEventLevel.Warning)
+        : this(path, minimum, 1 << 20)
+    {
+    }
+
+    internal FileLogSink(string path, LogEventLevel minimum, long maxBytes)
     {
         this.path = path;
         this.minimum = minimum;
+        this.maxBytes = maxBytes;
     }
 
     public bool IsEnabled(LogEventLevel level, string area) => level >= minimum && !failed;
@@ -37,17 +45,27 @@ public sealed class FileLogSink : ILogSink
             return;
         }
 
+        string message;
+        try
+        {
+            message = Fill(messageTemplate, propertyValues);
+        }
+        catch (Exception)
+        {
+            // A value whose ToString throws: the template alone still says what happened.
+            message = messageTemplate;
+        }
+
         var from = source is null ? string.Empty : $" ({source.GetType().Name})";
         var when = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture);
-        var line = $"{when} {level} [{area}] {Fill(messageTemplate, propertyValues)}{from}";
+        var line = Encoding.UTF8.GetBytes($"{when} {level} [{area}] {message}{from}{Environment.NewLine}");
         lock (gate)
         {
             try
             {
-                Start();
-                File.AppendAllText(path, line + Environment.NewLine, Encoding.UTF8);
+                Append(line);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
             {
                 failed = true;
             }
@@ -79,19 +97,26 @@ public sealed class FileLogSink : ILogSink
         return text.ToString();
     }
 
-    /// <summary>Makes the folder and moves a full file aside, once per run.</summary>
-    private void Start()
+    /// <summary>Appends a line, first moving the file aside when the line would take it past the limit.</summary>
+    private void Append(byte[] line)
     {
-        if (started)
+        if (size is not { } now)
         {
-            return;
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            now = File.Exists(path) ? new FileInfo(path).Length : 0;
         }
 
-        started = true;
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        if (File.Exists(path) && new FileInfo(path).Length > MaxBytes)
+        if (now > 0 && now + line.Length > maxBytes)
         {
             File.Move(path, path + ".old", true);
+            now = 0;
         }
+
+        using (var file = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+        {
+            file.Write(line);
+        }
+
+        size = now + line.Length;
     }
 }
