@@ -72,8 +72,11 @@ public sealed class SerialLink : ILink
             await port.BaseStream.WriteAsync(data, ct).ConfigureAwait(false);
             await port.BaseStream.FlushAsync(ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException
+                                       or UnauthorizedAccessException
+                                       || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
+            // An unplugged FTDI port can throw UnauthorizedAccessException, and aborted I/O a cancellation nobody asked for.
             throw new DeviceException(ErrorCode.LinkLost, $"{Name}: write failed: {ex.Message}", ex);
         }
     }

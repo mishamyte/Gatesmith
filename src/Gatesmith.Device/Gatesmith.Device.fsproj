@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Gatesmith.Device.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Gatesmith.Protocol\Gatesmith.Protocol.fsproj" />
   </ItemGroup>
 

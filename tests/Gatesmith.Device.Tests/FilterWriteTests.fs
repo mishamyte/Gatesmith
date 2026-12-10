@@ -248,3 +248,93 @@ let ``2C 00 is refused on a Matrix-II`` () =
 
         test <@ link.Written = [ "02 07 07 28 00 38 00" ] @>
     }
+
+/// Answers the n-th 2B with `nth` instead of the reader's block.
+let private on2B (n: int) (nth: byte[] list) (inner: byte[] -> byte[] list) =
+    let reads = ref 0
+
+    fun (request: byte[]) ->
+        if request[3] = Command.ReadFilters then
+            reads.Value <- reads.Value + 1
+
+            if reads.Value = n then nth else inner request
+        else
+            inner request
+
+[<Fact>]
+let ``a TLV read-back without the AA 55 header is not decoded, so the write is not verified`` () =
+    task {
+        let start = FilterSet.Default
+        let zeros = replyFrame Command.ReadFilters 0x55uy (Array.zeroCreate 32)
+        let s, _, _, _ = session (on2B 2 [ zeros ] (nfcReader 1uy start None))
+
+        let edited =
+            FilterPlan.fields |> List.fold (fun (a: FilterSet) f -> a.With(f, false)) start
+
+        let! r = Reader(s).WriteFiltersAsync(m15, block start, edited, ct)
+        let after, problem = r.After, r.ReadBackProblem
+
+        test
+            <@
+                r.Accepted
+                && isNull after
+                && not r.Verified
+                && problem = "the block has no AA 55 header"
+            @>
+    }
+
+[<Fact>]
+let ``silence on the TLV read-back still reports the accepted write`` () =
+    task {
+        let start = FilterSet.Default
+        let s, link, _, _ = session (on2B 2 [] (nfcReader 1uy start None))
+
+        let! r =
+            Reader(s).WriteFiltersAsync(m15, block start, start.With(FilterField.Counter, true), ct)
+
+        let after, problem = r.After, r.ReadBackProblem
+        test <@ r.Accepted && isNull after && not (isNull problem) && (writesOf link).Length = 1 @>
+    }
+
+let private cpz2 = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
+
+let private cpz2Reader =
+    byCommand
+        [
+            Command.Version, [ Cpz2.version ]
+            Command.ReadFilters, [ Cpz2.filters ]
+            Command.WriteFilters, [ replyFrame Command.WriteFilters 0x55uy [||] ]
+        ]
+
+[<Fact>]
+let ``2C 00: silence on the read after it leaves After null and says why`` () =
+    task {
+        let s, link, _, _ = session (on2B 2 [] cpz2Reader)
+        let! r = Reader(s).AutoSetFiltersAsync(cpz2, ct)
+        let before, after, problem = r.Before, r.After, r.ReadBackProblem
+        test <@ r.Accepted && not (isNull before) && isNull after && not (isNull problem) @>
+        test <@ (writesOf link).Length = 1 @>
+    }
+
+[<Fact>]
+let ``2C 00: a broken 2B reply before it stops the setup, and 2C 00 is not sent`` () =
+    task {
+        let broken = Array.copy Cpz2.filters
+        broken[broken.Length - 1] <- broken[broken.Length - 1] ^^^ 0xFFuy
+        let s, link, _, _ = session (on2B 1 [ broken ] cpz2Reader)
+
+        let! e =
+            Assert.ThrowsAsync<DeviceException>(fun () -> Reader(s).AutoSetFiltersAsync(cpz2, ct) :> _)
+
+        let code = e.Code
+        test <@ code = ErrorCode.BadChecksum && writesOf link = [] @>
+    }
+
+[<Fact>]
+let ``2C 00: silence on the 2B before it still runs the setup (a model may not answer 2B)`` () =
+    task {
+        let s, link, _, _ = session (on2B 1 [] cpz2Reader)
+        let! r = Reader(s).AutoSetFiltersAsync(cpz2, ct)
+        let before, after = r.Before, r.After
+        test <@ r.Accepted && isNull before && not (isNull after) && (writesOf link).Length = 1 @>
+    }

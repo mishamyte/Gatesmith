@@ -20,11 +20,11 @@
     <ItemGroup>
         <!-- Compilation order: helpers first, then tests by layer -->
         <Compile Include="FakeLink.fs"/>
+        <Compile Include="TrafficLogTests.fs"/>
         <Compile Include="SessionTests.fs"/>
         <Compile Include="ReaderTests.fs"/>
         <Compile Include="WriteTests.fs"/>
         <Compile Include="FilterWriteTests.fs"/>
-        <Compile Include="TrafficLogTests.fs"/>
     </ItemGroup>
 
 </Project>

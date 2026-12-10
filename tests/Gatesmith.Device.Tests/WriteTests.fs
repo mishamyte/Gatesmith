@@ -319,4 +319,29 @@ let ``a link lost during the read-back leaves After null, and the accepted write
                 && not r.Verified
                 && (writes link).Length = 1
             @>
+
+        let problem = r.ReadBackProblem
+        test <@ not (isNull problem) @>
+    }
+
+[<Fact>]
+let ``cancelling while a write is on the wire still reads it back`` () =
+    task {
+        use cts = new CancellationTokenSource()
+        let fresh = honest ()
+
+        let s, link, _, _ =
+            session (fun request ->
+                if request[3] = Command.WriteParams then
+                    cts.Cancel()
+
+                fresh request)
+
+        let edited = Matrix2.block.WithProtocol 2
+
+        let! r =
+            Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, edited, WritePolicy.Compatible, cts.Token)
+
+        let last = link.Written |> List.last
+        test <@ r.Verified && (writes link).Length = 1 && last = "02 07 07 2A 00 3A 00" @>
     }

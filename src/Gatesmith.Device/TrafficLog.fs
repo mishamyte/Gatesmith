@@ -34,14 +34,9 @@ type MemoryTrafficLog() =
         member _.Write e = lock items (fun () -> items.Add e)
 
 /// Appends one JSON object per line: {"t","dir","cmd","hex","note"}. The first line holds `meta`.
+/// The internal constructor takes any stream (tests use one that fails).
 [<Sealed>]
-type JsonlTrafficLog(path: string, meta: IReadOnlyDictionary<string, string>) =
-    let stream =
-        match Path.GetDirectoryName(Path.GetFullPath path) with
-        | null -> ()
-        | dir -> Directory.CreateDirectory dir |> ignore
-
-        new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read)
+type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDictionary<string, string>) =
 
     let gate = obj ()
     let mutable failure: exn | null = null
@@ -76,6 +71,18 @@ type JsonlTrafficLog(path: string, meta: IReadOnlyDictionary<string, string>) =
 
             w.WriteEndObject())
 
+    new(path: string, meta: IReadOnlyDictionary<string, string>) =
+        match Path.GetDirectoryName(Path.GetFullPath path) with
+        | null -> ()
+        | dir -> Directory.CreateDirectory dir |> ignore
+
+        // Unbuffered: a line that failed to reach the disk must not be flushed again (and throw) on Dispose.
+        new JsonlTrafficLog(
+            new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read, bufferSize = 0),
+            path,
+            meta
+        )
+
     member _.Path = path
 
     /// Why logging stopped, or null while it works.
@@ -93,4 +100,13 @@ type JsonlTrafficLog(path: string, meta: IReadOnlyDictionary<string, string>) =
                     w.WriteString("note", e.Note))
 
     interface IDisposable with
-        member _.Dispose() = lock gate (fun () -> stream.Dispose())
+        member _.Dispose() =
+            // Closing must not replace the command's own result or error.
+            lock gate (fun () ->
+                try
+                    stream.Dispose()
+                with
+                | :? IOException as e when isNull failure -> failure <- e
+                | :? UnauthorizedAccessException as e when isNull failure -> failure <- e
+                | :? IOException
+                | :? UnauthorizedAccessException -> ())

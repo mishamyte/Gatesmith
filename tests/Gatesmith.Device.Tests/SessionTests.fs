@@ -316,3 +316,38 @@ let ``cancelling after a write went out still waits for its reply`` () =
         let! r = s.TransactAsync(Requests.restart (), cts.Token)
         test <@ r.IsOk && link.Written.Length = 1 @>
     }
+
+[<Fact>]
+let ``a port error that is not a DeviceException while sending a write is WriteUnconfirmed`` () =
+    task {
+        let s, link, _, _ = session (fun _ -> [])
+        link.FailWrites(UnauthorizedAccessException "port gone")
+        let! code = failure s (Requests.restart ())
+        test <@ code = Some ErrorCode.WriteUnconfirmed @>
+    }
+
+[<Fact>]
+let ``a port error that is not a DeviceException while sending a read is LinkLost`` () =
+    task {
+        let s, link, _, _ = session (fun _ -> [])
+        link.FailWrites(OperationCanceledException "aborted I/O")
+        let! code = failure s (Requests.version ())
+        test <@ code = Some ErrorCode.LinkLost @>
+    }
+
+[<Fact>]
+let ``a log that stopped working does not stop an exchange`` () =
+    task {
+        let link =
+            FakeLink(Microsoft.Extensions.Time.Testing.FakeTimeProvider(), (fun _ -> [ Cpz2.version ]))
+
+        use log =
+            new JsonlTrafficLog(new TrafficLogTests.FailingStream(1), "x.jsonl", Map.empty)
+
+        let s =
+            Session(link, log, Microsoft.Extensions.Time.Testing.FakeTimeProvider(), SessionOptions.NoRetries)
+
+        let! r = s.TransactAsync(Requests.version (), ct)
+        let failure = log.Failure
+        test <@ r.IsOk && not (isNull failure) @>
+    }

@@ -42,8 +42,8 @@ type internal Releaser(gate: SemaphoreSlim) =
         member _.Dispose() = gate.Release() |> ignore
 
 /// Request/reply over one link, one request at a time.
-/// Rejects a reply only for a bad checksum. The reply type is not checked, and a mismatched echo is logged and
-/// accepted (the original checks neither: A, Conventions).
+/// Rejects a reply for a bad checksum, and discards a late 5E reply to any other request. Otherwise the reply type
+/// is not checked, and a mismatched echo is logged and accepted (the original checks neither: A, Conventions).
 [<Sealed>]
 type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: SessionOptions) =
     let buffer = Array.zeroCreate<byte> 1024
@@ -90,6 +90,10 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
         }
 
     let fail code (message: string) = DeviceException(code, message)
+
+    /// A link failure that is not a DeviceException (an unplugged port can throw UnauthorizedAccessException).
+    let lost (e: exn) =
+        DeviceException(ErrorCode.LinkLost, $"{link.Name}: {e.Message}", e)
 
     /// Any failure after a write frame went out: the reader may have stored it.
     let unconfirmed (cmd: byte) (e: DeviceException) =
@@ -191,8 +195,8 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     /// Writes a note line into the traffic log.
     member _.Note(text: string) = entry "note" 0uy "" text
 
-    /// Sends one request frame and returns the reply. Cancellation is honoured before sending and while
-    /// waiting. One exchange at a time: a second concurrent call throws. Multi-request operations hold
+    /// Sends one request frame and returns the reply. Cancellation is honoured before sending, and while waiting
+    /// for a read's reply; once a write frame goes out, only the timeouts end the wait. One exchange at a time: a second concurrent call throws. Multi-request operations hold
     /// LockAsync so no other operation's requests land between theirs.
     member this.TransactAsync(request: byte[], ct: CancellationToken) : Task<Reply> =
         if isNull (box request) || request.Length < 6 || request[0] <> Frame.Start then
@@ -233,7 +237,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
             let cmd = request[3]
             let isWrite = Requests.riskOf cmd <> Risk.Read
 
-            // Purge the receive buffer before every write, as the original configurator does.
+            // Purge the receive buffer before sending every request (A, Conventions).
             if count > 0 then
                 entry "rx" lastCommand (loose lastCommand buffer[0 .. count - 1]) "stale, discarded"
                 count <- 0
@@ -249,13 +253,21 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
             if isWrite then
                 // Once a write frame starts out, cancellation no longer applies: the session's timeouts bound the
-                // wait, and the outcome must be known. Every later failure means "maybe stored".
+                // wait, and the outcome must be known. Every later failure, whatever the link throws, means
+                // "maybe stored".
                 try
                     do! link.WriteAsync(ReadOnlyMemory request, CancellationToken.None)
                     return! receive cmd CancellationToken.None
-                with :? DeviceException as e when e.Code <> ErrorCode.WriteUnconfirmed ->
-                    return raise (unconfirmed cmd e)
+                with
+                | :? DeviceException as e when e.Code = ErrorCode.WriteUnconfirmed -> return raise e
+                | :? DeviceException as e -> return raise (unconfirmed cmd e)
+                | e -> return raise (unconfirmed cmd (lost e))
             else
-                do! link.WriteAsync(ReadOnlyMemory request, ct)
-                return! receive cmd ct
+                try
+                    do! link.WriteAsync(ReadOnlyMemory request, ct)
+                    return! receive cmd ct
+                with e when
+                    not (e :? DeviceException)
+                    && not (e :? OperationCanceledException && ct.IsCancellationRequested) ->
+                    return raise (lost e)
         }

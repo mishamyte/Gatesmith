@@ -31,7 +31,7 @@ type KeySlotResult =
 
     member r.Refused = r.Status <> Status.Ok || r.Key.Length = 0
 
-/// What one Write param did. `After` is null when the read-back was refused.
+/// What one Write param did. `After` is null when the read-back was refused or failed; `ReadBackProblem` says why.
 type ParamWriteResult =
     {
         /// The 1C frame sent, exactly once.
@@ -46,6 +46,8 @@ type ParamWriteResult =
         Mismatches: ParamChange list
         /// Fields outside the written bytes that changed anyway. Empty when the write was refused.
         ChangedElsewhere: ParamChange list
+        /// Why After is null, or null when it is not.
+        ReadBackProblem: string | null
     }
 
     member r.Accepted = r.ReplyStatus = Status.Ok
@@ -57,7 +59,8 @@ type ParamWriteResult =
         && List.isEmpty r.Mismatches
         && List.isEmpty r.ChangedElsewhere
 
-/// What one TLV filter write did. `After` is null when the read-back was refused.
+/// What one TLV filter write did. `After` is null when the read-back was refused, failed or had no AA 55 header;
+/// `ReadBackProblem` says why.
 type FilterWriteResult =
     {
         Frame: byte[]
@@ -68,6 +71,8 @@ type FilterWriteResult =
         After: FilterBlock | null
         /// Switches the read-back does not show as sent.
         Mismatches: ParamChange list
+        /// Why After is null, or null when it is not.
+        ReadBackProblem: string | null
     }
 
     member r.Accepted = r.ReplyStatus = Status.Ok
@@ -75,13 +80,15 @@ type FilterWriteResult =
     member r.Verified =
         r.Accepted && not (isNull (box r.After)) && List.isEmpty r.Mismatches
 
-/// What 2C 00 did. Before/After are 2B reads around it; null where the reader refused 2B.
+/// What 2C 00 did. Before/After are 2B reads around it; null where the reader refused 2B or (After) the read failed.
 type AutoSetResult =
     {
         Frame: byte[]
         ReplyStatus: byte
         Before: FilterBlock | null
         After: FilterBlock | null
+        /// Why After is null, or null when it is not.
+        ReadBackProblem: string | null
     }
 
     member r.Accepted = r.ReplyStatus = Status.Ok
@@ -224,22 +231,14 @@ type Reader(session: Session) =
 
             let! w = this.SendWriteAsync(frame, "Write param", ct)
 
-            // The write already happened: a failed read-back must not hide that, so it leaves After null. It is
-            // not cancellable: the user must learn what the reader holds.
-            let! after =
-                task {
-                    try
-                        let! r = session.TransactAsync(Requests.readParams (), CancellationToken.None)
+            let! read = this.ReadBackAsync(Requests.readParams ())
 
-                        return
-                            if r.IsOk && r.Data.Length >= 4 then
-                                (ParamBlock r.Data: ParamBlock | null)
-                            else
-                                null
-                    with :? DeviceException as e ->
-                        session.Note $"read-back after the write failed: {e.Message}"
-                        return null
-                }
+            let (after: ParamBlock | null), (problem: string | null) =
+                match read with
+                | Ok r when r.IsOk && r.Data.Length >= 4 -> ParamBlock r.Data, null
+                | Ok r when r.IsOk -> null, "the reply was too short"
+                | Ok _ -> null, "the reader refused the read"
+                | Error m -> null, m
 
             let mismatches, elsewhere =
                 match after with
@@ -257,6 +256,7 @@ type Reader(session: Session) =
                     After = after
                     Mismatches = mismatches
                     ChangedElsewhere = elsewhere
+                    ReadBackProblem = problem
                 }
         }
 
@@ -277,23 +277,25 @@ type Reader(session: Session) =
                     )
         }
 
-    /// A 2B read that returns null instead of throwing. After a write (`afterWrite`) it is not cancellable and
-    /// swallows every device error, so the write's outcome is still reported.
-    member private _.TryReadFiltersAsync(afterWrite: bool, ct: CancellationToken) : Task<FilterBlock | null> =
+    /// A read after a write already happened: not cancellable (the user must learn what the reader holds), and a
+    /// device error becomes Error, so it cannot hide the write's outcome.
+    member private _.ReadBackAsync(request: byte[]) : Task<Result<Reply, string>> =
         task {
             try
-                let! r =
-                    session.TransactAsync(Requests.readFilters (), (if afterWrite then CancellationToken.None else ct))
-
-                return
-                    if r.IsOk && r.Data.Length >= 32 then
-                        (FilterBlock r.Data: FilterBlock | null)
-                    else
-                        null
-            with :? DeviceException as e when afterWrite || e.Code <> ErrorCode.LinkLost ->
-                session.Note $"2B read failed: {e.Message}"
-                return null
+                let! r = session.TransactAsync(request, CancellationToken.None)
+                return Ok r
+            with :? DeviceException as e ->
+                session.Note $"read-back after the write failed: {e.Message}"
+                return Error e.Message
         }
+
+    /// A 2B read-back as a block, or null and why.
+    static member private FilterBlockOf(read: Result<Reply, string>) : (FilterBlock | null) * (string | null) =
+        match read with
+        | Ok r when r.IsOk && r.Data.Length >= 32 -> FilterBlock r.Data, null
+        | Ok r when r.IsOk -> null, "the reply was too short"
+        | Ok _ -> null, "the reader refused the read"
+        | Error m -> null, m
 
     /// Set filter with the TLV frame (models 15/16, B §3): read 28, 2A, 2B again and
     /// refuse if the reader or its filter block changed; send the TLV for `edited` after the interlocks,
@@ -335,15 +337,15 @@ type Reader(session: Session) =
             let frame = FilterWrite.tlv expected
             session.Note $"Set filter: {Hex.format frame}"
             let! w = this.SendWriteAsync(frame, "Set filter", ct)
-            let! read = this.TryReadFiltersAsync(true, ct)
+            let! read = this.ReadBackAsync(Requests.readFilters ())
 
-            let after =
-                match read with
-                | null -> null
-                | a when not a.HasValidHeader ->
+            let (after: FilterBlock | null), (problem: string | null) =
+                match Reader.FilterBlockOf read with
+                | null, p -> null, p
+                | a, _ when not a.HasValidHeader ->
                     session.Note "the 2B read-back has no AA 55 header: not decoded"
-                    null
-                | a -> a
+                    null, "the block has no AA 55 header"
+                | a, p -> a, p
 
             // Filter 1 is not in the TLV frame (the reader decides it), so it is not checked.
             let mismatches =
@@ -362,6 +364,7 @@ type Reader(session: Session) =
                     Expected = expected
                     After = after
                     Mismatches = mismatches
+                    ReadBackProblem = problem
                 }
         }
 
@@ -386,11 +389,28 @@ type Reader(session: Session) =
             if plan.Path <> FilterWritePath.AutoSet then
                 invalidOp $"no 2C 00 here: {plan.Reason}"
 
-            let! before = this.TryReadFiltersAsync(false, ct)
+            // Before: a refusal or silence (a model that may not implement 2B) leaves it null; a broken reply or a
+            // lost link stops here, before anything is sent.
+            let! before =
+                task {
+                    try
+                        let! r = session.TransactAsync(Requests.readFilters (), ct)
+
+                        return
+                            if r.IsOk && r.Data.Length >= 32 then
+                                (FilterBlock r.Data: FilterBlock | null)
+                            else
+                                null
+                    with :? DeviceException as e when e.Code = ErrorCode.NoReply ->
+                        session.Note $"2B before automatic setup: {e.Message}"
+                        return null
+                }
+
             let frame = Requests.filterAutoSet ()
             session.Note "automatic filter setup: 2C 00"
             let! w = this.SendWriteAsync(frame, "automatic filter setup", ct)
-            let! after = this.TryReadFiltersAsync(true, ct)
+            let! read = this.ReadBackAsync(Requests.readFilters ())
+            let after, problem = Reader.FilterBlockOf read
 
             return
                 {
@@ -398,5 +418,6 @@ type Reader(session: Session) =
                     ReplyStatus = w.Status
                     Before = before
                     After = after
+                    ReadBackProblem = problem
                 }
         }

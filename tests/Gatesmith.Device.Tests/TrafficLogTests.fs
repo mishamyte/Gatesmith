@@ -9,6 +9,48 @@ open Xunit
 open Swensen.Unquote
 open Gatesmith.Device
 
+/// A stream that fails like a full disk after `goodWrites` writes, and again when closed.
+type FailingStream(goodWrites: int) =
+    inherit MemoryStream()
+    let mutable writes = 0
+
+    member _.Writes = writes
+
+    // Every write lands here: MemoryStream's span overload calls this one in a derived type.
+    override _.Write(buffer: byte[], offset: int, count: int) =
+        writes <- writes + 1
+
+        if writes > goodWrites then
+            raise (IOException "disk full")
+
+        base.Write(buffer, offset, count)
+
+    override this.Write(buffer: ReadOnlySpan<byte>) =
+        this.Write(buffer.ToArray(), 0, buffer.Length)
+
+    override _.Dispose(_disposing: bool) =
+        raise (IOException "disk full on close")
+
+let private entry note =
+    {
+        Time = DateTimeOffset.UnixEpoch
+        Direction = "note"
+        Command = 0uy
+        Hex = ""
+        Note = note
+    }
+
+[<Fact>]
+let ``a log that cannot write records why, stops, and closes without throwing`` () =
+    let stream = new FailingStream(1)
+    let log = new JsonlTrafficLog(stream, "x.jsonl", Map.empty)
+    let before = log.Failure
+    (log :> ITrafficLog).Write(entry "fails")
+    (log :> ITrafficLog).Write(entry "not tried")
+    let failure = log.Failure
+    (log :> IDisposable).Dispose()
+    test <@ isNull before && not (isNull failure) && stream.Writes = 2 @>
+
 [<Fact>]
 let ``first line is meta, then one object per entry`` () =
     let path = Path.Combine(Path.GetTempPath(), $"gatesmith-{Guid.NewGuid():N}.jsonl")

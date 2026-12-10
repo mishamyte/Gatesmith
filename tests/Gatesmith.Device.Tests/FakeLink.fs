@@ -32,6 +32,7 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
     let incoming = Queue<byte[]>()
     let written = ResizeArray<byte[]>()
     let mutable lost = false
+    let mutable writeFailure: exn | null = null
 
     member _.Written = written |> Seq.map Hex.format |> List.ofSeq
 
@@ -41,11 +42,19 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
     /// From now on every read throws LinkLost (the converter was unplugged).
     member _.Unplug() = lost <- true
 
+    /// From now on every write throws `e`, as a port can throw something that is not a DeviceException.
+    member _.FailWrites(e: exn) = writeFailure <- e
+
     interface ILink with
         member _.Name = "fake"
 
         member _.WriteAsync(data, ct) =
             ct.ThrowIfCancellationRequested()
+
+            match writeFailure with
+            | null -> ()
+            | e -> raise e
+
             let request = data.ToArray()
             written.Add request
 
