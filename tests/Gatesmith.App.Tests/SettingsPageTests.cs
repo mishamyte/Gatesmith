@@ -1,0 +1,246 @@
+namespace Gatesmith.App.Tests;
+
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Gatesmith.App.ViewModels;
+using Gatesmith.Protocol;
+
+/// <summary>
+/// The settings page in a headless window with a simulated Matrix-II: nothing goes out before Apply, the review lists
+/// every field the write sets, a change goes out once, and undo is a new change to review.
+/// </summary>
+[Collection(UiCollection.Name)]
+public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
+{
+    [Fact]
+    public Task Without_a_reader_it_leads_to_the_reader_page() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        ShowSettings(window);
+
+        Assert.True(Named<Border>(window, "NotConnected").IsVisible);
+        Click(window, Named<Button>(window, "GoToReader"));
+
+        Assert.Same(vm.ReaderNav.Page, vm.Current);
+    });
+
+    [Fact]
+    public Task It_offers_the_settings_of_the_model_and_firmware() => Run(temp =>
+    {
+        var (window, _) = Connected(temp);
+
+        var captions = Texts(Named<ItemsControl>(window, "Rows"));
+
+        Assert.Contains("Protocol", captions);
+        Assert.Contains("Interface", captions);
+        Assert.Contains("Wiegand without parity", captions);
+        Assert.DoesNotContain("Lock", captions);
+        Assert.Equal("Matrix-II MF-I · Firmware 0.0.15", Named<TextBlock>(window, "Subtitle").Text);
+    });
+
+    [Fact]
+    public Task A_change_is_reviewed_then_sent_once_and_read_back() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+
+        Pick(window, "Protocol", "Wiegand 26");
+        Assert.Contains("was Factory settings", Texts(Named<ItemsControl>(window, "Rows")));
+        Click(window, Named<Button>(window, "Review"));
+
+        Assert.Equal(["Protocol", "Factory settings", "Wiegand 26"], Texts(Named<ItemsControl>(window, "Asked")));
+        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal(
+            ["Save the current settings", "Done", "Check the reader still holds them", "Done",
+                "Send the change, once", "Done", "Read it back", "Done"],
+            Texts(Named<ItemsControl>(window, "Steps")));
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+        Assert.True(Named<Button>(window, "Undo").IsVisible);
+    });
+
+    [Fact]
+    public Task The_review_and_the_result_render() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Toggle(window, "Restrict TM"));
+        Snapshot(window, "Light-English-settings-edit");
+
+        Click(window, Named<Button>(window, "Review"));
+        Snapshot(window, "Light-English-settings-review");
+
+        ports.Reader.GarbleWrites = true;
+        Click(window, Named<Button>(window, "Apply"));
+        Snapshot(window, "Light-English-settings-unconfirmed");
+    });
+
+    [Fact]
+    public Task Undo_is_a_new_change_to_review() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+
+        Click(window, Named<Button>(window, "Undo"));
+
+        Assert.Contains("Review the undo", Texts(Named<Border>(window, "ReviewCard")));
+        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Asked")));
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal(2, ports.Reader.Commands.Count(c => c == Command.WriteParams));
+        Click(window, Named<Button>(window, "Done"));
+        Assert.Equal("Factory settings", Selected(window, "Protocol"));
+    });
+
+    [Fact]
+    public Task Setting_a_value_back_leaves_nothing_to_review() => Run(temp =>
+    {
+        var (window, _) = Connected(temp);
+
+        Click(window, Toggle(window, "Restrict TM"));
+        Assert.True(Named<Button>(window, "Review").IsEffectivelyEnabled);
+        Click(window, Toggle(window, "Restrict TM"));
+
+        Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
+        Assert.DoesNotContain(Texts(Named<ItemsControl>(window, "Rows")), t => t?.StartsWith("was ") == true);
+    });
+
+    [Fact]
+    public Task An_unconfirmed_change_says_so_and_is_not_sent_again() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        ports.Reader.GarbleWrites = true;
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal("The reader did not confirm the change.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Contains("No answer", Texts(Named<ItemsControl>(window, "Steps")));
+        Assert.StartsWith("The reader did not confirm the change, so", Named<TextBlock>(window, "ResultProblem").Text);
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+        Assert.True(Named<Button>(window, "Undo").IsVisible);
+    });
+
+    [Fact]
+    public Task A_reader_changed_since_the_review_gets_nothing() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        ports.Reader.Store("01 02 00 00 A4");
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal("Nothing was sent.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal(
+            "The reader's settings changed since they were read. Review the change again.",
+            Named<TextBlock>(window, "ResultProblem").Text);
+        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
+        Assert.False(Named<Button>(window, "Undo").IsVisible);
+    });
+
+    [Fact]
+    public Task Reading_again_during_a_review_goes_back_to_editing() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+
+        ports.Reader.Store("01 02 00 00 A4");
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Click(window, Named<Button>(window, "ReadAgain"));
+        ShowSettings(window);
+
+        Assert.False(Named<Border>(window, "ReviewCard").IsVisible);
+        Assert.Contains("was Wiegand 34", Texts(Named<ItemsControl>(window, "Rows")));
+    });
+
+    [Fact]
+    public Task Discard_drops_every_edit() => Run(temp =>
+    {
+        var (window, _) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+
+        Click(window, Named<Button>(window, "Discard"));
+
+        Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
+        Assert.Equal("Factory settings", Selected(window, "Protocol"));
+    });
+
+    /// <summary>A Matrix-III NFC with HID analysis on, which it does not show: every write turns it off.</summary>
+    [Fact]
+    public Task The_open_time_takes_steps_of_100_ms_and_the_review_shows_what_every_write_sets() => Run(temp =>
+    {
+        var reader = new SimReader("01 00 01 0F", "01 00 02 00 00 0A 00 00 00");
+        var (window, _) = Connected(temp, reader);
+        var time = window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => Name(n) == "Open time");
+
+        time.Value = 1550;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Use 0 to 6553500 ms, in steps of 100.", Texts(Named<ItemsControl>(window, "Rows")));
+        Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
+
+        time.Value = 1500;
+        Dispatcher.UIThread.RunJobs();
+        Click(window, Named<Button>(window, "Review"));
+
+        Assert.Equal(["Open time", "1000 ms", "1500 ms"], Texts(Named<ItemsControl>(window, "Asked")));
+        Assert.Equal(["HID size analysis", "On", "Off"], Texts(Named<ItemsControl>(window, "Also")));
+        Click(window, Named<Button>(window, "Apply"));
+        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+    });
+
+    [Fact]
+    public Task A_desktop_reader_offers_nothing_to_change() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader("01 00 01 0A") };
+        var (window, _) = Open(temp, ports: ports);
+        Click(window, Named<Button>(window, "Connect"));
+        ShowSettings(window);
+
+        Assert.True(Named<Border>(window, "Unsupported").IsVisible);
+        Assert.False(Named<StackPanel>(window, "Edit").IsVisible);
+    });
+
+    private static string? Name(Control c) => AutomationProperties.GetName(c);
+
+    private static ToggleSwitch Toggle(Window window, string caption) =>
+        window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => Name(t) == caption);
+
+    private static ComboBox Box(Window window, string caption) =>
+        window.GetVisualDescendants().OfType<ComboBox>().Single(c => Name(c) == caption);
+
+    /// <summary>Picks an option of a list setting, as choosing it in the drop-down does.</summary>
+    private static void Pick(Window window, string caption, string option)
+    {
+        var box = Box(window, caption);
+        box.SelectedItem = box.Items.Cast<Choice>().Single(c => c.Label == option);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>The option a list setting shows.</summary>
+    private static string? Selected(Window window, string caption) =>
+        (Box(window, caption).SelectedItem as Choice)?.Label;
+
+    private static void ShowSettings(Window window) => Click(window, Named<RadioButton>(window, "SettingsButton"));
+
+    /// <summary>The app with a simulated reader connected (a Matrix-II unless given), on the settings page.</summary>
+    private (Window Window, FakeReaderPorts Ports) Connected(TempFolder temp, SimReader? reader = null)
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = reader ?? new SimReader() };
+        var (window, _) = Open(temp, ports: ports);
+        Click(window, Named<Button>(window, "Connect"));
+        ShowSettings(window);
+        return (window, ports);
+    }
+}

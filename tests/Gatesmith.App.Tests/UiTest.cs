@@ -105,6 +105,20 @@ public abstract class UiTest(UiSession ui)
     protected static List<string?> Texts(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
 
+    /// <summary>Renders the window; saves the frame as a PNG when GATESMITH_SNAPSHOTS names a folder.</summary>
+    protected static void Snapshot(Window window, string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        using var frame = window.CaptureRenderedFrame();
+
+        Assert.NotNull(frame);
+        if (Environment.GetEnvironmentVariable("GATESMITH_SNAPSHOTS") is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+            frame.Save(Path.Combine(folder, name + ".png"), PngBitmapEncoderOptions.Default);
+        }
+    }
+
     protected static T Provider<T>(Control control)
         where T : class =>
         ControlAutomationPeer.CreatePeerForElement(control).GetProvider<T>()

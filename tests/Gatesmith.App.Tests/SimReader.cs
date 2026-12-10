@@ -4,9 +4,10 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// A reader on a link that answers at once: 28 with its identity, 2A with its parameters, 1C by storing them (keeping
-/// d0..d4 summing to A7, as the Matrix-II does) and anything else with a refusal. By default a Matrix-II MF-I 0.0.15
-/// in protected mode, as captured on hardware. Nothing waits, so a test on the UI thread sees an operation finish.
+/// A reader on a link that answers at once: 28 with its identity, 2A with its parameters, 1C by storing them (a
+/// 5-byte block keeps d0..d4 summing to A7, as the Matrix-II does) and anything else with a refusal. By default a
+/// Matrix-II MF-I 0.0.15 in protected mode, as captured on hardware. Nothing waits, so a test on the UI thread sees an
+/// operation finish.
 /// </summary>
 public sealed class SimReader(string identity = "0F 00 00 01", string parameters = "01 00 00 00 A6") : ILink
 {
@@ -78,7 +79,11 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
                 var payload = request[4..^2];
                 var next = data.ToArray();
                 payload.AsSpan(0, Math.Min(payload.Length, next.Length - 1)).CopyTo(next.AsSpan(1));
-                next[4] = (byte)(0xA7 - next[0] - next[1] - next[2] - next[3]);
+                if (next.Length == 5)
+                {
+                    next[4] = (byte)(0xA7 - next[0] - next[1] - next[2] - next[3]);
+                }
+
                 data = next;
                 var reply = Frame.Build(FrameType.WriteParams, command, [Ok]);
                 if (GarbleWrites)

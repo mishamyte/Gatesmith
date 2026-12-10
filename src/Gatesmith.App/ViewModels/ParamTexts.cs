@@ -1,0 +1,95 @@
+namespace Gatesmith.App.ViewModels;
+
+using System.Globalization;
+using Gatesmith.App.Localization;
+using Gatesmith.Protocol;
+
+/// <summary>Parameter fields and their values in the current language; names (Wiegand, RS-485) stay as is.</summary>
+internal static class ParamTexts
+{
+    private static readonly string[] WithParity = ["26", "34", "42", "50", "58", "34/58"];
+    private static readonly string[] WithoutParity = ["24", "32", "40", "48", "56", "34/58"];
+
+    private static Localizer L => Localizer.Instance;
+
+    public static string Caption(ParamField field) => field == ParamField.Rs485 ? "RS-485" : L[field switch
+    {
+        ParamField.Mode => "Field_Mode",
+        ParamField.MasterKey => "Field_MasterKey",
+        ParamField.Protocol => "Field_Protocol",
+        ParamField.Interface => "Field_Interface",
+        ParamField.Lock => "Field_Lock",
+        ParamField.LockPolarity => "Field_LockPolarity",
+        ParamField.RestrictTm => "Field_RestrictTm",
+        ParamField.HidAnalysis => "Field_HidAnalysis",
+        ParamField.ReverseCode => "Field_ReverseCode",
+        ParamField.WiegandNoParity => "Field_WiegandNoParity",
+        ParamField.CodeType => "Field_CodeType",
+        ParamField.Bcc7Uid => "Field_Bcc7Uid",
+        ParamField.OpenTime => "Field_OpenTime",
+        ParamField.D1Unused => "Field_D1Unused",
+        ParamField.D2Unused => "Field_D2Unused",
+        ParamField.D3Unused => "Field_D3Unused",
+        ParamField.D4 => "Field_D4",
+        ParamField.D7 => "Field_D7",
+        ParamField.D8 => "Field_D8",
+        _ => "Field_Length",
+    }];
+
+    /// <summary>
+    /// A field's value as the user knows it. <paramref name="noParity"/> picks the Wiegand names without parity bits,
+    /// as the reader's own Wiegand-without-parity switch does.
+    /// </summary>
+    public static string Value(ParamField field, int? value, bool noParity) => value switch
+    {
+        null => L["Value_Absent"],
+        int v => field switch
+        {
+            ParamField.Mode => Mode(v),
+            ParamField.Protocol => Protocol(v, noParity),
+            ParamField.Interface => v switch
+            {
+                0 => L["Interface_Auto"],
+                1 => "One TM",
+                2 => "UART / RS-485",
+                _ => "Wiegand",
+            },
+            ParamField.CodeType => v switch
+            {
+                0 => L["CodeType_Direct"],
+                1 => "RdAll",
+                2 => "7UID → 6UID",
+                _ => L["CodeType_7Reverse"],
+            },
+            ParamField.OpenTime => L.Format("Value_Ms", v),
+            ParamField.Length => v.ToString(L.Culture),
+            _ when IsTechnical(field) => v.ToString("X2", CultureInfo.InvariantCulture),
+            _ => L[v != 0 ? "Value_On" : "Value_Off"],
+        },
+    };
+
+    /// <summary>The reader's mode: reader, protected, own key.</summary>
+    public static string Mode(int mode) => mode switch
+    {
+        0 => L["Mode_Reader"],
+        1 => L["Mode_Protected"],
+        2 => L["Mode_OwnKey"],
+        _ => L.Format("Mode_Other", mode),
+    };
+
+    /// <summary>Fields no setting covers and that show as raw bits: listed only with technical details on.</summary>
+    public static bool IsTechnical(ParamField field) =>
+        field is ParamField.D1Unused or ParamField.D2Unused or ParamField.D3Unused or ParamField.D4 or ParamField.D7
+            or ParamField.D8 or ParamField.Length;
+
+    private static string Protocol(int v, bool noParity)
+    {
+        var names = noParity ? WithoutParity : WithParity;
+        return v switch
+        {
+            0 => L["Protocol_Factory"],
+            _ when v <= names.Length => "Wiegand " + names[v - 1],
+            _ => L.Format("Protocol_Other", v),
+        };
+    }
+}

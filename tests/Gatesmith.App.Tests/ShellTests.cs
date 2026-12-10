@@ -471,24 +471,10 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Every_page_renders() => Run(temp =>
     {
-        var folder = Environment.GetEnvironmentVariable("GATESMITH_SNAPSHOTS");
         var (window, vm) = Open(temp, ports: new FakeReaderPorts(FakeReaderPorts.Other, FakeReaderPorts.Z397));
         var prefs = vm.Preferences;
 
-        void Snapshot(string name)
-        {
-            Dispatcher.UIThread.RunJobs();
-            using var frame = window.CaptureRenderedFrame();
-
-            Assert.NotNull(frame);
-            if (!string.IsNullOrEmpty(folder))
-            {
-                Directory.CreateDirectory(folder);
-                frame.Save(Path.Combine(folder, name + ".png"), PngBitmapEncoderOptions.Default);
-            }
-        }
-
-        Snapshot("Light-English-connect");
+        Snapshot(window, "Light-English-connect");
         Click(window, Named<Button>(window, "Connect"));
         foreach (var (theme, themeName) in new[] { (1, "Light"), (2, "Dark") })
         {
@@ -499,7 +485,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
                 for (var index = 0; index < vm.Items.Count; index++)
                 {
                     vm.Show(vm.Items[index]);
-                    Snapshot($"{themeName}-{languageName}-{index}");
+                    Snapshot(window, $"{themeName}-{languageName}-{index}");
                 }
             }
         }

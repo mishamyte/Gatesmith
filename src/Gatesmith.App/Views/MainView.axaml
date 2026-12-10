@@ -16,6 +16,9 @@
         <DataTemplate DataType="vm:ReaderPageViewModel">
             <v:ReaderPageView/>
         </DataTemplate>
+        <DataTemplate DataType="vm:SettingsPageViewModel">
+            <v:SettingsPageView/>
+        </DataTemplate>
         <DataTemplate DataType="vm:PreferencesViewModel">
             <v:PreferencesView/>
         </DataTemplate>

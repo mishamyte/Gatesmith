@@ -1,0 +1,176 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Gatesmith.App.Controls"
+             xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:vm="using:Gatesmith.App.ViewModels"
+             x:Class="Gatesmith.App.Views.SettingsPageView"
+             x:DataType="vm:SettingsPageViewModel">
+    <UserControl.Styles>
+        <Style Selector="Ellipse.step">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Fill" Value="{DynamicResource Gs.Off}"/>
+        </Style>
+        <Style Selector="Ellipse.step.done">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
+        </Style>
+        <Style Selector="Ellipse.step.failed">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Danger}"/>
+        </Style>
+        <!-- A setting row: an accent bar on the left while it differs from what the reader holds. -->
+        <Style Selector="Border.setting">
+            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Padding" Value="14,10"/>
+        </Style>
+        <Style Selector="Border.setting.changed">
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.Accent}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="24">
+        <StackPanel Spacing="4">
+            <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
+            <TextBlock Name="Subtitle" Classes="optional muted" Text="{Binding Subtitle}"/>
+        </StackPanel>
+
+        <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
+
+        <Border Name="NotConnected" Classes="card" IsVisible="{Binding NotConnected}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="muted" Text="{l:Tr Settings_Connect}" TextWrapping="Wrap"/>
+                <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
+                        Command="{Binding GoToReaderCommand}"/>
+            </StackPanel>
+        </Border>
+
+        <Border Name="Unsupported" Classes="card" IsVisible="{Binding Unsupported}">
+            <TextBlock Classes="muted" Text="{l:Tr Settings_Unsupported}" TextWrapping="Wrap"/>
+        </Border>
+
+        <!-- Edit -->
+        <StackPanel Name="Edit" Spacing="16" IsVisible="{Binding IsEditing}">
+            <TextBlock Classes="muted" Text="{l:Tr Settings_Intro}" TextWrapping="Wrap"/>
+            <TextBlock Name="Notice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
+            <Border Classes="card" Padding="8">
+                <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SettingRow">
+                            <Border Classes="setting" Classes.changed="{Binding IsChanged}">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{Binding Caption}" TextWrapping="Wrap"/>
+                                        <TextBlock Classes="optional muted small" Text="{Binding Was}"/>
+                                        <TextBlock Classes="problem small" Text="{Binding Problem}"/>
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"
+                                                  IsVisible="{Binding IsSwitch}" IsChecked="{Binding IsOn}"
+                                                  AutomationProperties.Name="{Binding Caption}"/>
+                                    <ComboBox Grid.Column="1" MinWidth="220" IsVisible="{Binding IsChoice}"
+                                              ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}"
+                                              AutomationProperties.Name="{Binding Caption}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:Choice">
+                                                <TextBlock Text="{Binding Label}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <NumericUpDown Grid.Column="1" MinWidth="220" IsVisible="{Binding IsTime}"
+                                                   Minimum="0" Maximum="{Binding MaxMilliseconds}" Increment="100"
+                                                   FormatString="0" Value="{Binding Milliseconds}"
+                                                   AutomationProperties.Name="{Binding Caption}"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Name="Review" Classes="accent" Content="{l:Tr Settings_Review}"
+                        Command="{Binding ReviewCommand}" IsEnabled="{Binding HasChanges}"/>
+                <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
+                        Command="{Binding DiscardCommand}" IsEnabled="{Binding HasChanges}"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Review -->
+        <Border Name="ReviewCard" Classes="card" IsVisible="{Binding IsReviewing}">
+            <StackPanel Spacing="14">
+                <TextBlock Classes="h2" Text="{Binding ReviewTitle}"/>
+                <ItemsControl Name="Asked" ItemsSource="{Binding Asked}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ChangeRow">
+                            <Grid ColumnDefinitions="*,*" Margin="0,4">
+                                <TextBlock Text="{Binding Caption}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Classes="muted" Text="{Binding Before}"/>
+                                    <c:LineIcon Data="{StaticResource Icon.Arrow}" Width="14" Height="14"
+                                                Foreground="{DynamicResource Gs.Muted}" VerticalAlignment="Center"/>
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding After}"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Spacing="6" IsVisible="{Binding HasAlso}">
+                    <TextBlock Classes="muted small" Text="{l:Tr Settings_AlsoChanges}"/>
+                    <ItemsControl Name="Also" ItemsSource="{Binding Also}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ChangeRow">
+                                <Grid ColumnDefinitions="*,*" Margin="0,2">
+                                    <TextBlock Classes="muted" Text="{Binding Caption}" TextWrapping="Wrap"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Classes="muted" Text="{Binding Before}"/>
+                                        <c:LineIcon Data="{StaticResource Icon.Arrow}" Width="14" Height="14"
+                                                Foreground="{DynamicResource Gs.Muted}" VerticalAlignment="Center"/>
+                                        <TextBlock Classes="muted" Text="{Binding After}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <TextBlock Classes="muted small" Text="{l:Tr Settings_HiddenBits}" TextWrapping="Wrap"
+                           IsVisible="{Binding HidesBits}"/>
+                <TextBlock Classes="muted" Text="{l:Tr Settings_ReviewHelp}" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Name="Apply" Classes="accent" Content="{l:Tr Settings_Apply}"
+                            Command="{Binding ApplyCommand}" IsEnabled="{Binding !IsBusy}"/>
+                    <Button Name="Back" Classes="quiet" Content="{l:Tr Settings_Back}"
+                            Command="{Binding BackCommand}" IsEnabled="{Binding !IsBusy}"/>
+                </StackPanel>
+                <TextBlock Classes="muted small" Text="{l:Tr Settings_Applying}" IsVisible="{Binding IsBusy}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Result -->
+        <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsResult}">
+            <StackPanel Spacing="14">
+                <TextBlock Name="Headline" Classes="h2" Text="{Binding Headline}" TextWrapping="Wrap"/>
+                <ItemsControl Name="Steps" ItemsSource="{Binding Steps}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:StepRow">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,5">
+                                <Ellipse Classes="step" Classes.done="{Binding IsDone}"
+                                         Classes.failed="{Binding IsFailed}"/>
+                                <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding Label}"
+                                           Classes.muted="{Binding IsNotReached}"/>
+                                <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding StateText}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"
+                           TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
+                            Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>
+                    <Button Name="Undo" Classes="quiet" Content="{l:Tr Settings_Undo}"
+                            Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}"
+                            IsEnabled="{Binding !IsBusy}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

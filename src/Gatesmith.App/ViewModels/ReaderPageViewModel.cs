@@ -71,14 +71,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public string? Firmware => Device is { } d ? Localizer.Instance.Format("Reader_Firmware", d.Firmware) : null;
 
     /// <summary>The mode the parameters report, or null when they were not read.</summary>
-    public string? Mode => reader.Last?.Params?.Mode switch
-    {
-        null => null,
-        0 => Localizer.Instance["Mode_Reader"],
-        1 => Localizer.Instance["Mode_Protected"],
-        2 => Localizer.Instance["Mode_OwnKey"],
-        var m => Localizer.Instance.Format("Mode_Other", m),
-    };
+    public string? Mode => reader.Last?.Params is { } p ? ParamTexts.Mode(p.Mode) : null;
 
     /// <summary>Where the reader is connected and when it was read.</summary>
     public string? Connection => reader.Port is { } p && reader.ReadAt is { } at

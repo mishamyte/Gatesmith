@@ -13,7 +13,7 @@ public sealed partial class MainViewModel : LocalizedObject
     {
         this.reader = reader;
         Preferences = preferences;
-        SettingsNav = Nav(new PlaceholderPageViewModel("Nav_Settings", "Page_Settings_About"));
+        SettingsNav = Nav(new SettingsPageViewModel(reader, preferences, ShowReaderPage));
         FiltersNav = Nav(new PlaceholderPageViewModel("Nav_Filters", "Page_Filters_About"));
         FirmwareNav = Nav(new PlaceholderPageViewModel("Nav_Firmware", "Page_Firmware_About"));
         HistoryNav = Nav(new PlaceholderPageViewModel("Nav_History", "Page_History_About"));
@@ -79,4 +79,6 @@ public sealed partial class MainViewModel : LocalizedObject
     }
 
     private NavItem Nav(PageViewModel page) => new(page, item => item.Page == Current, Show);
+
+    private void ShowReaderPage() => Show(ReaderNav);
 }

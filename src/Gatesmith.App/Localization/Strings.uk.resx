@@ -33,9 +33,6 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>Зчитувач не підключено</value>
   </data>
-  <data name="Page_Settings_About" xml:space="preserve">
-    <value>Формат виводу, інтерфейс і обробка карток.</value>
-  </data>
   <data name="Page_Filters_About" xml:space="preserve">
     <value>Які типи карток приймає зчитувач.</value>
   </data>
@@ -196,15 +193,204 @@
     <value>Не вдалося відкрити порт.</value>
   </data>
   <data name="Error_ReaderChanged" xml:space="preserve">
-    <value>Зчитувач змінився відтоді, як його прочитали. Нічого не надіслано: прочитайте його знову.</value>
+    <value>Налаштування зчитувача змінилися відтоді, як їх прочитали. Перегляньте зміну знову.</value>
   </data>
   <data name="Error_WriteUnconfirmed" xml:space="preserve">
     <value>Зчитувач не підтвердив зміну, тож вона могла як записатися, так і ні. Gatesmith ніколи не надсилає зміну двічі: перевірте налаштування, які він показує зараз.</value>
   </data>
   <data name="Apply_NoRecord" xml:space="preserve">
-    <value>Нічого не надіслано: запис сеансу або його журнал зупинився, тож зміну не вдалося б записати.</value>
+    <value>Запис сеансу або його журнал зупинився, тож зміну не вдалося б записати.</value>
   </data>
   <data name="Apply_NoBackup" xml:space="preserve">
-    <value>Нічого не надіслано: не вдалося спершу зберегти поточні налаштування.</value>
+    <value>Не вдалося спершу зберегти поточні налаштування.</value>
+  </data>
+  <data name="Settings_Connect" xml:space="preserve">
+    <value>Підключіть зчитувач, щоб побачити й змінити його налаштування.</value>
+  </data>
+  <data name="Settings_GoToReader" xml:space="preserve">
+    <value>До зчитувача</value>
+  </data>
+  <data name="Settings_Unsupported" xml:space="preserve">
+    <value>Gatesmith не може змінити налаштування цього зчитувача.</value>
+  </data>
+  <data name="Settings_Intro" xml:space="preserve">
+    <value>Нічого не надсилається, доки ви не переглянете зміну й не застосуєте її.</value>
+  </data>
+  <data name="Settings_Was" xml:space="preserve">
+    <value>було {0}</value>
+  </data>
+  <data name="Settings_TimeSteps" xml:space="preserve">
+    <value>Від 0 до 6553500 мс, кроком 100.</value>
+  </data>
+  <data name="Settings_Review" xml:space="preserve">
+    <value>Переглянути зміну</value>
+  </data>
+  <data name="Settings_Discard" xml:space="preserve">
+    <value>Скинути</value>
+  </data>
+  <data name="Settings_ReviewTitle" xml:space="preserve">
+    <value>Перегляньте зміну</value>
+  </data>
+  <data name="Settings_ReviewUndoTitle" xml:space="preserve">
+    <value>Перегляньте скасування</value>
+  </data>
+  <data name="Settings_AlsoChanges" xml:space="preserve">
+    <value>Кожен запис також встановлює:</value>
+  </data>
+  <data name="Settings_HiddenBits" xml:space="preserve">
+    <value>Також очищає біти, які не використовує жодне налаштування; технічні деталі їх показують.</value>
+  </data>
+  <data name="Settings_ReviewHelp" xml:space="preserve">
+    <value>Gatesmith спершу збереже поточні налаштування, надішле зміну один раз і прочитає її назад.</value>
+  </data>
+  <data name="Settings_Apply" xml:space="preserve">
+    <value>Застосувати</value>
+  </data>
+  <data name="Settings_Back" xml:space="preserve">
+    <value>Назад</value>
+  </data>
+  <data name="Settings_Applying" xml:space="preserve">
+    <value>Застосовую…</value>
+  </data>
+  <data name="Settings_Undo" xml:space="preserve">
+    <value>Скасувати цю зміну</value>
+  </data>
+  <data name="Settings_Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="Settings_NothingToUndo" xml:space="preserve">
+    <value>Нічого скасовувати: зчитувач уже має попередні налаштування.</value>
+  </data>
+  <data name="Step_Save" xml:space="preserve">
+    <value>Зберегти поточні налаштування</value>
+  </data>
+  <data name="Step_Check" xml:space="preserve">
+    <value>Перевірити, що зчитувач досі їх має</value>
+  </data>
+  <data name="Step_Send" xml:space="preserve">
+    <value>Надіслати зміну один раз</value>
+  </data>
+  <data name="Step_Confirm" xml:space="preserve">
+    <value>Прочитати назад</value>
+  </data>
+  <data name="StepState_Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="StepState_Failed" xml:space="preserve">
+    <value>Зупинено</value>
+  </data>
+  <data name="StepState_Unknown" xml:space="preserve">
+    <value>Без відповіді</value>
+  </data>
+  <data name="StepState_NotReached" xml:space="preserve">
+    <value>Не дійшло</value>
+  </data>
+  <data name="Result_Verified" xml:space="preserve">
+    <value>Зчитувач має нові налаштування.</value>
+  </data>
+  <data name="Result_NotVerified" xml:space="preserve">
+    <value>Зчитувач прийняв зміну, але прочитане відрізняється. Перевірте налаштування.</value>
+  </data>
+  <data name="Result_Refused" xml:space="preserve">
+    <value>Зчитувач відхилив зміну й має те саме, що й раніше.</value>
+  </data>
+  <data name="Result_RefusedButChanged" xml:space="preserve">
+    <value>Зчитувач відхилив зміну, але його налаштування змінилися. Перевірте їх.</value>
+  </data>
+  <data name="Result_RefusedUnchecked" xml:space="preserve">
+    <value>Зчитувач відхилив зміну, а прочитати його не вдалося. Прочитайте знову, щоб побачити, що він має.</value>
+  </data>
+  <data name="Result_Unconfirmed" xml:space="preserve">
+    <value>Зчитувач не підтвердив зміну.</value>
+  </data>
+  <data name="Result_NotSent" xml:space="preserve">
+    <value>Нічого не надіслано.</value>
+  </data>
+  <data name="Field_Mode" xml:space="preserve">
+    <value>Режим</value>
+  </data>
+  <data name="Field_MasterKey" xml:space="preserve">
+    <value>Майстер-ключ</value>
+  </data>
+  <data name="Field_Protocol" xml:space="preserve">
+    <value>Протокол</value>
+  </data>
+  <data name="Field_Interface" xml:space="preserve">
+    <value>Інтерфейс</value>
+  </data>
+  <data name="Field_Lock" xml:space="preserve">
+    <value>Замок</value>
+  </data>
+  <data name="Field_LockPolarity" xml:space="preserve">
+    <value>Полярність замка</value>
+  </data>
+  <data name="Field_RestrictTm" xml:space="preserve">
+    <value>Обмежити TM</value>
+  </data>
+  <data name="Field_HidAnalysis" xml:space="preserve">
+    <value>Аналіз розміру HID</value>
+  </data>
+  <data name="Field_ReverseCode" xml:space="preserve">
+    <value>Зворотний код</value>
+  </data>
+  <data name="Field_WiegandNoParity" xml:space="preserve">
+    <value>Wiegand без парності</value>
+  </data>
+  <data name="Field_CodeType" xml:space="preserve">
+    <value>Тип коду</value>
+  </data>
+  <data name="Field_Bcc7Uid" xml:space="preserve">
+    <value>Перетворення для Z5000</value>
+  </data>
+  <data name="Field_OpenTime" xml:space="preserve">
+    <value>Час відкриття</value>
+  </data>
+  <data name="Field_D1Unused" xml:space="preserve">
+    <value>Невикористаний біт d1</value>
+  </data>
+  <data name="Field_D2Unused" xml:space="preserve">
+    <value>Невикористані біти d2</value>
+  </data>
+  <data name="Field_D3Unused" xml:space="preserve">
+    <value>Невикористані біти d3</value>
+  </data>
+  <data name="Field_D4" xml:space="preserve">
+    <value>Байт d4</value>
+  </data>
+  <data name="Field_D7" xml:space="preserve">
+    <value>Байт d7</value>
+  </data>
+  <data name="Field_D8" xml:space="preserve">
+    <value>Байт d8</value>
+  </data>
+  <data name="Field_Length" xml:space="preserve">
+    <value>Довжина</value>
+  </data>
+  <data name="Value_On" xml:space="preserve">
+    <value>Увімк.</value>
+  </data>
+  <data name="Value_Off" xml:space="preserve">
+    <value>Вимк.</value>
+  </data>
+  <data name="Value_Ms" xml:space="preserve">
+    <value>{0} мс</value>
+  </data>
+  <data name="Value_Absent" xml:space="preserve">
+    <value>немає</value>
+  </data>
+  <data name="Protocol_Factory" xml:space="preserve">
+    <value>Заводські налаштування</value>
+  </data>
+  <data name="Protocol_Other" xml:space="preserve">
+    <value>Протокол {0}</value>
+  </data>
+  <data name="Interface_Auto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="CodeType_Direct" xml:space="preserve">
+    <value>Пряма передача</value>
+  </data>
+  <data name="CodeType_7Reverse" xml:space="preserve">
+    <value>7UID зворотний</value>
   </data>
 </root>

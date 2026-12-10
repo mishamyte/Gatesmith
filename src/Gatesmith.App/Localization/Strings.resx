@@ -33,9 +33,6 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>No reader connected</value>
   </data>
-  <data name="Page_Settings_About" xml:space="preserve">
-    <value>Output format, interface and how the reader handles cards.</value>
-  </data>
   <data name="Page_Filters_About" xml:space="preserve">
     <value>Which card types the reader accepts.</value>
   </data>
@@ -196,15 +193,204 @@
     <value>The port could not be opened.</value>
   </data>
   <data name="Error_ReaderChanged" xml:space="preserve">
-    <value>The reader changed since it was read. Nothing was sent: read it again.</value>
+    <value>The reader's settings changed since they were read. Review the change again.</value>
   </data>
   <data name="Error_WriteUnconfirmed" xml:space="preserve">
     <value>The reader did not confirm the change, so it may or may not hold it. Gatesmith never sends a change twice: check the settings it reads now.</value>
   </data>
   <data name="Apply_NoRecord" xml:space="preserve">
-    <value>Nothing was sent: the session record or its log stopped, so the change could not be recorded.</value>
+    <value>The session record or its log stopped, so the change could not be recorded.</value>
   </data>
   <data name="Apply_NoBackup" xml:space="preserve">
-    <value>Nothing was sent: the current settings could not be saved first.</value>
+    <value>The current settings could not be saved first.</value>
+  </data>
+  <data name="Settings_Connect" xml:space="preserve">
+    <value>Connect a reader to see and change its settings.</value>
+  </data>
+  <data name="Settings_GoToReader" xml:space="preserve">
+    <value>Go to Reader</value>
+  </data>
+  <data name="Settings_Unsupported" xml:space="preserve">
+    <value>Gatesmith cannot change this reader's settings.</value>
+  </data>
+  <data name="Settings_Intro" xml:space="preserve">
+    <value>Nothing is sent until you review the change and apply it.</value>
+  </data>
+  <data name="Settings_Was" xml:space="preserve">
+    <value>was {0}</value>
+  </data>
+  <data name="Settings_TimeSteps" xml:space="preserve">
+    <value>Use 0 to 6553500 ms, in steps of 100.</value>
+  </data>
+  <data name="Settings_Review" xml:space="preserve">
+    <value>Review the change</value>
+  </data>
+  <data name="Settings_Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="Settings_ReviewTitle" xml:space="preserve">
+    <value>Review the change</value>
+  </data>
+  <data name="Settings_ReviewUndoTitle" xml:space="preserve">
+    <value>Review the undo</value>
+  </data>
+  <data name="Settings_AlsoChanges" xml:space="preserve">
+    <value>Every write also sets these:</value>
+  </data>
+  <data name="Settings_HiddenBits" xml:space="preserve">
+    <value>It also clears bits no setting uses; technical details list them.</value>
+  </data>
+  <data name="Settings_ReviewHelp" xml:space="preserve">
+    <value>Gatesmith saves the current settings first, sends the change once and reads it back.</value>
+  </data>
+  <data name="Settings_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Settings_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Settings_Applying" xml:space="preserve">
+    <value>Applying…</value>
+  </data>
+  <data name="Settings_Undo" xml:space="preserve">
+    <value>Undo this change</value>
+  </data>
+  <data name="Settings_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Settings_NothingToUndo" xml:space="preserve">
+    <value>Nothing to undo: the reader already holds the earlier settings.</value>
+  </data>
+  <data name="Step_Save" xml:space="preserve">
+    <value>Save the current settings</value>
+  </data>
+  <data name="Step_Check" xml:space="preserve">
+    <value>Check the reader still holds them</value>
+  </data>
+  <data name="Step_Send" xml:space="preserve">
+    <value>Send the change, once</value>
+  </data>
+  <data name="Step_Confirm" xml:space="preserve">
+    <value>Read it back</value>
+  </data>
+  <data name="StepState_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="StepState_Failed" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="StepState_Unknown" xml:space="preserve">
+    <value>No answer</value>
+  </data>
+  <data name="StepState_NotReached" xml:space="preserve">
+    <value>Not reached</value>
+  </data>
+  <data name="Result_Verified" xml:space="preserve">
+    <value>The reader holds the new settings.</value>
+  </data>
+  <data name="Result_NotVerified" xml:space="preserve">
+    <value>The reader took the change, but reading it back shows something else. Check the settings.</value>
+  </data>
+  <data name="Result_Refused" xml:space="preserve">
+    <value>The reader refused the change and holds what it held before.</value>
+  </data>
+  <data name="Result_RefusedButChanged" xml:space="preserve">
+    <value>The reader refused the change, yet its settings changed. Check them.</value>
+  </data>
+  <data name="Result_RefusedUnchecked" xml:space="preserve">
+    <value>The reader refused the change, and reading it back failed. Read it again to see what it holds.</value>
+  </data>
+  <data name="Result_Unconfirmed" xml:space="preserve">
+    <value>The reader did not confirm the change.</value>
+  </data>
+  <data name="Result_NotSent" xml:space="preserve">
+    <value>Nothing was sent.</value>
+  </data>
+  <data name="Field_Mode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="Field_MasterKey" xml:space="preserve">
+    <value>Master key</value>
+  </data>
+  <data name="Field_Protocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="Field_Interface" xml:space="preserve">
+    <value>Interface</value>
+  </data>
+  <data name="Field_Lock" xml:space="preserve">
+    <value>Lock</value>
+  </data>
+  <data name="Field_LockPolarity" xml:space="preserve">
+    <value>Lock polarity</value>
+  </data>
+  <data name="Field_RestrictTm" xml:space="preserve">
+    <value>Restrict TM</value>
+  </data>
+  <data name="Field_HidAnalysis" xml:space="preserve">
+    <value>HID size analysis</value>
+  </data>
+  <data name="Field_ReverseCode" xml:space="preserve">
+    <value>Reverse code</value>
+  </data>
+  <data name="Field_WiegandNoParity" xml:space="preserve">
+    <value>Wiegand without parity</value>
+  </data>
+  <data name="Field_CodeType" xml:space="preserve">
+    <value>Code type</value>
+  </data>
+  <data name="Field_Bcc7Uid" xml:space="preserve">
+    <value>Convert for Z5000</value>
+  </data>
+  <data name="Field_OpenTime" xml:space="preserve">
+    <value>Open time</value>
+  </data>
+  <data name="Field_D1Unused" xml:space="preserve">
+    <value>Unused bit of d1</value>
+  </data>
+  <data name="Field_D2Unused" xml:space="preserve">
+    <value>Unused bits of d2</value>
+  </data>
+  <data name="Field_D3Unused" xml:space="preserve">
+    <value>Unused bits of d3</value>
+  </data>
+  <data name="Field_D4" xml:space="preserve">
+    <value>Byte d4</value>
+  </data>
+  <data name="Field_D7" xml:space="preserve">
+    <value>Byte d7</value>
+  </data>
+  <data name="Field_D8" xml:space="preserve">
+    <value>Byte d8</value>
+  </data>
+  <data name="Field_Length" xml:space="preserve">
+    <value>Length</value>
+  </data>
+  <data name="Value_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Value_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Value_Ms" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="Value_Absent" xml:space="preserve">
+    <value>absent</value>
+  </data>
+  <data name="Protocol_Factory" xml:space="preserve">
+    <value>Factory settings</value>
+  </data>
+  <data name="Protocol_Other" xml:space="preserve">
+    <value>Protocol {0}</value>
+  </data>
+  <data name="Interface_Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="CodeType_Direct" xml:space="preserve">
+    <value>Direct transmission</value>
+  </data>
+  <data name="CodeType_7Reverse" xml:space="preserve">
+    <value>7UID reversed</value>
   </data>
 </root>

@@ -33,9 +33,6 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>Считыватель не подключён</value>
   </data>
-  <data name="Page_Settings_About" xml:space="preserve">
-    <value>Формат вывода, интерфейс и обработка карт.</value>
-  </data>
   <data name="Page_Filters_About" xml:space="preserve">
     <value>Какие типы карт принимает считыватель.</value>
   </data>
@@ -196,15 +193,204 @@
     <value>Не удалось открыть порт.</value>
   </data>
   <data name="Error_ReaderChanged" xml:space="preserve">
-    <value>Считыватель изменился с момента чтения. Ничего не отправлено: прочитайте его снова.</value>
+    <value>Настройки считывателя изменились с момента чтения. Проверьте изменение снова.</value>
   </data>
   <data name="Error_WriteUnconfirmed" xml:space="preserve">
     <value>Считыватель не подтвердил изменение, поэтому оно могло как записаться, так и нет. Gatesmith никогда не отправляет изменение дважды: проверьте настройки, которые он показывает сейчас.</value>
   </data>
   <data name="Apply_NoRecord" xml:space="preserve">
-    <value>Ничего не отправлено: запись сеанса или её журнал остановились, поэтому изменение не удалось бы записать.</value>
+    <value>Запись сеанса или её журнал остановились, поэтому изменение не удалось бы записать.</value>
   </data>
   <data name="Apply_NoBackup" xml:space="preserve">
-    <value>Ничего не отправлено: не удалось сначала сохранить текущие настройки.</value>
+    <value>Не удалось сначала сохранить текущие настройки.</value>
+  </data>
+  <data name="Settings_Connect" xml:space="preserve">
+    <value>Подключите считыватель, чтобы увидеть и изменить его настройки.</value>
+  </data>
+  <data name="Settings_GoToReader" xml:space="preserve">
+    <value>К считывателю</value>
+  </data>
+  <data name="Settings_Unsupported" xml:space="preserve">
+    <value>Gatesmith не может изменить настройки этого считывателя.</value>
+  </data>
+  <data name="Settings_Intro" xml:space="preserve">
+    <value>Ничего не отправляется, пока вы не просмотрите изменение и не примените его.</value>
+  </data>
+  <data name="Settings_Was" xml:space="preserve">
+    <value>было {0}</value>
+  </data>
+  <data name="Settings_TimeSteps" xml:space="preserve">
+    <value>От 0 до 6553500 мс, с шагом 100.</value>
+  </data>
+  <data name="Settings_Review" xml:space="preserve">
+    <value>Просмотреть изменение</value>
+  </data>
+  <data name="Settings_Discard" xml:space="preserve">
+    <value>Сбросить</value>
+  </data>
+  <data name="Settings_ReviewTitle" xml:space="preserve">
+    <value>Проверьте изменение</value>
+  </data>
+  <data name="Settings_ReviewUndoTitle" xml:space="preserve">
+    <value>Проверьте отмену</value>
+  </data>
+  <data name="Settings_AlsoChanges" xml:space="preserve">
+    <value>Каждая запись также устанавливает:</value>
+  </data>
+  <data name="Settings_HiddenBits" xml:space="preserve">
+    <value>Также очищает биты, которые не использует ни одна настройка; технические детали их показывают.</value>
+  </data>
+  <data name="Settings_ReviewHelp" xml:space="preserve">
+    <value>Gatesmith сначала сохранит текущие настройки, отправит изменение один раз и прочитает его обратно.</value>
+  </data>
+  <data name="Settings_Apply" xml:space="preserve">
+    <value>Применить</value>
+  </data>
+  <data name="Settings_Back" xml:space="preserve">
+    <value>Назад</value>
+  </data>
+  <data name="Settings_Applying" xml:space="preserve">
+    <value>Применяю…</value>
+  </data>
+  <data name="Settings_Undo" xml:space="preserve">
+    <value>Отменить это изменение</value>
+  </data>
+  <data name="Settings_Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="Settings_NothingToUndo" xml:space="preserve">
+    <value>Нечего отменять: считыватель уже содержит прежние настройки.</value>
+  </data>
+  <data name="Step_Save" xml:space="preserve">
+    <value>Сохранить текущие настройки</value>
+  </data>
+  <data name="Step_Check" xml:space="preserve">
+    <value>Проверить, что считыватель всё ещё их содержит</value>
+  </data>
+  <data name="Step_Send" xml:space="preserve">
+    <value>Отправить изменение один раз</value>
+  </data>
+  <data name="Step_Confirm" xml:space="preserve">
+    <value>Прочитать обратно</value>
+  </data>
+  <data name="StepState_Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="StepState_Failed" xml:space="preserve">
+    <value>Остановлено</value>
+  </data>
+  <data name="StepState_Unknown" xml:space="preserve">
+    <value>Без ответа</value>
+  </data>
+  <data name="StepState_NotReached" xml:space="preserve">
+    <value>Не выполнено</value>
+  </data>
+  <data name="Result_Verified" xml:space="preserve">
+    <value>Считыватель содержит новые настройки.</value>
+  </data>
+  <data name="Result_NotVerified" xml:space="preserve">
+    <value>Считыватель принял изменение, но прочитанное отличается. Проверьте настройки.</value>
+  </data>
+  <data name="Result_Refused" xml:space="preserve">
+    <value>Считыватель отклонил изменение и содержит то же, что и раньше.</value>
+  </data>
+  <data name="Result_RefusedButChanged" xml:space="preserve">
+    <value>Считыватель отклонил изменение, но его настройки изменились. Проверьте их.</value>
+  </data>
+  <data name="Result_RefusedUnchecked" xml:space="preserve">
+    <value>Считыватель отклонил изменение, а прочитать его не удалось. Прочитайте снова, чтобы увидеть, что он содержит.</value>
+  </data>
+  <data name="Result_Unconfirmed" xml:space="preserve">
+    <value>Считыватель не подтвердил изменение.</value>
+  </data>
+  <data name="Result_NotSent" xml:space="preserve">
+    <value>Ничего не отправлено.</value>
+  </data>
+  <data name="Field_Mode" xml:space="preserve">
+    <value>Режим</value>
+  </data>
+  <data name="Field_MasterKey" xml:space="preserve">
+    <value>Мастер-ключ</value>
+  </data>
+  <data name="Field_Protocol" xml:space="preserve">
+    <value>Протокол</value>
+  </data>
+  <data name="Field_Interface" xml:space="preserve">
+    <value>Интерфейс</value>
+  </data>
+  <data name="Field_Lock" xml:space="preserve">
+    <value>Замок</value>
+  </data>
+  <data name="Field_LockPolarity" xml:space="preserve">
+    <value>Полярность замка</value>
+  </data>
+  <data name="Field_RestrictTm" xml:space="preserve">
+    <value>Ограничить TM</value>
+  </data>
+  <data name="Field_HidAnalysis" xml:space="preserve">
+    <value>Анализ размера HID</value>
+  </data>
+  <data name="Field_ReverseCode" xml:space="preserve">
+    <value>Обратный код</value>
+  </data>
+  <data name="Field_WiegandNoParity" xml:space="preserve">
+    <value>Wiegand без чётности</value>
+  </data>
+  <data name="Field_CodeType" xml:space="preserve">
+    <value>Тип кода</value>
+  </data>
+  <data name="Field_Bcc7Uid" xml:space="preserve">
+    <value>Преобразование для Z5000</value>
+  </data>
+  <data name="Field_OpenTime" xml:space="preserve">
+    <value>Время открытия</value>
+  </data>
+  <data name="Field_D1Unused" xml:space="preserve">
+    <value>Неиспользуемый бит d1</value>
+  </data>
+  <data name="Field_D2Unused" xml:space="preserve">
+    <value>Неиспользуемые биты d2</value>
+  </data>
+  <data name="Field_D3Unused" xml:space="preserve">
+    <value>Неиспользуемые биты d3</value>
+  </data>
+  <data name="Field_D4" xml:space="preserve">
+    <value>Байт d4</value>
+  </data>
+  <data name="Field_D7" xml:space="preserve">
+    <value>Байт d7</value>
+  </data>
+  <data name="Field_D8" xml:space="preserve">
+    <value>Байт d8</value>
+  </data>
+  <data name="Field_Length" xml:space="preserve">
+    <value>Длина</value>
+  </data>
+  <data name="Value_On" xml:space="preserve">
+    <value>Вкл.</value>
+  </data>
+  <data name="Value_Off" xml:space="preserve">
+    <value>Выкл.</value>
+  </data>
+  <data name="Value_Ms" xml:space="preserve">
+    <value>{0} мс</value>
+  </data>
+  <data name="Value_Absent" xml:space="preserve">
+    <value>нет</value>
+  </data>
+  <data name="Protocol_Factory" xml:space="preserve">
+    <value>Заводские настройки</value>
+  </data>
+  <data name="Protocol_Other" xml:space="preserve">
+    <value>Протокол {0}</value>
+  </data>
+  <data name="Interface_Auto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="CodeType_Direct" xml:space="preserve">
+    <value>Прямая передача</value>
+  </data>
+  <data name="CodeType_7Reverse" xml:space="preserve">
+    <value>7UID обратный</value>
   </data>
 </root>
