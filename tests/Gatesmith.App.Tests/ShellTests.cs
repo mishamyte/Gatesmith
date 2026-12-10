@@ -253,7 +253,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         var prefs = new PreferencesViewModel(
             store, new LoadedPreferences(english, null), temp.File("sessions"), new FakePlatform());
         var reader = new ReaderService(new SessionStore(temp.Path), new NoReaderPorts(), "test");
-        var window = Show(new MainViewModel(prefs, reader));
+        var window = Show(new MainViewModel(prefs, reader, new FakePlatform()));
         ShowPreferences(window);
 
         Assert.Throws<ArgumentException>(() => Click(window, Radio(window, "Dark")));

@@ -10,8 +10,8 @@
              Foreground="{DynamicResource Gs.Text}"
              FontSize="14">
     <UserControl.DataTemplates>
-        <DataTemplate DataType="vm:PlaceholderPageViewModel">
-            <v:PlaceholderPageView/>
+        <DataTemplate DataType="vm:FirmwarePageViewModel">
+            <v:FirmwarePageView/>
         </DataTemplate>
         <DataTemplate DataType="vm:ReaderPageViewModel">
             <v:ReaderPageView/>

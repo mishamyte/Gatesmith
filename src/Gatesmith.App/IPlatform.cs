@@ -12,4 +12,11 @@ public interface IPlatform
     /// </summary>
     /// <returns>Null when the user cancelled; otherwise where they chose, which may have no local path.</returns>
     Task<SaveChoice?> PickZipToSaveAsync(string name);
+
+    /// <summary>Asks for a firmware file (.rom) and reads it.</summary>
+    /// <returns>Null when the user cancelled.</returns>
+    /// <exception cref="IOException">
+    /// The file could not be read, is larger than <paramref name="maxBytes"/>, or this platform opens no files.
+    /// </exception>
+    Task<PickedFile?> PickFirmwareAsync(int maxBytes);
 }

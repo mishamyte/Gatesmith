@@ -36,12 +36,6 @@
   <data name="Page_Filters_About" xml:space="preserve">
     <value>Which card types the reader accepts.</value>
   </data>
-  <data name="Page_Firmware_About" xml:space="preserve">
-    <value>Choose a firmware file. Gatesmith checks it fits and does the rest.</value>
-  </data>
-  <data name="Page_NotReady" xml:space="preserve">
-    <value>This page is not ready yet.</value>
-  </data>
   <data name="Prefs_About" xml:space="preserve">
     <value>These apply to the app, not to the reader.</value>
   </data>
@@ -779,5 +773,182 @@
   </data>
   <data name="History_RestoreNotKnown" xml:space="preserve">
     <value>The record does not say what this change left on the reader: it was not confirmed, or not read back. Go on only if you mean to set the earlier settings over what it holds now.</value>
+  </data>
+  <data name="Firmware_StepChoose" xml:space="preserve">
+    <value>Choose file</value>
+  </data>
+  <data name="Firmware_StepUpdate" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Firmware_StepDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Firmware_Connect" xml:space="preserve">
+    <value>Connect a reader to update its firmware.</value>
+  </data>
+  <data name="Firmware_ChooseHelp" xml:space="preserve">
+    <value>Choose a firmware file (.rom). Gatesmith checks it is for your reader before anything is sent.</value>
+  </data>
+  <data name="Firmware_Choose" xml:space="preserve">
+    <value>Choose file…</value>
+  </data>
+  <data name="Firmware_FileType" xml:space="preserve">
+    <value>Firmware files</value>
+  </data>
+  <data name="Firmware_Fits" xml:space="preserve">
+    <value>This file fits your reader</value>
+  </data>
+  <data name="Firmware_Unsure" xml:space="preserve">
+    <value>This file may be for another reader</value>
+  </data>
+  <data name="Firmware_UnsureHelp" xml:space="preserve">
+    <value>Files for {0} and some files for your reader carry the same name inside. Install this one only if you know it is for your reader.</value>
+  </data>
+  <data name="Firmware_Confirm" xml:space="preserve">
+    <value>This file is for my reader</value>
+  </data>
+  <data name="Firmware_ForOther" xml:space="preserve">
+    <value>This file is for {0}</value>
+  </data>
+  <data name="Firmware_OtherHelp" xml:space="preserve">
+    <value>Your reader is a {0}, so this file can't be installed. Choose another file.</value>
+  </data>
+  <data name="Firmware_NotYet" xml:space="preserve">
+    <value>Gatesmith can't install this firmware yet</value>
+  </data>
+  <data name="Firmware_NotYetHelp" xml:space="preserve">
+    <value>The file is for your reader, but this kind of firmware isn't supported yet.</value>
+  </data>
+  <data name="Firmware_Unknown" xml:space="preserve">
+    <value>Gatesmith doesn't know which reader this file is for</value>
+  </data>
+  <data name="Firmware_UnknownHelp" xml:space="preserve">
+    <value>Choose a firmware file made for your reader.</value>
+  </data>
+  <data name="Firmware_NotFirmware" xml:space="preserve">
+    <value>This isn't a firmware file Gatesmith can read</value>
+  </data>
+  <data name="Firmware_ReadFailed" xml:space="preserve">
+    <value>The file could not be read</value>
+  </data>
+  <data name="Firmware_File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="Firmware_MadeFor" xml:space="preserve">
+    <value>Made for</value>
+  </data>
+  <data name="Firmware_Built" xml:space="preserve">
+    <value>Built</value>
+  </data>
+  <data name="Firmware_Banner" xml:space="preserve">
+    <value>Build line</value>
+  </data>
+  <data name="Firmware_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Firmware_SizeValue" xml:space="preserve">
+    <value>{0} bytes in {1} records</value>
+  </data>
+  <data name="Firmware_Clear" xml:space="preserve">
+    <value>Remove file</value>
+  </data>
+  <data name="Firmware_NextTitle" xml:space="preserve">
+    <value>What happens next</value>
+  </data>
+  <data name="Firmware_NextEnter" xml:space="preserve">
+    <value>The reader switches to update mode.</value>
+  </data>
+  <data name="Firmware_NextSend" xml:space="preserve">
+    <value>The new firmware is sent piece by piece, each piece checked.</value>
+  </data>
+  <data name="Firmware_NextRestart" xml:space="preserve">
+    <value>The reader restarts with the new version.</value>
+  </data>
+  <data name="Firmware_NextReadAgain" xml:space="preserve">
+    <value>Gatesmith reads the reader again.</value>
+  </data>
+  <data name="Firmware_KeepPlugged" xml:space="preserve">
+    <value>Keep the reader powered and plugged in. It takes about {0} min.</value>
+  </data>
+  <data name="Firmware_NotAvailable" xml:space="preserve">
+    <value>This version of Gatesmith checks firmware files but can't install them yet.</value>
+  </data>
+  <data name="Firmware_Start" xml:space="preserve">
+    <value>Start update</value>
+  </data>
+  <data name="Firmware_StageEnter" xml:space="preserve">
+    <value>Switching the reader to update mode</value>
+  </data>
+  <data name="Firmware_StageSend" xml:space="preserve">
+    <value>Sending the new firmware</value>
+  </data>
+  <data name="Firmware_StageRestart" xml:space="preserve">
+    <value>Waiting for the reader to restart</value>
+  </data>
+  <data name="Firmware_StageReadAgain" xml:space="preserve">
+    <value>Reading the reader again</value>
+  </data>
+  <data name="Firmware_Percent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="Firmware_Part" xml:space="preserve">
+    <value>Part {0} of {1}</value>
+  </data>
+  <data name="Firmware_Elapsed" xml:space="preserve">
+    <value>Elapsed {0}</value>
+  </data>
+  <data name="Firmware_TimeLeft" xml:space="preserve">
+    <value>Time left about {0}</value>
+  </data>
+  <data name="Firmware_Estimating" xml:space="preserve">
+    <value>Time left: estimating…</value>
+  </data>
+  <data name="Firmware_RecordsTech" xml:space="preserve">
+    <value>Records {0}/{1} × {2} B · {3} s per record on average</value>
+  </data>
+  <data name="Firmware_KeepPluggedTitle" xml:space="preserve">
+    <value>Keep the reader plugged in</value>
+  </data>
+  <data name="Firmware_KeepPluggedHelp" xml:space="preserve">
+    <value>If the cable comes out, plug it back in and start the update again.</value>
+  </data>
+  <data name="Firmware_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Firmware_StopHelp" xml:space="preserve">
+    <value>A stopped reader stays in update mode and won't read cards until an update finishes.</value>
+  </data>
+  <data name="Firmware_Done" xml:space="preserve">
+    <value>Firmware updated</value>
+  </data>
+  <data name="Firmware_DoneVersion" xml:space="preserve">
+    <value>Your reader now runs firmware {0}.</value>
+  </data>
+  <data name="Firmware_DoneReadAgain" xml:space="preserve">
+    <value>Read the reader again to see the firmware it runs now.</value>
+  </data>
+  <data name="Firmware_Stopped" xml:space="preserve">
+    <value>Update stopped</value>
+  </data>
+  <data name="Firmware_Failed" xml:space="preserve">
+    <value>Update failed</value>
+  </data>
+  <data name="Firmware_FailedWhy" xml:space="preserve">
+    <value>The reader stopped answering or refused a part</value>
+  </data>
+  <data name="Firmware_BootMode" xml:space="preserve">
+    <value>The reader stays in update mode and won't read cards until an update finishes. Start the update again.</value>
+  </data>
+  <data name="Firmware_BackToReader" xml:space="preserve">
+    <value>Back to the reader</value>
+  </data>
+  <data name="Firmware_Again" xml:space="preserve">
+    <value>Start again</value>
+  </data>
+  <data name="Firmware_NotForReader" xml:space="preserve">
+    <value>The file is not for this reader</value>
+  </data>
+  <data name="Firmware_InUpdateMode" xml:space="preserve">
+    <value>The reader waits in update mode: start the update again, with a file for this reader.</value>
   </data>
 </root>

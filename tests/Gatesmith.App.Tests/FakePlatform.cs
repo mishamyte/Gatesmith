@@ -14,11 +14,20 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     /// <summary>Gets the names the save picker suggested.</summary>
     public List<string> Suggested { get; } = [];
 
+    /// <summary>Gets or sets the file the firmware picker answers with; null cancels.</summary>
+    public PickedFile? Firmware { get; set; }
+
+    /// <summary>Gets or sets what the firmware picker throws, as a file that cannot be read.</summary>
+    public IOException? FirmwareFails { get; set; }
+
     public Task<SaveChoice?> PickZipToSaveAsync(string name)
     {
         Suggested.Add(name);
         return Task.FromResult(NotLocal ? new SaveChoice(null) : SaveTo is { } path ? new SaveChoice(path) : null);
     }
+
+    public Task<PickedFile?> PickFirmwareAsync(int maxBytes) =>
+        FirmwareFails is { } e ? Task.FromException<PickedFile?>(e) : Task.FromResult(Firmware);
 
     public Task<bool> OpenFolderAsync(string folder)
     {

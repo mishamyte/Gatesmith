@@ -241,6 +241,47 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Firmware_for_another_reader_is_refused_and_recorded_and_nothing_reaches_the_flasher()
+    {
+        ports.Reader = new SimReader(SimReader.Cpz2);
+        var flasher = new FakeFlasher();
+        var service = new ReaderService(new SessionStore(temp.Path), ports, "test", flasher);
+        await service.ConnectAsync(FakeReaderPorts.Z397);
+        var device = service.Last!.Device;
+        var nfc = DeviceInfo.TryDecode(Hex.Parse(SimReader.Nfc))!;
+        var reports = new Progress<FlashProgress>(_ => { });
+
+        var other = await service.FlashAsync(
+            device, Image("MIIimfi(1-65535) /bild 10:00 01.02.19", 132), reports, CancellationToken.None);
+        var otherDevice = await service.FlashAsync(nfc, Image("cpz2m(1-65535)", 132), reports, CancellationToken.None);
+
+        Assert.Null(other!.End);
+        Assert.Equal("Firmware_NotForReader", other.Problem!.Key);
+        Assert.Null(otherDevice!.End);
+        Assert.Equal("Error_ReaderChanged", otherDevice.Problem!.Key);
+        Assert.Empty(flasher.Sent);
+        Assert.False(service.IsStale);
+        var store = new SessionStore(temp.Path);
+        var steps = store.Load(Assert.Single(store.List()).Id).Steps;
+        Assert.Equal(2, steps.Count(s => s.Kind == StepKind.Refused));
+    }
+
+    [Fact]
+    public async Task Without_a_flasher_firmware_is_refused()
+    {
+        ports.Reader = new SimReader(SimReader.Cpz2);
+        var service = await Connected();
+
+        var image = Image("cpz2m(1-65535)", 132);
+        var run = await service.FlashAsync(
+            service.Last!.Device, image, new Progress<FlashProgress>(_ => { }), CancellationToken.None);
+
+        Assert.False(service.CanFlash);
+        Assert.Null(run!.End);
+        Assert.Equal("Firmware_NotAvailable", run.Problem!.Key);
+    }
+
+    [Fact]
     public async Task Without_a_session_record_nothing_is_sent()
     {
         var root = temp.File("not-a-folder");
@@ -502,6 +543,9 @@ public sealed class ReaderServiceTests : IDisposable
 
     private static Task<ChangeApply<ParamWriteResult>?> Apply(ReaderService service, ParamField field, int value) =>
         service.ApplyParamsAsync(service.Last!.Device, service.Last.Params!, [new ParamEdit(field, value)]);
+
+    private static RomImage Image(string banner, int payload) =>
+        Rom.Read(FakeFlasher.File(banner, payload)).Image ?? throw new InvalidOperationException("not read");
 
     private ReaderService Service() => new(new SessionStore(temp.Path), ports, "test");
 

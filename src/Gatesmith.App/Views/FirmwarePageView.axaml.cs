@@ -2,9 +2,9 @@ namespace Gatesmith.App.Views;
 
 using Avalonia.Controls;
 
-public partial class PlaceholderPageView : UserControl
+public partial class FirmwarePageView : UserControl
 {
-    public PlaceholderPageView()
+    public FirmwarePageView()
     {
         InitializeComponent();
     }

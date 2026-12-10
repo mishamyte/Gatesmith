@@ -36,12 +36,6 @@
   <data name="Page_Filters_About" xml:space="preserve">
     <value>Какие типы карт принимает считыватель.</value>
   </data>
-  <data name="Page_Firmware_About" xml:space="preserve">
-    <value>Выберите файл прошивки. Gatesmith проверит, подходит ли он, и сделает остальное.</value>
-  </data>
-  <data name="Page_NotReady" xml:space="preserve">
-    <value>Эта страница ещё не готова.</value>
-  </data>
   <data name="Prefs_About" xml:space="preserve">
     <value>Они относятся к программе, а не к считывателю.</value>
   </data>
@@ -779,5 +773,182 @@
   </data>
   <data name="History_RestoreNotKnown" xml:space="preserve">
     <value>Запись не говорит, что это изменение оставило на считывателе: оно не подтверждено или не прочитано после. Продолжайте, только если хотите установить прежние настройки вместо текущих.</value>
+  </data>
+  <data name="Firmware_StepChoose" xml:space="preserve">
+    <value>Выбор файла</value>
+  </data>
+  <data name="Firmware_StepUpdate" xml:space="preserve">
+    <value>Обновление</value>
+  </data>
+  <data name="Firmware_StepDone" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="Firmware_Connect" xml:space="preserve">
+    <value>Подключите считыватель, чтобы обновить его прошивку.</value>
+  </data>
+  <data name="Firmware_ChooseHelp" xml:space="preserve">
+    <value>Выберите файл прошивки (.rom). Gatesmith проверит, что он для вашего считывателя, прежде чем что-либо отправлять.</value>
+  </data>
+  <data name="Firmware_Choose" xml:space="preserve">
+    <value>Выбрать файл…</value>
+  </data>
+  <data name="Firmware_FileType" xml:space="preserve">
+    <value>Файлы прошивки</value>
+  </data>
+  <data name="Firmware_Fits" xml:space="preserve">
+    <value>Этот файл подходит вашему считывателю</value>
+  </data>
+  <data name="Firmware_Unsure" xml:space="preserve">
+    <value>Этот файл может быть для другого считывателя</value>
+  </data>
+  <data name="Firmware_UnsureHelp" xml:space="preserve">
+    <value>Файлы для {0} и некоторые файлы для вашего считывателя содержат внутри одно и то же название. Устанавливайте этот, только если знаете, что он для вашего считывателя.</value>
+  </data>
+  <data name="Firmware_Confirm" xml:space="preserve">
+    <value>Этот файл для моего считывателя</value>
+  </data>
+  <data name="Firmware_ForOther" xml:space="preserve">
+    <value>Этот файл для {0}</value>
+  </data>
+  <data name="Firmware_OtherHelp" xml:space="preserve">
+    <value>Ваш считыватель — {0}, поэтому этот файл нельзя установить. Выберите другой файл.</value>
+  </data>
+  <data name="Firmware_NotYet" xml:space="preserve">
+    <value>Gatesmith пока не умеет устанавливать эту прошивку</value>
+  </data>
+  <data name="Firmware_NotYetHelp" xml:space="preserve">
+    <value>Файл для вашего считывателя, но такой тип прошивки пока не поддерживается.</value>
+  </data>
+  <data name="Firmware_Unknown" xml:space="preserve">
+    <value>Gatesmith не знает, для какого считывателя этот файл</value>
+  </data>
+  <data name="Firmware_UnknownHelp" xml:space="preserve">
+    <value>Выберите файл прошивки, сделанный для вашего считывателя.</value>
+  </data>
+  <data name="Firmware_NotFirmware" xml:space="preserve">
+    <value>Это не файл прошивки, который Gatesmith может прочитать</value>
+  </data>
+  <data name="Firmware_ReadFailed" xml:space="preserve">
+    <value>Не удалось прочитать файл</value>
+  </data>
+  <data name="Firmware_File" xml:space="preserve">
+    <value>Файл</value>
+  </data>
+  <data name="Firmware_MadeFor" xml:space="preserve">
+    <value>Для</value>
+  </data>
+  <data name="Firmware_Built" xml:space="preserve">
+    <value>Собрано</value>
+  </data>
+  <data name="Firmware_Banner" xml:space="preserve">
+    <value>Строка сборки</value>
+  </data>
+  <data name="Firmware_Size" xml:space="preserve">
+    <value>Размер</value>
+  </data>
+  <data name="Firmware_SizeValue" xml:space="preserve">
+    <value>{0} байт в {1} записях</value>
+  </data>
+  <data name="Firmware_Clear" xml:space="preserve">
+    <value>Убрать файл</value>
+  </data>
+  <data name="Firmware_NextTitle" xml:space="preserve">
+    <value>Что будет дальше</value>
+  </data>
+  <data name="Firmware_NextEnter" xml:space="preserve">
+    <value>Считыватель перейдёт в режим обновления.</value>
+  </data>
+  <data name="Firmware_NextSend" xml:space="preserve">
+    <value>Новая прошивка будет отправлена частями, каждая часть проверена.</value>
+  </data>
+  <data name="Firmware_NextRestart" xml:space="preserve">
+    <value>Считыватель перезапустится с новой версией.</value>
+  </data>
+  <data name="Firmware_NextReadAgain" xml:space="preserve">
+    <value>Gatesmith снова прочитает считыватель.</value>
+  </data>
+  <data name="Firmware_KeepPlugged" xml:space="preserve">
+    <value>Не выключайте и не отсоединяйте считыватель. Это займёт около {0} мин.</value>
+  </data>
+  <data name="Firmware_NotAvailable" xml:space="preserve">
+    <value>Эта версия Gatesmith проверяет файлы прошивки, но пока не устанавливает их.</value>
+  </data>
+  <data name="Firmware_Start" xml:space="preserve">
+    <value>Начать обновление</value>
+  </data>
+  <data name="Firmware_StageEnter" xml:space="preserve">
+    <value>Переключение считывателя в режим обновления</value>
+  </data>
+  <data name="Firmware_StageSend" xml:space="preserve">
+    <value>Отправка новой прошивки</value>
+  </data>
+  <data name="Firmware_StageRestart" xml:space="preserve">
+    <value>Ожидание перезапуска считывателя</value>
+  </data>
+  <data name="Firmware_StageReadAgain" xml:space="preserve">
+    <value>Повторное чтение считывателя</value>
+  </data>
+  <data name="Firmware_Percent" xml:space="preserve">
+    <value>{0} %</value>
+  </data>
+  <data name="Firmware_Part" xml:space="preserve">
+    <value>Часть {0} из {1}</value>
+  </data>
+  <data name="Firmware_Elapsed" xml:space="preserve">
+    <value>Прошло {0}</value>
+  </data>
+  <data name="Firmware_TimeLeft" xml:space="preserve">
+    <value>Осталось около {0}</value>
+  </data>
+  <data name="Firmware_Estimating" xml:space="preserve">
+    <value>Осталось: оцениваем…</value>
+  </data>
+  <data name="Firmware_RecordsTech" xml:space="preserve">
+    <value>Записи {0}/{1} × {2} Б · в среднем {3} с на запись</value>
+  </data>
+  <data name="Firmware_KeepPluggedTitle" xml:space="preserve">
+    <value>Не отсоединяйте считыватель</value>
+  </data>
+  <data name="Firmware_KeepPluggedHelp" xml:space="preserve">
+    <value>Если кабель отсоединится, подключите его снова и начните обновление ещё раз.</value>
+  </data>
+  <data name="Firmware_Stop" xml:space="preserve">
+    <value>Остановить</value>
+  </data>
+  <data name="Firmware_StopHelp" xml:space="preserve">
+    <value>Остановленный считыватель остаётся в режиме обновления и не читает карты, пока обновление не завершится.</value>
+  </data>
+  <data name="Firmware_Done" xml:space="preserve">
+    <value>Прошивка обновлена</value>
+  </data>
+  <data name="Firmware_DoneVersion" xml:space="preserve">
+    <value>Теперь считыватель работает на прошивке {0}.</value>
+  </data>
+  <data name="Firmware_DoneReadAgain" xml:space="preserve">
+    <value>Прочитайте считыватель снова, чтобы увидеть его прошивку.</value>
+  </data>
+  <data name="Firmware_Stopped" xml:space="preserve">
+    <value>Обновление остановлено</value>
+  </data>
+  <data name="Firmware_Failed" xml:space="preserve">
+    <value>Обновление не удалось</value>
+  </data>
+  <data name="Firmware_FailedWhy" xml:space="preserve">
+    <value>Считыватель перестал отвечать или отклонил часть</value>
+  </data>
+  <data name="Firmware_BootMode" xml:space="preserve">
+    <value>Считыватель остаётся в режиме обновления и не читает карты, пока обновление не завершится. Начните обновление ещё раз.</value>
+  </data>
+  <data name="Firmware_BackToReader" xml:space="preserve">
+    <value>Назад к считывателю</value>
+  </data>
+  <data name="Firmware_Again" xml:space="preserve">
+    <value>Начать заново</value>
+  </data>
+  <data name="Firmware_NotForReader" xml:space="preserve">
+    <value>Файл не для этого считывателя</value>
+  </data>
+  <data name="Firmware_InUpdateMode" xml:space="preserve">
+    <value>Считыватель ждёт в режиме обновления: начните обновление ещё раз с файлом для этого считывателя.</value>
   </data>
 </root>

@@ -1,0 +1,196 @@
+namespace Gatesmith.App.Tests;
+
+using Avalonia.Controls;
+using Gatesmith.Device;
+using Gatesmith.Protocol;
+
+/// <summary>
+/// The firmware page in a headless window: a file is checked against the reader read last; an update (on a fake
+/// flasher) shows its stage, progress and time left, can be stopped, and ends with what the reader runs.
+/// </summary>
+[Collection(UiCollection.Name)]
+public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
+{
+    /// <summary>A CP-Z-2 MF-I banner as the vendor's images have it (ironlogic_re REPORT §1).</summary>
+    private const string Cpz2m = "cpz2m(1-65535) /bild 17:35 25.04.25 /code 17:35 25.04.25";
+
+    /// <summary>223 records and the trailer: 224 old-type records, as the design's example.</summary>
+    private static readonly PickedFile Cpz2File = new("cpz2mfi_v4_1_7_29.rom", FakeFlasher.File(Cpz2m, 223 * 132));
+
+    [Fact]
+    public Task Without_a_reader_it_leads_to_the_reader_page() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        ShowFirmware(window);
+
+        Assert.True(Named<Border>(window, "NotConnected").IsEffectivelyVisible);
+        Click(window, Named<Button>(window, "GoToReader"));
+
+        Assert.Same(vm.ReaderNav.Page, vm.Current);
+    });
+
+    [Fact]
+    public Task A_file_for_the_reader_installs_with_progress_and_time_left_and_the_new_version_shows() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = Cpz2File };
+        var sim = new SimReader(SimReader.Cpz2);
+        var flasher = new FakeFlasher { PauseAt = 118, Becomes = (sim, "1D 07 01 04") };
+        var (window, vm, _) = Connect(temp, sim, platform, flasher);
+        ShowFirmware(window);
+
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
+        Assert.Equal("cpz2mfi_v4_1_7_29.rom", Named<TextBlock>(window, "FileName").Text);
+        Assert.Equal("CP-Z-2 MF, CP-Z-2 MF-I", Named<TextBlock>(window, "MadeFor").Text);
+        Assert.Equal("25 Apr 2025", Named<TextBlock>(window, "Built").Text);
+        Assert.EndsWith("It takes about 3 min.", Named<TextBlock>(window, "Estimate").Text);
+        Assert.False(Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible);
+        Assert.False(Named<CheckBox>(window, "Confirm").IsEffectivelyVisible);
+        Snapshot(window, "Light-English-firmware-file");
+
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        Assert.Equal("Sending the new firmware", Named<TextBlock>(window, "StageText").Text);
+        Assert.Equal("Part 118 of 224", Named<TextBlock>(window, "PartText").Text);
+        Assert.Equal("Elapsed 1:05", Named<TextBlock>(window, "ElapsedText").Text);
+        Assert.Equal("Time left about 1:00", Named<TextBlock>(window, "TimeLeft").Text);
+        Assert.Equal("52%", Named<TextBlock>(window, "PercentText").Text);
+        Assert.True(vm.Reader.IsBusy);
+        Snapshot(window, "Light-English-firmware-progress");
+
+        flasher.Resume();
+        Dispatch();
+
+        Assert.Equal("Firmware updated", Named<TextBlock>(window, "ResultTitle").Text);
+        Assert.Equal("Your reader now runs firmware 1.7.29.", Named<TextBlock>(window, "ResultText").Text);
+        Assert.Single(flasher.Sent);
+        Snapshot(window, "Light-English-firmware-done");
+
+        Click(window, Named<Button>(window, "BackToReader"));
+        Assert.Same(vm.ReaderNav.Page, vm.Current);
+        Assert.Equal("Firmware 1.7.29", Named<TextBlock>(window, "Firmware").Text);
+    });
+
+    [Fact]
+    public Task A_stopped_update_leaves_the_reader_in_update_mode_and_starts_again_on_it() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = Cpz2File };
+        var flasher = new FakeFlasher { PauseAt = 10 };
+        var (window, vm, _) = Connect(temp, new SimReader(SimReader.Cpz2), platform, flasher);
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+
+        Assert.Equal("Update stopped", Named<TextBlock>(window, "ResultTitle").Text);
+        Assert.StartsWith("The reader stays in update mode", Named<TextBlock>(window, "ResultText").Text);
+        Assert.True(vm.Reader.IsStale);
+        Snapshot(window, "Light-English-firmware-stopped");
+
+        Click(window, Named<Button>(window, "Again"));
+        Assert.True(Named<Border>(window, "InUpdateMode").IsEffectivelyVisible);
+        Assert.False(Named<Border>(window, "Stale").IsEffectivelyVisible);
+        Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
+        flasher.PauseAt = null;
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        Assert.Equal("Firmware updated", Named<TextBlock>(window, "ResultTitle").Text);
+        Assert.Equal(2, flasher.Sent.Count);
+        Assert.False(vm.Reader.IsStale);
+        Assert.False(vm.Reader.InUpdateMode);
+    });
+
+    [Fact]
+    public Task A_failed_update_says_why_with_technical_details() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = Cpz2File };
+        var flasher = new FakeFlasher { Ends = FlashEnd.Failed };
+        var (window, vm, _) = Connect(temp, new SimReader(SimReader.Cpz2), platform, flasher);
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        Assert.Equal("Update failed", Named<TextBlock>(window, "ResultTitle").Text);
+        Assert.Equal(
+            "The reader stopped answering or refused a part", Named<TextBlock>(window, "ResultProblem").Text);
+        Assert.True(vm.Reader.InUpdateMode);
+        ShowPreferences(window);
+        Click(window, Technical(window));
+        ShowFirmware(window);
+
+        Assert.Equal(
+            "The reader stopped answering or refused a part (no reply to record 112)",
+            Named<TextBlock>(window, "ResultProblem").Text);
+    });
+
+    [Fact]
+    public Task A_file_that_may_be_for_another_reader_starts_only_once_the_user_says_it_is_for_this_one() =>
+        Run(temp =>
+        {
+            var platform = new FakePlatform { Firmware = Cpz2File };
+            var (window, _, _) = Connect(temp, new SimReader(), platform, new FakeFlasher());
+            ShowFirmware(window);
+            Click(window, Named<Button>(window, "ChooseFile"));
+
+            Assert.Equal("This file may be for another reader", Named<TextBlock>(window, "Verdict").Text);
+            Assert.StartsWith("Files for CP-Z-2 MF, CP-Z-2 MF-I", Named<TextBlock>(window, "VerdictHelp").Text);
+            Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+
+            Click(window, Named<CheckBox>(window, "Confirm"));
+            Dispatch();
+
+            Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        });
+
+    [Fact]
+    public Task Files_for_other_readers_and_files_that_are_not_firmware_cannot_start() => Run(temp =>
+    {
+        var platform = new FakePlatform
+        {
+            Firmware = new("m3nfc.rom", FakeFlasher.File("cpz2nfc_2(1-65535) /build 10:00 01.02.24", 3 * 262)),
+        };
+        var (window, _, _) = Connect(temp, new SimReader(SimReader.Cpz2), platform, new FakeFlasher());
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+
+        Assert.Equal("This file is for Matrix-III NFC", Named<TextBlock>(window, "Verdict").Text);
+        Assert.StartsWith("Your reader is a CP-Z-2 MF-I", Named<TextBlock>(window, "VerdictHelp").Text);
+        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Assert.Null(Named<TextBlock>(window, "Estimate").Text);
+        Snapshot(window, "Light-English-firmware-other");
+
+        platform.Firmware = new("notes.rom", [1, 2, 3]);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Assert.Equal("This isn't a firmware file Gatesmith can read", Named<TextBlock>(window, "Verdict").Text);
+        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+
+        platform.FirmwareFails = new IOException("locked");
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Dispatch();
+        Assert.Equal("The file could not be read", Named<TextBlock>(window, "Verdict").Text);
+
+        Click(window, Named<Button>(window, "Clear"));
+        Assert.False(Named<Border>(window, "FileCard").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Without_a_flasher_a_file_is_checked_but_not_installed() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = Cpz2File };
+        var (window, _, _) = Connect(temp, new SimReader(SimReader.Cpz2), platform);
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+
+        Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
+        Assert.True(Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible);
+        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+    });
+
+    private static void ShowFirmware(Window window) => Click(window, Named<RadioButton>(window, "FirmwareButton"));
+}

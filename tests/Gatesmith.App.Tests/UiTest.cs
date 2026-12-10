@@ -20,6 +20,7 @@ using Gatesmith.App.Preferences;
 using Gatesmith.App.Readers;
 using Gatesmith.App.ViewModels;
 using Gatesmith.App.Views;
+using Gatesmith.Device;
 
 /// <summary>
 /// A test that drives the app in a headless window: each test runs on the UI thread with a new app in a temp folder,
@@ -163,24 +164,29 @@ public abstract class UiTest(UiSession ui)
     /// saved there first, unless <paramref name="keepSaved"/>.
     /// </summary>
     protected (Window Window, MainViewModel Vm) Open(
-        TempFolder temp, bool keepSaved = false, IPlatform? platform = null, IReaderPorts? ports = null)
+        TempFolder temp,
+        bool keepSaved = false,
+        IPlatform? platform = null,
+        IReaderPorts? ports = null,
+        IFlasher? flasher = null)
     {
         if (!keepSaved)
         {
             Store(temp).Save(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false));
         }
 
-        var vm = GatesmithApp.CreateMain(temp.Path, platform ?? new FakePlatform(), ports ?? new NoReaderPorts());
+        var vm = GatesmithApp.CreateMain(
+            temp.Path, platform ?? new FakePlatform(), ports ?? new NoReaderPorts(), flasher);
         return (Show(vm), vm);
     }
 
     /// <summary>The app with a simulated reader (a Matrix-II unless given) connected on a Z-397, on the reader page.
     /// </summary>
     protected (Window Window, MainViewModel Vm, FakeReaderPorts Ports) Connect(
-        TempFolder temp, SimReader? reader = null)
+        TempFolder temp, SimReader? reader = null, IPlatform? platform = null, IFlasher? flasher = null)
     {
         var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = reader ?? new SimReader() };
-        var (window, vm) = Open(temp, ports: ports);
+        var (window, vm) = Open(temp, platform: platform, ports: ports, flasher: flasher);
         Click(window, Named<Button>(window, "Connect"));
         return (window, vm, ports);
     }

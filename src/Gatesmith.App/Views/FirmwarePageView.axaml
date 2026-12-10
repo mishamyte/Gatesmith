@@ -1,0 +1,233 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:vm="using:Gatesmith.App.ViewModels"
+             x:Class="Gatesmith.App.Views.FirmwarePageView"
+             x:DataType="vm:FirmwarePageViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.pill">
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+            <Setter Property="CornerRadius" Value="999"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.Muted}"/>
+        </Style>
+        <Style Selector="Border.pill.active">
+            <Setter Property="Background" Value="{DynamicResource Gs.AccentSoft}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.AccentText}"/>
+            <Setter Property="TextElement.FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Border.verdict">
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="22,16"/>
+        </Style>
+        <Style Selector="Border.verdict.bad">
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.Danger}"/>
+        </Style>
+        <Style Selector="TextBlock.verdict">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.verdict.ok">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.OkText}"/>
+        </Style>
+        <Style Selector="TextBlock.verdict.warn">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.AccentText}"/>
+        </Style>
+        <Style Selector="TextBlock.verdict.bad">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Danger}"/>
+        </Style>
+        <Style Selector="Ellipse.stage">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Fill" Value="{DynamicResource Gs.Off}"/>
+        </Style>
+        <Style Selector="Ellipse.stage.done">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
+        </Style>
+        <Style Selector="Ellipse.stage.active">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Accent}"/>
+        </Style>
+        <Style Selector="Ellipse.stage.failed">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Danger}"/>
+        </Style>
+        <Style Selector="ProgressBar">
+            <Setter Property="Height" Value="12"/>
+            <Setter Property="CornerRadius" Value="999"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Accent}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="24">
+        <StackPanel Spacing="4">
+            <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
+            <TextBlock Name="Subtitle" Classes="optional muted" Text="{Binding Subtitle}"/>
+        </StackPanel>
+
+        <!-- Choose file, update, done. -->
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Border Classes="pill" Classes.active="{Binding IsChoosing}">
+                <TextBlock Text="{l:Tr Firmware_StepChoose}"/>
+            </Border>
+            <Border Classes="pill" Classes.active="{Binding IsUpdating}">
+                <TextBlock Text="{l:Tr Firmware_StepUpdate}"/>
+            </Border>
+            <Border Classes="pill" Classes.active="{Binding IsFinished}">
+                <TextBlock Text="{l:Tr Firmware_StepDone}"/>
+            </Border>
+        </StackPanel>
+
+        <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
+        <TextBlock Name="FirmwareNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
+
+        <Border Name="NotConnected" Classes="card" IsVisible="{Binding NotConnected}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="muted" Text="{l:Tr Firmware_Connect}" TextWrapping="Wrap"/>
+                <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
+                        Command="{Binding GoToReaderCommand}"/>
+            </StackPanel>
+        </Border>
+
+        <Border Name="Stale" Classes="card" IsVisible="{Binding IsStale}">
+            <StackPanel Spacing="10">
+                <TextBlock Text="{l:Tr Reader_NoteStale}" TextWrapping="Wrap"/>
+                <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
+                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+            </StackPanel>
+        </Border>
+
+        <Border Name="InUpdateMode" Classes="card" IsVisible="{Binding InUpdateMode}">
+            <TextBlock Text="{l:Tr Firmware_InUpdateMode}" TextWrapping="Wrap"/>
+        </Border>
+
+        <!-- Step 1: the file and whether it fits; what happens next. -->
+        <Grid Name="Choose" ColumnDefinitions="*,340" IsVisible="{Binding IsChoosing}">
+            <StackPanel Spacing="16" Margin="0,0,24,0">
+                <Border Classes="card">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="muted" Text="{l:Tr Firmware_ChooseHelp}" TextWrapping="Wrap"/>
+                        <Button Name="ChooseFile" Classes="quiet" Content="{l:Tr Firmware_Choose}"
+                                Command="{Binding ChooseFileCommand}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Name="FileCard" Classes="verdict" Classes.bad="{Binding DoesNotFit}"
+                        IsVisible="{Binding HasFile}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Name="Verdict" Classes="verdict" Classes.ok="{Binding FitsReader}"
+                                   Classes.warn="{Binding MayFit}" Classes.bad="{Binding DoesNotFit}"
+                                   Text="{Binding Verdict}"/>
+                        <TextBlock Name="VerdictHelp" Classes="optional" Text="{Binding VerdictHelp}"
+                                   TextWrapping="Wrap"/>
+                        <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                            <TextBlock Classes="muted" Text="{l:Tr Firmware_File}"
+                                       IsVisible="{Binding FileName, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            <TextBlock Name="FileName" Grid.Column="1" Classes="optional" Text="{Binding FileName}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Grid.Row="1" Classes="muted" Text="{l:Tr Firmware_MadeFor}" Margin="0,8,0,0"
+                                       IsVisible="{Binding MadeFor, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            <TextBlock Name="MadeFor" Grid.Row="1" Grid.Column="1" Classes="optional"
+                                       Text="{Binding MadeFor}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            <TextBlock Grid.Row="2" Classes="muted" Text="{l:Tr Firmware_Built}" Margin="0,8,0,0"
+                                       IsVisible="{Binding Built, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            <TextBlock Name="Built" Grid.Row="2" Grid.Column="1" Classes="optional"
+                                       Text="{Binding Built}" Margin="0,8,0,0"/>
+                            <TextBlock Grid.Row="3" Classes="muted small" Text="{l:Tr Firmware_Banner}"
+                                       Margin="0,8,0,0"
+                                       IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            <SelectableTextBlock Name="Banner" Grid.Row="3" Grid.Column="1" Classes="optional small"
+                                                 Text="{Binding Banner}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                                 FontFamily="{DynamicResource Gs.MonoFont}"/>
+                            <TextBlock Grid.Row="4" Classes="muted small" Text="{l:Tr Firmware_Size}" Margin="0,8,0,0"
+                                       IsVisible="{Binding SizeText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            <TextBlock Name="SizeText" Grid.Row="4" Grid.Column="1" Classes="optional small"
+                                       Text="{Binding SizeText}" Margin="0,8,0,0"/>
+                        </Grid>
+                        <CheckBox Name="Confirm" Content="{l:Tr Firmware_Confirm}" IsVisible="{Binding MayFit}"
+                                  IsChecked="{Binding Confirmed}"/>
+                        <Button Name="Clear" Classes="quiet" Content="{l:Tr Firmware_Clear}"
+                                Command="{Binding ClearCommand}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <Border Grid.Column="1" Classes="card" VerticalAlignment="Top">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="h2" Text="{l:Tr Firmware_NextTitle}"/>
+                    <TextBlock Text="{l:Tr Firmware_NextEnter}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{l:Tr Firmware_NextSend}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{l:Tr Firmware_NextRestart}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{l:Tr Firmware_NextReadAgain}" TextWrapping="Wrap"/>
+                    <TextBlock Name="Estimate" Classes="optional muted" Text="{Binding Estimate}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Name="NotAvailable" Classes="muted" Text="{l:Tr Firmware_NotAvailable}"
+                               TextWrapping="Wrap" IsVisible="{Binding !CanInstall}"/>
+                    <Button Name="Start" Classes="accent" Content="{l:Tr Firmware_Start}"
+                            Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Step 2: how far the update is. -->
+        <Border Name="Progress" Classes="card" IsVisible="{Binding IsUpdating}">
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Name="StageText" Classes="h2" Text="{Binding StageText}" TextWrapping="Wrap"/>
+                    <TextBlock Name="PercentText" Grid.Column="1" Classes="h2" Text="{Binding PercentText}"
+                               Foreground="{DynamicResource Gs.AccentText}"/>
+                </Grid>
+                <ProgressBar Name="Bar" Minimum="0" Maximum="100" Value="{Binding Percent}"/>
+                <StackPanel Orientation="Horizontal" Spacing="28">
+                    <TextBlock Name="PartText" Classes="optional muted" Text="{Binding PartText}"/>
+                    <TextBlock Name="ElapsedText" Classes="optional muted" Text="{Binding ElapsedText}"/>
+                    <TextBlock Name="TimeLeft" Classes="optional muted" Text="{Binding TimeLeftText}"/>
+                </StackPanel>
+                <TextBlock Name="RecordsText" Classes="optional muted small" Text="{Binding RecordsText}"
+                           TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Step 3: how it ended. -->
+        <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsFinished}">
+            <StackPanel Spacing="12">
+                <TextBlock Name="ResultTitle" Classes="h2" Text="{Binding ResultTitle}"/>
+                <TextBlock Name="ResultText" Text="{Binding ResultText}" TextWrapping="Wrap"/>
+                <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"/>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Name="BackToReader" Classes="accent" Content="{l:Tr Firmware_BackToReader}"
+                            Command="{Binding BackToReaderCommand}" IsVisible="{Binding IsDone}"/>
+                    <Button Name="Again" Classes="accent" Content="{l:Tr Firmware_Again}"
+                            Command="{Binding AgainCommand}" IsVisible="{Binding !IsDone}"
+                            IsEnabled="{Binding !IsBusy}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- The stages, while updating and after; Stop while updating. -->
+        <Grid ColumnDefinitions="*,340" IsVisible="{Binding ShowsStages}">
+            <Border Classes="card" Margin="0,0,24,0" VerticalAlignment="Top">
+                <ItemsControl Name="Stages" ItemsSource="{Binding Stages}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FlashStageRow">
+                            <Grid ColumnDefinitions="Auto,*" Margin="0,5">
+                                <Ellipse Classes="stage" Classes.done="{Binding IsDone}"
+                                         Classes.active="{Binding IsActive}" Classes.failed="{Binding IsFailed}"/>
+                                <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding Label}" TextWrapping="Wrap"
+                                           Classes.muted="{Binding IsNotReached}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="12" IsVisible="{Binding IsUpdating}">
+                <TextBlock Classes="h2" Text="{l:Tr Firmware_KeepPluggedTitle}" TextWrapping="Wrap"/>
+                <TextBlock Text="{l:Tr Firmware_KeepPluggedHelp}" TextWrapping="Wrap"/>
+                <Button Name="Stop" Classes="quiet" Content="{l:Tr Firmware_Stop}" Command="{Binding StopCommand}"/>
+                <TextBlock Classes="muted small" Text="{l:Tr Firmware_StopHelp}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -18,6 +18,7 @@
     <Compile Include="ParamEdits.fs" />
     <Compile Include="Filters.fs" />
     <Compile Include="Keys.fs" />
+    <Compile Include="Firmware.fs" />
   </ItemGroup>
 
 </Project>

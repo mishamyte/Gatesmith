@@ -11,14 +11,14 @@ public sealed partial class MainViewModel : LocalizedObject
     private readonly ReaderService reader;
     private bool noticeDismissed;
 
-    public MainViewModel(PreferencesViewModel preferences, ReaderService reader)
+    public MainViewModel(PreferencesViewModel preferences, ReaderService reader, IPlatform platform)
     {
         this.reader = reader;
         Preferences = preferences;
         var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage);
         SettingsNav = Nav(settingsPage);
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage));
-        FirmwareNav = Nav(new PlaceholderPageViewModel("Nav_Firmware", "Page_Firmware_About"));
+        FirmwareNav = Nav(new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage));
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
         PreferencesNav = Nav(preferences);
         var settings = SettingsNav;

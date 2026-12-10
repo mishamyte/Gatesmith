@@ -55,9 +55,11 @@ public sealed class GatesmithApp(IReaderPorts ports) : Application
 
     /// <summary>
     /// Loads the preferences kept under <paramref name="root"/>, applies their language and theme, and builds the
-    /// shell's view model, whose sessions go under <paramref name="root"/> too.
+    /// shell's view model, whose sessions go under <paramref name="root"/> too. Firmware is installed through
+    /// <paramref name="flasher"/>: none until flashing exists, so the shell only checks firmware files.
     /// </summary>
-    internal static MainViewModel CreateMain(string root, IPlatform platform, IReaderPorts ports)
+    internal static MainViewModel CreateMain(
+        string root, IPlatform platform, IReaderPorts ports, IFlasher? flasher = null)
     {
         var store = new PreferencesStore(Path.Combine(root, PreferencesStore.FileName));
         var loaded = store.Load();
@@ -65,6 +67,7 @@ public sealed class GatesmithApp(IReaderPorts ports) : Application
         var sessions = new SessionStore(root);
         return new MainViewModel(
             new PreferencesViewModel(store, loaded, sessions.Folder, platform),
-            new ReaderService(sessions, ports, Tool));
+            new ReaderService(sessions, ports, Tool, flasher),
+            platform);
     }
 }
