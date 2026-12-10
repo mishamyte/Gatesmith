@@ -1,0 +1,198 @@
+namespace Gatesmith.App.Tests;
+
+using Avalonia.Controls;
+using Avalonia.Input;
+using Gatesmith.Protocol;
+
+/// <summary>
+/// The filters page in a headless window with simulated readers: switches one by one on a Matrix3-NFC, reviewed and
+/// sent once; automatic setup on a CP-Z-2, sent once per Start; and the filters as read where neither is possible.
+/// </summary>
+[Collection(UiCollection.Name)]
+public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
+{
+    /// <summary>The default block with Counter on (0x10 bit 0x01), as automatic setup might leave it.</summary>
+    private const string CounterOn =
+        "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 31 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
+
+    [Fact]
+    public Task Without_a_reader_it_leads_to_the_reader_page() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        ShowFilters(window);
+
+        Assert.True(Named<Border>(window, "NotConnected").IsEffectivelyVisible);
+        Click(window, Named<Button>(window, "GoToReader"));
+
+        Assert.Same(vm.ReaderNav.Page, vm.Current);
+    });
+
+    [Fact]
+    public Task A_matrix_ii_shows_its_filters_as_read_and_why_they_cannot_change() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, new SimReader { Filters = SimReader.DefaultFilters });
+        ShowFilters(window);
+
+        Assert.Contains("Gatesmith cannot change this reader's filters.", Texts(Named<Border>(window, "FiltersNote")));
+        var on = Texts(Named<ItemsControl>(window, "On"));
+        Assert.Contains("Filter 1", on);
+        Assert.Contains("MF3", on);
+        Assert.DoesNotContain("Zero", on);
+        Assert.Contains("Zero", Named<TextBlock>(window, "Off").Text);
+        Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
+        Assert.False(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task A_desktop_reader_is_read_only() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, new SimReader("01 00 00 0A"));
+        ShowFilters(window);
+
+        Assert.True(Named<Border>(window, "FiltersNote").IsEffectivelyVisible);
+        Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
+        Assert.False(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Switches_not_read_cannot_be_edited() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, new SimReader(SimReader.Nfc, SimReader.NfcParams));
+        ShowFilters(window);
+
+        Assert.Contains(
+            "The filters were not read: the reader gives them only in protected mode. Read it again once it is in "
+            + "protected mode.",
+            Texts(Named<Border>(window, "FiltersNote")));
+        Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task A_switch_change_is_reviewed_then_sent_once_and_read_back() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, Nfc());
+        ShowFilters(window);
+        Snapshot(window, "Light-English-filters-edit");
+
+        Toggle(window, "Counter").IsChecked = true;
+        Dispatch();
+        Assert.Contains("was Off", Texts(Named<ItemsControl>(window, "Rows")));
+        Click(window, Named<Button>(window, "Review"));
+
+        Assert.True(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.Equal(["Counter", "Off", "On"], Texts(Named<ItemsControl>(window, "Changes")));
+        Assert.DoesNotContain((byte)0x2C, ports.Reader!.Commands);
+        Snapshot(window, "Light-English-filters-review");
+
+        Click(window, Named<Button>(window, "Apply"));
+
+        Assert.Equal("The reader holds the new filters.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Single(ports.Reader.Commands, c => c == 0x2C);
+        Assert.Equal(0x31, Hex.Parse(ports.Reader.Filters!)[0x10]);
+        Click(window, Named<Button>(window, "Done"));
+        Assert.True(Toggle(window, "Counter").IsChecked);
+        Assert.False(Named<Button>(window, "Discard").IsEnabled);
+    });
+
+    [Fact]
+    public Task Filter_2_turns_off_what_it_excludes_and_offers_its_exception() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, Nfc());
+        ShowFilters(window);
+        Assert.False(Toggle(window, "Filter 2 exception").IsEnabled);
+        Assert.False(Toggle(window, "Counter: create").IsEnabled);
+
+        Click(window, Radio(window, "Filter 2"));
+
+        Assert.True(Toggle(window, "Filter 2 exception").IsEnabled);
+        Assert.False(Toggle(window, "Zero").IsEnabled);
+        Assert.False(Toggle(window, "OTP 2 Plus").IsEnabled);
+        Assert.True(Toggle(window, "SMK").IsEnabled);
+        Assert.True(Named<Button>(window, "Review").IsEnabled);
+
+        Click(window, Radio(window, "Filter 1"));
+
+        Assert.True(Toggle(window, "Zero").IsEnabled);
+        Assert.False(Named<Button>(window, "Review").IsEnabled);
+    });
+
+    [Fact]
+    public Task Edits_are_dropped_when_another_reader_is_read() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, Nfc());
+        ShowFilters(window);
+        Toggle(window, "Counter").IsChecked = true;
+        Dispatch();
+
+        ports.Reader!.Identity = "01 00 02 0F";
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Click(window, Named<Button>(window, "ReadAgain"));
+        ShowFilters(window);
+
+        Assert.False(Toggle(window, "Counter").IsChecked);
+        Assert.False(Named<Button>(window, "Review").IsEnabled);
+    });
+
+    [Fact]
+    public Task Automatic_setup_runs_once_per_start_and_shows_what_it_changed() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, Cpz2(CounterOn));
+        ShowFilters(window);
+        Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
+        Assert.False(Named<Border>(window, "ResultCard").IsEffectivelyVisible);
+        Snapshot(window, "Light-English-filters-auto");
+
+        Click(window, Named<Button>(window, "Start"));
+
+        Assert.Equal("Done: the reader set up its filters.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal(["Counter", "Off", "On"], Texts(Named<ItemsControl>(window, "AutoChanges")));
+        Assert.Contains(
+            "On this reader model, Gatesmith cannot yet confirm what every filter means.",
+            Texts(Named<Border>(window, "ResultCard")));
+        Assert.Single(ports.Reader!.Commands, c => c == 0x2C);
+        Assert.False(Named<Button>(window, "Done").IsVisible);
+        Snapshot(window, "Light-English-filters-auto-done");
+    });
+
+    [Fact]
+    public Task Automatic_setup_that_changes_no_switch_says_so_and_shows_bytes_only_when_asked() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp, Cpz2(SimReader.AutoSetFilters));
+        ShowFilters(window);
+
+        Press(window, Key.Enter, PhysicalKey.Enter);
+
+        Assert.Equal("No filter switch changed.", Named<TextBlock>(window, "AutoEffect").Text);
+        Assert.False(Named<SelectableTextBlock>(window, "AutoBytes").IsVisible);
+
+        vm.Preferences.SetTechnical(true);
+        Dispatch();
+
+        Assert.Equal("Bytes changed: 0x11 35 → 75", Named<SelectableTextBlock>(window, "AutoBytes").Text);
+    });
+
+    [Fact]
+    public Task Automatic_setup_the_reader_refuses_says_to_try_master_mode_again() => Run(temp =>
+    {
+        var reader = Cpz2(SimReader.AutoSetFilters);
+        reader.FilterWriteStatus = 0x02;
+        var (window, _, _) = Connect(temp, reader);
+        ShowFilters(window);
+
+        Click(window, Named<Button>(window, "Start"));
+
+        Assert.StartsWith("The reader did not accept it", Named<TextBlock>(window, "Headline").Text);
+        Assert.Single(reader.Commands, c => c == 0x2C);
+        Assert.Equal(SimReader.DefaultFilters, reader.Filters);
+        Assert.True(Named<Button>(window, "Start").IsEnabled);
+    });
+
+    private static SimReader Nfc() => new(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };
+
+    private static SimReader Cpz2(string after) =>
+        new(SimReader.Cpz2) { Filters = SimReader.DefaultFilters, AutoSetsTo = after };
+
+    private static void ShowFilters(Window window) => Click(window, Named<RadioButton>(window, "FiltersButton"));
+
+    private static void Dispatch() => Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+}

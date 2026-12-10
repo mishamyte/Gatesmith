@@ -37,6 +37,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             // Technical details on or off changes what the review and the result list and what problems say.
             ListReview();
             ListDiffers();
+            Result?.Refresh();
             Refresh();
         };
         Rebuild();
@@ -95,28 +96,8 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     public string ReviewTitle =>
         Localizer.Instance[review is { IsUndo: true } ? "Settings_ReviewUndoTitle" : "Settings_ReviewTitle"];
 
-    /// <summary>How each step of the last change went.</summary>
-    public IReadOnlyList<StepRow> Steps { get; private set; } = [];
-
-    /// <summary>What the last change did, in one sentence.</summary>
-    public string? Headline => applied switch
-    {
-        null => null,
-        { Outcome: null } => Localizer.Instance["Result_NotSent"],
-        { Outcome: WriteOutcome.NotVerified, Write.After: null } => Localizer.Instance["Result_NotReadBack"],
-        { Outcome: var o } => Localizer.Instance[o switch
-        {
-            WriteOutcome.Verified => "Result_Verified",
-            WriteOutcome.NotVerified => "Result_NotVerified",
-            WriteOutcome.Refused => "Result_Refused",
-            WriteOutcome.RefusedButChanged => "Result_RefusedButChanged",
-            WriteOutcome.RefusedUnchecked => "Result_RefusedUnchecked",
-            _ => "Result_Unconfirmed",
-        }],
-    };
-
-    /// <summary>Why the last change stopped, or why it is unconfirmed.</summary>
-    public string? ResultProblem => applied?.Problem?.Text(preferences.Current.ShowTechnical);
+    /// <summary>How the last change went, or null while none is shown.</summary>
+    public ChangeResult? Result { get; private set; }
 
     /// <summary>
     /// The fields the read-back shows other than expected: sent fields that did not take, and others that changed
@@ -128,9 +109,6 @@ public sealed partial class SettingsPageViewModel : PageViewModel
 
     /// <summary>Bits no setting uses read back other than expected, which only technical details list.</summary>
     public bool DiffersHidesBits { get; private set; }
-
-    /// <summary>Says when the session record stopped during the last change, so it is not fully recorded.</summary>
-    public string? ResultNote => applied is { Unrecorded: true } ? Localizer.Instance["Result_Unrecorded"] : null;
 
     /// <summary>The last change may have changed this reader, and the reader was read after it.</summary>
     public bool CanUndo =>
@@ -209,7 +187,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         // Another reader, or none, drops the last result too (Rebuild drops the edits).
         if (OtherReader)
         {
-            applied = null;
+            (applied, Result) = (null, null);
         }
 
         Rebuild();
@@ -294,7 +272,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         var all = changes.ToList();
         return (
             [.. all.Where(c => technical || !ParamTexts.IsTechnical(c.Field))
-                .Select(c => new ChangeRow(c, beforeNoParity, afterNoParity))],
+                .Select(c => ChangeRow.Of(c, beforeNoParity, afterNoParity))],
             !technical && all.Any(c => ParamTexts.IsTechnical(c.Field)));
     }
 
@@ -320,18 +298,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     private void ShowResult(ChangeApply<ParamWriteResult> result, ParamEdit[] reviewed)
     {
         applied = result;
+        Result = ChangeResult.Of(result, result.Write?.After is not null, () => preferences.Current.ShowTechnical);
         review = null;
         notice = null;
-        var at = result.StoppedAt;
-        StepState State(ApplyStep s) => s switch
-        {
-            _ when at is null || s < at => StepState.Done,
-            _ when s == at && result.Outcome == WriteOutcome.Unconfirmed => StepState.Unknown,
-            _ when s == at => StepState.Failed,
-            _ => StepState.NotReached,
-        };
-
-        Steps = [.. Enum.GetValues<ApplyStep>().Select(s => new StepRow(s, State(s)))];
         ListDiffers();
 
         // A change that went out is done with; one that was not sent (an undo too) stays, to review again.
@@ -439,7 +408,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     [RelayCommand]
     private Task DoneAsync()
     {
-        applied = null;
+        (applied, Result) = (null, null);
         notice = null;
         Rebuild();
         return Task.CompletedTask;

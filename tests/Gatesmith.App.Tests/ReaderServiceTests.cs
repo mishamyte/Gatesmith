@@ -10,23 +10,6 @@ using Gatesmith.Protocol;
 /// </summary>
 public sealed class ReaderServiceTests : IDisposable
 {
-    /// <summary>A Matrix3-NFC (model 15): the reader that takes filter switches.</summary>
-    private const string Nfc = "01 00 01 0F";
-
-    /// <summary>Its parameters in protected mode, so its filters are read.</summary>
-    private const string NfcParams = "01 00 00 00 00 05 00 00 00";
-
-    /// <summary>A CP-Z-2 MF-I 1.7.28, as captured: it sets its filters only automatically.</summary>
-    private const string Cpz2 = "1C 07 01 04";
-
-    /// <summary>The default switches as a 2B block, Zero not inverted (B §5.2).</summary>
-    private const string DefaultFilters =
-        "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
-
-    /// <summary>The block after automatic setup on a CP-Z-2 in master mode: bit 0x11.6 set (SPEC §8 row 19).</summary>
-    private const string AutoSetFilters =
-        "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 75 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
-
     private readonly TempFolder temp = new();
     private readonly FakeReaderPorts ports = new(FakeReaderPorts.Z397);
 
@@ -415,7 +398,7 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task Filter_switches_are_backed_up_first_sent_once_and_verified()
     {
-        ports.Reader = new SimReader(Nfc, NfcParams) { Filters = DefaultFilters };
+        ports.Reader = new SimReader(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };
         var service = await Connected();
         var r = service.Last!;
         var edited = r.Filters!.Decode(false).With(FilterField.MPlus, true);
@@ -435,14 +418,14 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task Filters_that_changed_since_the_review_get_nothing()
     {
-        ports.Reader = new SimReader(Nfc, NfcParams) { Filters = DefaultFilters };
+        ports.Reader = new SimReader(SimReader.Nfc, SimReader.NfcParams) { Filters = SimReader.DefaultFilters };
         var service = await Connected();
         var r = service.Last!;
         var edited = r.Filters!.Decode(false).With(FilterField.MPlus, true);
-        var other = new FilterBlock(Hex.Parse(AutoSetFilters));
+        var other = new FilterBlock(Hex.Parse(SimReader.AutoSetFilters));
 
         var stale = await service.ApplyFiltersAsync(r.Device, r.Params!, other, edited);
-        ports.Reader.Filters = AutoSetFilters;
+        ports.Reader.Filters = SimReader.AutoSetFilters;
         var changed = await service.ApplyFiltersAsync(r.Device, r.Params!, r.Filters, edited);
 
         Assert.Equal((ApplyStep.Save, "Error_ReaderChanged"), (stale!.StoppedAt, stale.Problem!.Key));
@@ -453,7 +436,11 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task Automatic_filter_setup_is_backed_up_first_sent_once_and_shows_its_effect()
     {
-        ports.Reader = new SimReader(Cpz2) { Filters = DefaultFilters, AutoSetsTo = AutoSetFilters };
+        ports.Reader = new SimReader(SimReader.Cpz2)
+        {
+            Filters = SimReader.DefaultFilters,
+            AutoSetsTo = SimReader.AutoSetFilters,
+        };
         var service = await Connected();
         var r = service.Last!;
         Assert.Null(r.Filters);
@@ -463,8 +450,8 @@ public sealed class ReaderServiceTests : IDisposable
         Assert.NotNull(applied);
         Assert.Equal(WriteOutcome.Applied, applied.Outcome);
         Assert.Null(applied.StoppedAt);
-        Assert.Equal(Hex.Parse(DefaultFilters), applied.Write!.Before!.Raw);
-        Assert.Equal(Hex.Parse(AutoSetFilters), applied.Write.After!.Raw);
+        Assert.Equal(Hex.Parse(SimReader.DefaultFilters), applied.Write!.Before!.Raw);
+        Assert.Equal(Hex.Parse(SimReader.AutoSetFilters), applied.Write.After!.Raw);
         Assert.Single(ports.Reader.Written, f => f == Hex.Format(FilterWrite.AutoSet()));
         var session = Assert.Single(new SessionStore(temp.Path).List());
         Assert.Equal(WriteKind.FilterAutoSet, session.LastWrite);
@@ -474,14 +461,18 @@ public sealed class ReaderServiceTests : IDisposable
     [Fact]
     public async Task Automatic_filter_setup_the_reader_refuses_changes_nothing()
     {
-        ports.Reader = new SimReader(Cpz2) { Filters = DefaultFilters, AutoSetsTo = AutoSetFilters };
+        ports.Reader = new SimReader(SimReader.Cpz2)
+        {
+            Filters = SimReader.DefaultFilters,
+            AutoSetsTo = SimReader.AutoSetFilters,
+        };
         ports.Reader.FilterWriteStatus = 0x02;
         var service = await Connected();
 
         var applied = await service.AutoSetFiltersAsync(service.Last!.Device, service.Last.Params!);
 
         Assert.Equal((WriteOutcome.Refused, ApplyStep.Send), (applied!.Outcome, applied.StoppedAt));
-        Assert.Equal(DefaultFilters, ports.Reader.Filters);
+        Assert.Equal(SimReader.DefaultFilters, ports.Reader.Filters);
     }
 
     [Fact]
@@ -489,7 +480,7 @@ public sealed class ReaderServiceTests : IDisposable
     {
         var service = await Connected();
         var r = service.Last!;
-        var block = new FilterBlock(Hex.Parse(DefaultFilters));
+        var block = new FilterBlock(Hex.Parse(SimReader.DefaultFilters));
 
         await Assert.ThrowsAsync<ArgumentException>(
             () => service.ApplyFiltersAsync(r.Device, r.Params!, block, FilterSet.Default));

@@ -438,4 +438,100 @@
   <data name="Result_HiddenBits" xml:space="preserve">
     <value>Некоторые биты, которые не задаёт ни одна настройка, прочитаны иначе; их показывают технические подробности.</value>
   </data>
+  <data name="Filters_Connect" xml:space="preserve">
+    <value>Подключите считыватель, чтобы увидеть его фильтры.</value>
+  </data>
+  <data name="Filters_ReadOnly" xml:space="preserve">
+    <value>Gatesmith не может менять фильтры этого считывателя.</value>
+  </data>
+  <data name="Filters_NotRead" xml:space="preserve">
+    <value>Фильтры не прочитаны: считыватель отдаёт их только в защищённом режиме. Прочитайте его снова, когда он будет в защищённом режиме.</value>
+  </data>
+  <data name="Filters_Now" xml:space="preserve">
+    <value>Фильтры сейчас</value>
+  </data>
+  <data name="Filters_Off" xml:space="preserve">
+    <value>Выключено: {0}.</value>
+  </data>
+  <data name="Filters_NoneOn" xml:space="preserve">
+    <value>Ни один фильтр не включён.</value>
+  </data>
+  <data name="Filters_AutoIntro" xml:space="preserve">
+    <value>Фильтры этого считывателя нельзя включать по одному, но он может настроить их автоматически.</value>
+  </data>
+  <data name="Filters_AutoTitle" xml:space="preserve">
+    <value>Автоматическая настройка</value>
+  </data>
+  <data name="Filters_AutoStep1" xml:space="preserve">
+    <value>Переведите считыватель в мастер-режим, как описано в его инструкции. Он остаётся в нём около 15 секунд.</value>
+  </data>
+  <data name="Filters_AutoStep2" xml:space="preserve">
+    <value>Сразу нажмите «Начать». Enter тоже подходит.</value>
+  </data>
+  <data name="Filters_Start" xml:space="preserve">
+    <value>Начать</value>
+  </data>
+  <data name="Filters_AutoWarning" xml:space="preserve">
+    <value>На этом считывателе это нельзя отменить. Что изменилось, будет видно здесь и в истории.</value>
+  </data>
+  <data name="Filters_AutoDone" xml:space="preserve">
+    <value>Готово: считыватель настроил свои фильтры.</value>
+  </data>
+  <data name="Filters_AutoRefused" xml:space="preserve">
+    <value>Считыватель не принял команду, и ничего не изменилось. Вероятно, он не был в мастер-режиме или 15 секунд истекли: снова переведите его в мастер-режим и нажмите «Начать».</value>
+  </data>
+  <data name="Filters_AutoNotReadBack" xml:space="preserve">
+    <value>Считыватель принял команду, но потом его фильтры не удалось прочитать, поэтому неизвестно, что изменилось.</value>
+  </data>
+  <data name="Filters_Changed" xml:space="preserve">
+    <value>Переключатели фильтров, которые изменились:</value>
+  </data>
+  <data name="Filters_NoSwitchChanged" xml:space="preserve">
+    <value>Ни один переключатель фильтров не изменился.</value>
+  </data>
+  <data name="Filters_NotDecoded" xml:space="preserve">
+    <value>Фильтры, прочитанные до или после, не удаётся показать как переключатели, поэтому что изменилось, не показано.</value>
+  </data>
+  <data name="Filters_Unsure" xml:space="preserve">
+    <value>Для этой модели считывателя Gatesmith пока не может подтвердить, что означает каждый фильтр.</value>
+  </data>
+  <data name="Filters_Bytes" xml:space="preserve">
+    <value>Изменённые байты: {0}</value>
+  </data>
+  <data name="Filters_Mode" xml:space="preserve">
+    <value>Режим фильтра</value>
+  </data>
+  <data name="Filters_ReviewTitle" xml:space="preserve">
+    <value>Проверьте изменение фильтров</value>
+  </data>
+  <data name="Filter_Filter1" xml:space="preserve">
+    <value>Фильтр 1</value>
+  </data>
+  <data name="Filter_Filter2" xml:space="preserve">
+    <value>Фильтр 2</value>
+  </data>
+  <data name="Filter_Filter2Exception" xml:space="preserve">
+    <value>Исключение для фильтра 2</value>
+  </data>
+  <data name="Filter_Counter" xml:space="preserve">
+    <value>Счётчик</value>
+  </data>
+  <data name="Filter_CounterMake" xml:space="preserve">
+    <value>Счётчик: создавать</value>
+  </data>
+  <data name="Filter_CounterDelete" xml:space="preserve">
+    <value>Счётчик: удалять</value>
+  </data>
+  <data name="Filter_Only" xml:space="preserve">
+    <value>Только {0}</value>
+  </data>
+  <data name="Filter_Local" xml:space="preserve">
+    <value>Локальный фильтр</value>
+  </data>
+  <data name="Filter_AllowAllLocal" xml:space="preserve">
+    <value>Разрешить все локальные фильтры</value>
+  </data>
+  <data name="Filters_Verified" xml:space="preserve">
+    <value>Считыватель содержит новые фильтры.</value>
+  </data>
 </root>

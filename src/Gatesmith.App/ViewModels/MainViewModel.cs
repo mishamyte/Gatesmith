@@ -16,7 +16,7 @@ public sealed partial class MainViewModel : LocalizedObject
         this.reader = reader;
         Preferences = preferences;
         SettingsNav = Nav(new SettingsPageViewModel(reader, preferences, ShowReaderPage));
-        FiltersNav = Nav(new PlaceholderPageViewModel("Nav_Filters", "Page_Filters_About"));
+        FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage));
         FirmwareNav = Nav(new PlaceholderPageViewModel("Nav_Firmware", "Page_Firmware_About"));
         HistoryNav = Nav(new PlaceholderPageViewModel("Nav_History", "Page_History_About"));
         PreferencesNav = Nav(preferences);

@@ -3,6 +3,7 @@ namespace Gatesmith.App.Tests;
 using System.Collections;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -77,6 +78,10 @@ public abstract class UiTest(UiSession ui)
     protected static T Named<T>(Visual root, string name)
         where T : Control =>
         root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    /// <summary>The switch a screen reader names <paramref name="caption"/>.</summary>
+    protected static ToggleSwitch Toggle(Visual root, string caption) =>
+        root.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => AutomationProperties.GetName(t) == caption);
 
     protected static RadioButton Radio(Visual root, string label) =>
         root.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Content as string == label);

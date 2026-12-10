@@ -1,0 +1,203 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:v="using:Gatesmith.App.Views"
+             xmlns:vm="using:Gatesmith.App.ViewModels"
+             x:Class="Gatesmith.App.Views.FiltersPageView"
+             x:DataType="vm:FiltersPageViewModel">
+    <UserControl.Styles>
+        <!-- A numbered step of the master-mode helper. -->
+        <Style Selector="Border.number">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style Selector="Border.number TextBlock">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="24">
+        <StackPanel Spacing="4">
+            <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
+            <TextBlock Classes="muted" Text="{l:Tr Page_Filters_About}" TextWrapping="Wrap"/>
+            <TextBlock Name="Subtitle" Classes="optional muted" Text="{Binding Subtitle}"/>
+        </StackPanel>
+
+        <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
+        <TextBlock Name="FiltersNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
+
+        <Border Name="NotConnected" Classes="card" IsVisible="{Binding NotConnected}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="muted" Text="{l:Tr Filters_Connect}" TextWrapping="Wrap"/>
+                <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
+                        Command="{Binding GoToReaderCommand}"/>
+            </StackPanel>
+        </Border>
+
+        <Border Name="FiltersNote" Classes="card"
+                IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap"/>
+                <Button Name="NoteReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
+                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+            </StackPanel>
+        </Border>
+
+        <Border Name="Stale" Classes="card" IsVisible="{Binding IsStale}">
+            <StackPanel Spacing="10">
+                <TextBlock Text="{l:Tr Reader_NoteStale}" TextWrapping="Wrap"/>
+                <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
+                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- The filters as read, where the page cannot switch them one by one. -->
+        <Border Name="FiltersNow" Classes="card" IsVisible="{Binding ShowsFiltersNow}">
+            <StackPanel Spacing="12">
+                <TextBlock Classes="h2" Text="{l:Tr Filters_Now}"/>
+                <ItemsControl Name="On" ItemsSource="{Binding On}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="6" LineSpacing="6"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Border Classes="chip ok">
+                                <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding}"/>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted" Text="{l:Tr Filters_NoneOn}" IsVisible="{Binding NoneOn}"/>
+                <TextBlock Name="Off" Classes="optional muted" Text="{Binding Off}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Automatic setup: the master-mode helper. -->
+        <Border Name="AutoCard" Classes="card" IsVisible="{Binding IsAuto}">
+            <StackPanel Spacing="18">
+                <TextBlock Classes="muted" Text="{l:Tr Filters_AutoIntro}" TextWrapping="Wrap"/>
+                <TextBlock Classes="h2" Text="{l:Tr Filters_AutoTitle}"/>
+                <ItemsControl Name="AutoSteps" ItemsSource="{Binding AutoSteps}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HelpStep">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="0,7">
+                                <Border Classes="number">
+                                    <TextBlock Text="{Binding Number}"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Text}"
+                                           TextWrapping="Wrap"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Name="AutoRecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
+                <Button Name="Start" Classes="accent" IsDefault="True" MinHeight="64" HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" FontSize="18" FontWeight="Bold"
+                        Content="{l:Tr Filters_Start}" Command="{Binding StartCommand}"
+                        IsEnabled="{Binding CanStart}"/>
+                <TextBlock Classes="muted" Text="{l:Tr Filters_AutoWarning}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <!-- The switches one by one (models 15 and 16). -->
+        <StackPanel Name="Edit" Spacing="16" IsVisible="{Binding IsEditing}">
+            <TextBlock Classes="muted" Text="{l:Tr Settings_Intro}" TextWrapping="Wrap"/>
+            <TextBlock Name="RecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
+            <Border Classes="card" Padding="8">
+                <StackPanel>
+                    <Border Classes="setting">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock VerticalAlignment="Center" Text="{l:Tr Filters_Mode}"/>
+                            <ItemsControl Grid.Column="1" Name="Modes" ItemsSource="{Binding Modes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="16"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:Choice">
+                                        <RadioButton GroupName="filterMode" Content="{Binding Label}"
+                                                     IsChecked="{Binding IsSelected}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </Border>
+                    <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FilterRow">
+                                <Border Classes="setting" Classes.changed="{Binding IsChanged}">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="{Binding Caption}" TextWrapping="Wrap"
+                                                       Classes.muted="{Binding !IsEnabled}"/>
+                                            <TextBlock Classes="optional muted small" Text="{Binding Was}"/>
+                                        </StackPanel>
+                                        <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"
+                                                      IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}"
+                                                      AutomationProperties.Name="{Binding Caption}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Name="Review" Classes="accent" Content="{l:Tr Settings_Review}"
+                        Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}"/>
+                <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
+                        Command="{Binding DiscardCommand}" IsEnabled="{Binding HasChanges}"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Review -->
+        <Border Name="ReviewCard" Classes="card" IsVisible="{Binding IsReviewing}">
+            <StackPanel Spacing="14">
+                <TextBlock Classes="h2" Text="{l:Tr Filters_ReviewTitle}"/>
+                <ItemsControl Name="Changes" Classes="changes asked" ItemsSource="{Binding Changes}"
+                              ItemTemplate="{StaticResource ChangeRowTemplate}"/>
+                <TextBlock Classes="muted" Text="{l:Tr Settings_ReviewHelp}" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Name="Apply" Classes="accent" Content="{l:Tr Settings_Apply}"
+                            Command="{Binding ApplyCommand}" IsEnabled="{Binding !IsBusy}"/>
+                    <Button Name="Back" Classes="quiet" Content="{l:Tr Settings_Back}"
+                            Command="{Binding BackCommand}" IsEnabled="{Binding !IsBusy}"/>
+                </StackPanel>
+                <TextBlock Classes="muted small" Text="{l:Tr Settings_Applying}" IsVisible="{Binding IsBusy}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Result: of a switch change or of automatic setup. -->
+        <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsResult}">
+            <StackPanel Spacing="14">
+                <v:ChangeResultView DataContext="{Binding Result}"/>
+                <StackPanel Spacing="6" IsVisible="{Binding HasDiffers}">
+                    <TextBlock Classes="muted small" Text="{l:Tr Result_Differs}"/>
+                    <ItemsControl Name="Differs" Classes="changes" ItemsSource="{Binding Differs}"
+                                  ItemTemplate="{StaticResource ChangeRowTemplate}"/>
+                </StackPanel>
+                <StackPanel Spacing="6" IsVisible="{Binding HasAutoChanges}">
+                    <TextBlock Classes="muted small" Text="{l:Tr Filters_Changed}"/>
+                    <ItemsControl Name="AutoChanges" Classes="changes" ItemsSource="{Binding AutoChanges}"
+                                  ItemTemplate="{StaticResource ChangeRowTemplate}"/>
+                    <TextBlock Classes="muted small" Text="{l:Tr Filters_Unsure}" TextWrapping="Wrap"
+                               IsVisible="{Binding AutoUnsure}"/>
+                </StackPanel>
+                <TextBlock Name="AutoEffect" Classes="optional" Text="{Binding AutoEffect}" TextWrapping="Wrap"/>
+                <SelectableTextBlock Name="AutoBytes" Classes="optional muted small" Text="{Binding AutoBytes}"
+                                     TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
+                <TextBlock Name="ResultNote" Classes="optional" Text="{Binding Result.Note}" TextWrapping="Wrap"/>
+                <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
+                        Command="{Binding DoneCommand}" IsVisible="{Binding CanDone}" IsEnabled="{Binding !IsBusy}"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -1,66 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="using:Gatesmith.App.Controls"
              xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:v="using:Gatesmith.App.Views"
              xmlns:vm="using:Gatesmith.App.ViewModels"
              x:Class="Gatesmith.App.Views.SettingsPageView"
              x:DataType="vm:SettingsPageViewModel">
-    <UserControl.Resources>
-        <!-- A field a change sets: its name, then its value before → after. -->
-        <DataTemplate x:Key="ChangeRowTemplate" x:DataType="vm:ChangeRow">
-            <Grid Classes="change" ColumnDefinitions="*,*">
-                <TextBlock Classes="caption" Text="{Binding Caption}" TextWrapping="Wrap"/>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                    <TextBlock Classes="muted" Text="{Binding Before}"/>
-                    <c:LineIcon Data="{StaticResource Icon.Arrow}" Width="14" Height="14"
-                                Foreground="{DynamicResource Gs.Muted}" VerticalAlignment="Center"/>
-                    <TextBlock Classes="after" Text="{Binding After}"/>
-                </StackPanel>
-            </Grid>
-        </DataTemplate>
-    </UserControl.Resources>
-
-    <UserControl.Styles>
-        <!-- Change rows: the fields asked for stand out; those the write sets besides are muted. -->
-        <Style Selector="ItemsControl.changes Grid.change">
-            <Setter Property="Margin" Value="0,2"/>
-        </Style>
-        <Style Selector="ItemsControl.changes TextBlock.after">
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style Selector="ItemsControl.asked Grid.change">
-            <Setter Property="Margin" Value="0,4"/>
-        </Style>
-        <Style Selector="ItemsControl.asked TextBlock.caption">
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style Selector="ItemsControl.also TextBlock.caption, ItemsControl.also TextBlock.after">
-            <Setter Property="FontWeight" Value="Normal"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
-        </Style>
-        <Style Selector="Ellipse.step">
-            <Setter Property="Width" Value="10"/>
-            <Setter Property="Height" Value="10"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Fill" Value="{DynamicResource Gs.Off}"/>
-        </Style>
-        <Style Selector="Ellipse.step.done">
-            <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
-        </Style>
-        <Style Selector="Ellipse.step.failed">
-            <Setter Property="Fill" Value="{DynamicResource Gs.Danger}"/>
-        </Style>
-        <!-- A setting row: an accent bar on the left while it differs from what the reader holds. -->
-        <Style Selector="Border.setting">
-            <Setter Property="BorderThickness" Value="3,0,0,0"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Padding" Value="14,10"/>
-        </Style>
-        <Style Selector="Border.setting.changed">
-            <Setter Property="BorderBrush" Value="{DynamicResource Gs.Accent}"/>
-        </Style>
-    </UserControl.Styles>
-
     <StackPanel Spacing="24">
         <StackPanel Spacing="4">
             <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
@@ -172,21 +116,7 @@
         <!-- Result -->
         <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsResult}">
             <StackPanel Spacing="14">
-                <TextBlock Name="Headline" Classes="h2" Text="{Binding Headline}" TextWrapping="Wrap"/>
-                <ItemsControl Name="Steps" ItemsSource="{Binding Steps}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:StepRow">
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,5">
-                                <Ellipse Classes="step" Classes.done="{Binding IsDone}"
-                                         Classes.failed="{Binding IsFailed}"/>
-                                <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding Label}"
-                                           Classes.muted="{Binding IsNotReached}"/>
-                                <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding StateText}"/>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"/>
+                <v:ChangeResultView DataContext="{Binding Result}"/>
                 <StackPanel Spacing="6" IsVisible="{Binding HasDiffers}">
                     <TextBlock Classes="muted small" Text="{l:Tr Result_Differs}"/>
                     <ItemsControl Name="Differs" Classes="changes" ItemsSource="{Binding Differs}"
@@ -194,7 +124,7 @@
                 </StackPanel>
                 <TextBlock Classes="muted small" Text="{l:Tr Result_HiddenBits}" TextWrapping="Wrap"
                            IsVisible="{Binding DiffersHidesBits}"/>
-                <TextBlock Name="ResultNote" Classes="optional" Text="{Binding ResultNote}" TextWrapping="Wrap"/>
+                <TextBlock Name="ResultNote" Classes="optional" Text="{Binding Result.Note}" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
                             Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>

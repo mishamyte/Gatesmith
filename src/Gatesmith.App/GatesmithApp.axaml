@@ -9,6 +9,7 @@
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/Tokens.axaml"/>
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/Icons.axaml"/>
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/NavButton.axaml"/>
+                <ResourceInclude Source="avares://Gatesmith.App/Themes/Templates.axaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

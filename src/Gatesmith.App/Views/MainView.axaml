@@ -19,6 +19,9 @@
         <DataTemplate DataType="vm:SettingsPageViewModel">
             <v:SettingsPageView/>
         </DataTemplate>
+        <DataTemplate DataType="vm:FiltersPageViewModel">
+            <v:FiltersPageView/>
+        </DataTemplate>
         <DataTemplate DataType="vm:PreferencesViewModel">
             <v:PreferencesView/>
         </DataTemplate>

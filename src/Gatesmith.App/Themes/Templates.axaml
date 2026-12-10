@@ -1,0 +1,17 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls"
+                    xmlns:vm="using:Gatesmith.App.ViewModels">
+    <!-- A field a change sets: its name, then its value before → after. The list's classes style it (Styles.axaml). -->
+    <DataTemplate x:Key="ChangeRowTemplate" x:DataType="vm:ChangeRow">
+        <Grid Classes="change" ColumnDefinitions="*,*">
+            <TextBlock Classes="caption" Text="{Binding Caption}" TextWrapping="Wrap"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="muted" Text="{Binding Before}"/>
+                <c:LineIcon Data="{DynamicResource Icon.Arrow}" Width="14" Height="14"
+                            Foreground="{DynamicResource Gs.Muted}" VerticalAlignment="Center"/>
+                <TextBlock Classes="after" Text="{Binding After}"/>
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+</ResourceDictionary>

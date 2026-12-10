@@ -515,9 +515,6 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
     private static string? Name(Control c) => AutomationProperties.GetName(c);
 
-    private static ToggleSwitch Toggle(Window window, string caption) =>
-        window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => Name(t) == caption);
-
     private static ComboBox Box(Window window, string caption) =>
         window.GetVisualDescendants().OfType<ComboBox>().Single(c => Name(c) == caption);
 

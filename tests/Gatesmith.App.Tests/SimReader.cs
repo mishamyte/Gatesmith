@@ -12,6 +12,23 @@ using Gatesmith.Protocol;
 /// </summary>
 public sealed class SimReader(string identity = "0F 00 00 01", string parameters = "01 00 00 00 A6") : ILink
 {
+    /// <summary>A Matrix3-NFC (model 15): the reader that takes filter switches.</summary>
+    public const string Nfc = "01 00 01 0F";
+
+    /// <summary>Its parameters in protected mode, so its filters are read.</summary>
+    public const string NfcParams = "01 00 00 00 00 05 00 00 00";
+
+    /// <summary>A CP-Z-2 MF-I 1.7.28, as captured: it sets its filters only automatically.</summary>
+    public const string Cpz2 = "1C 07 01 04";
+
+    /// <summary>The default switches as a 2B block, Zero not inverted (B §5.2).</summary>
+    public const string DefaultFilters =
+        "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
+
+    /// <summary>The block after automatic setup on a CP-Z-2 in master mode: bit 0x11.6 set (SPEC §8 row 19).</summary>
+    public const string AutoSetFilters =
+        "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 75 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
+
     private const byte Ok = 0x55;
     private const byte Refused = 0x02;
 

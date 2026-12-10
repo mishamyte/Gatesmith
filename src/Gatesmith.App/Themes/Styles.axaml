@@ -95,4 +95,30 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
     </Style>
+    <!-- Change rows: the fields asked for stand out; those the write sets besides are muted. -->
+    <Style Selector="ItemsControl.changes Grid.change">
+        <Setter Property="Margin" Value="0,2"/>
+    </Style>
+    <Style Selector="ItemsControl.changes TextBlock.after">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="ItemsControl.asked Grid.change">
+        <Setter Property="Margin" Value="0,4"/>
+    </Style>
+    <Style Selector="ItemsControl.asked TextBlock.caption">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="ItemsControl.also TextBlock.caption, ItemsControl.also TextBlock.after">
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+    </Style>
+    <!-- A setting row: an accent bar on the left while it differs from what the reader holds. -->
+    <Style Selector="Border.setting">
+        <Setter Property="BorderThickness" Value="3,0,0,0"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Padding" Value="14,10"/>
+    </Style>
+    <Style Selector="Border.setting.changed">
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Accent}"/>
+    </Style>
 </Styles>

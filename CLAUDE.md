@@ -46,26 +46,28 @@ dotnet tool restore && dotnet fantomas src tests                                
    once the record or the traffic log has stopped. Refuses non-FTDI ports unless `--any-port`. `ParamOptions` turns
    the `write` options into `ParamEdits`; `FilterPlan.decide` is the original's Set filter decision table (checked
    against every harness run).
-5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences, Reader, Settings),
-   shared by the heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes `crash-*.txt` next to `sessions`,
-   or in a `Gatesmith` folder in the temp folder; Avalonia's warnings go to `sessions/app.log`). A head gives the shell
-   an `IPlatform` and an `IReaderPorts` (the desktop lists FTDI ports only); `GatesmithApp.CreateMain` loads and applies
-   the preferences (`preferences.json` next to `sessions`). `ReaderService` holds the connection (one session per
-   connection, as a CLI run) and the last read, runs one operation at a time and turns `DeviceException` into a
-   `Problem`; `ApplyParamsAsync` is the app's only write: it takes the reviewed reader, settings and edits, refuses
-   unless the last read still matches, then backup, one send, read-back and a fresh read (a failed one after a send
-   marks the last read stale). The Settings page offers what `ParamEdits` allows, reviews every field the write sets
+5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences, Reader, Settings,
+   Filters), shared by the heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes `crash-*.txt` next to
+   `sessions`, or in a `Gatesmith` folder in the temp folder; Avalonia's warnings go to `sessions/app.log`). A head
+   gives the shell an `IPlatform` and an `IReaderPorts` (the desktop lists FTDI ports only); `GatesmithApp.CreateMain`
+   loads and applies the preferences (`preferences.json` next to `sessions`). `ReaderService` holds the connection (one
+   session per connection, as a CLI run) and the last read, runs one operation at a time and turns `DeviceException`
+   into a `Problem`. Its writes (`ApplyParamsAsync`, `ApplyFiltersAsync`, `AutoSetFiltersAsync`) share one path: each
+   takes the reviewed reader and what it holds, refuses unless the last read still matches, then backup, one send,
+   read-back and a fresh read (a failed one after a send marks the last read stale); `ChangeApply` is the result,
+   `ChangeResult` shows it. The Settings page offers what `ParamEdits` allows, reviews every field the write sets
    (`ReaderService.Plan`, the plan `ApplyParamsAsync` sends), drops its edits and result when another reader is read (a
-   refused change keeps its result), and its undo stages the reverse change for a new review. Colours are `Gs.*` tokens
-   in `Themes/Tokens.axaml` (light and dark, always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy
-   `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a
-   `PageViewModel` re-raises its properties when the language changes), from `Localization/Strings.resx` (+ `.uk`,
-   `.ru`): the language changes live, on the UI thread, so no string but the name "Gatesmith" goes into a view as a
-   literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their owner and tell it when picked.
-   Whatever a view calls synchronously only posts its work: a two-way binding's setter calls `FromView.Apply`, and a
-   command is async. Avalonia drops what a binding's setter or getter throws, and UI Automation what its call throws,
-   while an error in a dispatcher job or an async command reaches the crash handler (`ViewModelTests` checks setters and
-   commands). Getters must not throw.
+   refused change keeps its result), and its undo stages the reverse change for a new review. The Filters page follows
+   `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are), automatic setup in master
+   mode (Start, or Enter), or the filters as read. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark,
+   always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text
+   is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its properties
+   when the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live, on the UI
+   thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection holds its state:
+   `NavItem` and `Choice` ask their owner and tell it when picked. Whatever a view calls synchronously only posts its
+   work: a two-way binding's setter calls `FromView.Apply`, and a command is async. Avalonia drops what a binding's
+   setter or getter throws, and UI Automation what its call throws, while an error in a dispatcher job or an async
+   command reaches the crash handler (`ViewModelTests` checks setters and commands). Getters must not throw.
 6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.
