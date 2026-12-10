@@ -1,10 +1,12 @@
 namespace Gatesmith.App;
 
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Gatesmith.App.Preferences;
+using Gatesmith.App.Readers;
 using Gatesmith.App.ViewModels;
 using Gatesmith.App.Views;
 using Gatesmith.Device;
@@ -14,8 +16,19 @@ using Gatesmith.Device;
 /// <see cref="SessionStore.DefaultRoot"/> and shows it in the main window or view. Without a lifetime (the headless
 /// tests, the XAML previewer) it only provides its styles and resources.
 /// </summary>
-public sealed class GatesmithApp : Application
+public sealed class GatesmithApp(IReaderPorts ports) : Application
 {
+    /// <summary>Initializes a new instance of the <see cref="GatesmithApp"/> class that cannot reach readers.</summary>
+    public GatesmithApp()
+        : this(new NoReaderPorts())
+    {
+    }
+
+    /// <summary>Gets the name and version the session records and backups give for the app.</summary>
+    internal static string Tool =>
+        "gatesmith-app " + (typeof(GatesmithApp).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?");
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -24,13 +37,15 @@ public sealed class GatesmithApp : Application
         {
             case IClassicDesktopStyleApplicationLifetime desktop:
                 var window = new MainWindow();
-                window.DataContext = CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => window));
+                var main = CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => window), ports);
+                window.DataContext = main;
                 desktop.MainWindow = window;
+                desktop.Exit += (_, _) => main.Reader.EndOnExit();
                 break;
             case ISingleViewApplicationLifetime single:
                 var view = new MainView();
                 view.DataContext =
-                    CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => TopLevel.GetTopLevel(view)));
+                    CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => TopLevel.GetTopLevel(view)), ports);
                 single.MainView = view;
                 break;
         }
@@ -40,13 +55,16 @@ public sealed class GatesmithApp : Application
 
     /// <summary>
     /// Loads the preferences kept under <paramref name="root"/>, applies their language and theme, and builds the
-    /// shell's view model.
+    /// shell's view model, whose sessions go under <paramref name="root"/> too.
     /// </summary>
-    internal static MainViewModel CreateMain(string root, IPlatform platform)
+    internal static MainViewModel CreateMain(string root, IPlatform platform, IReaderPorts ports)
     {
         var store = new PreferencesStore(Path.Combine(root, PreferencesStore.FileName));
         var loaded = store.Load();
         Appearance.Apply(loaded.Preferences);
-        return new MainViewModel(new PreferencesViewModel(store, loaded, new SessionStore(root).Folder, platform));
+        var sessions = new SessionStore(root);
+        return new MainViewModel(
+            new PreferencesViewModel(store, loaded, sessions.Folder, platform),
+            new ReaderService(sessions, ports, Tool));
     }
 }

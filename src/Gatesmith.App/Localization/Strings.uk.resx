@@ -33,9 +33,6 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>Зчитувач не підключено</value>
   </data>
-  <data name="Page_Reader_About" xml:space="preserve">
-    <value>Підключіть зчитувач, щоб побачити його модель, прошивку і режим.</value>
-  </data>
   <data name="Page_Settings_About" xml:space="preserve">
     <value>Формат виводу, інтерфейс і обробка карток.</value>
   </data>
@@ -98,5 +95,116 @@
   </data>
   <data name="Prefs_FolderNotOpened" xml:space="preserve">
     <value>Не вдалося відкрити папку.</value>
+  </data>
+  <data name="Task_Settings" xml:space="preserve">
+    <value>Формат виходу, інтерфейс і як зчитувач обробляє картки.</value>
+  </data>
+  <data name="Task_Filters" xml:space="preserve">
+    <value>Які типи карток приймає зчитувач.</value>
+  </data>
+  <data name="Task_Firmware" xml:space="preserve">
+    <value>Оновити прошивку</value>
+  </data>
+  <data name="Task_FirmwareAbout" xml:space="preserve">
+    <value>Виберіть файл прошивки. Gatesmith перевірить, що він підходить, перш ніж щось надсилати.</value>
+  </data>
+  <data name="Task_History" xml:space="preserve">
+    <value>Кожна зміна цього зчитувача і як її скасувати.</value>
+  </data>
+  <data name="Reader_NoPorts" xml:space="preserve">
+    <value>Конвертер не знайдено</value>
+  </data>
+  <data name="Reader_NoPortsHelp" xml:space="preserve">
+    <value>Підключіть конвертер Z-397 до цього комп'ютера, а зчитувач — до конвертера, і пошукайте знову.</value>
+  </data>
+  <data name="Reader_LookAgain" xml:space="preserve">
+    <value>Пошукати знову</value>
+  </data>
+  <data name="Reader_ConnectTitle" xml:space="preserve">
+    <value>Підключіть зчитувач</value>
+  </data>
+  <data name="Reader_ConnectHelp" xml:space="preserve">
+    <value>Підключення лише читає зчитувач. Нічого не зміниться, доки ви не застосуєте зміну.</value>
+  </data>
+  <data name="Reader_Connect" xml:space="preserve">
+    <value>Підключити</value>
+  </data>
+  <data name="Reader_Connecting" xml:space="preserve">
+    <value>Читаю зчитувач…</value>
+  </data>
+  <data name="Reader_ReadAgain" xml:space="preserve">
+    <value>Прочитати знову</value>
+  </data>
+  <data name="Reader_Disconnect" xml:space="preserve">
+    <value>Відключити</value>
+  </data>
+  <data name="Reader_Firmware" xml:space="preserve">
+    <value>Прошивка {0}</value>
+  </data>
+  <data name="Reader_Unknown" xml:space="preserve">
+    <value>Невідомий зчитувач</value>
+  </data>
+  <data name="Reader_ConnectedOn" xml:space="preserve">
+    <value>{0} · прочитано о {1}</value>
+  </data>
+  <data name="Reader_PortZ397" xml:space="preserve">
+    <value>Z-397 Guard на {0}</value>
+  </data>
+  <data name="Reader_PortOther" xml:space="preserve">
+    <value>USB-конвертер на {0}</value>
+  </data>
+  <data name="Reader_NoteUnknown" xml:space="preserve">
+    <value>Gatesmith не знає цієї моделі, тож лише показує прочитане й нічого не змінює.</value>
+  </data>
+  <data name="Reader_NoteDesktop" xml:space="preserve">
+    <value>Настільний зчитувач: Gatesmith читає його, але не змінює налаштувань.</value>
+  </data>
+  <data name="Reader_NoteNoParams" xml:space="preserve">
+    <value>Зчитувач не віддав свої налаштування. Прочитайте його знову; якщо так і лишиться, перевірте з'єднання.</value>
+  </data>
+  <data name="Reader_Technical" xml:space="preserve">
+    <value>Технічні деталі: {0}</value>
+  </data>
+  <data name="Mode_Reader" xml:space="preserve">
+    <value>Режим зчитувача</value>
+  </data>
+  <data name="Mode_Protected" xml:space="preserve">
+    <value>Захищений режим</value>
+  </data>
+  <data name="Mode_OwnKey" xml:space="preserve">
+    <value>Режим «свій ключ»</value>
+  </data>
+  <data name="Mode_Other" xml:space="preserve">
+    <value>Режим {0}</value>
+  </data>
+  <data name="Error_NoReply" xml:space="preserve">
+    <value>Зчитувач не відповів. Перевірте його живлення 12 В і з'єднання з конвертером.</value>
+  </data>
+  <data name="Error_Garbled" xml:space="preserve">
+    <value>Відповідь зчитувача прийшла пошкодженою. Перевірте з'єднання й спробуйте знову.</value>
+  </data>
+  <data name="Error_Refused" xml:space="preserve">
+    <value>Зчитувач відхилив запит.</value>
+  </data>
+  <data name="Error_LinkLost" xml:space="preserve">
+    <value>Конвертер від'єднано або порт закрито.</value>
+  </data>
+  <data name="Error_PortBusy" xml:space="preserve">
+    <value>Цей порт використовує інша програма. Закрийте її й спробуйте знову.</value>
+  </data>
+  <data name="Error_PortError" xml:space="preserve">
+    <value>Не вдалося відкрити порт.</value>
+  </data>
+  <data name="Error_ReaderChanged" xml:space="preserve">
+    <value>Зчитувач змінився відтоді, як його прочитали. Нічого не надіслано: прочитайте його знову.</value>
+  </data>
+  <data name="Error_WriteUnconfirmed" xml:space="preserve">
+    <value>Зчитувач не підтвердив зміну, тож вона могла як записатися, так і ні. Gatesmith ніколи не надсилає зміну двічі: перевірте налаштування, які він показує зараз.</value>
+  </data>
+  <data name="Apply_NoRecord" xml:space="preserve">
+    <value>Нічого не надіслано: запис сеансу або його журнал зупинився, тож зміну не вдалося б записати.</value>
+  </data>
+  <data name="Apply_NoBackup" xml:space="preserve">
+    <value>Нічого не надіслано: не вдалося спершу зберегти поточні налаштування.</value>
   </data>
 </root>

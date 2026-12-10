@@ -13,10 +13,22 @@
         <DataTemplate DataType="vm:PlaceholderPageViewModel">
             <v:PlaceholderPageView/>
         </DataTemplate>
+        <DataTemplate DataType="vm:ReaderPageViewModel">
+            <v:ReaderPageView/>
+        </DataTemplate>
         <DataTemplate DataType="vm:PreferencesViewModel">
             <v:PreferencesView/>
         </DataTemplate>
     </UserControl.DataTemplates>
+
+    <UserControl.Styles>
+        <Style Selector="Ellipse#StatusDot">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Off}"/>
+        </Style>
+        <Style Selector="Ellipse#StatusDot.connected">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
+        </Style>
+    </UserControl.Styles>
 
     <Grid ColumnDefinitions="240,*">
         <Border Background="{DynamicResource Gs.Side}" BorderBrush="{DynamicResource Gs.Border}"
@@ -78,8 +90,9 @@
                             </StackPanel>
                         </RadioButton>
                         <StackPanel Orientation="Horizontal" Spacing="10" Margin="12,8">
-                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Gs.Off}" VerticalAlignment="Center"/>
-                            <TextBlock Classes="muted small" Text="{l:Tr Status_NoReader}" TextWrapping="Wrap"/>
+                            <Ellipse Name="StatusDot" Classes.connected="{Binding IsConnected}" Width="8" Height="8"
+                                     VerticalAlignment="Center"/>
+                            <TextBlock Name="Status" Classes="muted small" Text="{Binding Status}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>

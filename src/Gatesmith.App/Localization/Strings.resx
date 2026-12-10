@@ -33,9 +33,6 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>No reader connected</value>
   </data>
-  <data name="Page_Reader_About" xml:space="preserve">
-    <value>Connect a reader to see its model, firmware and mode.</value>
-  </data>
   <data name="Page_Settings_About" xml:space="preserve">
     <value>Output format, interface and how the reader handles cards.</value>
   </data>
@@ -98,5 +95,116 @@
   </data>
   <data name="Prefs_FolderNotOpened" xml:space="preserve">
     <value>The folder could not be opened.</value>
+  </data>
+  <data name="Task_Settings" xml:space="preserve">
+    <value>Output format, interface and how the reader handles cards.</value>
+  </data>
+  <data name="Task_Filters" xml:space="preserve">
+    <value>Which card types the reader accepts.</value>
+  </data>
+  <data name="Task_Firmware" xml:space="preserve">
+    <value>Update firmware</value>
+  </data>
+  <data name="Task_FirmwareAbout" xml:space="preserve">
+    <value>Choose a firmware file. Gatesmith checks it fits before anything is sent.</value>
+  </data>
+  <data name="Task_History" xml:space="preserve">
+    <value>Every change made to this reader, and how to undo it.</value>
+  </data>
+  <data name="Reader_NoPorts" xml:space="preserve">
+    <value>No converter found</value>
+  </data>
+  <data name="Reader_NoPortsHelp" xml:space="preserve">
+    <value>Plug the Z-397 converter into this computer and the reader into the converter, then look again.</value>
+  </data>
+  <data name="Reader_LookAgain" xml:space="preserve">
+    <value>Look again</value>
+  </data>
+  <data name="Reader_ConnectTitle" xml:space="preserve">
+    <value>Connect a reader</value>
+  </data>
+  <data name="Reader_ConnectHelp" xml:space="preserve">
+    <value>Connecting only reads the reader. Nothing changes until you apply a change.</value>
+  </data>
+  <data name="Reader_Connect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Reader_Connecting" xml:space="preserve">
+    <value>Reading the reader…</value>
+  </data>
+  <data name="Reader_ReadAgain" xml:space="preserve">
+    <value>Read again</value>
+  </data>
+  <data name="Reader_Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Reader_Firmware" xml:space="preserve">
+    <value>Firmware {0}</value>
+  </data>
+  <data name="Reader_Unknown" xml:space="preserve">
+    <value>Unknown reader</value>
+  </data>
+  <data name="Reader_ConnectedOn" xml:space="preserve">
+    <value>{0} · read at {1}</value>
+  </data>
+  <data name="Reader_PortZ397" xml:space="preserve">
+    <value>Z-397 Guard on {0}</value>
+  </data>
+  <data name="Reader_PortOther" xml:space="preserve">
+    <value>USB serial converter on {0}</value>
+  </data>
+  <data name="Reader_NoteUnknown" xml:space="preserve">
+    <value>Gatesmith does not know this model, so it only shows what it read and changes nothing.</value>
+  </data>
+  <data name="Reader_NoteDesktop" xml:space="preserve">
+    <value>A desktop reader: Gatesmith reads it but does not change its settings.</value>
+  </data>
+  <data name="Reader_NoteNoParams" xml:space="preserve">
+    <value>The reader did not give its settings. Read it again; if this stays, check the wiring.</value>
+  </data>
+  <data name="Reader_Technical" xml:space="preserve">
+    <value>Technical details: {0}</value>
+  </data>
+  <data name="Mode_Reader" xml:space="preserve">
+    <value>Reader mode</value>
+  </data>
+  <data name="Mode_Protected" xml:space="preserve">
+    <value>Protected mode</value>
+  </data>
+  <data name="Mode_OwnKey" xml:space="preserve">
+    <value>Own-key mode</value>
+  </data>
+  <data name="Mode_Other" xml:space="preserve">
+    <value>Mode {0}</value>
+  </data>
+  <data name="Error_NoReply" xml:space="preserve">
+    <value>The reader did not answer. Check its 12 V supply and the wiring to the converter.</value>
+  </data>
+  <data name="Error_Garbled" xml:space="preserve">
+    <value>The reader's answer came garbled. Check the wiring and try again.</value>
+  </data>
+  <data name="Error_Refused" xml:space="preserve">
+    <value>The reader refused the request.</value>
+  </data>
+  <data name="Error_LinkLost" xml:space="preserve">
+    <value>The converter was unplugged or the port closed.</value>
+  </data>
+  <data name="Error_PortBusy" xml:space="preserve">
+    <value>Another program is using this port. Close it and try again.</value>
+  </data>
+  <data name="Error_PortError" xml:space="preserve">
+    <value>The port could not be opened.</value>
+  </data>
+  <data name="Error_ReaderChanged" xml:space="preserve">
+    <value>The reader changed since it was read. Nothing was sent: read it again.</value>
+  </data>
+  <data name="Error_WriteUnconfirmed" xml:space="preserve">
+    <value>The reader did not confirm the change, so it may or may not hold it. Gatesmith never sends a change twice: check the settings it reads now.</value>
+  </data>
+  <data name="Apply_NoRecord" xml:space="preserve">
+    <value>Nothing was sent: the session record or its log stopped, so the change could not be recorded.</value>
+  </data>
+  <data name="Apply_NoBackup" xml:space="preserve">
+    <value>Nothing was sent: the current settings could not be saved first.</value>
   </data>
 </root>

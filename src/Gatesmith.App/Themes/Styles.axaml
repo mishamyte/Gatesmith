@@ -21,6 +21,22 @@
         <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static ObjectConverters.IsNotNull}}"/>
     </Style>
+    <!-- Text that is there only sometimes: hidden while null. -->
+    <Style Selector=":is(TextBlock).optional">
+        <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    </Style>
+    <Style Selector="Border.chip">
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="999"/>
+        <Setter Property="Padding" Value="10,3"/>
+    </Style>
+    <Style Selector="Border.chip.ok">
+        <Setter Property="Background" Value="{DynamicResource Gs.OkSoft}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.OkText}"/>
+    </Style>
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
@@ -46,5 +62,37 @@
     </Style>
     <Style Selector="Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Gs.Border}"/>
+    </Style>
+    <!-- The one action a card leads to: Gs.Accent with Gs.OnAccent text. -->
+    <Style Selector="Button.accent">
+        <Setter Property="MinHeight" Value="44"/>
+        <Setter Property="Padding" Value="18,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Background" Value="{DynamicResource Gs.Accent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.OnAccent}"/>
+    </Style>
+    <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Gs.AccentText}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.OnAccent}"/>
+    </Style>
+    <!-- A card that opens a page. -->
+    <Style Selector="Button.task">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+        <Setter Property="Padding" Value="20"/>
+        <Setter Property="CornerRadius" Value="14"/>
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
+    </Style>
+    <Style Selector="Button.task:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Gs.Hover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
     </Style>
 </Styles>

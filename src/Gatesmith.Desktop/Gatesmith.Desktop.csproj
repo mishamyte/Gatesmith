@@ -13,6 +13,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Gatesmith.App\Gatesmith.App.csproj"/>
+        <ProjectReference Include="..\Gatesmith.Transport.Serial\Gatesmith.Transport.Serial.csproj"/>
     </ItemGroup>
 
 </Project>

@@ -1,0 +1,165 @@
+namespace Gatesmith.App.Tests;
+
+using System.Collections;
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Gatesmith.App.Localization;
+using Gatesmith.App.Preferences;
+using Gatesmith.App.Readers;
+using Gatesmith.App.ViewModels;
+using Gatesmith.App.Views;
+
+/// <summary>
+/// A test that drives the app in a headless window: each test runs on the UI thread with a new app in a temp folder,
+/// and the helpers click, type and look the way a user would.
+/// </summary>
+public abstract class UiTest(UiSession ui)
+{
+    private readonly List<Window> windows = [];
+
+    protected static PreferencesStore Store(TempFolder temp) => new(temp.File(PreferencesStore.FileName));
+
+    /// <summary>Every text shown is a Ukrainian string, a name, a language's own name, or the log folder.</summary>
+    protected static void AssertAllUkrainian(Window window, MainViewModel vm, string where)
+    {
+        var allowed = Localizer.Strings
+            .GetResourceSet(CultureInfo.GetCultureInfo("uk"), true, false)!
+            .Cast<DictionaryEntry>()
+            .Select(e => (string)e.Value!)
+            .Concat(
+            [
+                "Gatesmith", "English", "Українська", "Русский", vm.Preferences.LogFolder,
+                Localizer.Instance.Format(
+                    "Prefs_LanguageSystem", Languages.NativeName(LanguageChoice.System)),
+            ])
+            .ToHashSet();
+
+        foreach (var text in Texts(window).Where(t => !string.IsNullOrEmpty(t)))
+        {
+            Assert.True(allowed.Contains(text!), $"{where}: '{text}' is not in the Ukrainian table");
+        }
+    }
+
+    protected static void Click(Window window, Control control)
+    {
+        control.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        var centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
+            ?? throw new InvalidOperationException(control + " is not in the window");
+        window.MouseDown(centre, MouseButton.Left);
+        window.MouseUp(centre, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    protected static void Press(Window window, Key key, PhysicalKey physical, string? text = null)
+    {
+        window.KeyPress(key, RawInputModifiers.None, physical, text);
+        window.KeyRelease(key, RawInputModifiers.None, physical, text);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    protected static void ShowPreferences(Window window) =>
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+
+    protected static ToggleSwitch Technical(Visual root) => root.GetVisualDescendants().OfType<ToggleSwitch>().Single();
+
+    protected static T Named<T>(Visual root, string name)
+        where T : Control =>
+        root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    protected static RadioButton Radio(Visual root, string label) =>
+        root.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Content as string == label);
+
+    /// <summary>The names of the checked navigation buttons.</summary>
+    protected static List<string?> Checked(Visual root) =>
+        root.GetVisualDescendants().OfType<RadioButton>()
+            .Where(b => b.GroupName == "nav" && b.IsChecked == true)
+            .Select(b => b.Name)
+            .ToList();
+
+    /// <summary>The labels of the checked radio buttons in a group.</summary>
+    protected static List<string?> CheckedRadios(Visual root, string group) =>
+        root.GetVisualDescendants().OfType<RadioButton>()
+            .Where(b => b.GroupName == group && b.IsChecked == true)
+            .Select(b => b.Content as string)
+            .ToList();
+
+    /// <summary>A navigation button's text.</summary>
+    protected static string? Label(RadioButton button) =>
+        button.GetVisualDescendants().OfType<TextBlock>().Single().Text;
+
+    /// <summary>The shown page's title.</summary>
+    protected static string? Title(Visual root) => Named<TextBlock>(root, "Title").Text;
+
+    protected static List<string?> Texts(Visual root) =>
+        root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+
+    protected static T Provider<T>(Control control)
+        where T : class =>
+        ControlAutomationPeer.CreatePeerForElement(control).GetProvider<T>()
+            ?? throw new InvalidOperationException($"{control} has no {typeof(T).Name}");
+
+    protected static Color Token(IResourceHost host, string key, ThemeVariant variant) =>
+        host.TryFindResource(key, variant, out var value) && value is ISolidColorBrush b
+            ? b.Color
+            : throw new InvalidOperationException(key + " not found");
+
+    /// <summary>
+    /// A shown main window through the app's startup path, with its data in the temp folder. English and light are
+    /// saved there first, unless <paramref name="keepSaved"/>.
+    /// </summary>
+    protected (Window Window, MainViewModel Vm) Open(
+        TempFolder temp, bool keepSaved = false, IPlatform? platform = null, IReaderPorts? ports = null)
+    {
+        if (!keepSaved)
+        {
+            Store(temp).Save(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false));
+        }
+
+        var vm = GatesmithApp.CreateMain(temp.Path, platform ?? new FakePlatform(), ports ?? new NoReaderPorts());
+        return (Show(vm), vm);
+    }
+
+    protected Window Show(MainViewModel vm)
+    {
+        var window = new MainWindow { DataContext = vm, Width = 1180, Height = 780 };
+        windows.Add(window);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    /// <summary>Runs on the UI thread in English and light, and leaves English behind for the next test.</summary>
+    protected Task Run(Action<TempFolder> test) =>
+        ui.Session.Dispatch(
+            () =>
+            {
+                using var temp = new TempFolder();
+                Appearance.Apply(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false));
+                try
+                {
+                    test(temp);
+                }
+                finally
+                {
+                    foreach (var w in windows)
+                    {
+                        w.Close();
+                    }
+
+                    Localizer.Instance.Use(LanguageChoice.English);
+                }
+            },
+            CancellationToken.None);
+}

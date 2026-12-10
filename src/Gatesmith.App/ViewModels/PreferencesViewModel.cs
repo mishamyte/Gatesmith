@@ -117,12 +117,7 @@ public sealed partial class PreferencesViewModel : PageViewModel
         }
     }
 
-    private string? Describe(Problem? problem) => problem switch
-    {
-        null => null,
-        { Cause: { } cause } when Current.ShowTechnical => $"{Localizer.Instance[problem.Key]} ({cause})",
-        _ => Localizer.Instance[problem.Key],
-    };
+    private string? Describe(Problem? problem) => problem?.Text(Current.ShowTechnical);
 
     [RelayCommand]
     private async Task OpenLogFolderAsync()
@@ -140,7 +135,4 @@ public sealed partial class PreferencesViewModel : PageViewModel
 
         OnPropertyChanged(nameof(FolderProblem));
     }
-
-    /// <summary>A problem: the string that says it, and the system's message about its cause, if any.</summary>
-    private sealed record Problem(string Key, string? Cause);
 }

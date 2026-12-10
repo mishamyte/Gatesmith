@@ -24,7 +24,7 @@ internal static class Program
 
     /// <summary>Also used by the XAML previewer.</summary>
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<GatesmithApp>()
+        AppBuilder.Configure(() => new GatesmithApp(new SerialReaderPorts()))
             .UsePlatformDetect()
             .WithInterFont()
             .LogToTrace();

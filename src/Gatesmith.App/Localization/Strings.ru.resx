@@ -33,9 +33,6 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>Считыватель не подключён</value>
   </data>
-  <data name="Page_Reader_About" xml:space="preserve">
-    <value>Подключите считыватель, чтобы увидеть его модель, прошивку и режим.</value>
-  </data>
   <data name="Page_Settings_About" xml:space="preserve">
     <value>Формат вывода, интерфейс и обработка карт.</value>
   </data>
@@ -98,5 +95,116 @@
   </data>
   <data name="Prefs_FolderNotOpened" xml:space="preserve">
     <value>Не удалось открыть папку.</value>
+  </data>
+  <data name="Task_Settings" xml:space="preserve">
+    <value>Формат выхода, интерфейс и как считыватель обрабатывает карты.</value>
+  </data>
+  <data name="Task_Filters" xml:space="preserve">
+    <value>Какие типы карт принимает считыватель.</value>
+  </data>
+  <data name="Task_Firmware" xml:space="preserve">
+    <value>Обновить прошивку</value>
+  </data>
+  <data name="Task_FirmwareAbout" xml:space="preserve">
+    <value>Выберите файл прошивки. Gatesmith проверит, что он подходит, прежде чем что-либо отправлять.</value>
+  </data>
+  <data name="Task_History" xml:space="preserve">
+    <value>Каждое изменение этого считывателя и как его отменить.</value>
+  </data>
+  <data name="Reader_NoPorts" xml:space="preserve">
+    <value>Конвертер не найден</value>
+  </data>
+  <data name="Reader_NoPortsHelp" xml:space="preserve">
+    <value>Подключите конвертер Z-397 к этому компьютеру, а считыватель — к конвертеру, и поищите снова.</value>
+  </data>
+  <data name="Reader_LookAgain" xml:space="preserve">
+    <value>Поискать снова</value>
+  </data>
+  <data name="Reader_ConnectTitle" xml:space="preserve">
+    <value>Подключите считыватель</value>
+  </data>
+  <data name="Reader_ConnectHelp" xml:space="preserve">
+    <value>Подключение только читает считыватель. Ничего не изменится, пока вы не примените изменение.</value>
+  </data>
+  <data name="Reader_Connect" xml:space="preserve">
+    <value>Подключить</value>
+  </data>
+  <data name="Reader_Connecting" xml:space="preserve">
+    <value>Читаю считыватель…</value>
+  </data>
+  <data name="Reader_ReadAgain" xml:space="preserve">
+    <value>Прочитать снова</value>
+  </data>
+  <data name="Reader_Disconnect" xml:space="preserve">
+    <value>Отключить</value>
+  </data>
+  <data name="Reader_Firmware" xml:space="preserve">
+    <value>Прошивка {0}</value>
+  </data>
+  <data name="Reader_Unknown" xml:space="preserve">
+    <value>Неизвестный считыватель</value>
+  </data>
+  <data name="Reader_ConnectedOn" xml:space="preserve">
+    <value>{0} · прочитано в {1}</value>
+  </data>
+  <data name="Reader_PortZ397" xml:space="preserve">
+    <value>Z-397 Guard на {0}</value>
+  </data>
+  <data name="Reader_PortOther" xml:space="preserve">
+    <value>USB-конвертер на {0}</value>
+  </data>
+  <data name="Reader_NoteUnknown" xml:space="preserve">
+    <value>Gatesmith не знает эту модель, поэтому только показывает прочитанное и ничего не меняет.</value>
+  </data>
+  <data name="Reader_NoteDesktop" xml:space="preserve">
+    <value>Настольный считыватель: Gatesmith читает его, но не меняет настроек.</value>
+  </data>
+  <data name="Reader_NoteNoParams" xml:space="preserve">
+    <value>Считыватель не отдал свои настройки. Прочитайте его снова; если так и останется, проверьте подключение.</value>
+  </data>
+  <data name="Reader_Technical" xml:space="preserve">
+    <value>Технические детали: {0}</value>
+  </data>
+  <data name="Mode_Reader" xml:space="preserve">
+    <value>Режим считывателя</value>
+  </data>
+  <data name="Mode_Protected" xml:space="preserve">
+    <value>Защищённый режим</value>
+  </data>
+  <data name="Mode_OwnKey" xml:space="preserve">
+    <value>Режим «свой ключ»</value>
+  </data>
+  <data name="Mode_Other" xml:space="preserve">
+    <value>Режим {0}</value>
+  </data>
+  <data name="Error_NoReply" xml:space="preserve">
+    <value>Считыватель не ответил. Проверьте его питание 12 В и соединение с конвертером.</value>
+  </data>
+  <data name="Error_Garbled" xml:space="preserve">
+    <value>Ответ считывателя пришёл повреждённым. Проверьте соединение и попробуйте снова.</value>
+  </data>
+  <data name="Error_Refused" xml:space="preserve">
+    <value>Считыватель отклонил запрос.</value>
+  </data>
+  <data name="Error_LinkLost" xml:space="preserve">
+    <value>Конвертер отключён или порт закрыт.</value>
+  </data>
+  <data name="Error_PortBusy" xml:space="preserve">
+    <value>Этот порт использует другая программа. Закройте её и попробуйте снова.</value>
+  </data>
+  <data name="Error_PortError" xml:space="preserve">
+    <value>Не удалось открыть порт.</value>
+  </data>
+  <data name="Error_ReaderChanged" xml:space="preserve">
+    <value>Считыватель изменился с момента чтения. Ничего не отправлено: прочитайте его снова.</value>
+  </data>
+  <data name="Error_WriteUnconfirmed" xml:space="preserve">
+    <value>Считыватель не подтвердил изменение, поэтому оно могло как записаться, так и нет. Gatesmith никогда не отправляет изменение дважды: проверьте настройки, которые он показывает сейчас.</value>
+  </data>
+  <data name="Apply_NoRecord" xml:space="preserve">
+    <value>Ничего не отправлено: запись сеанса или её журнал остановились, поэтому изменение не удалось бы записать.</value>
+  </data>
+  <data name="Apply_NoBackup" xml:space="preserve">
+    <value>Ничего не отправлено: не удалось сначала сохранить текущие настройки.</value>
   </data>
 </root>

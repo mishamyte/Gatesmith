@@ -16,20 +16,20 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Preferences;
+using Gatesmith.App.Readers;
 using Gatesmith.App.ViewModels;
 using Gatesmith.App.Views;
+using Gatesmith.Device;
 
 /// <summary>
 /// The shell in a headless window, driven by mouse and keyboard: navigation, live language and theme changes, saving
 /// the choices, the startup path. Each test starts with English and light saved, unless it says otherwise.
 /// </summary>
 [Collection(UiCollection.Name)]
-public sealed class ShellTests(UiSession ui)
+public sealed class ShellTests(UiSession ui) : UiTest(ui)
 {
     private static readonly string[] PageButtons =
         ["ReaderButton", "SettingsButton", "FiltersButton", "FirmwareButton", "HistoryButton", "PreferencesButton"];
-
-    private readonly List<Window> windows = [];
 
     [Fact]
     public Task The_app_opens_on_the_reader_page() => Run(temp =>
@@ -252,7 +252,8 @@ public sealed class ShellTests(UiSession ui)
         var english = new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false);
         var prefs = new PreferencesViewModel(
             store, new LoadedPreferences(english, null), temp.File("sessions"), new FakePlatform());
-        var window = Show(new MainViewModel(prefs));
+        var reader = new ReaderService(new SessionStore(temp.Path), new NoReaderPorts(), "test");
+        var window = Show(new MainViewModel(prefs, reader));
         ShowPreferences(window);
 
         Assert.Throws<ArgumentException>(() => Click(window, Radio(window, "Dark")));
@@ -464,16 +465,31 @@ public sealed class ShellTests(UiSession ui)
     });
 
     /// <summary>
-    /// Renders every page in both themes, in English and Ukrainian. Writes PNG files for a look by eye when the
-    /// variable GATESMITH_SNAPSHOTS names a folder.
+    /// Renders every page in both themes, in English and Ukrainian, with a reader connected, and the reader page
+    /// before it connects. Writes PNG files for a look by eye when the variable GATESMITH_SNAPSHOTS names a folder.
     /// </summary>
     [Fact]
     public Task Every_page_renders() => Run(temp =>
     {
         var folder = Environment.GetEnvironmentVariable("GATESMITH_SNAPSHOTS");
-        var (window, vm) = Open(temp);
+        var (window, vm) = Open(temp, ports: new FakeReaderPorts(FakeReaderPorts.Other, FakeReaderPorts.Z397));
         var prefs = vm.Preferences;
 
+        void Snapshot(string name)
+        {
+            Dispatcher.UIThread.RunJobs();
+            using var frame = window.CaptureRenderedFrame();
+
+            Assert.NotNull(frame);
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+                frame.Save(Path.Combine(folder, name + ".png"), PngBitmapEncoderOptions.Default);
+            }
+        }
+
+        Snapshot("Light-English-connect");
+        Click(window, Named<Button>(window, "Connect"));
         foreach (var (theme, themeName) in new[] { (1, "Light"), (2, "Dark") })
         {
             foreach (var (language, languageName) in new[] { (1, "English"), (2, "Ukrainian") })
@@ -483,152 +499,9 @@ public sealed class ShellTests(UiSession ui)
                 for (var index = 0; index < vm.Items.Count; index++)
                 {
                     vm.Show(vm.Items[index]);
-                    Dispatcher.UIThread.RunJobs();
-                    using var frame = window.CaptureRenderedFrame();
-
-                    Assert.NotNull(frame);
-                    if (!string.IsNullOrEmpty(folder))
-                    {
-                        Directory.CreateDirectory(folder);
-                        var file = Path.Combine(folder, $"{themeName}-{languageName}-{index}.png");
-                        frame.Save(file, PngBitmapEncoderOptions.Default);
-                    }
+                    Snapshot($"{themeName}-{languageName}-{index}");
                 }
             }
         }
     });
-
-    private static PreferencesStore Store(TempFolder temp) => new(temp.File(PreferencesStore.FileName));
-
-    /// <summary>Every text shown is a Ukrainian string, a name, a language's own name, or the log folder.</summary>
-    private static void AssertAllUkrainian(Window window, MainViewModel vm, string where)
-    {
-        var allowed = Localizer.Strings
-            .GetResourceSet(CultureInfo.GetCultureInfo("uk"), true, false)!
-            .Cast<DictionaryEntry>()
-            .Select(e => (string)e.Value!)
-            .Concat(
-            [
-                "Gatesmith", "English", "Українська", "Русский", vm.Preferences.LogFolder,
-                Localizer.Instance.Format(
-                    "Prefs_LanguageSystem", Languages.NativeName(LanguageChoice.System)),
-            ])
-            .ToHashSet();
-
-        foreach (var text in Texts(window).Where(t => !string.IsNullOrEmpty(t)))
-        {
-            Assert.True(allowed.Contains(text!), $"{where}: '{text}' is not in the Ukrainian table");
-        }
-    }
-
-    private static void Click(Window window, Control control)
-    {
-        control.BringIntoView();
-        Dispatcher.UIThread.RunJobs();
-        var centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
-            ?? throw new InvalidOperationException(control + " is not in the window");
-        window.MouseDown(centre, MouseButton.Left);
-        window.MouseUp(centre, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-    }
-
-    private static void Press(Window window, Key key, PhysicalKey physical, string? text = null)
-    {
-        window.KeyPress(key, RawInputModifiers.None, physical, text);
-        window.KeyRelease(key, RawInputModifiers.None, physical, text);
-        Dispatcher.UIThread.RunJobs();
-    }
-
-    private static void ShowPreferences(Window window) =>
-        Click(window, Named<RadioButton>(window, "PreferencesButton"));
-
-    private static ToggleSwitch Technical(Visual root) => root.GetVisualDescendants().OfType<ToggleSwitch>().Single();
-
-    private static T Named<T>(Visual root, string name)
-        where T : Control =>
-        root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
-
-    private static RadioButton Radio(Visual root, string label) =>
-        root.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Content as string == label);
-
-    /// <summary>The names of the checked navigation buttons.</summary>
-    private static List<string?> Checked(Visual root) =>
-        root.GetVisualDescendants().OfType<RadioButton>()
-            .Where(b => b.GroupName == "nav" && b.IsChecked == true)
-            .Select(b => b.Name)
-            .ToList();
-
-    /// <summary>The labels of the checked radio buttons in a group.</summary>
-    private static List<string?> CheckedRadios(Visual root, string group) =>
-        root.GetVisualDescendants().OfType<RadioButton>()
-            .Where(b => b.GroupName == group && b.IsChecked == true)
-            .Select(b => b.Content as string)
-            .ToList();
-
-    /// <summary>A navigation button's text.</summary>
-    private static string? Label(RadioButton button) =>
-        button.GetVisualDescendants().OfType<TextBlock>().Single().Text;
-
-    /// <summary>The shown page's title.</summary>
-    private static string? Title(Visual root) => Named<TextBlock>(root, "Title").Text;
-
-    private static List<string?> Texts(Visual root) =>
-        root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-
-    private static T Provider<T>(Control control)
-        where T : class =>
-        ControlAutomationPeer.CreatePeerForElement(control).GetProvider<T>()
-            ?? throw new InvalidOperationException($"{control} has no {typeof(T).Name}");
-
-    private static Color Token(IResourceHost host, string key, ThemeVariant variant) =>
-        host.TryFindResource(key, variant, out var value) && value is ISolidColorBrush b
-            ? b.Color
-            : throw new InvalidOperationException(key + " not found");
-
-    /// <summary>
-    /// A shown main window through the app's startup path, with its data in the temp folder. English and light are
-    /// saved there first, unless <paramref name="keepSaved"/>.
-    /// </summary>
-    private (Window Window, MainViewModel Vm) Open(TempFolder temp, bool keepSaved = false, IPlatform? platform = null)
-    {
-        if (!keepSaved)
-        {
-            Store(temp).Save(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false));
-        }
-
-        var vm = GatesmithApp.CreateMain(temp.Path, platform ?? new FakePlatform());
-        return (Show(vm), vm);
-    }
-
-    private Window Show(MainViewModel vm)
-    {
-        var window = new MainWindow { DataContext = vm, Width = 1180, Height = 780 };
-        windows.Add(window);
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        return window;
-    }
-
-    /// <summary>Runs on the UI thread in English and light, and leaves English behind for the next test.</summary>
-    private Task Run(Action<TempFolder> test) =>
-        ui.Session.Dispatch(
-            () =>
-            {
-                using var temp = new TempFolder();
-                Appearance.Apply(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false));
-                try
-                {
-                    test(temp);
-                }
-                finally
-                {
-                    foreach (var w in windows)
-                    {
-                        w.Close();
-                    }
-
-                    Localizer.Instance.Use(LanguageChoice.English);
-                }
-            },
-            CancellationToken.None);
 }

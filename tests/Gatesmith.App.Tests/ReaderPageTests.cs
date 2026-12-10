@@ -1,0 +1,172 @@
+namespace Gatesmith.App.Tests;
+
+using Avalonia.Controls;
+using Gatesmith.App.Localization;
+using Gatesmith.App.Preferences;
+using Gatesmith.Device;
+using Gatesmith.Protocol;
+
+/// <summary>
+/// The reader page in a headless window with a simulated reader: finding the converter, connecting (which only
+/// reads), what the reader is, the problems a port or a reader can have, and the tasks that lead on.
+/// </summary>
+[Collection(UiCollection.Name)]
+public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
+{
+    /// <summary>The requests that only read: identity, parameters, filters.</summary>
+    private static readonly byte[] ReadOnly = [Command.Version, Command.ReadParams, Command.ReadFilters];
+
+    [Fact]
+    public Task Without_a_converter_it_says_so_and_looks_again_when_asked() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts();
+        var (window, _) = Open(temp, ports: ports);
+
+        Assert.Contains("No converter found", Texts(window));
+        Assert.False(Named<Button>(window, "Connect").IsEffectivelyVisible);
+
+        ports.Ports.Add(FakeReaderPorts.Z397);
+        Click(window, Named<Button>(window, "LookAgain"));
+
+        Assert.DoesNotContain("No converter found", Texts(window));
+        Assert.Equal(["Z-397 Guard on COM11"], CheckedRadios(window, "port"));
+        Assert.Empty(ports.Opened);
+    });
+
+    [Fact]
+    public Task Connecting_reads_the_reader_and_sends_nothing_else() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397);
+        var (window, vm) = Open(temp, ports: ports);
+
+        Click(window, Named<Button>(window, "Connect"));
+
+        Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
+        Assert.Equal("Firmware 0.0.15", Named<TextBlock>(window, "Firmware").Text);
+        Assert.Equal("Protected mode", Named<TextBlock>(window, "Mode").Text);
+        Assert.StartsWith("Z-397 Guard on COM11 · read at ", Named<TextBlock>(window, "Connection").Text);
+        Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
+        Assert.Contains("connected", Named<Avalonia.Controls.Shapes.Ellipse>(window, "StatusDot").Classes);
+        Assert.All(ports.Reader.Commands, c => Assert.Contains(c, ReadOnly));
+        Assert.True(vm.IsConnected);
+    });
+
+    [Fact]
+    public Task A_Z397_is_picked_first_and_the_port_picked_is_the_one_opened() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Other, FakeReaderPorts.Z397);
+        var (window, _) = Open(temp, ports: ports);
+
+        Assert.Equal(["Z-397 Guard on COM11"], CheckedRadios(window, "port"));
+        Click(window, Radio(window, "USB serial converter on COM7"));
+        Click(window, Named<Button>(window, "Connect"));
+
+        Assert.Equal(["COM7"], ports.Opened);
+    });
+
+    [Fact]
+    public Task Technical_details_show_the_raw_identity() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397);
+        var (window, vm) = Open(temp, ports: ports);
+        Click(window, Named<Button>(window, "Connect"));
+
+        Assert.False(Named<SelectableTextBlock>(window, "Technical").IsVisible);
+        vm.Preferences.SetTechnical(true);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        var technical = Named<SelectableTextBlock>(window, "Technical").Text;
+        Assert.Contains("28 0F 00 00 01", technical);
+        Assert.Contains("2A status 55 01 00 00 00 A6", technical);
+        Assert.Contains("USB 0403:1237", technical);
+    });
+
+    [Fact]
+    public Task A_busy_port_is_explained_and_nothing_connects() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397)
+        {
+            OpenFailure = new DeviceException(ErrorCode.PortBusy, "COM11 is in use by another program"),
+        };
+        var (window, vm) = Open(temp, ports: ports);
+
+        Click(window, Named<Button>(window, "Connect"));
+
+        Assert.Equal(
+            "Another program is using this port. Close it and try again.", Named<TextBlock>(window, "Problem").Text);
+        Assert.False(vm.IsConnected);
+        Assert.True(Named<Button>(window, "Connect").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task An_unplugged_converter_disconnects_and_says_so() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397);
+        var (window, vm) = Open(temp, ports: ports);
+        Click(window, Named<Button>(window, "Connect"));
+
+        ports.Reader.Unplugged = true;
+        Click(window, Named<Button>(window, "ReadAgain"));
+
+        Assert.Equal("The converter was unplugged or the port closed.", Named<TextBlock>(window, "Problem").Text);
+        Assert.False(vm.IsConnected);
+        Assert.True(ports.Reader.Closed);
+        Assert.Equal("No reader connected", Named<TextBlock>(window, "Status").Text);
+    });
+
+    [Fact]
+    public Task Disconnecting_closes_the_port_and_ends_the_session() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397);
+        var (window, vm) = Open(temp, ports: ports);
+        Click(window, Named<Button>(window, "Connect"));
+
+        Click(window, Named<Button>(window, "Disconnect"));
+
+        Assert.False(vm.IsConnected);
+        Assert.True(ports.Reader.Closed);
+        Assert.Equal(0, Assert.Single(new SessionStore(temp.Path).List()).ExitCode);
+    });
+
+    [Fact]
+    public Task A_task_card_opens_its_page() => Run(temp =>
+    {
+        var (window, vm) = Open(temp, ports: new FakeReaderPorts(FakeReaderPorts.Z397));
+        Click(window, Named<Button>(window, "Connect"));
+
+        Click(window, Named<Button>(window, "SettingsTask"));
+
+        Assert.Same(vm.SettingsNav.Page, vm.Current);
+        Assert.Equal(["SettingsButton"], Checked(window));
+    });
+
+    [Fact]
+    public Task A_desktop_reader_is_read_but_not_offered_for_changes() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader("01 00 01 0A") };
+        var (window, _) = Open(temp, ports: ports);
+
+        Click(window, Named<Button>(window, "Connect"));
+
+        Assert.Equal("Z-2 USB MF", Named<TextBlock>(window, "Model").Text);
+        Assert.Equal(
+            "A desktop reader: Gatesmith reads it but does not change its settings.",
+            Named<TextBlock>(window, "Note").Text);
+        Assert.DoesNotContain(Command.ReadParams, ports.Reader.Commands);
+    });
+
+    [Fact]
+    public Task The_connected_page_is_all_Ukrainian() => Run(temp =>
+    {
+        Store(temp).Save(new AppPreferences(LanguageChoice.Ukrainian, ThemeChoice.Light, false));
+        var (window, vm) = Open(temp, keepSaved: true, ports: new FakeReaderPorts(FakeReaderPorts.Z397));
+
+        Click(window, Named<Button>(window, "Connect"));
+
+        Assert.Equal("Прошивка 0.0.15", Named<TextBlock>(window, "Firmware").Text);
+        Assert.Equal("Захищений режим", Named<TextBlock>(window, "Mode").Text);
+        Assert.Equal("Z-397 Guard на COM11", Named<TextBlock>(window, "Status").Text);
+        Assert.Equal("Конвертер не знайдено", Localizer.Instance["Reader_NoPorts"]);
+        Assert.True(vm.IsConnected);
+    });
+}

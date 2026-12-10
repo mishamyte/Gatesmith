@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Gatesmith.App.Controls"
+             xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:vm="using:Gatesmith.App.ViewModels"
+             x:Class="Gatesmith.App.Views.ReaderPageView"
+             x:DataType="vm:ReaderPageViewModel">
+    <StackPanel Spacing="24">
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsConnected}">
+                <Button Name="ReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
+                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+                <Button Name="Disconnect" Classes="quiet" Content="{l:Tr Reader_Disconnect}"
+                        Command="{Binding DisconnectCommand}" IsEnabled="{Binding !IsBusy}"/>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
+
+        <Border Name="NoPorts" Classes="card" IsVisible="{Binding NoPorts}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="{l:Tr Reader_NoPorts}"/>
+                <TextBlock Classes="muted" Text="{l:Tr Reader_NoPortsHelp}" TextWrapping="Wrap"/>
+                <Button Name="LookAgain" Classes="quiet" Content="{l:Tr Reader_LookAgain}"
+                        Command="{Binding LookAgainCommand}"/>
+            </StackPanel>
+        </Border>
+
+        <Border Name="ConnectCard" Classes="card" IsVisible="{Binding CanConnect}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="{l:Tr Reader_ConnectTitle}"/>
+                <TextBlock Classes="muted" Text="{l:Tr Reader_ConnectHelp}" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding Ports}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:Choice">
+                            <RadioButton GroupName="port" Margin="0,3" Content="{Binding Label}"
+                                         IsChecked="{Binding IsSelected}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Name="Connect" Classes="accent" Content="{l:Tr Reader_Connect}"
+                            Command="{Binding ConnectCommand}" IsEnabled="{Binding !IsBusy}"/>
+                    <Button Name="LookAgainPorts" Classes="quiet" Content="{l:Tr Reader_LookAgain}"
+                            Command="{Binding LookAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+                </StackPanel>
+                <TextBlock Classes="muted small" Text="{l:Tr Reader_Connecting}" IsVisible="{Binding IsBusy}"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="24" IsVisible="{Binding IsConnected}">
+            <Border Classes="card" Padding="24">
+                <Grid ColumnDefinitions="Auto,*">
+                    <Border Width="72" Height="72" CornerRadius="16" Background="{DynamicResource Gs.AccentSoft}"
+                            VerticalAlignment="Top">
+                        <c:LineIcon Data="{StaticResource Icon.Reader}" Width="38" Height="38" StrokeThickness="1.6"
+                                    Foreground="{DynamicResource Gs.Accent}"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="8" Margin="24,0,0,0">
+                        <TextBlock Name="Model" Classes="h1" FontSize="22" Text="{Binding Model}"/>
+                        <WrapPanel ItemSpacing="8" LineSpacing="8">
+                            <Border Classes="chip">
+                                <TextBlock Name="Firmware" Classes="small" Text="{Binding Firmware}"/>
+                            </Border>
+                            <Border Classes="chip ok"
+                                    IsVisible="{Binding Mode, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Name="Mode" Classes="small" FontWeight="SemiBold" Text="{Binding Mode}"/>
+                            </Border>
+                        </WrapPanel>
+                        <TextBlock Name="Connection" Classes="muted small" Text="{Binding Connection}"/>
+                        <TextBlock Name="Note" Classes="optional small" Text="{Binding Note}" TextWrapping="Wrap"/>
+                        <SelectableTextBlock Name="Technical" Classes="optional muted small" Text="{Binding Technical}"
+                                             TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="16">
+                <Button Name="SettingsTask" Classes="task" Command="{Binding SettingsTask.OpenCommand}">
+                    <StackPanel Spacing="10">
+                        <c:LineIcon Data="{StaticResource Icon.Settings}" Foreground="{DynamicResource Gs.Accent}"
+                                    HorizontalAlignment="Left"/>
+                        <TextBlock Classes="h2" FontSize="16" Text="{Binding SettingsTask.Title}"/>
+                        <TextBlock Classes="muted" Text="{Binding SettingsTask.About}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Button>
+                <Button Name="FiltersTask" Classes="task" Command="{Binding FiltersTask.OpenCommand}">
+                    <StackPanel Spacing="10">
+                        <c:LineIcon Data="{StaticResource Icon.Filters}" Foreground="{DynamicResource Gs.Accent}"
+                                    HorizontalAlignment="Left"/>
+                        <TextBlock Classes="h2" FontSize="16" Text="{Binding FiltersTask.Title}"/>
+                        <TextBlock Classes="muted" Text="{Binding FiltersTask.About}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Button>
+                <Button Name="FirmwareTask" Classes="task" Command="{Binding FirmwareTask.OpenCommand}">
+                    <StackPanel Spacing="10">
+                        <c:LineIcon Data="{StaticResource Icon.Firmware}" Foreground="{DynamicResource Gs.Accent}"
+                                    HorizontalAlignment="Left"/>
+                        <TextBlock Classes="h2" FontSize="16" Text="{Binding FirmwareTask.Title}"/>
+                        <TextBlock Classes="muted" Text="{Binding FirmwareTask.About}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Button>
+                <Button Name="HistoryTask" Classes="task" Command="{Binding HistoryTask.OpenCommand}">
+                    <StackPanel Spacing="10">
+                        <c:LineIcon Data="{StaticResource Icon.History}" Foreground="{DynamicResource Gs.Accent}"
+                                    HorizontalAlignment="Left"/>
+                        <TextBlock Classes="h2" FontSize="16" Text="{Binding HistoryTask.Title}"/>
+                        <TextBlock Classes="muted" Text="{Binding HistoryTask.About}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
