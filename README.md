@@ -48,6 +48,7 @@ partly known, so `--auto` reads the filter block before and after it.
 | `src/Gatesmith.Cli` | C#: the `gatesmith` command |
 | `tests/Gatesmith.Protocol.Tests` | golden frames, FsCheck properties, real captures |
 | `tests/Gatesmith.Device.Tests` | session and operations over a scripted link on fake time |
+| `tests/Gatesmith.Cli.Tests` | C#: option parsing, parameter and filter edits, restore checks, port choice |
 | `tests/fixtures/captures/<reader>` | raw traffic from real readers |
 | `tests/fixtures/captures/reference-sim` | the original against a simulated reader, for every model (`tools/reference-harness`) |
 | `tests/fixtures/expected/<reader>.json` | expected decoded values; each one says where it was confirmed |

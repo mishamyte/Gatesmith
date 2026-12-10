@@ -44,7 +44,8 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
     interface ILink with
         member _.Name = "fake"
 
-        member _.WriteAsync(data, _ct) =
+        member _.WriteAsync(data, ct) =
+            ct.ThrowIfCancellationRequested()
             let request = data.ToArray()
             written.Add request
 
@@ -53,7 +54,9 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
 
             Task.CompletedTask
 
-        member _.ReadAsync(buffer, timeout, _ct) =
+        member _.ReadAsync(buffer, timeout, ct) =
+            ct.ThrowIfCancellationRequested()
+
             if lost then
                 raise (DeviceException(ErrorCode.LinkLost, "fake was disconnected"))
 

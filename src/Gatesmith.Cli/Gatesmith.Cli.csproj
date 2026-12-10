@@ -12,4 +12,8 @@
         <ProjectReference Include="..\Gatesmith.Transport.Serial\Gatesmith.Transport.Serial.csproj"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="Gatesmith.Cli.Tests"/>
+    </ItemGroup>
+
 </Project>

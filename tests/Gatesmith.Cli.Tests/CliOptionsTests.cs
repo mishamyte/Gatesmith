@@ -1,0 +1,80 @@
+namespace Gatesmith.Cli.Tests;
+
+/// <summary>Option parsing: what each command accepts, and the combinations it refuses.</summary>
+public class CliOptionsTests
+{
+    [Fact]
+    public void No_arguments_is_help()
+    {
+        Assert.Equal("help", CliOptions.Parse([]).Command);
+    }
+
+    [Theory]
+    [InlineData("flash")]
+    [InlineData("--port")]
+    public void An_unknown_command_is_refused(string command)
+    {
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse([command]));
+    }
+
+    [Fact]
+    public void Write_collects_its_fields_in_order()
+    {
+        var o = CliOptions.Parse(["write", "--lock", "on", "--protocol", "2", "--port", "COM11"]);
+
+        Assert.Equal([new ParamEdit("--lock", "on"), new ParamEdit("--protocol", "2")], o.Edits);
+        Assert.Equal("COM11", o.Port);
+    }
+
+    [Theory]
+    [InlineData("read", "--lock", "on")]
+    [InlineData("write", "--zero", "on")]
+    [InlineData("filters", "--lock", "on")]
+    [InlineData("read", "--reveal")]
+    [InlineData("keys", "--probe-filters")]
+    [InlineData("read", "--yes")]
+    public void An_option_of_another_command_is_refused(params string[] args)
+    {
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
+    }
+
+    [Theory]
+    [InlineData("write", "--no-log")]
+    [InlineData("restore", "b.json", "--no-log")]
+    [InlineData("filters", "--auto", "--no-log")]
+    public void Writes_are_always_logged(params string[] args)
+    {
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
+    }
+
+    [Theory]
+    [InlineData("read", "--log", "x.jsonl", "--no-log")]
+    [InlineData("write", "--dry-run", "--yes")]
+    [InlineData("filters", "--auto", "--zero", "on")]
+    [InlineData("filters", "--auto", "--from", "b.json")]
+    [InlineData("filters", "--from", "b.json", "--zero", "on")]
+    public void Options_that_exclude_each_other_are_refused(params string[] args)
+    {
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
+    }
+
+    [Fact]
+    public void Restore_needs_a_backup_file()
+    {
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["restore"]));
+        Assert.Equal("b.json", CliOptions.Parse(["restore", "b.json", "--yes"]).BackupFile);
+    }
+
+    [Fact]
+    public void An_option_without_its_value_is_refused()
+    {
+        var e = Assert.Throws<ArgumentException>(() => CliOptions.Parse(["read", "--port"]));
+        Assert.Contains("needs a value", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void No_log_is_allowed_for_reads()
+    {
+        Assert.True(CliOptions.Parse(["read", "--no-log", "--technical"]).NoLog);
+    }
+}

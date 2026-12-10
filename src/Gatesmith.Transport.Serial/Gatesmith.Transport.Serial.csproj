@@ -14,4 +14,8 @@
         <ProjectReference Include="..\Gatesmith.Device\Gatesmith.Device.fsproj"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="Gatesmith.Cli.Tests"/>
+    </ItemGroup>
+
 </Project>

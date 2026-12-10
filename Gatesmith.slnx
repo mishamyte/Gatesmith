@@ -20,5 +20,6 @@
     <Folder Name="/tests/">
         <Project Path="tests/Gatesmith.Protocol.Tests/Gatesmith.Protocol.Tests.fsproj"/>
         <Project Path="tests/Gatesmith.Device.Tests/Gatesmith.Device.Tests.fsproj"/>
+        <Project Path="tests/Gatesmith.Cli.Tests/Gatesmith.Cli.Tests.csproj"/>
     </Folder>
 </Solution>

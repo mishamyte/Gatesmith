@@ -62,7 +62,8 @@ dotnet tool restore && dotnet fantomas src tests                                
 
 ## Tests and fixtures
 
-- xUnit + **Unquote** (`test <@ … @>`, `raises<…>`), FsCheck for invariants.
+- xUnit + **Unquote** (`test <@ … @>`, `raises<…>`), FsCheck for invariants. `Gatesmith.Cli.Tests` is C# with plain
+  xUnit asserts; it reaches `internal` helpers (`Run.PickPort`, `SerialPorts.RealPath`) through `InternalsVisibleTo`.
 - Unquote cannot evaluate `Nullable` members or struct locals (`JsonElement`) inside a quotation, and
   quotations lose F# `| null` annotations: bind such values outside the quotation first.
 - `tests/fixtures/captures/<reader>/` holds raw bytes only. `tests/fixtures/expected/<reader>.json` holds

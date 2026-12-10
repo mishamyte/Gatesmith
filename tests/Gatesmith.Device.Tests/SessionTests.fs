@@ -272,3 +272,47 @@ let ``a write cancelled before sending sends nothing`` () =
 
         test <@ link.Written = [] @>
     }
+
+[<Fact>]
+let ``a read that got no reply is tried again once with the default options`` () =
+    task {
+        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
+        let attempts = ref 0
+
+        let link =
+            FakeLink(
+                time,
+                fun _ ->
+                    attempts.Value <- attempts.Value + 1
+                    if attempts.Value = 1 then [] else [ Cpz2.version ]
+            )
+
+        let s = Session(link, NullTrafficLog(), time, SessionOptions.Default)
+        let! r = s.TransactAsync(Requests.version (), ct)
+        test <@ r.IsOk && link.Written.Length = 2 @>
+    }
+
+[<Fact>]
+let ``a read that never answers gives up after its one retry`` () =
+    task {
+        let time = Microsoft.Extensions.Time.Testing.FakeTimeProvider()
+        let link = FakeLink(time, (fun _ -> []))
+        let s = Session(link, NullTrafficLog(), time, SessionOptions.Default)
+        let! code = failure s (Requests.version ())
+        test <@ code = Some ErrorCode.NoReply && link.Written.Length = 2 @>
+    }
+
+[<Fact>]
+let ``cancelling after a write went out still waits for its reply`` () =
+    task {
+        use cts = new CancellationTokenSource()
+        let ok = Frame.build FrameType.Normal Command.Restart [| 0x55uy |]
+
+        let s, link, _, _ =
+            session (fun _ ->
+                cts.Cancel()
+                [ ok ])
+
+        let! r = s.TransactAsync(Requests.restart (), cts.Token)
+        test <@ r.IsOk && link.Written.Length = 1 @>
+    }
