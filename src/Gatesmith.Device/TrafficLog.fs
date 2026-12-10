@@ -36,6 +36,13 @@ type NullTrafficLog() =
         member _.Write _ = ()
         member _.Failure = null
 
+/// A log that could not be opened: it records nothing, and its Failure keeps every write from being sent.
+[<Sealed>]
+type FailedTrafficLog(reason: exn) =
+    interface ITrafficLog with
+        member _.Write _ = ()
+        member _.Failure = reason
+
 /// Keeps entries in memory (tests, UI log view).
 [<Sealed>]
 type MemoryTrafficLog() =

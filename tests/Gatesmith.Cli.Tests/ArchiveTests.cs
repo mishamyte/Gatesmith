@@ -22,7 +22,6 @@ public class ArchiveTests
         { null, 2, 0, false, "stopped: usage, a bad file or no converter" },
         { null, 130, 0, false, "cancelled: nothing sent" },
         { null, null, 0, false, "did not finish: stopped or crashed" },
-        { null, null, 1, false, "did not finish after sending a write: read the reader again" },
         { null, null, 1, true, "copied in; 1 write(s) sent" },
     };
 
@@ -32,6 +31,15 @@ public class ArchiveTests
         WriteOutcome? outcome, int? exit, int writes, bool imported, string expected)
     {
         Assert.Equal(expected, ArchiveCommands.ResultText(Summary(outcome, exit, writes, imported)));
+    }
+
+    [Fact]
+    public void A_session_that_stopped_during_a_write_says_to_read_the_reader()
+    {
+        Assert.Equal(
+            "did not finish during a write: read the reader again",
+            ArchiveCommands.ResultText(Summary(null, null, 0, false, inFlight: true)));
+        Assert.Equal("done", ArchiveCommands.ResultText(Summary(null, 0, 0, false, inFlight: true)));
     }
 
     [Fact]
@@ -75,7 +83,13 @@ public class ArchiveTests
     }
 
     private static SessionSummary Summary(
-        WriteOutcome? outcome, int? exit, int writes, bool imported, int seconds = 0, string problem = "") =>
+        WriteOutcome? outcome,
+        int? exit,
+        int writes,
+        bool imported,
+        int seconds = 0,
+        string problem = "",
+        bool inFlight = false) =>
         new(
             "20261210-120000-000-write",
             "sessions/20261210-120000-000-write",
@@ -85,6 +99,7 @@ public class ArchiveTests
             [],
             writes,
             outcome,
+            inFlight,
             exit,
             imported,
             0,

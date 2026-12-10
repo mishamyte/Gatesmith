@@ -54,7 +54,9 @@ if (Commands.Journal is { } journal)
     journal.Closed(code, error);
     if (journal.Failure is { } failure)
     {
-        Console.Error.WriteLine($"The session record stopped ({failure.Message}): the archive may miss steps of this run.");
+        Console.Error.WriteLine(Directory.Exists(journal.Folder)
+            ? $"The session record stopped ({failure.Message}): the archive may miss steps of this run."
+            : $"This run was not recorded ({failure.Message}): its session folder could not be made.");
     }
 }
 

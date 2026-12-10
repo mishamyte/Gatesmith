@@ -8,13 +8,15 @@ public sealed class Run : IAsyncDisposable
 {
     private readonly SerialLink link;
     private readonly JsonlTrafficLog? log;
+    private readonly ITrafficLog traffic;
 
-    private Run(SerialLink link, JsonlTrafficLog? log, SessionRecorder steps)
+    private Run(SerialLink link, JsonlTrafficLog? log, ITrafficLog traffic, SessionRecorder steps)
     {
         this.link = link;
         this.log = log;
+        this.traffic = traffic;
         Steps = steps;
-        Session = new Session(link, log is null ? new NullTrafficLog() : log);
+        Session = new Session(link, traffic);
     }
 
     /// <summary>Gets the per-user data folder: the sessions, and the folders an older Gatesmith used.</summary>
@@ -24,13 +26,15 @@ public sealed class Run : IAsyncDisposable
     public Session Session { get; }
 
     /// <summary>
-    /// Gets this run's session record: its folder holds the steps, the backups and (unless <c>--log</c> names another
-    /// file) the traffic log.
+    /// Gets this run's session record: its folder holds the steps, the backups and the traffic log (unless
+    /// <c>--log</c> names another file, or <c>--no-log</c>).
     /// </summary>
     public SessionRecorder Steps { get; }
 
-    /// <summary>Gets why the traffic log stopped, or null while it works (or when there is none).</summary>
-    public string? LogProblem => log?.Failure?.Message;
+    /// <summary>
+    /// Gets why the traffic log stopped or could not start, or null while it works (or with <c>--no-log</c>).
+    /// </summary>
+    public string? LogProblem => traffic.Failure?.Message;
 
     public static Run Start(CliOptions options, CancellationToken ct)
     {
@@ -46,7 +50,13 @@ public sealed class Run : IAsyncDisposable
         Commands.Journal = steps;
 
         JsonlTrafficLog? log = null;
-        if (!options.NoLog)
+        ITrafficLog traffic = new NullTrafficLog();
+        if (!options.NoLog && options.LogPath is null && steps.Failure is { } failure)
+        {
+            // The session folder could not be made, so neither can its log: reads go on, writes are refused.
+            traffic = new FailedTrafficLog(failure);
+        }
+        else if (!options.NoLog)
         {
             log = new JsonlTrafficLog(options.LogPath ?? steps.TrafficLogPath, new Dictionary<string, string>
             {
@@ -56,13 +66,14 @@ public sealed class Run : IAsyncDisposable
                 ["usb"] = port.UsbId,
                 ["os"] = Environment.OSVersion.Platform.ToString(),
             });
+            traffic = log;
         }
 
         try
         {
             ct.ThrowIfCancellationRequested();
             var link = SerialLink.Open(port.Name);
-            return new Run(link, log, steps);
+            return new Run(link, log, traffic, steps);
         }
         catch
         {
@@ -87,7 +98,9 @@ public sealed class Run : IAsyncDisposable
         var reported = LogProblem;
         if (reported is not null)
         {
-            Console.Error.WriteLine($"The traffic log stopped early ({reported}): it may be missing frames of this run.");
+            Console.Error.WriteLine(log is null
+                ? $"No traffic log was written ({reported}); without one, writes are refused."
+                : $"The traffic log stopped early ({reported}): it may be missing frames of this run.");
         }
 
         try
@@ -121,10 +134,16 @@ public sealed class Run : IAsyncDisposable
                     $"{"Archive",-9} {imported.Sessions} earlier run(s) and {imported.Backups} backup(s) copied in from "
                     + "the old logs and backups folders, which were left as they were");
             }
+
+            foreach (var skipped in imported.Skipped)
+            {
+                Console.Error.WriteLine($"Not copied into the archive yet (the next run tries again): {skipped}");
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Console.Error.WriteLine($"The old logs and backups could not be copied into the archive ({ex.Message}).");
+            var why = ex is IOException or UnauthorizedAccessException ? ex.Message : $"{ex.GetType().Name}: {ex.Message}";
+            Console.Error.WriteLine($"The old logs and backups could not be copied into the archive ({why}).");
         }
     }
 

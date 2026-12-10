@@ -111,7 +111,7 @@ public static class ArchiveCommands
 
         return s.ExitCode switch
         {
-            null when s.Writes > 0 => "did not finish after sending a write: read the reader again",
+            null when s.WriteInFlight => "did not finish during a write: read the reader again",
             null => "did not finish: stopped or crashed",
             0 => "done",
             1 => "refused or reader error: nothing written",

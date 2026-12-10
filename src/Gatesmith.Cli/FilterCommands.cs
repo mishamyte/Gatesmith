@@ -43,13 +43,15 @@ public static class FilterCommands
         if (!w.Accepted)
         {
             const string changed = "the filters changed although the reader refused: run 'gatesmith read --probe-filters'";
-            return PrintRefused(w.ReplyStatus, w.After is not null, w.NothingWritten, w.ReadBackProblem, changed);
+            PrintRefused(w.ReplyStatus, w.After is not null, w.NothingWritten, w.ReadBackProblem, changed);
+            return ExitCode(w.Outcome);
         }
 
         Row("Reply", "accepted");
         if (w.After is not { } after)
         {
-            return ReadBackFailed(w.ReadBackProblem);
+            ReadBackFailed(w.ReadBackProblem);
+            return ExitCode(w.Outcome);
         }
 
         TechRow("Read back", Hex.Format(after.Raw[..16]));
@@ -59,14 +61,11 @@ public static class FilterCommands
             Field(m.Field, $"sent {m.Before}, the reader holds {m.After}");
         }
 
-        if (w.Verified)
-        {
-            Row("Result", "verified: the reader holds the switches sent");
-            return 0;
-        }
-
-        Row("Result", "NOT verified: see above. 'gatesmith filters --from <backup>' writes the old switches back");
-        return 3;
+        var result = w.Verified
+            ? "verified: the reader holds the switches sent"
+            : "NOT verified: see above. 'gatesmith filters --from <backup>' writes the old switches back";
+        Row("Result", result);
+        return ExitCode(w.Outcome);
     }
 
     /// <summary>Prints what automatic setup did and returns the exit code.</summary>

@@ -10,7 +10,7 @@ open Gatesmith.Protocol
 type BackupMatch =
     /// Same model and firmware.
     | Same = 0
-    /// Same model, other firmware: may be restored; restore and filters --from warn first.
+    /// Same model, other firmware: may be restored; `restore` warns first.
     | OtherFirmware = 1
     /// Another model: never restored.
     | OtherModel = 2

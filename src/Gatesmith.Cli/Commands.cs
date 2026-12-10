@@ -289,13 +289,15 @@ public static class Commands
         if (!w.Accepted)
         {
             const string changed = "the parameters changed although the reader refused: run 'gatesmith read'";
-            return PrintRefused(w.ReplyStatus, w.After is not null, w.NothingWritten, w.ReadBackProblem, changed);
+            PrintRefused(w.ReplyStatus, w.After is not null, w.NothingWritten, w.ReadBackProblem, changed);
+            return ExitCode(w.Outcome);
         }
 
         Row("Reply", Technical ? $"accepted (status 55, frame type {w.ReplyFrameType:X2})" : "accepted");
         if (w.After is not { } after)
         {
-            return ReadBackFailed(w.ReadBackProblem);
+            ReadBackFailed(w.ReadBackProblem);
+            return ExitCode(w.Outcome);
         }
 
         TechRow("Read back", Hex.Format(after.Raw));
@@ -309,20 +311,15 @@ public static class Commands
             Field(e.Field, $"{e.Before} -> {e.After}   (outside the write)");
         }
 
-        if (w.Verified)
-        {
-            Row("Result", "verified: the reader holds what was written");
-            return 0;
-        }
-
-        Row("Result", "NOT verified: see the fields above. 'gatesmith restore <backup>' writes back what it can");
-        return 3;
+        var result = w.Verified
+            ? "verified: the reader holds what was written"
+            : "NOT verified: see the fields above. 'gatesmith restore <backup>' writes back what it can";
+        Row("Result", result);
+        return ExitCode(w.Outcome);
     }
 
-    /// <summary>
-    /// A refused write. Exit 1 ("nothing written") only when the read-back proves nothing changed; otherwise 3.
-    /// </summary>
-    internal static int PrintRefused(byte status, bool readBack, bool nothingWritten, string? problem, string changed)
+    /// <summary>A refused write, and what its read-back shows.</summary>
+    internal static void PrintRefused(byte status, bool readBack, bool nothingWritten, string? problem, string changed)
     {
         Row("Reply", "refused: the reader did not accept the write. It may need master mode");
         TechField("Status", $"{status:X2}");
@@ -334,16 +331,11 @@ public static class Commands
         {
             Row("Read back", changed);
         }
-
-        return nothingWritten ? 1 : 3;
     }
 
-    /// <summary>An accepted write whose read-back failed: written but not verified (exit 3).</summary>
-    internal static int ReadBackFailed(string? problem)
-    {
+    /// <summary>An accepted write whose read-back failed: written but not verified.</summary>
+    internal static void ReadBackFailed(string? problem) =>
         Row("Read back", $"failed ({problem}): run 'gatesmith read' to see what the reader holds");
-        return 3;
-    }
 
     /// <summary>
     /// The last steps before a write: a working traffic log, a saved backup, the user's yes, a note in the log.

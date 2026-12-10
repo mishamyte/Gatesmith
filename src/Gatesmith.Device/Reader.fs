@@ -33,7 +33,8 @@ type KeySlotResult =
 
 /// How a write ended, as the session record and the archive show it. `Commands.ExitCode` maps it to 0, 1 or 3.
 type WriteOutcome =
-    /// Accepted, the read-back shows every field as sent, and nothing else changed.
+    /// Accepted, and the read-back shows every field as sent (parameters: and nothing else changed; filters: every
+    /// switch but Filter 1).
     | Verified = 0
     /// Automatic setup accepted and read back. There is nothing to compare the result with.
     | Applied = 1
