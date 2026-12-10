@@ -142,6 +142,87 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.Single(Directory.GetFiles(temp.Path, "*.zip"));
     });
 
+    [Fact]
+    public Task Restore_stages_the_change_back_on_the_settings_page_for_review() => Run(temp =>
+    {
+        var (window, vm, ports) = Connect(temp);
+        ChangeProtocol(window);
+        ShowHistory(window);
+
+        Click(window, RestoreButton(window, "Changes"));
+
+        Assert.Same(vm.SettingsNav.Page, vm.Current);
+        var review = Texts(Named<Border>(window, "ReviewCard"));
+        Assert.Contains("Review going back to the earlier settings", review);
+        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Asked")));
+        Assert.Single(ports.Reader!.Commands, c => c == 0x1C);
+
+        Click(window, Named<Button>(window, "Apply"));
+        ShowHistory(window);
+
+        var history = (HistoryPageViewModel)vm.HistoryNav.Page;
+        Assert.Equal(["Settings restored", "Settings changed"], history.Changes.Select(r => r.Title));
+        Assert.Equal(2, ports.Reader.Commands.Count(c => c == 0x1C));
+        Assert.Equal("01 00 00 00 A6", Protocol.Hex.Format(vm.Reader.Last!.Params!.Raw));
+    });
+
+    [Fact]
+    public Task Restore_asks_first_when_the_reader_holds_something_else() => Run(temp =>
+    {
+        var (window, vm, ports) = Connect(temp);
+        ChangeProtocol(window);
+        ports.Reader!.Store("01 02 00 00 A4");
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Click(window, Named<Button>(window, "ReadAgain"));
+        ShowHistory(window);
+
+        Click(window, RestoreButton(window, "Changes"));
+
+        Assert.Same(vm.HistoryNav.Page, vm.Current);
+        Assert.True(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+        Click(window, Named<Button>(window, "Cancel"));
+        Assert.False(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+
+        Click(window, RestoreButton(window, "Changes"));
+        Click(window, Named<Button>(window, "GoOn"));
+
+        Assert.Same(vm.SettingsNav.Page, vm.Current);
+        Assert.True(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Restore_needs_the_reader_the_settings_were_saved_from() => Run(temp =>
+    {
+        var (first, _, _) = Connect(temp);
+        ChangeProtocol(first);
+        Click(first, Named<RadioButton>(first, "ReaderButton"));
+        Click(first, Named<Button>(first, "Disconnect"));
+        first.Close();
+
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader(SimReader.Cpz2) };
+        var (window, vm) = Open(temp, keepSaved: true, ports: ports);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+
+        Click(window, RestoreButton(window, "Timeline"));
+        Assert.StartsWith("Connect and read the reader first", Named<TextBlock>(window, "HistoryNotice").Text);
+
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Click(window, Named<Button>(window, "Connect"));
+        ShowHistory(window);
+        Click(window, RestoreButton(window, "Timeline"));
+
+        Assert.StartsWith("The connected reader is not the model", Named<TextBlock>(window, "HistoryNotice").Text);
+        Assert.Same(vm.HistoryNav.Page, vm.Current);
+        Assert.DoesNotContain((byte)0x1C, ports.Reader!.Commands);
+    });
+
+    /// <summary>The one Restore button shown in the list named <paramref name="list"/>.</summary>
+    private static Button RestoreButton(Window window, string list) =>
+        Named<ItemsControl>(window, list).GetVisualDescendants().OfType<Button>()
+            .Single(b => b.IsEffectivelyVisible && b.Content as string == "Restore settings before this");
+
     private static void ShowHistory(Window window) => Click(window, Named<RadioButton>(window, "HistoryButton"));
 
     /// <summary>Sets the protocol to Wiegand 26 on the settings page and applies it.</summary>

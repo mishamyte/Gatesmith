@@ -708,4 +708,43 @@
   <data name="Event_AutoRefused" xml:space="preserve">
     <value>Імовірно, зчитувач не був у майстер-режимі.</value>
   </data>
+  <data name="History_Restore" xml:space="preserve">
+    <value>Відновити налаштування до цієї зміни</value>
+  </data>
+  <data name="History_HowTitle" xml:space="preserve">
+    <value>Як працює повернення</value>
+  </data>
+  <data name="History_HowText" xml:space="preserve">
+    <value>Ви бачите, що саме зміниться, і підтверджуєте це на сторінці налаштувань. Спершу Gatesmith перевіряє, що зчитувач досі має налаштування, залишені зміною; якщо ні, це може бути інший зчитувач, і Gatesmith запитає, перш ніж продовжити.</value>
+  </data>
+  <data name="History_RestoreConnect" xml:space="preserve">
+    <value>Спершу підключіть і прочитайте зчитувач: повернення надсилає йому попередні налаштування.</value>
+  </data>
+  <data name="History_RestoreUnreadable" xml:space="preserve">
+    <value>Налаштування, збережені перед цією зміною, не вдається прочитати.</value>
+  </data>
+  <data name="History_RestoreOtherReader" xml:space="preserve">
+    <value>Підключений зчитувач — не та модель і прошивка, на яких зроблено цю зміну, тож ці налаштування не можна на нього повернути.</value>
+  </data>
+  <data name="History_RestoreDiffers" xml:space="preserve">
+    <value>Зчитувач не має налаштувань, залишених цією зміною: це може бути інший зчитувач, або його налаштування відтоді змінилися. Продовжуйте, лише якщо хочете встановити попередні налаштування замість теперішніх.</value>
+  </data>
+  <data name="History_GoOn" xml:space="preserve">
+    <value>Продовжити</value>
+  </data>
+  <data name="History_Cancel" xml:space="preserve">
+    <value>Скасувати</value>
+  </data>
+  <data name="Settings_ReviewRestoreTitle" xml:space="preserve">
+    <value>Перегляньте повернення до попередніх налаштувань</value>
+  </data>
+  <data name="Settings_NothingToRestore" xml:space="preserve">
+    <value>Нічого відновлювати: зчитувач уже має ці налаштування.</value>
+  </data>
+  <data name="Settings_CannotRestore" xml:space="preserve">
+    <value>Ці налаштування не можна повернути звідси: ця сторінка не може встановити те, що відрізняється, як було. Їх містить резервна копія, збережена перед зміною.</value>
+  </data>
+  <data name="Settings_RestorePartial" xml:space="preserve">
+    <value>Не все можна повернути: те, що ця сторінка не може встановити як було (час відкриття 0, налаштування, яких вона не пропонує для цього зчитувача, біти, яких не задає жодне налаштування), лишається таким, як є.</value>
+  </data>
 </root>

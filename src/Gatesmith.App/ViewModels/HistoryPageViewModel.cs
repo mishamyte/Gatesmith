@@ -4,28 +4,37 @@ using CommunityToolkit.Mvvm.Input;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Readers;
 using Gatesmith.Device;
+using Gatesmith.Protocol;
 
 /// <summary>
 /// What Gatesmith did: this session (every connection since the app opened) as the changes it made, and the archive,
 /// every earlier session, one opened at a time as a timeline that can be exported. Read from the session store each
-/// time the page is shown.
+/// time the page is shown. A settings change can be set back: History checks the reader and stages the change on the
+/// Settings page, for review there.
 /// </summary>
 public sealed partial class HistoryPageViewModel : PageViewModel
 {
     private readonly ReaderService reader;
     private readonly PreferencesViewModel preferences;
+    private readonly SettingsPageViewModel settings;
+    private readonly Action showSettings;
     private bool archive;
     private DateTimeOffset? started;
     private IReadOnlyList<string> readers = [];
     private SessionSummary? opened;
     private string? exportedTo;
     private Problem? problem;
+    private string? notice;
+    private (HistoryRow Row, Backup Backup)? pending;
 
-    public HistoryPageViewModel(ReaderService reader, PreferencesViewModel preferences)
+    public HistoryPageViewModel(
+        ReaderService reader, PreferencesViewModel preferences, SettingsPageViewModel settings, Action showSettings)
         : base("Nav_History")
     {
         this.reader = reader;
         this.preferences = preferences;
+        this.settings = settings;
+        this.showSettings = showSettings;
         Tabs =
         [
             new Choice(() => L["History_ThisSession"], () => !archive, () => ShowArchive(false)),
@@ -95,6 +104,12 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
     public string? Problem => problem?.Text(preferences.Current.ShowTechnical);
 
+    /// <summary>Why the settings before a change cannot be set back now.</summary>
+    public string? Notice => notice is { } key ? L[key] : null;
+
+    /// <summary>The reader does not hold what the change to set back left: going on needs the user's word.</summary>
+    public bool IsConfirming => pending is not null;
+
     private static Localizer L => Localizer.Instance;
 
     /// <summary>Reads the session store again: the page shows what it holds now.</summary>
@@ -111,7 +126,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             readers = [.. mine.SelectMany(s => s.Readers).Select(RecordTexts.Model).Distinct()];
             Changes =
             [
-                .. mine.SelectMany(s => HistoryRow.Of(store.Load(s.Id).Steps, true, Technical))
+                .. mine.SelectMany(s => HistoryRow.Of(store.Load(s.Id), true, Technical, Restore))
                     .OrderByDescending(r => r.Time),
             ];
             problem = null;
@@ -162,6 +177,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
     private void ShowArchive(bool on)
     {
+        (notice, pending) = (null, null);
         archive = on;
         opened = null;
         Timeline = [];
@@ -174,6 +190,63 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         Refresh();
     }
 
+    /// <summary>
+    /// Sets back the settings saved before <paramref name="row"/>'s change: only to the reader they were saved from
+    /// (same model and firmware), and, unless it still holds what the change left, only once the user says to go on.
+    /// The change goes to the Settings page, for review.
+    /// </summary>
+    private void Restore(HistoryRow row)
+    {
+        (notice, pending, problem) = (null, null, null);
+        if (reader is not { Last: { Params: { } now } r, IsStale: false, IsBusy: false })
+        {
+            notice = "History_RestoreConnect";
+        }
+        else if (Load(row) is { } backup)
+        {
+            if (!backup.Device.Equals(r.Device))
+            {
+                notice = "History_RestoreOtherReader";
+            }
+            else if (row.After is { } after && after.AsSpan().SequenceEqual(now.Raw))
+            {
+                Stage(backup);
+                return;
+            }
+            else
+            {
+                pending = (row, backup);
+            }
+        }
+
+        Refresh();
+    }
+
+    /// <summary>The backup saved before <paramref name="row"/>'s change; null, with the problem, if unreadable.</summary>
+    private Backup? Load(HistoryRow row)
+    {
+        try
+        {
+            var backup = Backup.OfJson(File.ReadAllText(row.BackupPath!));
+            _ = new ParamBlock(backup.Params);
+            return backup;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException
+            or ArgumentException or System.Text.Json.JsonException)
+        {
+            problem = new Problem("History_RestoreUnreadable", e.Message);
+            return null;
+        }
+    }
+
+    private void Stage(Backup backup)
+    {
+        (notice, pending) = (null, null);
+        settings.StageRestore(new ParamBlock(backup.Params));
+        Refresh();
+        showSettings();
+    }
+
     /// <summary>Opens <paramref name="row"/>'s session as a timeline.</summary>
     private void Open(ArchiveRow row)
     {
@@ -181,7 +254,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         {
             var record = reader.Store.Load(row.Summary.Id);
             opened = record.Summary;
-            Timeline = HistoryRow.Of(record.Steps, false, Technical);
+            Timeline = HistoryRow.Of(record, false, Technical, Restore);
             exportedTo = null;
             problem = null;
         }
@@ -194,6 +267,26 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     }
 
     private void Refresh() => OnPropertyChanged(string.Empty);
+
+    /// <summary>Sets back the settings asked about, although the reader holds something else now.</summary>
+    [RelayCommand]
+    private Task GoOnAsync()
+    {
+        if (pending is { Backup: var backup } && reader is { Last.Params: not null, IsStale: false, IsBusy: false })
+        {
+            Stage(backup);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task CancelAsync()
+    {
+        pending = null;
+        Refresh();
+        return Task.CompletedTask;
+    }
 
     [RelayCommand]
     private Task BackAsync()

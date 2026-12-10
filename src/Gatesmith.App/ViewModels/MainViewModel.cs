@@ -15,10 +15,11 @@ public sealed partial class MainViewModel : LocalizedObject
     {
         this.reader = reader;
         Preferences = preferences;
-        SettingsNav = Nav(new SettingsPageViewModel(reader, preferences, ShowReaderPage));
+        var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage);
+        SettingsNav = Nav(settingsPage);
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage));
         FirmwareNav = Nav(new PlaceholderPageViewModel("Nav_Firmware", "Page_Firmware_About"));
-        HistoryNav = Nav(new HistoryPageViewModel(reader, preferences));
+        HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
         PreferencesNav = Nav(preferences);
         var settings = SettingsNav;
         var filters = FiltersNav;

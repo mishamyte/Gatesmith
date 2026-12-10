@@ -708,4 +708,43 @@
   <data name="Event_AutoRefused" xml:space="preserve">
     <value>The reader was probably not in master mode.</value>
   </data>
+  <data name="History_Restore" xml:space="preserve">
+    <value>Restore settings before this</value>
+  </data>
+  <data name="History_HowTitle" xml:space="preserve">
+    <value>How going back works</value>
+  </data>
+  <data name="History_HowText" xml:space="preserve">
+    <value>You see exactly what will change and confirm it on the Settings page. Gatesmith first checks that the reader still holds the settings the change left; if it does not, it may be another reader, and Gatesmith asks before going on.</value>
+  </data>
+  <data name="History_RestoreConnect" xml:space="preserve">
+    <value>Connect and read the reader first: going back sends the earlier settings to it.</value>
+  </data>
+  <data name="History_RestoreUnreadable" xml:space="preserve">
+    <value>The settings saved before this change cannot be read.</value>
+  </data>
+  <data name="History_RestoreOtherReader" xml:space="preserve">
+    <value>The connected reader is not the model and firmware this change was made on, so these settings cannot go back to it.</value>
+  </data>
+  <data name="History_RestoreDiffers" xml:space="preserve">
+    <value>The reader does not hold the settings this change left: it may be another reader, or its settings changed since. Go on only if you mean to set the earlier settings over what it holds now.</value>
+  </data>
+  <data name="History_GoOn" xml:space="preserve">
+    <value>Go on</value>
+  </data>
+  <data name="History_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Settings_ReviewRestoreTitle" xml:space="preserve">
+    <value>Review going back to the earlier settings</value>
+  </data>
+  <data name="Settings_NothingToRestore" xml:space="preserve">
+    <value>Nothing to restore: the reader already holds those settings.</value>
+  </data>
+  <data name="Settings_CannotRestore" xml:space="preserve">
+    <value>Those settings cannot be set back from here: this page cannot set what differs as it was. The backup saved before the change holds them.</value>
+  </data>
+  <data name="Settings_RestorePartial" xml:space="preserve">
+    <value>Not everything can be set back: what this page cannot set as it was (an open time of 0, settings it does not offer for this reader, bits no setting uses) stays as it is now.</value>
+  </data>
 </root>

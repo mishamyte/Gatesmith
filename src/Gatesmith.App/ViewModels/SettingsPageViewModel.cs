@@ -94,7 +94,12 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     public bool HidesBits { get; private set; }
 
     public string ReviewTitle =>
-        Localizer.Instance[review is { IsUndo: true } ? "Settings_ReviewUndoTitle" : "Settings_ReviewTitle"];
+        Localizer.Instance[review switch
+        {
+            { IsUndo: true } => "Settings_ReviewUndoTitle",
+            { IsRestore: true } => "Settings_ReviewRestoreTitle",
+            _ => "Settings_ReviewTitle",
+        }];
 
     /// <summary>How the last change went, or null while none is shown.</summary>
     public ChangeResult? Result { get; private set; }
@@ -164,6 +169,12 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         RefreshRows();
         Refresh();
     }
+
+    /// <summary>
+    /// Stages the change back to <paramref name="target"/>, settings saved before an earlier change, for review (from
+    /// History, which checked the reader is the one they were saved from). Edits in progress stay for after it.
+    /// </summary>
+    internal void StageRestore(ParamBlock target) => StageBack(target, false);
 
     private void ReaderChanged(string? property)
     {
@@ -244,7 +255,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// Fixes the change to review: the reader and the write <paramref name="list"/> makes on <paramref name="before"/>.
     /// Refuses (false, with a notice) when the write would not set every field asked for as asked.
     /// </summary>
-    private bool Prepare(ReadResult r, ParamBlock before, ParamEdit[] list, bool isUndo)
+    private bool Prepare(ReadResult r, ParamBlock before, ParamEdit[] list, bool isUndo, bool isRestore = false)
     {
         var plan = ReaderService.Plan(r.Device, before, list);
         if (plan.Unmet.Length > 0)
@@ -254,7 +265,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
             return false;
         }
 
-        review = new ParamReview(r.Device, plan, isUndo);
+        review = new ParamReview(r.Device, plan, isUndo, isRestore);
         notice = null;
         ListReview();
         Refresh();
@@ -359,7 +370,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
         ChangeApply<ParamWriteResult>? result;
         try
         {
-            result = await reader.ApplyParamsAsync(rv.Device, rv.Plan.Before, rv.Plan.Edits);
+            result = await reader.ApplyParamsAsync(rv.Device, rv.Plan.Before, rv.Plan.Edits, rv.IsRestore);
         }
         finally
         {
@@ -380,29 +391,47 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     [RelayCommand]
     private Task UndoAsync()
     {
-        if (!CanUndo || applied is not { } a || Last is not { Params: { } now } r)
+        if (CanUndo && applied is { } a)
         {
-            return Task.CompletedTask;
-        }
-
-        // Only what the write can set as asked: the compatible write sends an open time of 0 as 100 ms.
-        var all = ReaderService.Plan(r.Device, now, ParamEdits.Between(r.Device, now, a.Before));
-        ParamEdit[] back = [.. all.Edits.Except(all.Unmet)];
-        if (back.Length == 0)
-        {
-            notice = ParamWrite.Differences(now, a.Before).Length == 0
-                ? "Settings_NothingToUndo"
-                : "Settings_CannotUndo";
-            Refresh();
-        }
-        else if (Prepare(r, now, back, true) && ParamWrite.NotRestorable(now, review!.Plan.Frame, a.Before).Length > 0)
-        {
-            // Some earlier settings stay out of reach (an open time of 0, settings not offered here, unused bits).
-            notice = "Settings_UndoPartial";
-            Refresh();
+            StageBack(a.Before, true);
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Stages the change from what the reader holds now back to <paramref name="target"/>, for review: what the last
+    /// change started from (undo), or settings saved before an earlier one (restore). A notice says when nothing, or
+    /// not everything, can be set back.
+    /// </summary>
+    private void StageBack(ParamBlock target, bool undo)
+    {
+        if (Last is not { Params: { } now } r)
+        {
+            return;
+        }
+
+        // Only what the write can set as asked: the compatible write sends an open time of 0 as 100 ms.
+        var all = ReaderService.Plan(r.Device, now, ParamEdits.Between(r.Device, now, target));
+        ParamEdit[] back = [.. all.Edits.Except(all.Unmet)];
+        if (back.Length == 0)
+        {
+            notice = (ParamWrite.Differences(now, target).Length == 0, undo) switch
+            {
+                (true, true) => "Settings_NothingToUndo",
+                (true, false) => "Settings_NothingToRestore",
+                (false, true) => "Settings_CannotUndo",
+                _ => "Settings_CannotRestore",
+            };
+            Refresh();
+        }
+        else if (Prepare(r, now, back, undo, !undo)
+            && ParamWrite.NotRestorable(now, review!.Plan.Frame, target).Length > 0)
+        {
+            // Some earlier settings stay out of reach (an open time of 0, settings not offered here, unused bits).
+            notice = undo ? "Settings_UndoPartial" : "Settings_RestorePartial";
+            Refresh();
+        }
     }
 
     [RelayCommand]
@@ -425,5 +454,5 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     }
 
     /// <summary>A change fixed for review: the reader and the write, which Apply sends as it is.</summary>
-    private sealed record ParamReview(DeviceInfo Device, ParamPlan Plan, bool IsUndo);
+    private sealed record ParamReview(DeviceInfo Device, ParamPlan Plan, bool IsUndo, bool IsRestore);
 }

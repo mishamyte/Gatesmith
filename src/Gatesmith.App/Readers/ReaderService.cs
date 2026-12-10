@@ -98,8 +98,9 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     /// </summary>
     /// <returns>What the change did, or null when another operation was running and nothing started.</returns>
     /// <exception cref="ArgumentException">An edit this reader does not offer or a value it does not take.</exception>
+    /// <param name="restore">The edits set back settings saved before an earlier change: recorded as a restore.</param>
     public Task<ChangeApply<ParamWriteResult>?> ApplyParamsAsync(
-        DeviceInfo device, ParamBlock before, IReadOnlyList<ParamEdit> edits)
+        DeviceInfo device, ParamBlock before, IReadOnlyList<ParamEdit> edits, bool restore = false)
     {
         var plan = Plan(device, before, edits);
         return ChangeAsync(
@@ -107,7 +108,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
             before,
             _ => true,
             c => c.Steps.RecordWriteAsync(
-                WriteKind.Params,
+                restore ? WriteKind.Restore : WriteKind.Params,
                 plan.Changes,
                 plan.Frame,
                 c.Reader.WriteParamsAsync(device, before, plan.Edited, WritePolicy.Compatible, CancellationToken.None)),

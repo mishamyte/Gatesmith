@@ -708,4 +708,43 @@
   <data name="Event_AutoRefused" xml:space="preserve">
     <value>Вероятно, считыватель не был в мастер-режиме.</value>
   </data>
+  <data name="History_Restore" xml:space="preserve">
+    <value>Восстановить настройки до этого изменения</value>
+  </data>
+  <data name="History_HowTitle" xml:space="preserve">
+    <value>Как работает возврат</value>
+  </data>
+  <data name="History_HowText" xml:space="preserve">
+    <value>Вы видите, что именно изменится, и подтверждаете это на странице настроек. Сначала Gatesmith проверяет, что считыватель всё ещё содержит настройки, оставленные изменением; если нет, это может быть другой считыватель, и Gatesmith спросит, прежде чем продолжить.</value>
+  </data>
+  <data name="History_RestoreConnect" xml:space="preserve">
+    <value>Сначала подключите и прочитайте считыватель: возврат отправляет ему прежние настройки.</value>
+  </data>
+  <data name="History_RestoreUnreadable" xml:space="preserve">
+    <value>Настройки, сохранённые перед этим изменением, не удаётся прочитать.</value>
+  </data>
+  <data name="History_RestoreOtherReader" xml:space="preserve">
+    <value>Подключённый считыватель — не та модель и прошивка, на которых сделано это изменение, поэтому эти настройки нельзя на него вернуть.</value>
+  </data>
+  <data name="History_RestoreDiffers" xml:space="preserve">
+    <value>Считыватель не содержит настроек, оставленных этим изменением: это может быть другой считыватель, или его настройки с тех пор изменились. Продолжайте, только если хотите установить прежние настройки вместо текущих.</value>
+  </data>
+  <data name="History_GoOn" xml:space="preserve">
+    <value>Продолжить</value>
+  </data>
+  <data name="History_Cancel" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="Settings_ReviewRestoreTitle" xml:space="preserve">
+    <value>Проверьте возврат к прежним настройкам</value>
+  </data>
+  <data name="Settings_NothingToRestore" xml:space="preserve">
+    <value>Нечего восстанавливать: считыватель уже содержит эти настройки.</value>
+  </data>
+  <data name="Settings_CannotRestore" xml:space="preserve">
+    <value>Эти настройки нельзя вернуть отсюда: эта страница не может установить то, что отличается, как было. Их содержит резервная копия, сохранённая перед изменением.</value>
+  </data>
+  <data name="Settings_RestorePartial" xml:space="preserve">
+    <value>Не всё можно вернуть: то, что эта страница не может установить как было (время открытия 0, настройки, которых она не предлагает для этого считывателя, биты, которые не использует ни одна настройка), останется как есть.</value>
+  </data>
 </root>

@@ -1,5 +1,6 @@
 namespace Gatesmith.App.ViewModels;
 
+using CommunityToolkit.Mvvm.Input;
 using Gatesmith.App.Localization;
 using Gatesmith.Device;
 using Gatesmith.Protocol;
@@ -8,7 +9,7 @@ using Gatesmith.Protocol;
 /// One line of a session's history: a step, or a write with how it ended (its Sent and Result steps together). Texts
 /// follow the language; the technical text (frames, status, port) shows only while technical details are on.
 /// </summary>
-public sealed class HistoryRow : LocalizedObject
+public sealed partial class HistoryRow : LocalizedObject
 {
     /// <summary>How many fields a write's line names before it says how many more there are.</summary>
     private const int Named = 2;
@@ -59,6 +60,14 @@ public sealed class HistoryRow : LocalizedObject
     /// <summary>The line is a write: it has a badge saying how it ended.</summary>
     public bool IsWrite => Sent is not null || Result is not null;
 
+    /// <summary>
+    /// The write changed settings (or may have), and the settings saved before it are in the session: they can be
+    /// set back.
+    /// </summary>
+    public bool CanRestore => OnRestore is not null && BackupPath is not null
+        && (Sent ?? Result)?.Write is WriteKind.Params or WriteKind.Restore
+        && Result?.Outcome is not WriteOutcome.Refused;
+
     /// <summary>The ReaderRead step last before a write.</summary>
     internal SessionStep? ReaderStep { get; private init; }
 
@@ -68,26 +77,47 @@ public sealed class HistoryRow : LocalizedObject
     /// <summary>A write's Result step (null when it ended with no result recorded).</summary>
     internal SessionStep? Result { get; private init; }
 
+    /// <summary>The backup saved before a write, in its session folder.</summary>
+    internal string? BackupPath { get; private init; }
+
+    /// <summary>What the read-back after a write showed (its 2A data), or null when there was none.</summary>
+    internal byte[]? After => Result is { } r ? ReadBack(r.Technical) : null;
+
+    /// <summary>Where Restore goes; null where the page offers none.</summary>
+    private Action<HistoryRow>? OnRestore { get; init; }
+
     /// <summary>
-    /// Every step of <paramref name="steps"/>, a write's Sent and Result as one line; or, with
-    /// <paramref name="writesOnly"/>, the writes alone.
+    /// Every step of <paramref name="record"/>, a write's Sent and Result as one line; or, with
+    /// <paramref name="writesOnly"/>, the writes alone. A write whose settings can be set back offers it through
+    /// <paramref name="restore"/>.
     /// </summary>
-    internal static List<HistoryRow> Of(IEnumerable<SessionStep> steps, bool writesOnly, Func<bool> technical)
+    internal static List<HistoryRow> Of(
+        SessionRecord record, bool writesOnly, Func<bool> technical, Action<HistoryRow>? restore = null)
     {
         var rows = new List<HistoryRow>();
         SessionStep? reader = null;
         SessionStep? sent = null;
+        SessionStep? backup = null;
+
+        void Add(SessionStep? s, SessionStep? result)
+        {
+            // A backup recorded as unreadable (copied in) cannot be restored.
+            var path = backup is { File.Length: > 0, Text.Length: 0 } b
+                ? Path.Combine(record.Summary.Folder, b.File)
+                : null;
+            rows.Add(Write(s, result, reader, technical, path, restore));
+            (sent, backup) = (null, null);
+        }
 
         void Flush()
         {
             if (sent is { } s)
             {
-                rows.Add(Write(s, null, reader, technical));
-                sent = null;
+                Add(s, null);
             }
         }
 
-        foreach (var step in steps)
+        foreach (var step in record.Steps)
         {
             switch (step.Kind)
             {
@@ -96,14 +126,17 @@ public sealed class HistoryRow : LocalizedObject
                     sent = step;
                     break;
                 case StepKind.Result:
-                    rows.Add(Write(sent, step, reader, technical));
-                    sent = null;
+                    Add(sent, step);
                     break;
                 default:
                     Flush();
                     if (step.Kind == StepKind.ReaderRead)
                     {
                         reader = step;
+                    }
+                    else if (step.Kind == StepKind.BackupSaved)
+                    {
+                        backup = step;
                     }
 
                     if (!writesOnly)
@@ -121,7 +154,13 @@ public sealed class HistoryRow : LocalizedObject
 
     internal void Refresh() => OnPropertyChanged(string.Empty);
 
-    private static HistoryRow Write(SessionStep? sent, SessionStep? result, SessionStep? reader, Func<bool> technical)
+    private static HistoryRow Write(
+        SessionStep? sent,
+        SessionStep? result,
+        SessionStep? reader,
+        Func<bool> technical,
+        string? backupPath,
+        Action<HistoryRow>? restore)
     {
         var any = (sent ?? result)!;
         var kind = any.Write is { } k ? k : (WriteKind?)null;
@@ -161,7 +200,24 @@ public sealed class HistoryRow : LocalizedObject
             ReaderStep = reader,
             Sent = sent,
             Result = result,
+            BackupPath = backupPath,
+            OnRestore = restore,
         };
+    }
+
+    /// <summary>The bytes a Result step's technical text says were read back ("reply 55; read back …").</summary>
+    private static byte[]? ReadBack(string technical)
+    {
+        const string ReadBackPrefix = "read back ";
+        var part = technical.Split("; ").FirstOrDefault(p => p.StartsWith(ReadBackPrefix, StringComparison.Ordinal));
+        try
+        {
+            return part is null ? null : Hex.Parse(part[ReadBackPrefix.Length..]);
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     private static HistoryRow Step(SessionStep step, Func<bool> technical)
@@ -189,5 +245,16 @@ public sealed class HistoryRow : LocalizedObject
             _ => ("Event_Imported", () => step.Text, string.Empty),
         };
         return new HistoryRow(step.Time, () => loc[title], detail, none, text, technical);
+    }
+
+    [RelayCommand]
+    private Task RestoreAsync()
+    {
+        if (CanRestore)
+        {
+            OnRestore!(this);
+        }
+
+        return Task.CompletedTask;
     }
 }

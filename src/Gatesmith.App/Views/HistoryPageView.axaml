@@ -58,6 +58,19 @@
         </Border>
 
         <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
+        <TextBlock Name="HistoryNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
+
+        <!-- Setting back settings the reader does not hold as the change left them: the user's word first. -->
+        <Border Name="Confirm" Classes="card" IsVisible="{Binding IsConfirming}">
+            <StackPanel Spacing="12">
+                <TextBlock Text="{l:Tr History_RestoreDiffers}" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Name="GoOn" Classes="accent" Content="{l:Tr History_GoOn}" Command="{Binding GoOnCommand}"/>
+                    <Button Name="Cancel" Classes="quiet" Content="{l:Tr History_Cancel}"
+                            Command="{Binding CancelCommand}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
 
         <!-- This session: the changes it made. -->
         <StackPanel Name="ThisSession" Spacing="16" IsVisible="{Binding IsSession}">
@@ -67,7 +80,7 @@
             </WrapPanel>
             <Border Classes="card" Padding="0">
                 <StackPanel>
-                    <Grid Classes="head" ColumnDefinitions="80,190,*,150" Margin="20,14">
+                    <Grid Classes="head" ColumnDefinitions="70,170,*,130,Auto" Margin="20,14">
                         <TextBlock Text="{l:Tr History_When}"/>
                         <TextBlock Grid.Column="1" Text="{l:Tr History_Reader}"/>
                         <TextBlock Grid.Column="2" Text="{l:Tr History_Change}"/>
@@ -77,7 +90,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:HistoryRow">
                                 <Border Classes="row">
-                                    <Grid ColumnDefinitions="80,190,*,150">
+                                    <Grid ColumnDefinitions="70,170,*,130,Auto">
                                         <TextBlock Classes="muted" Text="{Binding When}"/>
                                         <TextBlock Grid.Column="1" Text="{Binding Reader}" TextWrapping="Wrap"
                                                    Margin="0,0,12,0"/>
@@ -93,6 +106,9 @@
                                                 Classes.warn="{Binding IsWarn}">
                                             <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
                                         </Border>
+                                        <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Top"
+                                                Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
+                                                IsVisible="{Binding CanRestore}"/>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -104,12 +120,20 @@
                     </Border>
                 </StackPanel>
             </Border>
-            <Border Classes="card">
-                <StackPanel Spacing="4">
-                    <TextBlock FontWeight="SemiBold" Text="{l:Tr History_CloseTitle}"/>
-                    <TextBlock Classes="muted" Text="{l:Tr History_CloseText}" TextWrapping="Wrap"/>
-                </StackPanel>
-            </Border>
+            <UniformGrid Columns="2" ColumnSpacing="16">
+                <Border Classes="card">
+                    <StackPanel Spacing="4">
+                        <TextBlock FontWeight="SemiBold" Text="{l:Tr History_HowTitle}"/>
+                        <TextBlock Classes="muted" Text="{l:Tr History_HowText}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+                <Border Classes="card">
+                    <StackPanel Spacing="4">
+                        <TextBlock FontWeight="SemiBold" Text="{l:Tr History_CloseTitle}"/>
+                        <TextBlock Classes="muted" Text="{l:Tr History_CloseText}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
         </StackPanel>
 
         <!-- The archive: earlier sessions. -->
@@ -171,7 +195,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:HistoryRow">
                             <Border Classes="row">
-                                <Grid ColumnDefinitions="60,Auto,*,Auto" ColumnSpacing="14">
+                                <Grid ColumnDefinitions="60,Auto,*,Auto,Auto" ColumnSpacing="14">
                                     <TextBlock Classes="muted" Text="{Binding When}"/>
                                     <Ellipse Grid.Column="1" Classes="dot" Classes.ok="{Binding IsOk}"
                                              Classes.warn="{Binding IsWarn}"/>
@@ -187,6 +211,9 @@
                                             Classes.warn="{Binding IsWarn}" IsVisible="{Binding IsWrite}">
                                         <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
                                     </Border>
+                                    <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Top"
+                                            Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
+                                            IsVisible="{Binding CanRestore}"/>
                                 </Grid>
                             </Border>
                         </DataTemplate>
