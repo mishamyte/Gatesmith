@@ -160,8 +160,8 @@ type BootMode =
     | New = 1
 
 /// The original configurator's per-model rules (A §3, B §2–3, C §4.1), checked against the reference runs where
-/// they show. Gatesmith is stricter for Z-2 filter writes and can probe beyond the read rules. They are not proof
-/// of what a reader accepts: read-only probes (e.g. 2B on CP-Z-2) can show more.
+/// they show. Gatesmith is stricter for Z-2 filter writes, can probe beyond the read rules, and reads 2B on the CP-Z-2
+/// MF-I (`AlsoReadsFilters`). They are not proof of what a reader accepts: read-only probes can show more.
 type Capabilities =
     {
         /// Parameters (2A) are read. False for Z-2 desktop readers (10, 11, 12).
@@ -172,8 +172,8 @@ type Capabilities =
         /// Filters (2B) are read, and only in protected mode (models 1, 2, 15, 16).
         ReadsFilters: bool
         /// Gatesmith also reads 2B in protected mode where the original does not, as the reader answers it: the CP-Z-2
-        /// (model 4; 1.7.28 on hardware, SPEC §8 row 19), whose filters are otherwise set only automatically. Their
-        /// switches use the layout known from models 1 and 2 (B §2.1), unconfirmed on this model.
+        /// MF-I (model 4; fw 1.7.28 on hardware, SPEC §8 rows 6, 19), whose filters are otherwise set only
+        /// automatically. Bits as in B §2.1 with Zero not inverted; neither is confirmed on this model.
         AlsoReadsFilters: bool
         /// The Zero filter bit means "off" (models 1, 2).
         ZeroInverted: bool

@@ -74,6 +74,20 @@ public abstract class UiTest(UiSession ui)
     /// <summary>Runs the jobs posted to the UI thread, as the app's dispatcher would next.</summary>
     protected static void Dispatch() => Dispatcher.UIThread.RunJobs();
 
+    /// <summary>One port watch, as the app's timer runs it: its listing finishes off the UI thread.</summary>
+    protected static void Watch(MainViewModel vm)
+    {
+        var watch = vm.AutoConnect.WatchAsync();
+        while (!watch.IsCompleted)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Yield();
+        }
+
+        watch.GetAwaiter().GetResult();
+        Dispatch();
+    }
+
     /// <summary>Sets the protocol to Wiegand 26 on the settings page and applies it.</summary>
     protected static void ChangeProtocol(Window window)
     {

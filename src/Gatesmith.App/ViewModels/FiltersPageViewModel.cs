@@ -88,6 +88,15 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     /// </summary>
     public bool ShowsFiltersNow => NowSet is not null && !CanSwitch && !IsStale;
 
+    /// <summary>
+    /// Why no filters show for a CP-Z-2 MF-I in protected mode, whose 2B read is beyond the original's: no usable
+    /// reply, a refusal, or a block that cannot be decoded. Null otherwise.
+    /// </summary>
+    public string? FiltersMissing =>
+        Last is { Capabilities.AlsoReadsFilters: true, Params.Mode: 1 } && NowSet is null && !IsStale
+            ? L["Filters_NoAnswer"]
+            : null;
+
     /// <summary>The filters that are on, as read.</summary>
     public IReadOnlyList<string> On =>
         NowSet is { } s ? [.. FilterFields.All.Where(s.Get).Select(FilterTexts.Caption)] : [];
@@ -159,14 +168,17 @@ public sealed partial class FiltersPageViewModel : PageViewModel
 
     /// <summary>
     /// What automatic setup did to the filters when no switch is listed: nothing, a setting no switch shows (as it
-    /// does on a CP-Z-2, SPEC §8 row 19), or unknown.
+    /// does on a CP-Z-2 MF-I, SPEC §8 row 19), or unknown.
     /// </summary>
-    public string? AutoEffect => autoSet?.Write is { Before: { } b, After: { } a }
-        ? !(b.HasValidHeader && a.HasValidHeader) ? L["Filters_NotDecoded"]
-        : AutoChanges.Count > 0 ? null
-        : b.Equals(a) ? L["Filters_NothingChanged"]
-        : L["Filters_HiddenChanged"]
-        : null;
+    public string? AutoEffect => autoSet?.Write switch
+    {
+        { Before: { } b, After: { } a } => !(b.HasValidHeader && a.HasValidHeader) ? L["Filters_NotDecoded"]
+            : AutoChanges.Count > 0 ? null
+            : b.Equals(a) ? L["Filters_NothingChanged"]
+            : L["Filters_HiddenChanged"],
+        { Before: null, After: not null } => L["Filters_BeforeUnknown"],
+        _ => null,
+    };
 
     /// <summary>
     /// The switches were read on a model whose filter block Gatesmith knows only by assumption (the original reads

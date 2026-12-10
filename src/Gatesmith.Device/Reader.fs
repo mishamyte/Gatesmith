@@ -16,6 +16,9 @@ type BlockRead =
     | Refused = 2
     /// The reader accepted the request but sent too little to decode.
     | TooShort = 3
+    /// Sent, with no usable reply (none, or a broken frame). Only for a read beyond the original's (2B on the
+    /// CP-Z-2 MF-I), which must not fail the whole read.
+    | Unanswered = 4
 
 /// Everything one Read param pass learned. Params and Filters are set exactly when their read is BlockRead.Read.
 type ReadResult =
@@ -26,10 +29,11 @@ type ReadResult =
         /// Status of the 2A reply, for technical details; null when 2A was not sent (Z-2 desktop readers).
         ParamsStatus: Nullable<byte>
         Params: ParamBlock | null
-        /// 2B is part of the normal read here (models 1/2/15/16 in protected mode), not a probe.
+        /// 2B is part of the original's read here (models 1/2/15/16 in protected mode); false for a probe, and for the
+        /// CP-Z-2 MF-I's read (`Capabilities.AlsoReadsFilters`).
         FiltersReadByDefault: bool
         FiltersRead: BlockRead
-        /// Status of the 2B reply, for technical details; null when 2B was not sent.
+        /// Status of the 2B reply, for technical details; null when 2B was not sent or not answered.
         FiltersStatus: Nullable<byte>
         Filters: FilterBlock | null
     }
@@ -233,8 +237,8 @@ type Reader(session: Session) =
 
     member _.Session = session
 
-    /// 28 → 2A (status checked) → 2B on models 1, 2, 15, 16 in protected mode (A §2.3, B §2), or always with
-    /// `probeFilters`.
+    /// 28 → 2A (status checked) → 2B on models 1, 2, 15, 16 in protected mode (A §2.3, B §2), and on the CP-Z-2 MF-I
+    /// in protected mode (SPEC §8 rows 6, 19), or always with `probeFilters`.
     member this.ReadAllAsync(probeFilters: bool, ct: CancellationToken) : Task<ReadResult> =
         this.ReadAllAsync(false, probeFilters, ct)
 
@@ -276,30 +280,30 @@ type Reader(session: Session) =
             let filtersByDefault = caps.ReadsFilters && inProtectedMode
             let filtersToo = caps.AlsoReadsFilters && inProtectedMode
 
-            let notRead: Nullable<byte> * (FilterBlock | null) * BlockRead =
-                Nullable(), null, BlockRead.NotSent
+            let notRead (why: BlockRead) : Nullable<byte> * (FilterBlock | null) * BlockRead = Nullable(), null, why
 
-            let readFilters () =
+            let readFilters (transact: byte[] * CancellationToken -> Task<Reply>) =
                 task {
-                    let! r = session.TransactAsync(Requests.readFilters (), ct)
+                    let! r = transact (Requests.readFilters (), ct)
                     let f = filtersOf r
                     return Nullable r.Status, f, readOf r f
                 }
 
             let! filtersStatus, filters, filtersRead =
                 if filtersByDefault || probeFilters then
-                    readFilters ()
+                    readFilters session.TransactAsync
                 elif filtersToo then
-                    // Beyond the original's read: a reader that does not answer it is read without its filters.
+                    // Beyond the original's read: a reader that does not answer it, or answers garbled, is read
+                    // without its filters. A lost link still ends the read.
                     task {
                         try
-                            return! readFilters ()
-                        with :? DeviceException as e when e.Code = ErrorCode.NoReply ->
-                            session.Note "no reply to 2B: the filters are not read"
-                            return notRead
+                            return! readFilters session.TransactOnceAsync
+                        with :? DeviceException as e when e.Code <> ErrorCode.LinkLost ->
+                            session.Note $"no usable reply to 2B ({e.Code}): the filters are not read"
+                            return notRead BlockRead.Unanswered
                     }
                 else
-                    Task.FromResult notRead
+                    Task.FromResult(notRead BlockRead.NotSent)
 
             return
                 {

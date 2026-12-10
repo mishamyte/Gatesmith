@@ -50,7 +50,7 @@ public sealed partial class MainViewModel : LocalizedObject
 
     public PreferencesViewModel Preferences { get; }
 
-    /// <summary>Connects to the only Z-397 plugged in, when Preferences say so; the head runs its watch.</summary>
+    /// <summary>Connects to the only Z-397 plugged in, when Preferences say so; GatesmithApp runs its watch.</summary>
     public AutoConnect AutoConnect { get; }
 
     public bool IsConnected => reader.Port is not null;

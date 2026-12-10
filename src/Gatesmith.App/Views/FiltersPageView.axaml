@@ -65,6 +65,9 @@
             </StackPanel>
         </Border>
 
+        <TextBlock Name="FiltersMissing" Classes="optional muted" Text="{Binding FiltersMissing}"
+                   TextWrapping="Wrap"/>
+
         <!-- The filters as read, where the page cannot switch them one by one. -->
         <Border Name="FiltersNow" Classes="card" IsVisible="{Binding ShowsFiltersNow}">
             <StackPanel Spacing="12">

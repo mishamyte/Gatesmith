@@ -190,9 +190,10 @@ public static partial class SerialPorts
                 }
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException
+            or ArgumentOutOfRangeException or OverflowException)
         {
-            // No USB identity for this port; it is still listed.
+            // No USB identity for this port (an empty or odd sysfs file during an unplug too); it is still listed.
         }
 
         return null;

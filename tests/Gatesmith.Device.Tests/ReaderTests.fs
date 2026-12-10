@@ -1,4 +1,4 @@
-/// Read operations: which requests go out, in the original order, and what comes back.
+/// Read operations: which requests go out (in the original order, plus 2B on the CP-Z-2 MF-I), and what comes back.
 module Gatesmith.Device.Tests.ReaderTests
 
 open System.Threading
@@ -55,17 +55,85 @@ let ``CP-Z-2 in protected mode: a read sends 28 and 2A, as the original does, th
             @>
     }
 
-[<Fact>]
-let ``a CP-Z-2 that does not answer 2B is read without its filters`` () =
+/// 2B on a CP-Z-2 is beyond the original's read: silence or a broken frame leaves the filters unread, not the reader.
+[<Theory>]
+[<InlineData("silence")>]
+[<InlineData("broken")>]
+let ``a CP-Z-2 that gives no usable 2B reply is read without its filters`` (reply: string) =
     task {
-        let s, _, _, _ =
-            session (byCommand [ Command.Version, [ Cpz2.version ]; Command.ReadParams, [ Cpz2.parameters ] ])
+        let filters = if reply = "broken" then [ corrupt Cpz2.filters ] else []
+
+        let s, link, _, _ =
+            session (
+                byCommand
+                    [
+                        Command.Version, [ Cpz2.version ]
+                        Command.ReadParams, [ Cpz2.parameters ]
+                        Command.ReadFilters, filters
+                    ]
+            )
 
         let! r = Reader(s).ReadAllAsync(false, ct)
         let filtersStatus = Option.ofNullable r.FiltersStatus
         let hasFilters = present r.Filters
-        test <@ filtersStatus = None && not hasFilters && r.FiltersRead = BlockRead.NotSent @>
+        test <@ link.Written |> List.last = "02 07 07 2B 00 3B 00" @>
+        test <@ filtersStatus = None && not hasFilters && r.FiltersRead = BlockRead.Unanswered @>
         test <@ r.ParamsRead = BlockRead.Read @>
+    }
+
+[<Fact>]
+let ``a CP-Z-2's silence to 2B costs one timeout: the read retries only the original's requests`` () =
+    task {
+        let s, link =
+            sessionWith
+                SessionOptions.Default
+                (NullTrafficLog())
+                (byCommand [ Command.Version, [ Cpz2.version ]; Command.ReadParams, [ Cpz2.parameters ] ])
+
+        let! r = Reader(s).ReadAllAsync(false, ct)
+        let sent2B = link.Written |> List.filter ((=) "02 07 07 2B 00 3B 00") |> List.length
+        test <@ sent2B = 1 && r.FiltersRead = BlockRead.Unanswered @>
+    }
+
+[<Fact>]
+let ``a CP-Z-2 that refuses 2B is read without its filters`` () =
+    task {
+        let s, _, _, _ =
+            session (
+                byCommand
+                    [
+                        Command.Version, [ Cpz2.version ]
+                        Command.ReadParams, [ Cpz2.parameters ]
+                        Command.ReadFilters, [ replyFrame Command.ReadFilters 0x02uy [||] ]
+                    ]
+            )
+
+        let! r = Reader(s).ReadAllAsync(false, ct)
+        let filtersStatus = Option.ofNullable r.FiltersStatus
+        let hasFilters = present r.Filters
+        test <@ filtersStatus = Some 2uy && not hasFilters && r.FiltersRead = BlockRead.Refused @>
+        test <@ r.ParamsRead = BlockRead.Read @>
+    }
+
+/// Reader mode and own-key mode: the CP-Z-2 is read as the original reads it.
+[<Theory>]
+[<InlineData("00 00 00 00 A7")>]
+[<InlineData("02 00 00 00 A5")>]
+let ``CP-Z-2 outside protected mode: a read sends 28 and 2A only`` (parameters: string) =
+    task {
+        let s, link, _, _ =
+            session (
+                byCommand
+                    [
+                        Command.Version, [ Cpz2.version ]
+                        Command.ReadParams, [ replyFrame Command.ReadParams 0x55uy (hex parameters) ]
+                        Command.ReadFilters, [ Cpz2.filters ]
+                    ]
+            )
+
+        let! r = Reader(s).ReadAllAsync(false, ct)
+        test <@ link.Written = [ "02 07 07 28 00 38 00"; "02 07 07 2A 00 3A 00" ] @>
+        test <@ r.FiltersRead = BlockRead.NotSent @>
     }
 
 [<Fact>]

@@ -78,6 +78,53 @@ public sealed class AutoConnectTests : IDisposable
     }
 
     [Fact]
+    public async Task A_lost_link_is_not_connected_again_until_the_converter_is_plugged_in_again()
+    {
+        var (service, auto) = Watching();
+        await auto.WatchAsync();
+        ports.Reader!.Unplugged = true;
+        await service.ReadAsync();
+        var lost = service.Problem;
+        ports.Reader.Unplugged = false;
+
+        await auto.WatchAsync();
+        var afterLoss = service.Port;
+        ports.Ports.Clear();
+        await auto.WatchAsync();
+        ports.Ports.Add(FakeReaderPorts.Z397);
+        await auto.WatchAsync();
+
+        Assert.NotNull(lost);
+        Assert.Null(afterLoss);
+        Assert.Equal(FakeReaderPorts.Z397, service.Port);
+        Assert.Equal(["COM11", "COM11"], ports.Opened);
+    }
+
+    /// <summary>A failed listing empties the list: it is not an unplug, which would undo Disconnect.</summary>
+    [Fact]
+    public async Task A_failed_listing_is_not_an_unplug()
+    {
+        var (service, auto) = Watching();
+        await auto.WatchAsync();
+        await service.DisconnectAsync();
+        ports.ListFailure = new DeviceException(ErrorCode.PortError, "the registry is busy");
+        service.ListPorts();
+        var failed = service.Problem;
+
+        await auto.WatchAsync();
+        var kept = service.Problem;
+        ports.ListFailure = null;
+        await auto.WatchAsync();
+
+        Assert.Equal("Error_ListPorts", failed?.Key);
+        Assert.Same(failed, kept);
+        Assert.Null(service.Problem);
+        Assert.Equal([FakeReaderPorts.Z397], service.Ports);
+        Assert.Null(service.Port);
+        Assert.Single(ports.Opened);
+    }
+
+    [Fact]
     public async Task Two_Z397_converters_or_the_preference_off_connect_nothing()
     {
         var (service, auto) = Watching();

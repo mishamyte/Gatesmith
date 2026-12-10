@@ -68,7 +68,8 @@
     <Style Selector="Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Gs.Border}"/>
     </Style>
-    <!-- A quiet button that shows only an icon (Read again in a page's header); its name says what it does. -->
+    <!-- A quiet button that shows only an icon (Read again in a page's header); its tooltip and
+         AutomationProperties.Name say what it does. -->
     <Style Selector="Button.quiet.icon">
         <Setter Property="Width" Value="44"/>
         <Setter Property="Padding" Value="0"/>

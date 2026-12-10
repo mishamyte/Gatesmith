@@ -34,6 +34,25 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task A_watch_keeps_the_port_the_user_picked_while_it_is_there() => Run(temp =>
+    {
+        Store(temp).Save(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false, AutoConnect: false));
+        var ports = new FakeReaderPorts(FakeReaderPorts.Other, FakeReaderPorts.Z397);
+        var (window, vm) = Open(temp, keepSaved: true, ports: ports);
+        Click(window, Radio(window, "USB serial converter on COM7"));
+
+        ports.Ports.Add(FakeReaderPorts.Other with { Name = "COM8" });
+        Watch(vm);
+        var kept = CheckedRadios(window, "port");
+        ports.Ports.Remove(FakeReaderPorts.Other);
+        Watch(vm);
+
+        Assert.Equal(["USB serial converter on COM7"], kept);
+        Assert.Equal(["Z-397 Guard on COM11"], CheckedRadios(window, "port"));
+        Assert.Empty(ports.Opened);
+    });
+
+    [Fact]
     public Task A_Z397_plugged_in_is_listed_and_connected_by_the_watch_unless_turned_off() => Run(temp =>
     {
         var ports = new FakeReaderPorts();
@@ -44,16 +63,14 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<RadioButton>(window, "ReaderButton"));
 
         ports.Ports.Add(FakeReaderPorts.Z397);
-        vm.AutoConnect.WatchAsync().GetAwaiter().GetResult();
-        Dispatch();
+        Watch(vm);
 
         Assert.Equal(["Z-397 Guard on COM11"], CheckedRadios(window, "port"));
         Assert.Empty(ports.Opened);
 
         ShowPreferences(window);
         Click(window, Named<ToggleSwitch>(window, "AutoConnect"));
-        vm.AutoConnect.WatchAsync().GetAwaiter().GetResult();
-        Dispatch();
+        Watch(vm);
 
         Assert.Equal(["COM11"], ports.Opened);
         Assert.NotNull(vm.Reader.Last);

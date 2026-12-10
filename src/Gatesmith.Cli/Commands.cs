@@ -474,6 +474,7 @@ public static class Commands
             {
                 BlockRead.NotSent => "not read for this model and mode (--probe-filters asks anyway)",
                 BlockRead.TooShort => "the reply was too short to decode",
+                BlockRead.Unanswered => "no usable reply: read again to see them",
                 _ => "refused: enter master mode and read again",
             };
             Row("Filters", why);

@@ -11,5 +11,6 @@ public sealed record AppPreferences(
     /// The first run, and what an unreadable file or an unknown word reads as: language and theme follow the system,
     /// no technical details, connecting on its own.
     /// </summary>
-    public static AppPreferences Default { get; } = new(LanguageChoice.System, ThemeChoice.System, false);
+    public static AppPreferences Default { get; } =
+        new(LanguageChoice.System, ThemeChoice.System, ShowTechnical: false, AutoConnect: true);
 }

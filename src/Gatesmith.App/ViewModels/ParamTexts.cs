@@ -74,7 +74,10 @@ internal static class ParamTexts
         _ => L.Format("Mode_Other", mode),
     };
 
-    /// <summary>What the reader's mode means for the cards it lets through (the reader's manual), or null.</summary>
+    /// <summary>
+    /// What the reader's mode means for the cards it lets through, or null. From the reader's manual: the protocol
+    /// spec leaves mode 2 open (SPEC §5).
+    /// </summary>
     public static string? ModeHelp(int mode) => mode switch
     {
         0 => L["Mode_ReaderHelp"],

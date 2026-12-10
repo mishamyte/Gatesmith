@@ -70,7 +70,7 @@
     <value>Connect automatically</value>
   </data>
   <data name="Prefs_AutoConnectNote" xml:space="preserve">
-    <value>With one Z-397 plugged in, Gatesmith connects to it on start and when it is plugged in. Connecting only reads. After Disconnect it waits until the converter is plugged in again.</value>
+    <value>When only one Z-397 is plugged in, Gatesmith connects to it on start and when it is plugged in. Connecting only reads. After Disconnect, Gatesmith waits until the converter is unplugged and plugged in again.</value>
   </data>
   <data name="Prefs_Log" xml:space="preserve">
     <value>Diagnostic log</value>
@@ -172,10 +172,10 @@
     <value>Any card the reader can read works: it passes the card's number on without checking the card.</value>
   </data>
   <data name="Mode_ProtectedHelp" xml:space="preserve">
-    <value>Only cards prepared with the reader's key work, so a copy of a card's number alone does not. The key comes from an IronLogic Object card: the first one shown to the reader is its master card, which manages this mode.</value>
+    <value>Only cards prepared with the reader's key work, so a copy of a card's number alone does not. The key comes from an Iron Logic Object card: the first one shown to the reader is its master card, which manages this mode.</value>
   </data>
   <data name="Mode_OwnKeyHelp" xml:space="preserve">
-    <value>Like protected mode, with a key of your own instead of the one from an IronLogic Object card.</value>
+    <value>Like protected mode, with a key of your own instead of the one from an Iron Logic Object card.</value>
   </data>
   <data name="Settings_ModeNow" xml:space="preserve">
     <value>Mode now: {0}. {1}</value>
@@ -466,7 +466,7 @@
     <value>No filter is on.</value>
   </data>
   <data name="Filters_AutoIntro" xml:space="preserve">
-    <value>This reader cannot have its filters switched one by one. Automatic setup lets it set them itself; what changed shows afterwards.</value>
+    <value>Gatesmith cannot switch this reader's filters one by one. Automatic setup lets the reader set them itself; what changed shows afterwards.</value>
   </data>
   <data name="Filters_AutoTitle" xml:space="preserve">
     <value>Automatic setup</value>
@@ -507,8 +507,14 @@
   <data name="Filters_Unsure" xml:space="preserve">
     <value>On this reader model, Gatesmith cannot yet confirm what every filter means.</value>
   </data>
+  <data name="Filters_BeforeUnknown" xml:space="preserve">
+    <value>The filters were not read before automatic setup, so what changed is not known.</value>
+  </data>
+  <data name="Filters_NoAnswer" xml:space="preserve">
+    <value>The reader did not give its filters this time, so they are not shown. Read it again to see them; automatic setup works without them.</value>
+  </data>
   <data name="Filters_ParamsCard" xml:space="preserve">
-    <value>To switch these filters one by one, Iron Logic uses a parameters card: write it on a Z-2 USB MF desktop reader, then show this reader its Object card and the parameters card.</value>
+    <value>To switch these filters one by one, Iron Logic uses a parameters card: write it with Iron Logic's own software on a Z-2 USB MF desktop reader (Gatesmith cannot), then show this reader its Object card and then the parameters card.</value>
   </data>
   <data name="Filters_Bytes" xml:space="preserve">
     <value>Bytes changed: {0}</value>

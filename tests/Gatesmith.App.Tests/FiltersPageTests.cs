@@ -134,6 +134,35 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.False(Named<Button>(window, "Review").IsEnabled);
     });
 
+    [Fact]
+    public Task A_CP_Z_2_that_gives_no_filters_says_so_and_still_offers_automatic_setup() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Cpz2));
+        ShowFilters(window);
+
+        Assert.StartsWith(
+            "The reader did not give its filters this time", Named<TextBlock>(window, "FiltersMissing").Text);
+        Assert.False(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
+        Assert.True(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
+        Assert.Single(ports.Reader!.Commands, c => c == 0x2B);
+    });
+
+    /// <summary>Out of protected mode the CP-Z-2 is not asked for its filters: those read before go.</summary>
+    [Fact]
+    public Task Filters_read_before_go_when_the_reader_leaves_protected_mode() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, SimReader.Cpz2AutoSetting(CounterOn));
+        ShowFilters(window);
+        Assert.True(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
+
+        ports.Reader!.Store("00 00 00 00 A7");
+        Click(window, Named<Button>(window, "Refresh"));
+
+        Assert.False(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
+        Assert.Null(Named<TextBlock>(window, "FiltersMissing").Text);
+        Assert.Single(ports.Reader.Commands, c => c == 0x2B);
+    });
+
     /// <summary>A parameters card changes the filters without the app: the header's icon reads them again.</summary>
     [Fact]
     public Task The_refresh_icon_shows_filters_changed_on_the_reader() => Run(temp =>

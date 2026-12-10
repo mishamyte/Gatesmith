@@ -41,11 +41,14 @@ public sealed class GatesmithApp(IReaderPorts ports) : Application
                 var main = CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => window), ports);
                 window.DataContext = main;
                 desktop.MainWindow = window;
-                var watch = Watch(main);
+                IDisposable? watch = null;
+
+                // Watching starts with the window shown, so a failing watch cannot keep the app from opening.
+                window.Opened += (_, _) => watch ??= Watch(main);
                 desktop.Exit += (_, _) =>
                 {
                     // No connection may start once the session is ended.
-                    watch.Dispose();
+                    watch?.Dispose();
                     main.Reader.EndOnExit();
                 };
                 break;

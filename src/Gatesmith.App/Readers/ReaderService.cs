@@ -86,25 +86,6 @@ public sealed partial class ReaderService(
         : Last is not null && RecordProblem is null ? ReaderState.UpdateMode
         : ReaderState.UpdateModeStuck;
 
-    /// <summary>
-    /// Lists the converter ports again for a watch (<see cref="AutoConnect"/>): the list changes only when the ports
-    /// did, and a failure keeps the last list and the problem shown, as it repeats every few seconds; the user's own
-    /// listing (<see cref="ListPorts"/>) says why it failed.
-    /// </summary>
-    public void WatchPorts()
-    {
-        try
-        {
-            if (ports.List() is var now && !now.SequenceEqual(Ports))
-            {
-                Ports = now;
-            }
-        }
-        catch (DeviceException)
-        {
-        }
-    }
-
     /// <summary>Lists the converter ports again.</summary>
     public void ListPorts()
     {
@@ -375,6 +356,38 @@ public sealed partial class ReaderService(
             _ => "Error_PortError",
         },
         e.Message);
+
+    /// <summary>
+    /// Lists the converter ports again for a watch (<see cref="AutoConnect"/>), off the UI thread, as listing can
+    /// walk the registry: the list changes only when the ports did, and a "cannot list" problem goes once a listing
+    /// works. A failure keeps the last list and the problem shown, as it repeats every few seconds; the user's own
+    /// listing (<see cref="ListPorts"/>) says why it failed.
+    /// </summary>
+    /// <returns>Whether the ports were listed.</returns>
+    internal async Task<bool> WatchPortsAsync()
+    {
+        IReadOnlyList<ReaderPort> now;
+        try
+        {
+            now = await Task.Run(ports.List);
+        }
+        catch (DeviceException)
+        {
+            return false;
+        }
+
+        if (!now.SequenceEqual(Ports))
+        {
+            Ports = now;
+        }
+
+        if (Problem is { Key: "Error_ListPorts" })
+        {
+            Problem = null;
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Runs a change: refuses unless the last read is up to date, still <paramref name="device"/> with

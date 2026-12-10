@@ -55,21 +55,21 @@ dotnet tool restore && dotnet fantomas src tests                                
    `crash-*.txt` next to `sessions`, or in a `Gatesmith` folder in the temp folder; Avalonia's warnings go to
    `sessions/app.log`). A head gives the shell an `IPlatform` and an `IReaderPorts` (the desktop lists FTDI ports only);
    `GatesmithApp.CreateMain` loads and applies the preferences (`preferences.json` next to `sessions`). `AutoConnect`
-   connects to the only Z-397 plugged in, once per plug-in (the head watches the ports every 2 s; a Preferences switch
-   turns it off). `ReaderService` holds the connection (one session per connection, as a CLI run) and the last read,
-   runs one operation at a time and turns `DeviceException` into a `Problem`. Its writes (`ApplyParamsAsync`,
-   `ApplyFiltersAsync`, `AutoSetFiltersAsync`) share one path: each takes the reviewed reader and what it holds, refuses
-   unless the last read still matches, then backup, one send, read-back and a fresh read (a failed one after a send
-   marks the last read stale, as a firmware update does until a read works); `ChangeApply` is the result, `ChangeResult`
-   shows it. The Settings page offers what `ParamEdits` allows, reviews every field the write sets
-   (`ReaderService.Plan`, the plan `ApplyParamsAsync` sends), drops its edits and result when another reader is read (a
-   refused change keeps its result), and its undo stages the reverse change for a new review. The Filters page follows
-   `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are), automatic setup in master
-   mode (Start, or Enter), or the filters as read. The Firmware page checks a file against the reader read last and
-   installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date and the file is
-   for the reader, an `Unsure` one with the user's word for that reader; after an unfinished update the same reader may
-   start again, as it may wait in update mode (`ReaderService.State`, which the Reader and Firmware pages show); a lost
-   link closes the connection; `FlashRun` is the result). History copies in the folders an older Gatesmith kept
+   connects to the only Z-397 plugged in, once per plug-in (`GatesmithApp` watches the ports every 2 s, off the UI
+   thread; a Preferences switch turns it off). `ReaderService` holds the connection (one session per connection, as a
+   CLI run) and the last read, runs one operation at a time and turns `DeviceException` into a `Problem`. Its writes
+   (`ApplyParamsAsync`, `ApplyFiltersAsync`, `AutoSetFiltersAsync`) share one path: each takes the reviewed reader and
+   what it holds, refuses unless the last read still matches, then backup, one send, read-back and a fresh read (a
+   failed one after a send marks the last read stale, as a firmware update does until a read works); `ChangeApply` is
+   the result, `ChangeResult` shows it. The Settings page offers what `ParamEdits` allows, reviews every field the write
+   sets (`ReaderService.Plan`, the plan `ApplyParamsAsync` sends), drops its edits and result when another reader is
+   read (a refused change keeps its result), and its undo stages the reverse change for a new review. The Filters page
+   follows `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are), automatic setup in
+   master mode (Start, or Enter), or the filters as read. The Firmware page checks a file against the reader read last
+   and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date and the file
+   is for the reader, an `Unsure` one with the user's word for that reader; after an unfinished update the same reader
+   may start again, as it may wait in update mode (`ReaderService.State`, which the Reader and Firmware pages show); a
+   lost link closes the connection; `FlashRun` is the result). History copies in the folders an older Gatesmith kept
    (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown; the Reader page lists this run's
    last changes (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`), and the archive, a
    session opened as a timeline and exported as a zip; the record keeps English text, which `RecordTexts` reads back
