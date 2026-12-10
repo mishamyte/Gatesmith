@@ -36,12 +36,65 @@ public static partial class SerialPorts
         return candidates.Count == 1 ? candidates[0] : null;
     }
 
+    /// <summary>
+    /// Resolves every link in an absolute Unix path against the physical directory that holds it, as realpath does.
+    /// .NET joins a relative link target to the path as written, which goes wrong under /sys/class.
+    /// </summary>
+    /// <param name="path">An absolute path with '/' separators.</param>
+    /// <param name="linkTarget">The target of a symbolic link, or null when the path is not a link.</param>
+    /// <returns>The physical path, or null after too many links (a loop).</returns>
+    internal static string? RealPath(string path, Func<string, string?> linkTarget)
+    {
+        var pending = new Stack<string>(path.Split('/', StringSplitOptions.RemoveEmptyEntries).Reverse());
+        var current = "/";
+        var hops = 0;
+        while (pending.Count > 0)
+        {
+            var part = pending.Pop();
+            if (part == ".")
+            {
+                continue;
+            }
+
+            if (part == "..")
+            {
+                current = Parent(current) ?? "/";
+                continue;
+            }
+
+            var next = current == "/" ? "/" + part : current + "/" + part;
+            if (linkTarget(next) is not { } target)
+            {
+                current = next;
+                continue;
+            }
+
+            if (++hops > 40)
+            {
+                return null;
+            }
+
+            foreach (var p in target.Split('/', StringSplitOptions.RemoveEmptyEntries).Reverse())
+            {
+                pending.Push(p);
+            }
+
+            if (target.StartsWith('/'))
+            {
+                current = "/";
+            }
+        }
+
+        return current;
+    }
+
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static Dictionary<string, (int Vid, int Pid)> WindowsUsbIds()
     {
         // Enum\<bus>\VID_xxxx+PID_xxxx+<serial>\<instance>\Device Parameters\PortName (FTDIBUS),
         // Enum\USB\VID_xxxx&PID_xxxx\<serial>\Device Parameters\PortName (CDC and others).
         var result = new Dictionary<string, (int Vid, int Pid)>(StringComparer.OrdinalIgnoreCase);
+        var active = ActivePorts();
         using var enumKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum");
         if (enumKey is null)
         {
@@ -69,11 +122,22 @@ public static partial class SerialPorts
                 foreach (var instance in deviceKey?.GetSubKeyNames() ?? [])
                 {
                     using var parameters = deviceKey!.OpenSubKey($@"{instance}\Device Parameters");
-                    if (parameters?.GetValue("PortName") is string portName)
+                    if (parameters?.GetValue("PortName") is not string portName)
                     {
-                        // FTDIBUS entries name the driver that owns the port: prefer them over USB.
-                        result.TryAdd(portName, id);
+                        continue;
                     }
+
+                    // A removed FTDI device keeps its entry, and its COM name may go to another device: count it
+                    // only while the FTDI driver (\Device\VCPn) holds the port.
+                    if (bus == "FTDIBUS"
+                        && !(active.TryGetValue(portName, out var driver)
+                             && driver.StartsWith(@"\Device\VCP", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+
+                    // FTDIBUS entries name the driver that owns the port: prefer them over USB.
+                    result.TryAdd(portName, id);
                 }
             }
         }
@@ -81,17 +145,44 @@ public static partial class SerialPorts
         return result;
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static Dictionary<string, string> ActivePorts()
+    {
+        // SERIALCOMM lists the ports present now: driver device object (\Device\VCP0, \Device\USBSER000) -> COM name.
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM");
+        foreach (var name in key?.GetValueNames() ?? [])
+        {
+            if (key!.GetValue(name) is string port)
+            {
+                result.TryAdd(port, name);
+            }
+        }
+
+        return result;
+    }
+
+    private static string? Parent(string path)
+    {
+        var cut = path.LastIndexOf('/');
+        return cut switch
+        {
+            < 0 => null,
+            0 => path.Length > 1 ? "/" : null,
+            _ => path[..cut],
+        };
+    }
+
     private static (int Vid, int Pid)? LinuxUsbId(string portName)
     {
         // /sys/class/tty/ttyUSB0/device -> .../usbX/X-Y/X-Y:1.0/ttyUSB0; idVendor sits a few levels up.
         try
         {
-            var device = new DirectoryInfo($"/sys/class/tty/{Path.GetFileName(portName)}/device");
-            var dir = device.ResolveLinkTarget(returnFinalTarget: true) as DirectoryInfo ?? device;
-            for (var i = 0; dir is not null && i < 6; i++, dir = dir.Parent)
+            var dir = RealPath($"/sys/class/tty/{Path.GetFileName(portName)}/device", p => new FileInfo(p).LinkTarget);
+            for (var i = 0; dir is not null && i < 6; i++, dir = Parent(dir))
             {
-                var vendor = Path.Combine(dir.FullName, "idVendor");
-                var product = Path.Combine(dir.FullName, "idProduct");
+                var vendor = dir + "/idVendor";
+                var product = dir + "/idProduct";
                 if (File.Exists(vendor) && File.Exists(product))
                 {
                     return (Convert.ToInt32(File.ReadAllText(vendor).Trim(), 16),

@@ -130,9 +130,9 @@ public sealed class SerialLink : ILink
         {
             port.Close();
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            // The device may already be gone; closing is best effort.
+            // The device may already be gone; closing is best effort and must not replace the command's own error.
         }
 
         readerThread.Join(TimeSpan.FromSeconds(1));
@@ -188,9 +188,9 @@ public sealed class SerialLink : ILink
             {
                 continue;
             }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException
-                                           or UnauthorizedAccessException or ObjectDisposedException)
+            catch (Exception ex)
             {
+                // Any failure of the port ends the link; an exception escaping this thread would kill the process.
                 received.Writer.TryComplete(disposed
                     ? null
                     : new DeviceException(ErrorCode.LinkLost, $"{port.PortName} was disconnected", ex));

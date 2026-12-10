@@ -44,9 +44,21 @@ catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedA
     Console.Error.WriteLine($"gatesmith: {ex.Message}");
     return 2;
 }
+catch (DeviceException ex) when (ex.Code == ErrorCode.WriteUnconfirmed)
+{
+    Console.Error.WriteLine($"error ({ex.Code}): {ex.Message}");
+    Console.Error.WriteLine("Run 'gatesmith read' to see what the reader holds; the backup printed above has the old values.");
+    return 3;
+}
 catch (DeviceException ex)
 {
     Console.Error.WriteLine($"error ({ex.Code}): {ex.Message}");
+    return 1;
+}
+catch (InvalidOperationException ex)
+{
+    // Refusals the device layer raises before anything is sent (an operation this model does not have).
+    Console.Error.WriteLine($"gatesmith: {ex.Message}");
     return 1;
 }
 catch (OperationCanceledException)

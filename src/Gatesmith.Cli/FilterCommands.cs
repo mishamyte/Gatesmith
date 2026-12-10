@@ -105,7 +105,7 @@ public static class FilterCommands
             return 0;
         }
 
-        if (!SaveBackupOrRefuse(r, out var backupPath))
+        if (LogStopped(run) || !SaveBackupOrRefuse(r, out var backupPath))
         {
             return 1;
         }
@@ -124,6 +124,12 @@ public static class FilterCommands
         {
             Row("Reply", "refused: the reader did not accept the write. It may need master mode");
             TechField("Status", $"{w.ReplyStatus:X2}");
+            if (w.After is { } a && Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
+            {
+                Row("Read back", "the filters changed although the reader refused: run 'gatesmith read --probe-filters'");
+                return 3;
+            }
+
             return 1;
         }
 
@@ -168,7 +174,12 @@ public static class FilterCommands
             return 0;
         }
 
-        if (!SaveBackupOrRefuse(r, out var backupPath))
+        if (r.Capabilities.FilterWrite != FilterWriteKind.Tlv)
+        {
+            Row("Note", "no backup can undo automatic setup on this reader: its filters cannot be written back");
+        }
+
+        if (LogStopped(run) || !SaveBackupOrRefuse(r, out var backupPath))
         {
             return 1;
         }
@@ -217,10 +228,17 @@ public static class FilterCommands
         }
         else
         {
-            Row("Filters", "not readable before and after: the effect cannot be shown");
+            var which = (a.Before, a.After) switch
+            {
+                (null, null) => "before and after",
+                (null, _) => "before",
+                _ => "after",
+            };
+            Row("Filters", $"not readable {which}: the effect cannot be shown");
         }
 
-        return a.Accepted ? 0 : 1;
+        // An accepted setup whose result could not be read is "written but not verified".
+        return !a.Accepted ? 1 : a.After is null ? 3 : 0;
     }
 
     private static bool SaveBackupOrRefuse(ReadResult r, out string path)

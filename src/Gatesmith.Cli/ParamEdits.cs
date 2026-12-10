@@ -1,5 +1,6 @@
 namespace Gatesmith.Cli;
 
+using System.Globalization;
 using Gatesmith.Protocol;
 
 /// <summary>
@@ -23,6 +24,44 @@ public static class ParamEdits
         ["--lock-polarity"] = "Lock polarity",
         ["--open-time"] = "Open time",
     };
+
+    /// <summary>
+    /// The options that turn one block into another, field by field, so a restore passes the same checks as
+    /// <c>write</c>. Fields no option sets (the mode, unused bits, check bytes) are left out.
+    /// </summary>
+    /// <param name="before">The block the reader holds.</param>
+    /// <param name="target">The block to restore.</param>
+    /// <returns>One edit per differing field.</returns>
+    public static IEnumerable<ParamEdit> Between(ParamBlock before, ParamBlock target)
+    {
+        static string Flag(bool on) => on ? "on" : "off";
+        var c = CultureInfo.InvariantCulture;
+        var edits = new List<ParamEdit>();
+        void Add(bool differs, string option, string value)
+        {
+            if (differs)
+            {
+                edits.Add(new ParamEdit(option, value));
+            }
+        }
+
+        Add(target.Protocol != before.Protocol, "--protocol", target.Protocol.ToString(c));
+        Add(target.Interface != before.Interface, "--interface", target.Interface.ToString(c));
+        Add(target.CodeType != before.CodeType, "--code-type", target.CodeType.ToString(c));
+        Add(target.ReverseCode != before.ReverseCode, "--reverse-code", Flag(target.ReverseCode));
+        Add(target.RestrictTm != before.RestrictTm, "--restrict-tm", Flag(target.RestrictTm));
+        Add(target.WiegandNoParity != before.WiegandNoParity, "--wiegand-no-parity", Flag(target.WiegandNoParity));
+        Add(target.Bcc7Uid != before.Bcc7Uid, "--z5000", Flag(target.Bcc7Uid));
+        Add(target.HidAnalysis != before.HidAnalysis, "--hid-analysis", Flag(target.HidAnalysis));
+        Add(target.Lock != before.Lock, "--lock", Flag(target.Lock));
+        Add(target.LockPolarity != before.LockPolarity, "--lock-polarity", Flag(target.LockPolarity));
+        if (target.OpenTime100ms is { } t && t != before.OpenTime100ms)
+        {
+            edits.Add(new ParamEdit("--open-time", (t * 100).ToString(c)));
+        }
+
+        return edits;
+    }
 
     public static ParamBlock Apply(ParamBlock block, Capabilities caps, DeviceInfo device, IEnumerable<ParamEdit> edits)
     {

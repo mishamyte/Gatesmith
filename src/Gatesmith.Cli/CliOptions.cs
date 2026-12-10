@@ -1,6 +1,6 @@
 namespace Gatesmith.Cli;
 
-/// <summary>Command-line options. Only <c>write</c> and <c>restore</c> change a reader.</summary>
+/// <summary>Command-line options. Only <c>write</c>, <c>restore</c> and <c>filters</c> change a reader.</summary>
 public sealed class CliOptions
 {
     public const string Usage = """
@@ -25,7 +25,7 @@ public sealed class CliOptions
         switches (filters; models 15/16): --mode <1|2>, and <on|off> for
           --zero --otp1 --otp2 --otp2-plus --mf3 --smk --smk-plus --filter2-exc --counter --counter-make
           --counter-delete --ilogic --mplus --local-filter --allow-all-local
-          --auto               automatic setup: the reader picks the switches itself
+          --auto               automatic setup (2C 00): sends no switches; its effect is only partly known
           --from <backup>      write the filter block saved in a backup
 
         options:
@@ -40,8 +40,8 @@ public sealed class CliOptions
           --dry-run            write, restore, filters: show the changes, send nothing
           --yes                write, restore, filters: do not ask for confirmation
 
-        exit codes: 0 done (writes: verified), 1 reader error or refusal, 2 usage, 3 written but not verified,
-        130 cancelled
+        exit codes: 0 done (writes: verified), 1 reader error or refusal (nothing written), 2 usage,
+        3 written but not verified, or maybe written (read the reader again), 130 cancelled before sending
         """;
 
     public string Command { get; private init; } = "help";

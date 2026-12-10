@@ -18,9 +18,12 @@ public sealed class Run : IAsyncDisposable
 
     public Session Session { get; }
 
+    /// <summary>Gets why the traffic log stopped, or null while it works (or when there is none).</summary>
+    public string? LogProblem => log?.Failure?.Message;
+
     public static Run Start(CliOptions options, CancellationToken ct)
     {
-        var port = PickPort(options);
+        var port = PickPort(SerialPorts.List(), options.Port, options.AnyPort);
         Console.WriteLine($"{"Port",-9} {port.Name}  {port.Description} {port.UsbId}".TrimEnd());
 
         JsonlTrafficLog? log = null;
@@ -63,18 +66,29 @@ public sealed class Run : IAsyncDisposable
         {
             Console.WriteLine($"{"Log",-9} {log.Path}");
         }
+
+        if (LogProblem is { } why)
+        {
+            Console.Error.WriteLine($"The traffic log stopped early: {why}");
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
-        await link.DisposeAsync();
-        (log as IDisposable)?.Dispose();
+        try
+        {
+            await link.DisposeAsync();
+        }
+        finally
+        {
+            (log as IDisposable)?.Dispose();
+        }
     }
 
-    private static SerialPortInfo PickPort(CliOptions options)
+    /// <summary>The port to use: the only FTDI converter, or the one named, which must be FTDI unless anyPort.</summary>
+    internal static SerialPortInfo PickPort(IReadOnlyList<SerialPortInfo> ports, string? port, bool anyPort)
     {
-        var ports = SerialPorts.List();
-        if (options.Port is null)
+        if (port is null)
         {
             return SerialPorts.SingleCandidate(ports) ?? throw new ArgumentException(
                 ports.Count(p => p.IsCandidate) == 0
@@ -82,10 +96,10 @@ public sealed class Run : IAsyncDisposable
                     : "more than one FTDI converter: pass --port (see 'gatesmith ports')");
         }
 
-        var chosen = ports.FirstOrDefault(p => string.Equals(p.Name, options.Port, StringComparison.OrdinalIgnoreCase))
-            ?? new SerialPortInfo(options.Port, null, null);
+        var chosen = ports.FirstOrDefault(p => string.Equals(p.Name, port, StringComparison.OrdinalIgnoreCase))
+            ?? new SerialPortInfo(port, null, null);
 
-        if (!chosen.IsCandidate && !options.AnyPort)
+        if (!chosen.IsCandidate && !anyPort)
         {
             throw new ArgumentException(
                 $"{chosen.Name} is not an FTDI converter{(chosen.UsbId.Length > 0 ? $" (USB {chosen.UsbId})" : string.Empty)}. "

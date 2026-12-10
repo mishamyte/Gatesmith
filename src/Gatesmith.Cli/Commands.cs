@@ -68,7 +68,8 @@ public static class Commands
         }
         else if (r.Params is not { } p)
         {
-            Row("Params", $"refused (status {r.ParamsStatus:X2})");
+            Row("Params", Refusal(r.ParamsStatus));
+            TechField("Status", $"{r.ParamsStatus:X2}");
         }
         else
         {
@@ -163,7 +164,20 @@ public static class Commands
                 Row("Filters", "saved in the backup, not restored here: 'gatesmith filters --from <backup>' (models 15/16)");
             }
 
-            return await ApplyAsync(run, reader, r, before, new ParamBlock(backup.Params), null, options, ct);
+            // The backup goes through the same checks as 'write': nothing this firmware does not offer is set.
+            var target = new ParamBlock(backup.Params);
+            ParamBlock edited;
+            try
+            {
+                edited = ParamEdits.Apply(before, r.Capabilities, r.Device, ParamEdits.Between(before, target));
+            }
+            catch (ArgumentException ex)
+            {
+                Row("Restore", $"refused: the backup sets something this reader does not offer ({ex.Message})");
+                return 1;
+            }
+
+            return await ApplyAsync(run, reader, r, before, edited, null, options, ct, target);
         }
         finally
         {
@@ -188,7 +202,8 @@ public static class Commands
 
         if (r.Params is not { } p)
         {
-            Row("Write", $"refused: the reader did not give its parameters (status {r.ParamsStatus:X2})");
+            Row("Write", $"refused: the reader did not give its parameters ({Refusal(r.ParamsStatus)})");
+            TechField("Status", $"{r.ParamsStatus:X2}");
             return null;
         }
 
@@ -205,7 +220,8 @@ public static class Commands
         ParamBlock edited,
         HashSet<string>? asked,
         CliOptions options,
-        CancellationToken ct)
+        CancellationToken ct,
+        ParamBlock? restoring = null)
     {
         var frame = edited.ToWriteFrame(r.Capabilities, WritePolicy.Compatible);
         var changes = ParamWrite.Changes(before, frame).ToList();
@@ -229,6 +245,11 @@ public static class Commands
             return 0;
         }
 
+        if (LogStopped(run))
+        {
+            return 1;
+        }
+
         var backupPath = SaveBackup(r, before);
         Row("Backup", backupPath);
         var model = ModelName.Code(r.Device.Model);
@@ -240,7 +261,20 @@ public static class Commands
 
         run.Session.Note($"write confirmed; backup {Path.GetFileName(backupPath)}");
         var w = await reader.WriteParamsAsync(r.Device, before, edited, WritePolicy.Compatible, ct);
-        return PrintWriteResult(w);
+        var code = PrintWriteResult(w);
+        if (restoring is null || w.After is not { } after)
+        {
+            return code;
+        }
+
+        // A write cannot set everything (the mode, bits the frame drops): say what still differs from the backup.
+        var left = ParamWrite.Differences(after, restoring).ToList();
+        foreach (var x in left)
+        {
+            Field(x.Field, $"{x.Before}, the backup has {x.After}   (not restored)");
+        }
+
+        return code == 0 && left.Count > 0 ? 3 : code;
     }
 
     internal static int PrintWriteResult(ParamWriteResult w)
@@ -250,6 +284,12 @@ public static class Commands
         {
             Row("Reply", "refused: the reader did not accept the write. It may need master mode");
             TechField("Status", $"{w.ReplyStatus:X2}");
+            if (w.After is { } a && Hex.Format(a.Raw) != Hex.Format(w.Before.Raw))
+            {
+                Row("Read back", "the parameters changed although the reader refused: run 'gatesmith read'");
+                return 3;
+            }
+
             return 1;
         }
 
@@ -373,7 +413,7 @@ public static class Commands
 
         if (r.Filters is not { } f)
         {
-            Row("Filters", "refused: enter master mode and read again");
+            Row("Filters", status == 0x55 ? Refusal(status) : "refused: enter master mode and read again");
             TechField("Status", $"{status:X2}");
             return;
         }
@@ -405,6 +445,21 @@ public static class Commands
     }
 
     internal static string OnOff(bool on) => on ? "on" : "off";
+
+    /// <summary>Why a read gave no block: a status-55 reply was only too short to decode.</summary>
+    internal static string Refusal(byte? status) => status == 0x55 ? "the reply was too short to decode" : "refused";
+
+    /// <summary>Refuses a write while the traffic log is broken: the record of what was sent would be missing.</summary>
+    internal static bool LogStopped(Run run)
+    {
+        if (run.LogProblem is not { } why)
+        {
+            return false;
+        }
+
+        Row("Write", $"refused: the traffic log stopped working ({why}). Nothing sent");
+        return true;
+    }
 
     internal static void Row(string label, string text) => Console.WriteLine($"{label,-9} {text}");
 
