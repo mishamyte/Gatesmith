@@ -23,8 +23,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:Choice">
                                 <RadioButton GroupName="language" Margin="0,3" Content="{Binding Label}"
-                                             IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                             Command="{Binding PickCommand}"/>
+                                             IsChecked="{Binding IsSelected}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -39,8 +38,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:Choice">
                                 <RadioButton GroupName="theme" Margin="0,3" Content="{Binding Label}"
-                                             IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                             Command="{Binding PickCommand}"/>
+                                             IsChecked="{Binding IsSelected}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -55,8 +53,7 @@
                     <TextBlock Classes="muted" Text="{l:Tr Prefs_TechnicalNote}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <ToggleSwitch Grid.Column="1" Margin="16,0,0,0" OnContent="" OffContent=""
-                              IsChecked="{Binding ShowTechnical, Mode=OneWay}"
-                              Command="{Binding ToggleTechnicalCommand}"
+                              IsChecked="{Binding ShowTechnical}"
                               AutomationProperties.Name="{l:Tr Prefs_Technical}"/>
             </Grid>
         </Border>

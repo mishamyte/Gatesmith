@@ -55,7 +55,11 @@ public sealed partial class PreferencesViewModel : PageViewModel
 
     public IReadOnlyList<Choice> ThemeChoices { get; }
 
-    public bool ShowTechnical => Current.ShowTechnical;
+    public bool ShowTechnical
+    {
+        get => Current.ShowTechnical;
+        set => FromBinding.Apply(() => SetTechnical(value));
+    }
 
     /// <summary>That the saved preferences could not be read when the app started; it stays for the session.</summary>
     public string? ReadProblem => Describe(readProblem);
@@ -65,6 +69,15 @@ public sealed partial class PreferencesViewModel : PageViewModel
 
     /// <summary>Why the log folder did not open; null once it opens.</summary>
     public string? FolderProblem => Describe(folderProblem);
+
+    /// <summary>Turns technical details on or off now, unless they already are.</summary>
+    public void SetTechnical(bool on)
+    {
+        if (on != Current.ShowTechnical)
+        {
+            Update(Current with { ShowTechnical = on });
+        }
+    }
 
     protected override void OnLanguageChanged()
     {
@@ -116,14 +129,11 @@ public sealed partial class PreferencesViewModel : PageViewModel
     };
 
     [RelayCommand]
-    private void ToggleTechnical() => Update(Current with { ShowTechnical = !Current.ShowTechnical });
-
-    [RelayCommand]
     private async Task OpenLogFolderAsync()
     {
         try
         {
-            // The platform says no more than that it failed (it logs why itself), so there is no cause to show.
+            // The platform says no more than that it failed (Avalonia logs why, which only a debugger sees for now).
             var opened = await platform.OpenFolderAsync(LogFolder);
             folderProblem = opened ? null : new Problem("Prefs_FolderNotOpened", null);
         }

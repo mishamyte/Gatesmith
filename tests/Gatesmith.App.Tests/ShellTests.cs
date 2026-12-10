@@ -4,6 +4,8 @@ using System.Collections;
 using System.Globalization;
 using System.Resources;
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -153,12 +155,12 @@ public sealed class ShellTests(UiSession ui)
         var (window, vm) = Open(temp);
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
 
-        vm.Preferences.ThemeChoices[2].PickCommand.Execute(null);
+        vm.Preferences.ThemeChoices[2].Pick();
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(["Dark"], CheckedRadios(window, "theme"));
 
-        vm.Preferences.LanguageChoices[3].PickCommand.Execute(null);
+        vm.Preferences.LanguageChoices[3].Pick();
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(["Русский"], CheckedRadios(window, "language"));
@@ -182,6 +184,75 @@ public sealed class ShellTests(UiSession ui)
 
         Assert.False(toggle.IsChecked);
         Assert.False(Store(temp).Load().Preferences.ShowTechnical);
+    });
+
+    [Fact]
+    public Task Dragging_the_switch_knob_turns_technical_details_on() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+        var toggle = window.GetVisualDescendants().OfType<ToggleSwitch>().Single();
+        var knob = toggle.GetVisualDescendants().OfType<Control>().First(c => c.Name == "PART_MovingKnobs");
+        var start = knob.TranslatePoint(new Point(knob.Bounds.Width / 2, knob.Bounds.Height / 2), window)!.Value;
+
+        window.MouseDown(start, MouseButton.Left);
+        for (var dx = 5; dx <= 40; dx += 5)
+        {
+            window.MouseMove(start + new Point(dx, 0));
+        }
+
+        window.MouseUp(start + new Point(40, 0), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(toggle.IsChecked);
+        Assert.True(vm.Preferences.ShowTechnical);
+        Assert.True(Store(temp).Load().Preferences.ShowTechnical);
+    });
+
+    [Fact]
+    public Task A_screen_reader_can_choose_a_theme_a_page_and_technical_details() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+
+        Provider<ISelectionItemProvider>(Radio(window, "Dark")).Select();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
+        Assert.Equal(ThemeChoice.Dark, Store(temp).Load().Preferences.Theme);
+
+        Provider<IToggleProvider>(window.GetVisualDescendants().OfType<ToggleSwitch>().Single()).Toggle();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(Store(temp).Load().Preferences.ShowTechnical);
+
+        Provider<ISelectionItemProvider>(Named<RadioButton>(window, "HistoryButton")).Select();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(vm.HistoryNav.Page, vm.Current);
+        Assert.Equal(["HistoryButton"], Checked(window));
+    });
+
+    /// <summary>
+    /// A fault in applying a choice (here a path no file can have) is not caught where the binding or a screen reader
+    /// would hide it: it leaves the dispatcher, as it would reach the crash handler in the app.
+    /// </summary>
+    [Fact]
+    public Task An_error_in_a_choice_is_not_swallowed() => Run(temp =>
+    {
+        var store = new PreferencesStore(temp.File("bad\0name.json"));
+        var english = new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false);
+        var prefs = new PreferencesViewModel(
+            store, new LoadedPreferences(english, null), temp.File("sessions"), new FakePlatform());
+        var window = Show(new MainViewModel(prefs));
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+
+        Assert.Throws<ArgumentException>(() => Click(window, Radio(window, "Dark")));
+        Assert.Throws<ArgumentException>(() =>
+        {
+            Provider<ISelectionItemProvider>(Radio(window, "Same as the system")).Select();
+            Dispatcher.UIThread.RunJobs();
+        });
     });
 
     [Fact]
@@ -343,8 +414,8 @@ public sealed class ShellTests(UiSession ui)
         {
             foreach (var (language, languageName) in new[] { (1, "English"), (2, "Ukrainian") })
             {
-                prefs.ThemeChoices[theme].PickCommand.Execute(null);
-                prefs.LanguageChoices[language].PickCommand.Execute(null);
+                prefs.ThemeChoices[theme].Pick();
+                prefs.LanguageChoices[language].Pick();
                 for (var index = 0; index < vm.Items.Count; index++)
                 {
                     vm.Show(vm.Items[index]);
@@ -419,6 +490,11 @@ public sealed class ShellTests(UiSession ui)
             ? b.Color
             : throw new InvalidOperationException(key + " not found");
 
+    private static T Provider<T>(Control control)
+        where T : class =>
+        ControlAutomationPeer.CreatePeerForElement(control).GetProvider<T>()
+            ?? throw new InvalidOperationException($"{control} has no {typeof(T).Name}");
+
     private static Color Token(Application app, string key, ThemeVariant variant) =>
         app.TryGetResource(key, variant, out var value) && value is ISolidColorBrush b
             ? b.Color
@@ -436,11 +512,16 @@ public sealed class ShellTests(UiSession ui)
         }
 
         var vm = GatesmithApp.CreateMain(temp.Path, platform ?? new FakePlatform());
+        return (Show(vm), vm);
+    }
+
+    private Window Show(MainViewModel vm)
+    {
         var window = new MainWindow { DataContext = vm, Width = 1180, Height = 780 };
         windows.Add(window);
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        return (window, vm);
+        return window;
     }
 
     private Task Run(Action<TempFolder> test) => Run(temp =>

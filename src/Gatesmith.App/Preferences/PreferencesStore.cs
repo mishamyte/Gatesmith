@@ -133,14 +133,14 @@ public sealed class PreferencesStore(string path)
         throw new ArgumentOutOfRangeException(nameof(choice), choice, "no word for this choice");
     }
 
-    /// <summary>A cleanup that fails must not hide the error that led to it.</summary>
+    /// <summary>A cleanup that fails, for whatever reason, must not hide the error that led to it.</summary>
     private static void TryDelete(string file)
     {
         try
         {
             File.Delete(file);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception)
         {
         }
     }
