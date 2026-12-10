@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Gatesmith.App.Controls"
              xmlns:l="using:Gatesmith.App.Localization"
              xmlns:v="using:Gatesmith.App.Views"
              xmlns:vm="using:Gatesmith.App.ViewModels"
@@ -7,7 +8,15 @@
              x:DataType="vm:SettingsPageViewModel">
     <StackPanel Spacing="24">
         <StackPanel Spacing="4">
-            <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
+                <Button Name="Refresh" Grid.Column="1" Classes="quiet icon"
+                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
+                        IsVisible="{Binding IsConnected}"
+                        ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
+                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"/>
+                </Button>
+            </Grid>
             <TextBlock Name="Subtitle" Classes="optional muted" Text="{Binding Subtitle}"/>
             <TextBlock Name="ModeNow" Classes="optional muted small" Text="{Binding ModeNow}" TextWrapping="Wrap"/>
         </StackPanel>

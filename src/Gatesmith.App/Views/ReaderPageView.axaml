@@ -9,8 +9,11 @@
         <Grid ColumnDefinitions="*,Auto">
             <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsConnected}">
-                <Button Name="ReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
-                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+                <Button Name="ReadAgain" Classes="quiet icon"
+                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
+                        ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
+                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"/>
+                </Button>
                 <Button Name="Disconnect" Classes="quiet" Content="{l:Tr Reader_Disconnect}"
                         Command="{Binding DisconnectCommand}" IsEnabled="{Binding !IsBusy}"/>
             </StackPanel>

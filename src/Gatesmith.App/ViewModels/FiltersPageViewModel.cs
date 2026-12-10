@@ -64,6 +64,9 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     /// <summary>A change was sent but the read after it failed: read again before anything else.</summary>
     public bool IsStale => reader.IsStale;
 
+    /// <summary>That a reader is connected, so it can be read again from the page's header.</summary>
+    public bool IsConnected => reader.Port is not null;
+
     public bool IsBusy => reader.IsBusy;
 
     /// <summary>The reader the filters belong to: its model and firmware.</summary>

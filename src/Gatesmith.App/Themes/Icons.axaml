@@ -7,6 +7,7 @@
     <StreamGeometry x:Key="Icon.Filters">M4 5h16l-6 8v5l-4 2v-7z</StreamGeometry>
     <StreamGeometry x:Key="Icon.Firmware">M8.5 7h7a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 15.5v-7A1.5 1.5 0 0 1 8.5 7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4</StreamGeometry>
     <StreamGeometry x:Key="Icon.History">M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4.5H8M12 8v4l3 2</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Refresh">M20 12a8 8 0 1 1-2.34-5.66L20 8M20 3v5h-5</StreamGeometry>
     <StreamGeometry x:Key="Icon.Arrow">M5 12h14M13 6l6 6-6 6</StreamGeometry>
     <StreamGeometry x:Key="Icon.Preferences">M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1</StreamGeometry>
 </ResourceDictionary>

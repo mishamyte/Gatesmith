@@ -3,6 +3,7 @@ namespace Gatesmith.App.Tests;
 using System.Collections;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -91,6 +92,25 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Press(window, Key.Space, PhysicalKey.Space, " ");
         Assert.Same(vm.SettingsNav.Page, vm.Current);
         Assert.Equal(["SettingsButton"], Checked(window));
+    });
+
+    [Theory]
+    [InlineData("SettingsButton")]
+    [InlineData("FiltersButton")]
+    [InlineData("FirmwareButton")]
+    public Task A_reader_page_reads_again_from_its_header_only_while_connected(string page) => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp);
+        Click(window, Named<RadioButton>(window, page));
+        var refresh = Named<Button>(window, "Refresh");
+
+        Click(window, refresh);
+
+        Assert.Equal(2, vm.Reader.Reads);
+        Assert.Equal("Read again", AutomationProperties.GetName(refresh));
+        vm.Reader.DisconnectAsync().GetAwaiter().GetResult();
+        Dispatch();
+        Assert.False(refresh.IsEffectivelyVisible);
     });
 
     [Fact]

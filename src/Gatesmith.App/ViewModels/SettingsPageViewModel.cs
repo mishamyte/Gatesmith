@@ -70,6 +70,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>The result of the last change is shown (a review of its undo or a restore shows instead).</summary>
     public bool IsResult => review is null && applied is not null;
 
+    /// <summary>That a reader is connected, so it can be read again from the page's header.</summary>
+    public bool IsConnected => reader.Port is not null;
+
     public bool IsBusy => reader.IsBusy;
 
     /// <summary>The reader the settings belong to: its model and firmware.</summary>

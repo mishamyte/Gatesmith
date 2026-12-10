@@ -68,6 +68,9 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     /// <summary>The stages show while the update runs and after it ended.</summary>
     public bool ShowsStages => IsUpdating || IsFinished;
 
+    /// <summary>That a reader is connected, so it can be read again from the page's header.</summary>
+    public bool IsConnected => reader.Port is not null;
+
     public bool IsBusy => reader.IsBusy;
 
     /// <summary>The last read may not be what the reader runs: read it again before starting an update.</summary>

@@ -134,6 +134,22 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.False(Named<Button>(window, "Review").IsEnabled);
     });
 
+    /// <summary>A parameters card changes the filters without the app: the header's icon reads them again.</summary>
+    [Fact]
+    public Task The_refresh_icon_shows_filters_changed_on_the_reader() => Run(temp =>
+    {
+        var (window, vm, ports) = Connect(temp, SimReader.Cpz2AutoSetting(CounterOn));
+        ShowFilters(window);
+        Assert.DoesNotContain("Counter", Texts(Named<ItemsControl>(window, "On")));
+
+        ports.Reader!.Filters = CounterOn;
+        Click(window, Named<Button>(window, "Refresh"));
+
+        Assert.Contains("Counter", Texts(Named<ItemsControl>(window, "On")));
+        Assert.Equal(2, vm.Reader.Reads);
+        Assert.DoesNotContain(ports.Reader.Commands, c => c is 0x2C or 0x2D);
+    });
+
     [Fact]
     public Task Automatic_setup_runs_once_per_start_and_shows_what_it_changed() => Run(temp =>
     {
