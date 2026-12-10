@@ -253,6 +253,56 @@ public sealed class ShellTests(UiSession ui)
             Provider<ISelectionItemProvider>(Radio(window, "Same as the system")).Select();
             Dispatcher.UIThread.RunJobs();
         });
+        Assert.Throws<ArgumentException>(
+            () => Click(window, window.GetVisualDescendants().OfType<ToggleSwitch>().Single()));
+    });
+
+    /// <summary>Only the disk's errors show as "could not be opened"; anything else is a bug and crashes.</summary>
+    [Fact]
+    public Task An_unexpected_error_opening_the_folder_is_not_shown_as_a_problem() => Run(temp =>
+    {
+        var (window, _) = Open(temp, platform: new FakePlatform(_ => throw new InvalidOperationException("bug")));
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+        var seen = new List<Exception>();
+        void Catch(object? s, DispatcherUnhandledExceptionEventArgs e)
+        {
+            seen.Add(e.Exception);
+            e.Handled = true;
+        }
+
+        Dispatcher.UIThread.UnhandledException += Catch;
+        try
+        {
+            if (Record.Exception(() => Click(window, Named<Button>(window, "OpenFolder"))) is { } thrown)
+            {
+                seen.Add(thrown);
+            }
+
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            Dispatcher.UIThread.UnhandledException -= Catch;
+        }
+
+        Assert.Contains(seen, e => e is InvalidOperationException { Message: "bug" });
+        Assert.False(Named<TextBlock>(window, "FolderProblem").IsVisible);
+    });
+
+    [Fact]
+    public Task Picking_what_already_applies_saves_nothing() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+        Directory.CreateDirectory(Store(temp).Path + ".tmp");
+
+        vm.Preferences.ThemeChoices[1].Pick();
+        vm.Preferences.LanguageChoices[1].Pick();
+        vm.Preferences.SetTechnical(false);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(vm.Preferences.SaveProblem);
+        Assert.False(Named<TextBlock>(window, "SaveProblem").IsVisible);
     });
 
     [Fact]
@@ -353,6 +403,9 @@ public sealed class ShellTests(UiSession ui)
         Assert.Equal("The folder could not be opened. (disk gone)", problem.Text);
         Assert.False(Named<TextBlock>(window, "SaveProblem").IsVisible);
         Assert.Equal(3, platform.Opened.Count);
+
+        Click(window, window.GetVisualDescendants().OfType<ToggleSwitch>().Single());
+        Assert.Equal("The folder could not be opened.", problem.Text);
     });
 
     [Fact]
@@ -362,27 +415,30 @@ public sealed class ShellTests(UiSession ui)
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
         Click(window, Radio(window, "Українська"));
 
-        var uk = CultureInfo.GetCultureInfo("uk");
-        var allowed = new ResourceManager("Gatesmith.App.Localization.Strings", typeof(Localizer).Assembly)
-            .GetResourceSet(uk, true, false)!
-            .Cast<DictionaryEntry>()
-            .Select(e => (string)e.Value!)
-            .Concat(
-            [
-                "Gatesmith", "English", "Українська", "Русский", vm.Preferences.LogFolder,
-                Localizer.Instance.Format(
-                    "Prefs_LanguageSystem", Languages.NativeName(Languages.Resolve(LanguageChoice.System))),
-            ])
-            .ToHashSet();
-
         foreach (var name in PageButtons)
         {
             Click(window, Named<RadioButton>(window, name));
-            foreach (var text in Texts(window).Where(t => !string.IsNullOrEmpty(t)))
-            {
-                Assert.True(allowed.Contains(text!), $"{name}: '{text}' is not in the Ukrainian table");
-            }
+            AssertAllUkrainian(window, vm, name);
         }
+    });
+
+    [Fact]
+    public Task Every_problem_shown_in_Ukrainian_comes_from_the_Ukrainian_table() => Run(temp =>
+    {
+        File.WriteAllText(Store(temp).Path, "{ not json");
+        var (window, vm) = Open(temp, keepSaved: true, platform: new FakePlatform(_ => Task.FromResult(false)));
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+        Click(window, Radio(window, "Українська"));
+        Directory.CreateDirectory(Store(temp).Path + ".tmp");
+        Click(window, Radio(window, "Темна"));
+        Click(window, Named<Button>(window, "OpenFolder"));
+
+        foreach (var name in new[] { "ReadProblem", "SaveProblem", "FolderProblem" })
+        {
+            Assert.True(Named<TextBlock>(window, name).IsVisible, name);
+        }
+
+        AssertAllUkrainian(window, vm, "Preferences");
     });
 
     [Fact]
@@ -435,6 +491,27 @@ public sealed class ShellTests(UiSession ui)
     });
 
     private static PreferencesStore Store(TempFolder temp) => new(temp.File("preferences.json"));
+
+    /// <summary>Every text shown is a Ukrainian string, a name, a language's own name, or the log folder.</summary>
+    private static void AssertAllUkrainian(Window window, MainViewModel vm, string where)
+    {
+        var allowed = new ResourceManager("Gatesmith.App.Localization.Strings", typeof(Localizer).Assembly)
+            .GetResourceSet(CultureInfo.GetCultureInfo("uk"), true, false)!
+            .Cast<DictionaryEntry>()
+            .Select(e => (string)e.Value!)
+            .Concat(
+            [
+                "Gatesmith", "English", "Українська", "Русский", vm.Preferences.LogFolder,
+                Localizer.Instance.Format(
+                    "Prefs_LanguageSystem", Languages.NativeName(Languages.Resolve(LanguageChoice.System))),
+            ])
+            .ToHashSet();
+
+        foreach (var text in Texts(window).Where(t => !string.IsNullOrEmpty(t)))
+        {
+            Assert.True(allowed.Contains(text!), $"{where}: '{text}' is not in the Ukrainian table");
+        }
+    }
 
     private static void Click(Window window, Control control)
     {

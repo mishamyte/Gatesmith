@@ -37,6 +37,32 @@ public sealed class LocalizerTests(UiSession ui)
     });
 
     [Fact]
+    public Task A_change_of_language_off_the_UI_thread_is_refused_and_changes_nothing() => OnUiThread(() =>
+    {
+        var before = Localizer.Instance.Culture.Name;
+        var told = 0;
+        void Note(object? s, PropertyChangedEventArgs e) => told++;
+        Localizer.Instance.PropertyChanged += Note;
+        try
+        {
+            // A thread of its own: a task waited on can run inline on the waiting (UI) thread.
+            Exception? refused = null;
+            var other = new Thread(
+                () => refused = Record.Exception(() => Localizer.Instance.Use(LanguageChoice.Russian)));
+            other.Start();
+            other.Join();
+
+            Assert.IsType<InvalidOperationException>(refused);
+            Assert.Equal(before, Localizer.Instance.Culture.Name);
+            Assert.Equal(0, told);
+        }
+        finally
+        {
+            Localizer.Instance.PropertyChanged -= Note;
+        }
+    });
+
+    [Fact]
     public Task A_page_shows_its_texts_in_the_new_language() => OnUiThread(() =>
     {
         Localizer.Instance.Use(LanguageChoice.English);
