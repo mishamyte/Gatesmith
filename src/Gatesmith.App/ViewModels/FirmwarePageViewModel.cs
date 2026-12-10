@@ -74,7 +74,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     public bool IsStale => IsChoosing && reader.IsStale && !reader.InUpdateMode;
 
     /// <summary>The last update did not finish: the reader may wait in update mode, and one may start again.</summary>
-    public bool InUpdateMode => IsChoosing && reader.InUpdateMode;
+    public bool InUpdateMode => IsChoosing && reader.InUpdateMode && reader.RecordProblem is null;
 
     /// <summary>Why no update can start on this connection (the record or its log stopped), or null.</summary>
     public string? RecordProblem => IsChoosing && reader.RecordProblem is { } why
@@ -210,8 +210,8 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     /// <summary>What the reader runs now, or that it may still be in update mode.</summary>
     public string? ResultText => run is not { } r || !IsFinished ? null
         : IsDone ? r.After is { } after ? L.Format("Firmware_DoneVersion", after.Firmware) : L["Firmware_DoneReadAgain"]
-        : reader.InUpdateMode ? L["Firmware_BootMode"]
-        : r.MayWait ? L["Firmware_BootModeClosed"]
+        : reader.InUpdateMode && reader.RecordProblem is null ? L["Firmware_BootMode"]
+        : r.MayWait || reader.InUpdateMode ? L["Firmware_BootModeStuck"]
         : L["Firmware_NothingSent"];
 
     public string? ResultProblem => IsFinished ? run?.Problem?.Text(Technical) : null;
@@ -259,8 +259,9 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     /// </summary>
     private void ReaderChanged()
     {
+        var readSince = reader.ReadAt is { } at && at != readAtEnd;
         if (!IsUpdating && run is { } r && reader.Last is { } l
-            && (!l.Device.Equals(r.Reader) || (r.End is not FlashEnd.Done && reader.ReadAt != readAtEnd)))
+            && (!l.Device.Equals(r.Reader) || (r.End is not FlashEnd.Done && readSince)))
         {
             (progress, run) = (null, null);
         }

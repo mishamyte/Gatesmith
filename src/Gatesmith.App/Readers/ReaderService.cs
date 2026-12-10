@@ -201,7 +201,8 @@ public sealed partial class ReaderService(
     /// reader waits in update mode, <see cref="InUpdateMode"/>), <see cref="Rom.Fit"/> is Fits, or Unsure and
     /// <paramref name="confirmed"/> (the user said the file is for this reader), and the session record still works.
     /// Then the flasher runs, reporting through <paramref name="progress"/> and stopping on <paramref name="stop"/>.
-    /// The last read is stale from then on, until a read works: a finished update reads at once. A lost link closes the
+    /// The last read is stale from then on (unless the flasher reported no stage, so sent nothing), until a read works:
+    /// a finished update reads at once. A lost link closes the
     /// connection, as for any operation.
     /// </summary>
     /// <returns>How it went, or null when another operation was running and nothing started.</returns>

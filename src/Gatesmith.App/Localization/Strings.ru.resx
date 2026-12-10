@@ -966,8 +966,8 @@
   <data name="Firmware_NothingSent" xml:space="preserve">
     <value>Ничего не отправлено: считыватель работает на прежней прошивке.</value>
   </data>
-  <data name="Firmware_BootModeClosed" xml:space="preserve">
-    <value>Считыватель может ждать в режиме обновления и не читает карты, пока обновление не завершится. После закрытия соединения Gatesmith не может начать на нём обновление.</value>
+  <data name="Firmware_BootModeStuck" xml:space="preserve">
+    <value>Считыватель может ждать в режиме обновления и не читает карты, пока обновление не завершится. Gatesmith не может начать обновление ещё раз здесь: соединение закрыто или его запись остановилась.</value>
   </data>
   <data name="Reader_NoteUpdateMode" xml:space="preserve">
     <value>Обновление не завершилось: считыватель может ждать в режиме обновления и не читает карты. Начните обновление ещё раз на странице «Прошивка».</value>

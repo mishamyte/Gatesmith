@@ -3,6 +3,7 @@ namespace Gatesmith.App.Tests;
 using Avalonia.Controls;
 using Gatesmith.App.ViewModels;
 using Gatesmith.Device;
+using Gatesmith.Protocol;
 
 /// <summary>
 /// The firmware page in a headless window: a file is checked against the reader read last; an update (on a fake
@@ -16,6 +17,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
     /// <summary>A CP-Z-2 MF-I banner as the vendor's images have it (ironlogic_re REPORT §1).</summary>
     private const string Cpz2Banner = "cpz2m(1-65535) /bild 17:35 25.04.25 /code 17:35 25.04.25";
+
+    /// <summary>How the result ends when the reader may wait in update mode and no update can start here.</summary>
+    private const string StuckEnding = "the connection closed or its record stopped.";
 
     /// <summary>223 payload records plus one for the trailer: 224 old-type records, as the design shows.</summary>
     private static readonly PickedFile MatrixFile =
@@ -190,7 +194,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
-    public Task A_link_lost_during_an_update_says_it_cannot_start_again_on_the_closed_connection() => Run(temp =>
+    public Task A_link_lost_during_an_update_says_it_cannot_start_again_here() => Run(temp =>
     {
         var platform = new FakePlatform { Firmware = MatrixFile };
         var flasher = new FakeFlasher { Throws = new DeviceException(ErrorCode.LinkLost, "COM11 is gone"), FailAt = 3 };
@@ -202,8 +206,62 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Assert.Equal("Update failed", Named<TextBlock>(window, "ResultTitle").Text);
-        Assert.EndsWith("once the connection closed.", Named<TextBlock>(window, "ResultText").Text);
+        Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
         Assert.Null(vm.Reader.Port);
+    });
+
+    [Fact]
+    public Task A_disconnect_after_a_stopped_update_keeps_saying_the_reader_may_wait_in_update_mode() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var (window, vm, _) = Connect(temp, new SimReader(), platform, new FakeFlasher { PauseAt = 10 });
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+
+        vm.Reader.DisconnectAsync().GetAwaiter().GetResult();
+        Dispatch();
+
+        Assert.Equal("Update stopped", Named<TextBlock>(window, "ResultTitle").Text);
+        Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
+    });
+
+    [Fact]
+    public Task A_record_that_stops_after_an_unfinished_update_says_it_cannot_start_again_here() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var (window, vm, _) = Connect(temp, new SimReader(), platform, new FakeFlasher { PauseAt = 10 });
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+        var steps = Path.Combine(Assert.Single(vm.Reader.Store.List()).Folder, SessionFiles.Steps);
+        File.SetAttributes(steps, FileAttributes.ReadOnly);
+        try
+        {
+            // A refusal is the next step recorded, and the record stops there.
+            var other = Rom.Read(FakeFlasher.File(Cpz2Banner, 132)).Image!;
+            vm.Reader.FlashAsync(vm.Reader.Last!.Device, other, false, new Progress<FlashProgress>(_ => { }), default)
+                .GetAwaiter().GetResult();
+            Dispatch();
+
+            Assert.NotNull(vm.Reader.RecordProblem);
+            Assert.True(vm.Reader.InUpdateMode);
+            Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
+            Click(window, Named<Button>(window, "Again"));
+            Assert.False(Named<Border>(window, "InUpdateMode").IsEffectivelyVisible);
+            Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
+            Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        }
+        finally
+        {
+            File.SetAttributes(steps, FileAttributes.Normal);
+        }
     });
 
     [Fact]

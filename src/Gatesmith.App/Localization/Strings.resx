@@ -966,8 +966,8 @@
   <data name="Firmware_NothingSent" xml:space="preserve">
     <value>Nothing was sent: the reader runs its firmware as before.</value>
   </data>
-  <data name="Firmware_BootModeClosed" xml:space="preserve">
-    <value>The reader may wait in update mode and won't read cards until an update finishes. Gatesmith can't start an update on it once the connection closed.</value>
+  <data name="Firmware_BootModeStuck" xml:space="preserve">
+    <value>The reader may wait in update mode and won't read cards until an update finishes. Gatesmith can't start the update again here: the connection closed or its record stopped.</value>
   </data>
   <data name="Reader_NoteUpdateMode" xml:space="preserve">
     <value>An update did not finish: the reader may wait in update mode and won't read cards. Start the update again on the Firmware page.</value>

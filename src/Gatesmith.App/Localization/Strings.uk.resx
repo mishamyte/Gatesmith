@@ -966,8 +966,8 @@
   <data name="Firmware_NothingSent" xml:space="preserve">
     <value>Нічого не надіслано: зчитувач працює на попередній прошивці.</value>
   </data>
-  <data name="Firmware_BootModeClosed" xml:space="preserve">
-    <value>Зчитувач може чекати в режимі оновлення й не читає карток, доки оновлення не завершиться. Після закриття з'єднання Gatesmith не може почати на ньому оновлення.</value>
+  <data name="Firmware_BootModeStuck" xml:space="preserve">
+    <value>Зчитувач може чекати в режимі оновлення й не читає карток, доки оновлення не завершиться. Gatesmith не може почати оновлення ще раз тут: з'єднання закрито або його запис зупинився.</value>
   </data>
   <data name="Reader_NoteUpdateMode" xml:space="preserve">
     <value>Оновлення не завершилося: зчитувач може чекати в режимі оновлення й не читає карток. Почніть оновлення ще раз на сторінці «Прошивка».</value>
