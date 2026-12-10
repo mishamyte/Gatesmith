@@ -58,7 +58,10 @@ public sealed partial class StringTableTests
         var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
         foreach (var (key, text) in Load(file))
         {
-            var count = Placeholders(text).Select(p => int.Parse(p.Trim('{', '}'), culture) + 1).DefaultIfEmpty(0).Max();
+            var count = Placeholders(text)
+                .Select(p => int.Parse(p.Trim('{', '}'), culture) + 1)
+                .DefaultIfEmpty(0)
+                .Max();
             if (count > 0)
             {
                 var args = Enumerable.Range(0, count).Select(i => (object)$"arg{i}").ToArray();
@@ -68,16 +71,54 @@ public sealed partial class StringTableTests
         }
     }
 
-    [Fact]
-    public void Every_string_in_a_view_comes_from_the_tables()
+    [Theory]
+    [MemberData(nameof(Translations))]
+    public void Every_string_is_translated(string language)
     {
+        var english = Load("Strings.resx");
+        var translated = Load($"Strings.{language}.resx");
+
+        foreach (var (key, text) in english)
+        {
+            Assert.True(translated[key] != text, $"{key} is still English in {language}");
+        }
+    }
+
+    /// <summary>
+    /// A view shows text only through <c>{l:Tr Key}</c> or a binding: no text in an element or a text attribute, and
+    /// no format or fallback inside a binding. "Gatesmith" is a name. A resource with a key (an icon's path) is data.
+    /// </summary>
+    [Fact]
+    public void Every_text_in_a_view_comes_from_the_tables()
+    {
+        string[] textAttributes =
+        [
+            "Text", "Content", "Title", "Header", "ToolTip.Tip", "AutomationProperties.Name", "Watermark",
+            "PlaceholderText", "OnContent", "OffContent",
+        ];
+        XName key = XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml");
+
         foreach (var file in AppFiles(".axaml"))
         {
             var text = File.ReadAllText(file);
+            var name = Path.GetFileName(file);
             Assert.Equal(AnyTrPattern().Matches(text).Count, TrPattern().Matches(text).Count);
-            foreach (Match literal in LiteralTextPattern().Matches(text))
+            foreach (var element in XDocument.Parse(text).Descendants())
             {
-                Assert.True(literal.Groups[2].Value == "Gatesmith", $"{Path.GetFileName(file)}: {literal.Value}");
+                if (element.Attribute(key) is null)
+                {
+                    foreach (var node in element.Nodes().OfType<XText>())
+                    {
+                        Assert.True(string.IsNullOrWhiteSpace(node.Value), $"{name}: <{element.Name.LocalName}>{node}");
+                    }
+                }
+
+                foreach (var a in element.Attributes())
+                {
+                    var literal = textAttributes.Contains(a.Name.LocalName) && !a.Value.StartsWith('{');
+                    Assert.True(!literal || a.Value is "" or "Gatesmith", $"{name}: {a}");
+                    Assert.False(BindingTextPattern().IsMatch(a.Value), $"{name}: {a}");
+                }
             }
         }
     }
@@ -108,7 +149,7 @@ public sealed partial class StringTableTests
     private static IEnumerable<string> Placeholders(string text) =>
         PlaceholderPattern().Matches(text).Select(m => m.Value).Order();
 
-    /// <summary>Keys in <c>{l:Tr Key}</c> in the views, and key-shaped string literals (Word_Word) in the code.</summary>
+    /// <summary>Keys in <c>{l:Tr Key}</c> in the views, and key-shaped literals (Word_Word) in the code.</summary>
     private static HashSet<string> UsedKeys()
     {
         var used = new HashSet<string>();
@@ -144,9 +185,7 @@ public sealed partial class StringTableTests
     [GeneratedRegex("\"([A-Z][A-Za-z]*_\\w+)\"")]
     private static partial Regex KeyLiteralPattern();
 
-    /// <summary>A text attribute with a literal value: a string that would not follow the language.</summary>
-    [GeneratedRegex(
-        @"\b(Text|Content|Title|Header|ToolTip\.Tip|AutomationProperties\.Name|Watermark|OnContent|OffContent)"
-        + @"=""([^""{][^""]*)""")]
-    private static partial Regex LiteralTextPattern();
+    /// <summary>Text a binding would show that does not come from the tables.</summary>
+    [GeneratedRegex(@"\b(StringFormat|FallbackValue|TargetNullValue)\s*=")]
+    private static partial Regex BindingTextPattern();
 }

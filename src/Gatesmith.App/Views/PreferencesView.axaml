@@ -6,10 +6,12 @@
              x:DataType="vm:PreferencesViewModel">
     <StackPanel Spacing="20">
         <StackPanel Spacing="4">
-            <TextBlock Name="PreferencesTitle" Classes="h1" Text="{l:Tr Nav_Preferences}"/>
+            <TextBlock Name="Title" Classes="h1" Text="{l:Tr Nav_Preferences}"/>
             <TextBlock Classes="muted" Text="{l:Tr Prefs_About}" TextWrapping="Wrap"/>
         </StackPanel>
 
+        <TextBlock Name="ReadProblem" Classes="problem" Text="{Binding ReadProblem}" TextWrapping="Wrap"
+                   IsVisible="{Binding ReadProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
         <TextBlock Name="SaveProblem" Classes="problem" Text="{Binding SaveProblem}" TextWrapping="Wrap"
                    IsVisible="{Binding SaveProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
 
@@ -21,7 +23,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:Choice">
                                 <RadioButton GroupName="language" Margin="0,3" Content="{Binding Label}"
-                                             IsChecked="{Binding IsSelected}"/>
+                                             IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                             Command="{Binding PickCommand}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -36,7 +39,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:Choice">
                                 <RadioButton GroupName="theme" Margin="0,3" Content="{Binding Label}"
-                                             IsChecked="{Binding IsSelected}"/>
+                                             IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                             Command="{Binding PickCommand}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -51,7 +55,8 @@
                     <TextBlock Classes="muted" Text="{l:Tr Prefs_TechnicalNote}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <ToggleSwitch Grid.Column="1" Margin="16,0,0,0" OnContent="" OffContent=""
-                              IsChecked="{Binding ShowTechnical}"
+                              IsChecked="{Binding ShowTechnical, Mode=OneWay}"
+                              Command="{Binding ToggleTechnicalCommand}"
                               AutomationProperties.Name="{l:Tr Prefs_Technical}"/>
             </Grid>
         </Border>
@@ -63,7 +68,8 @@
                 <!-- The path too: a file manager may not open it, and support may ask for it. -->
                 <SelectableTextBlock Name="LogFolder" Classes="small" Text="{Binding LogFolder}" TextWrapping="Wrap"
                                      FontFamily="{DynamicResource Gs.MonoFont}"/>
-                <Button Classes="quiet" Content="{l:Tr Prefs_OpenFolder}" Command="{Binding OpenLogFolderCommand}"/>
+                <Button Name="OpenFolder" Classes="quiet" Content="{l:Tr Prefs_OpenFolder}"
+                        Command="{Binding OpenLogFolderCommand}"/>
                 <TextBlock Name="FolderProblem" Classes="problem" Text="{Binding FolderProblem}" TextWrapping="Wrap"
                            IsVisible="{Binding FolderProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
             </StackPanel>

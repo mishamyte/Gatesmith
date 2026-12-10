@@ -3,6 +3,7 @@ namespace Gatesmith.App.Localization;
 using System.ComponentModel;
 using System.Globalization;
 using System.Resources;
+using Avalonia.Threading;
 using Gatesmith.App.Preferences;
 
 /// <summary>
@@ -38,6 +39,7 @@ public sealed class Localizer : INotifyPropertyChanged
     /// </summary>
     public void Use(LanguageChoice choice)
     {
+        Dispatcher.UIThread.VerifyAccess();
         var culture = Languages.Resolve(choice);
         if (culture.Name == Culture.Name)
         {

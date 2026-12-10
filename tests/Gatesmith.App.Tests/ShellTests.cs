@@ -1,5 +1,8 @@
 namespace Gatesmith.App.Tests;
 
+using System.Collections;
+using System.Globalization;
+using System.Resources;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -7,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Gatesmith.App.Localization;
@@ -16,11 +20,14 @@ using Gatesmith.App.Views;
 
 /// <summary>
 /// The shell in a headless window, driven by mouse and keyboard: navigation, live language and theme changes, saving
-/// the choices, the startup path.
+/// the choices, the startup path. Each test starts with English and light saved, unless it says otherwise.
 /// </summary>
 [Collection(UiCollection.Name)]
 public sealed class ShellTests(UiSession ui)
 {
+    private static readonly string[] PageButtons =
+        ["ReaderButton", "SettingsButton", "FiltersButton", "FirmwareButton", "HistoryButton", "PreferencesButton"];
+
     private readonly List<Window> windows = [];
 
     [Fact]
@@ -29,34 +36,40 @@ public sealed class ShellTests(UiSession ui)
         var (window, vm) = Open(temp);
 
         Assert.Same(vm.ReaderNav.Page, vm.Current);
-        Assert.True(Named<RadioButton>(window, "ReaderButton").IsChecked);
-        Assert.Equal("Reader", PageTitle(window));
+        Assert.Equal(["ReaderButton"], Checked(window));
+        Assert.Equal("Reader", Title(window));
     });
 
     [Fact]
-    public Task Clicking_an_item_shows_its_page() => Run(temp =>
+    public Task Each_item_opens_the_page_it_names_and_back() => Run(temp =>
     {
         var (window, vm) = Open(temp);
 
-        Click(window, Named<RadioButton>(window, "SettingsButton"));
+        foreach (var name in PageButtons.Append("ReaderButton"))
+        {
+            var button = Named<RadioButton>(window, name);
+            Click(window, button);
 
-        Assert.Same(vm.SettingsNav.Page, vm.Current);
-        Assert.Equal("Settings", PageTitle(window));
-        Assert.Equal([vm.SettingsNav], vm.Items.Where(i => i.IsSelected));
-        Assert.False(Named<RadioButton>(window, "ReaderButton").IsChecked);
+            Assert.Equal(Label(button), Title(window));
+            Assert.Equal([name], Checked(window));
+            Assert.Equal(vm.Current.Title, Title(window));
+        }
     });
 
     [Fact]
-    public Task Exactly_one_item_is_selected_whatever_sets_it() => Run(temp =>
+    public Task Showing_a_page_from_code_moves_the_selection() => Run(temp =>
     {
-        var (_, vm) = Open(temp);
+        var (window, vm) = Open(temp);
 
-        vm.ReaderNav.IsSelected = false;
+        vm.Show(vm.HistoryNav);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["HistoryButton"], Checked(window));
+        Assert.Equal("History", Title(window));
+
+        vm.Show(vm.ReaderNav);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["ReaderButton"], Checked(window));
         Assert.Equal([vm.ReaderNav], vm.Items.Where(i => i.IsSelected));
-
-        vm.HistoryNav.IsSelected = true;
-        Assert.Equal([vm.HistoryNav], vm.Items.Where(i => i.IsSelected));
-        Assert.Same(vm.HistoryNav.Page, vm.Current);
     });
 
     [Fact]
@@ -65,40 +78,50 @@ public sealed class ShellTests(UiSession ui)
         var (window, vm) = Open(temp);
         Named<RadioButton>(window, "ReaderButton").Focus(NavigationMethod.Tab);
         var order = new List<string?>();
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < PageButtons.Length; i++)
         {
             order.Add((window.FocusManager?.GetFocusedElement() as Control)?.Name);
             Press(window, Key.Tab, PhysicalKey.Tab);
         }
 
-        Assert.Equal(
-            ["ReaderButton", "SettingsButton", "FiltersButton", "FirmwareButton", "HistoryButton", "PreferencesButton"],
-            order);
+        Assert.Equal(PageButtons, order);
 
         Named<RadioButton>(window, "SettingsButton").Focus(NavigationMethod.Tab);
         Press(window, Key.Space, PhysicalKey.Space, " ");
         Assert.Same(vm.SettingsNav.Page, vm.Current);
+        Assert.Equal(["SettingsButton"], Checked(window));
     });
 
     [Fact]
-    public Task A_language_chosen_with_its_button_shows_at_once_and_is_saved() => Run(temp =>
+    public Task Each_language_button_applies_its_language_at_once_and_saves_it() => Run(temp =>
     {
         var (window, _) = Open(temp);
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
 
-        Click(window, Radio(window, "Українська"));
+        foreach (var (label, choice, reader) in new[]
+        {
+            ("Русский", LanguageChoice.Russian, "Считыватель"),
+            ("Українська", LanguageChoice.Ukrainian, "Зчитувач"),
+            ("English", LanguageChoice.English, "Reader"),
+        })
+        {
+            Click(window, Radio(window, label));
 
-        Assert.Contains("Зчитувач", Texts(window));
-        Assert.Equal("Параметри", PageTitle(window, "PreferencesTitle"));
-        Assert.True(Radio(window, "Українська").IsChecked);
-        Assert.False(Radio(window, "English").IsChecked);
-        Assert.NotNull(Radio(window, "Темна"));
-        Assert.NotNull(Radio(window, "Як у системі (" + Languages.NativeName(Languages.Resolve(LanguageChoice.System)) + ")"));
-        Assert.Equal(LanguageChoice.Ukrainian, Store(temp).Load().Preferences.Language);
+            Assert.Contains(reader, Texts(window));
+            Assert.Equal([label], CheckedRadios(window, "language"));
+            Assert.Equal(choice, Store(temp).Load().Preferences.Language);
+        }
+
+        var system = Localizer.Instance.Format(
+            "Prefs_LanguageSystem", Languages.NativeName(Languages.Resolve(LanguageChoice.System)));
+        Click(window, Radio(window, system));
+
+        Assert.Equal(LanguageChoice.System, Store(temp).Load().Preferences.Language);
+        Assert.Equal(Languages.Resolve(LanguageChoice.System).Name, Localizer.Instance.Culture.Name);
     });
 
     [Fact]
-    public Task A_theme_chosen_with_its_button_applies_at_once_and_is_saved() => Run(temp =>
+    public Task Each_theme_button_applies_its_theme_at_once_and_saves_it() => Run(temp =>
     {
         var (window, _) = Open(temp);
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
@@ -108,77 +131,126 @@ public sealed class ShellTests(UiSession ui)
         Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
         Assert.Equal(Color.Parse("#111317"), Brush(window, "Gs.Bg"));
         Assert.Equal(ThemeChoice.Dark, Store(temp).Load().Preferences.Theme);
+        Assert.Equal(["Dark"], CheckedRadios(window, "theme"));
+
+        Click(window, Radio(window, "Light"));
+
+        Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
+        Assert.Equal(Color.Parse("#F4F3F0"), Brush(window, "Gs.Bg"));
+        Assert.Equal(ThemeChoice.Light, Store(temp).Load().Preferences.Theme);
+        Assert.Equal(["Light"], CheckedRadios(window, "theme"));
 
         Click(window, Radio(window, "Same as the system"));
 
         Assert.Equal(ThemeVariant.Default, Application.Current!.RequestedThemeVariant);
         Assert.Equal(ThemeChoice.System, Store(temp).Load().Preferences.Theme);
-        Assert.True(Radio(window, "Same as the system").IsChecked);
-        Assert.False(Radio(window, "Dark").IsChecked);
+        Assert.Equal(["Same as the system"], CheckedRadios(window, "theme"));
     });
 
     [Fact]
-    public Task The_technical_details_switch_is_saved() => Run(temp =>
+    public Task A_choice_made_from_code_moves_its_radio_button() => Run(temp =>
     {
         var (window, vm) = Open(temp);
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
 
-        Click(window, window.GetVisualDescendants().OfType<ToggleSwitch>().Single());
+        vm.Preferences.ThemeChoices[2].PickCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
 
+        Assert.Equal(["Dark"], CheckedRadios(window, "theme"));
+
+        vm.Preferences.LanguageChoices[3].PickCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Русский"], CheckedRadios(window, "language"));
+        Assert.Equal(["Тёмная"], CheckedRadios(window, "theme"));
+    });
+
+    [Fact]
+    public Task The_technical_details_switch_goes_on_and_off_and_is_saved() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+        var toggle = window.GetVisualDescendants().OfType<ToggleSwitch>().Single();
+
+        Click(window, toggle);
+
+        Assert.True(toggle.IsChecked);
         Assert.True(vm.Preferences.ShowTechnical);
         Assert.True(Store(temp).Load().Preferences.ShowTechnical);
+
+        Click(window, toggle);
+
+        Assert.False(toggle.IsChecked);
+        Assert.False(Store(temp).Load().Preferences.ShowTechnical);
     });
 
     [Fact]
     public Task A_choice_that_cannot_be_saved_still_applies_and_says_so_until_a_save_works() => Run(temp =>
     {
-        var root = temp.File("blocked");
-        File.WriteAllText(root, string.Empty);
-        var (window, vm) = Open(temp, root);
+        var (window, vm) = Open(temp);
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
         Assert.False(Named<TextBlock>(window, "SaveProblem").IsVisible);
+        var blocker = Store(temp).Path + ".tmp";
+        Directory.CreateDirectory(blocker);
 
         Click(window, Radio(window, "Dark"));
 
         Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
         Assert.Equal("Your choice could not be saved. It applies until the app closes.", vm.Preferences.SaveProblem);
         Assert.True(Named<TextBlock>(window, "SaveProblem").IsVisible);
+        Assert.Equal(ThemeChoice.Light, Store(temp).Load().Preferences.Theme);
 
-        File.Delete(root);
+        Directory.Delete(blocker);
         Click(window, Radio(window, "Light"));
 
         Assert.Null(vm.Preferences.SaveProblem);
         Assert.False(Named<TextBlock>(window, "SaveProblem").IsVisible);
-        Assert.Equal(ThemeChoice.Light, new PreferencesStore(Path.Combine(root, "preferences.json")).Load().Preferences.Theme);
+        Assert.Equal(ThemeChoice.Light, Store(temp).Load().Preferences.Theme);
     });
 
     [Fact]
-    public Task The_saved_choices_apply_when_the_app_opens() => Run(temp =>
+    public Task The_saved_choices_apply_when_the_app_opens_and_the_page_shows_them_without_saving() => Run(temp =>
     {
         Store(temp).Save(new AppPreferences(LanguageChoice.Russian, ThemeChoice.Dark, true));
+        var saved = File.ReadAllText(Store(temp).Path);
 
         var (window, vm) = Open(temp, keepSaved: true);
 
         Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
-        Assert.Equal("Считыватель", PageTitle(window));
-        Assert.True(vm.Preferences.ShowTechnical);
-        Assert.Null(vm.Preferences.SaveProblem);
+        Assert.Equal("Считыватель", Title(window));
+        Assert.Null(vm.Preferences.ReadProblem);
+
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+
+        Assert.Equal(["Русский"], CheckedRadios(window, "language"));
+        Assert.Equal(["Тёмная"], CheckedRadios(window, "theme"));
+        Assert.True(window.GetVisualDescendants().OfType<ToggleSwitch>().Single().IsChecked);
+        Assert.Equal(saved, File.ReadAllText(Store(temp).Path));
     });
 
     [Fact]
-    public Task A_damaged_preferences_file_says_the_defaults_apply() => Run(temp =>
+    public Task A_damaged_preferences_file_says_the_defaults_apply_and_why_with_technical_details() => Run(temp =>
     {
         File.WriteAllText(Store(temp).Path, "{ not json");
 
-        var (_, vm) = Open(temp, keepSaved: true);
-        Localizer.Instance.Use(LanguageChoice.English);
+        var (window, vm) = Open(temp, keepSaved: true);
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
 
+        // The defaults follow the system's language, so the expected text comes from the tables.
+        var notRead = Localizer.Instance["Prefs_NotRead"];
         Assert.Equal(AppPreferences.Default, vm.Preferences.Current);
-        Assert.Equal("Your saved preferences could not be read, so the defaults apply.", vm.Preferences.SaveProblem);
+        Assert.Equal(notRead, Named<TextBlock>(window, "ReadProblem").Text);
+        Assert.True(Named<TextBlock>(window, "ReadProblem").IsVisible);
+
+        Click(window, window.GetVisualDescendants().OfType<ToggleSwitch>().Single());
+
+        var shown = Named<TextBlock>(window, "ReadProblem").Text;
+        Assert.StartsWith(notRead + " (", shown);
+        Assert.True(shown!.Length > notRead.Length + 3);
     });
 
     [Fact]
-    public Task Opening_the_log_folder_says_when_it_fails_and_why_with_technical_details() => Run(async temp =>
+    public Task Opening_the_log_folder_says_when_it_fails_and_why_with_technical_details() => Run(temp =>
     {
         var answers = new Queue<Func<Task<bool>>>(
         [
@@ -187,29 +259,78 @@ public sealed class ShellTests(UiSession ui)
             () => throw new IOException("disk gone"),
         ]);
         var platform = new FakePlatform(_ => answers.Dequeue()());
-        var (window, vm) = Open(temp, platform: platform);
-        var prefs = vm.Preferences;
-
-        await prefs.OpenLogFolderCommand.ExecuteAsync(null);
-        Assert.Equal("The folder could not be opened.", prefs.FolderProblem);
-        Assert.Equal([prefs.LogFolder], platform.Opened);
-
-        await prefs.OpenLogFolderCommand.ExecuteAsync(null);
-        Assert.Null(prefs.FolderProblem);
-
-        prefs.ShowTechnical = true;
-        await prefs.OpenLogFolderCommand.ExecuteAsync(null);
-        Assert.Equal("The folder could not be opened. (disk gone)", prefs.FolderProblem);
-        Assert.Null(prefs.SaveProblem);
-
+        var (window, _) = Open(temp, platform: platform);
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
-        Assert.True(Named<TextBlock>(window, "FolderProblem").IsVisible);
-        Assert.Equal(prefs.LogFolder, Named<SelectableTextBlock>(window, "LogFolder").Text);
+        var sessions = Path.Combine(temp.Path, "sessions");
+        var problem = Named<TextBlock>(window, "FolderProblem");
+
+        Click(window, Named<Button>(window, "OpenFolder"));
+
+        Assert.Equal([sessions], platform.Opened);
+        Assert.Equal(sessions, Named<SelectableTextBlock>(window, "LogFolder").Text);
+        Assert.True(problem.IsVisible);
+        Assert.Equal("The folder could not be opened.", problem.Text);
+
+        // The platform gave no cause, so technical details add none.
+        Click(window, window.GetVisualDescendants().OfType<ToggleSwitch>().Single());
+        Assert.Equal("The folder could not be opened.", problem.Text);
+
+        Click(window, Named<Button>(window, "OpenFolder"));
+        Assert.False(problem.IsVisible);
+
+        Click(window, Named<Button>(window, "OpenFolder"));
+        Assert.Equal("The folder could not be opened. (disk gone)", problem.Text);
+        Assert.False(Named<TextBlock>(window, "SaveProblem").IsVisible);
+        Assert.Equal(3, platform.Opened.Count);
+    });
+
+    [Fact]
+    public Task Every_text_shown_in_Ukrainian_comes_from_the_Ukrainian_table() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+        Click(window, Radio(window, "Українська"));
+
+        var uk = CultureInfo.GetCultureInfo("uk");
+        var allowed = new ResourceManager("Gatesmith.App.Localization.Strings", typeof(Localizer).Assembly)
+            .GetResourceSet(uk, true, false)!
+            .Cast<DictionaryEntry>()
+            .Select(e => (string)e.Value!)
+            .Concat(
+            [
+                "Gatesmith", "English", "Українська", "Русский", vm.Preferences.LogFolder,
+                Localizer.Instance.Format(
+                    "Prefs_LanguageSystem", Languages.NativeName(Languages.Resolve(LanguageChoice.System))),
+            ])
+            .ToHashSet();
+
+        foreach (var name in PageButtons)
+        {
+            Click(window, Named<RadioButton>(window, name));
+            foreach (var text in Texts(window).Where(t => !string.IsNullOrEmpty(t)))
+            {
+                Assert.True(allowed.Contains(text!), $"{name}: '{text}' is not in the Ukrainian table");
+            }
+        }
+    });
+
+    [Fact]
+    public Task Fluent_controls_take_the_same_colours_as_the_tokens() => Run(_ =>
+    {
+        var app = Application.Current!;
+        var fluent = app.Styles.OfType<FluentTheme>().Single();
+        foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            var palette = Assert.IsType<ColorPaletteResources>(fluent.Palettes[variant]);
+            Assert.Equal(Token(app, "Gs.Accent", variant), palette.Accent);
+            Assert.Equal(Token(app, "Gs.Bg", variant), palette.RegionColor);
+            Assert.Equal(Token(app, "Gs.Text", variant), palette.BaseHigh);
+        }
     });
 
     /// <summary>
-    /// Renders every page in both themes, in English and Ukrainian, choosing them as the user does. Writes PNG files
-    /// for a look by eye when the variable GATESMITH_SNAPSHOTS names a folder.
+    /// Renders every page in both themes, in English and Ukrainian. Writes PNG files for a look by eye when the
+    /// variable GATESMITH_SNAPSHOTS names a folder.
     /// </summary>
     [Fact]
     public Task Every_page_renders() => Run(temp =>
@@ -222,11 +343,11 @@ public sealed class ShellTests(UiSession ui)
         {
             foreach (var (language, languageName) in new[] { (1, "English"), (2, "Ukrainian") })
             {
-                prefs.ThemeChoices[theme].IsSelected = true;
-                prefs.LanguageChoices[language].IsSelected = true;
-                foreach (var item in vm.Items)
+                prefs.ThemeChoices[theme].PickCommand.Execute(null);
+                prefs.LanguageChoices[language].PickCommand.Execute(null);
+                for (var index = 0; index < vm.Items.Count; index++)
                 {
-                    vm.Show(item);
+                    vm.Show(vm.Items[index]);
                     Dispatcher.UIThread.RunJobs();
                     var frame = window.CaptureRenderedFrame();
 
@@ -234,7 +355,6 @@ public sealed class ShellTests(UiSession ui)
                     if (!string.IsNullOrEmpty(folder))
                     {
                         Directory.CreateDirectory(folder);
-                        var index = vm.Items.ToList().IndexOf(item);
                         var file = Path.Combine(folder, $"{themeName}-{languageName}-{index}.png");
                         frame.Save(file, PngBitmapEncoderOptions.Default);
                     }
@@ -247,6 +367,8 @@ public sealed class ShellTests(UiSession ui)
 
     private static void Click(Window window, Control control)
     {
+        control.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
         var centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
             ?? throw new InvalidOperationException(control + " is not in the window");
         window.MouseDown(centre, MouseButton.Left);
@@ -268,39 +390,52 @@ public sealed class ShellTests(UiSession ui)
     private static RadioButton Radio(Visual root, string label) =>
         root.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Content as string == label);
 
-    private static string? PageTitle(Visual root, string name = "Title") => Named<TextBlock>(root, name).Text;
+    /// <summary>The names of the checked navigation buttons.</summary>
+    private static List<string?> Checked(Visual root) =>
+        root.GetVisualDescendants().OfType<RadioButton>()
+            .Where(b => b.GroupName == "nav" && b.IsChecked == true)
+            .Select(b => b.Name)
+            .ToList();
+
+    /// <summary>The labels of the checked radio buttons in a group.</summary>
+    private static List<string?> CheckedRadios(Visual root, string group) =>
+        root.GetVisualDescendants().OfType<RadioButton>()
+            .Where(b => b.GroupName == group && b.IsChecked == true)
+            .Select(b => b.Content as string)
+            .ToList();
+
+    /// <summary>A navigation button's text.</summary>
+    private static string? Label(RadioButton button) =>
+        button.GetVisualDescendants().OfType<TextBlock>().Single().Text;
+
+    /// <summary>The shown page's title.</summary>
+    private static string? Title(Visual root) => Named<TextBlock>(root, "Title").Text;
 
     private static List<string?> Texts(Visual root) =>
-        root.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
 
     private static Color Brush(Window window, string key) =>
         window.TryFindResource(key, window.ActualThemeVariant, out var value) && value is ISolidColorBrush b
             ? b.Color
             : throw new InvalidOperationException(key + " not found");
 
+    private static Color Token(Application app, string key, ThemeVariant variant) =>
+        app.TryGetResource(key, variant, out var value) && value is ISolidColorBrush b
+            ? b.Color
+            : throw new InvalidOperationException(key + " not found");
+
     /// <summary>
-    /// A shown main window through the app's startup path, with its data under <paramref name="root"/> (the temp
-    /// folder by default). English and light are saved there first, unless <paramref name="keepSaved"/>; where they
-    /// cannot be saved, English is applied after the start.
+    /// A shown main window through the app's startup path, with its data in the temp folder. English and light are
+    /// saved there first, unless <paramref name="keepSaved"/>.
     /// </summary>
-    private (Window Window, MainViewModel Vm) Open(
-        TempFolder temp, string? root = null, bool keepSaved = false, IPlatform? platform = null)
+    private (Window Window, MainViewModel Vm) Open(TempFolder temp, bool keepSaved = false, IPlatform? platform = null)
     {
-        root ??= temp.Path;
-        var saved = false;
-        if (!keepSaved && !File.Exists(root))
+        if (!keepSaved)
         {
-            new PreferencesStore(Path.Combine(root, "preferences.json"))
-                .Save(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false));
-            saved = true;
+            Store(temp).Save(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false));
         }
 
-        var vm = GatesmithApp.CreateMain(root, platform ?? new FakePlatform());
-        if (!keepSaved && !saved)
-        {
-            Localizer.Instance.Use(LanguageChoice.English);
-        }
-
+        var vm = GatesmithApp.CreateMain(temp.Path, platform ?? new FakePlatform());
         var window = new MainWindow { DataContext = vm, Width = 1180, Height = 780 };
         windows.Add(window);
         window.Show();

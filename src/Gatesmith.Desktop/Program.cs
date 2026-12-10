@@ -29,18 +29,39 @@ internal static class Program
             .WithInterFont()
             .LogToTrace();
 
-    /// <summary>Writes crash-&lt;time&gt;.txt into Gatesmith's data folder, if it can; the crash goes on either way.</summary>
+    /// <summary>
+    /// Writes crash-&lt;time&gt;.txt into Gatesmith's data folder, or into a Gatesmith folder in the temp folder when
+    /// the data folder is what failed. The crash goes on either way.
+    /// </summary>
     private static void WriteCrash(Exception crash)
+    {
+        var name = $"crash-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.txt";
+        foreach (var folder in new[] { DataRoot(), Path.Combine(Path.GetTempPath(), "Gatesmith") })
+        {
+            try
+            {
+                if (folder is not null)
+                {
+                    Directory.CreateDirectory(folder);
+                    File.WriteAllText(Path.Combine(folder, name), crash.ToString());
+                    return;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static string? DataRoot()
     {
         try
         {
-            var root = SessionStore.DefaultRoot;
-            Directory.CreateDirectory(root);
-            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-            File.WriteAllText(Path.Combine(root, $"crash-{stamp}.txt"), crash.ToString());
+            return SessionStore.DefaultRoot;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            return null;
         }
     }
 }

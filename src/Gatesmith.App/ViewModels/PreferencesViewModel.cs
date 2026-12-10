@@ -6,15 +6,16 @@ using Gatesmith.App.Preferences;
 
 /// <summary>
 /// Language, theme, technical details and the diagnostic log. A choice applies at once and is saved; when it cannot be
-/// saved it still applies until the app closes, and <see cref="SaveProblem"/> says so. Problems name their cause only
+/// saved it still applies until the app closes, and <see cref="SaveProblem"/> says so. A problem names its cause only
 /// with technical details on: the cause comes from the system, in English.
 /// </summary>
 public sealed partial class PreferencesViewModel : PageViewModel
 {
     private readonly PreferencesStore store;
     private readonly IPlatform platform;
-    private (string Key, string Detail)? saveProblem;
-    private (string Key, string Detail)? folderProblem;
+    private readonly Problem? readProblem;
+    private Problem? saveProblem;
+    private Problem? folderProblem;
 
     public PreferencesViewModel(PreferencesStore store, LoadedPreferences loaded, string logFolder, IPlatform platform)
         : base("Nav_Preferences")
@@ -23,7 +24,7 @@ public sealed partial class PreferencesViewModel : PageViewModel
         this.platform = platform;
         LogFolder = logFolder;
         Current = loaded.Preferences;
-        saveProblem = loaded.Problem is { } e ? ("Prefs_NotRead", e.Message) : null;
+        readProblem = loaded.Problem is { } e ? new Problem("Prefs_NotRead", e.Message) : null;
 
         LanguageChoices =
         [
@@ -54,13 +55,12 @@ public sealed partial class PreferencesViewModel : PageViewModel
 
     public IReadOnlyList<Choice> ThemeChoices { get; }
 
-    public bool ShowTechnical
-    {
-        get => Current.ShowTechnical;
-        set => Update(Current with { ShowTechnical = value });
-    }
+    public bool ShowTechnical => Current.ShowTechnical;
 
-    /// <summary>Why the preferences could not be read or the last choice saved; null once a save works.</summary>
+    /// <summary>That the saved preferences could not be read when the app started; it stays for the session.</summary>
+    public string? ReadProblem => Describe(readProblem);
+
+    /// <summary>Why the last choice was not saved; null once a save works.</summary>
     public string? SaveProblem => Describe(saveProblem);
 
     /// <summary>Why the log folder did not open; null once it opens.</summary>
@@ -83,11 +83,6 @@ public sealed partial class PreferencesViewModel : PageViewModel
 
     private void Update(AppPreferences p)
     {
-        if (p == Current)
-        {
-            return;
-        }
-
         Current = p;
         Appearance.Apply(p);
         try
@@ -97,13 +92,11 @@ public sealed partial class PreferencesViewModel : PageViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            saveProblem = ("Prefs_NotSaved", e.Message);
+            saveProblem = new Problem("Prefs_NotSaved", e.Message);
         }
 
-        OnPropertyChanged(nameof(Current));
-        OnPropertyChanged(nameof(ShowTechnical));
-        OnPropertyChanged(nameof(SaveProblem));
-        OnPropertyChanged(nameof(FolderProblem));
+        // Everything shown may have changed: the language, a problem, whether problems name their cause.
+        OnPropertyChanged(string.Empty);
         RefreshChoices();
     }
 
@@ -115,25 +108,33 @@ public sealed partial class PreferencesViewModel : PageViewModel
         }
     }
 
-    private string? Describe((string Key, string Detail)? problem) => problem switch
+    private string? Describe(Problem? problem) => problem switch
     {
         null => null,
-        var (key, detail) when Current.ShowTechnical => $"{Localizer.Instance[key]} ({detail})",
-        var (key, _) => Localizer.Instance[key],
+        { Cause: { } cause } when Current.ShowTechnical => $"{Localizer.Instance[problem.Key]} ({cause})",
+        _ => Localizer.Instance[problem.Key],
     };
+
+    [RelayCommand]
+    private void ToggleTechnical() => Update(Current with { ShowTechnical = !Current.ShowTechnical });
 
     [RelayCommand]
     private async Task OpenLogFolderAsync()
     {
         try
         {
-            folderProblem = await platform.OpenFolderAsync(LogFolder) ? null : ("Prefs_FolderNotOpened", LogFolder);
+            // The platform says no more than that it failed (it logs why itself), so there is no cause to show.
+            var opened = await platform.OpenFolderAsync(LogFolder);
+            folderProblem = opened ? null : new Problem("Prefs_FolderNotOpened", null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            folderProblem = ("Prefs_FolderNotOpened", e.Message);
+            folderProblem = new Problem("Prefs_FolderNotOpened", e.Message);
         }
 
         OnPropertyChanged(nameof(FolderProblem));
     }
+
+    /// <summary>A problem: the string that says it, and the system's message about its cause, if any.</summary>
+    private sealed record Problem(string Key, string? Cause);
 }

@@ -1,8 +1,10 @@
 namespace Gatesmith.App.Tests;
 
 using System.ComponentModel;
+using Avalonia.Threading;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Preferences;
+using Gatesmith.App.ViewModels;
 
 /// <summary>The localizer is shared and bound to by views, so these run on the UI thread, with the UI tests.</summary>
 [Collection(UiCollection.Name)]
@@ -30,6 +32,27 @@ public sealed class LocalizerTests(UiSession ui)
         finally
         {
             Localizer.Instance.PropertyChanged -= Note;
+            Localizer.Instance.Use(LanguageChoice.English);
+        }
+    });
+
+    [Fact]
+    public Task A_page_shows_its_texts_in_the_new_language() => OnUiThread(() =>
+    {
+        Localizer.Instance.Use(LanguageChoice.English);
+        var page = new PlaceholderPageViewModel("Nav_Reader", "Page_Reader_About");
+        var changed = 0;
+        page.PropertyChanged += (_, _) => changed++;
+        try
+        {
+            Localizer.Instance.Use(LanguageChoice.Ukrainian);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(changed > 0);
+            Assert.Equal("Зчитувач", page.Title);
+        }
+        finally
+        {
             Localizer.Instance.Use(LanguageChoice.English);
         }
     });

@@ -32,18 +32,57 @@ public sealed class PreferencesStoreTests
         Assert.False(File.Exists(store.Path + ".tmp"));
     }
 
-    [Fact]
-    public void The_words_on_disk_stay_the_same()
+    /// <summary>Files already on disk hold these words: a renamed word would read as the default.</summary>
+    [Theory]
+    [InlineData("system", LanguageChoice.System)]
+    [InlineData("en", LanguageChoice.English)]
+    [InlineData("uk", LanguageChoice.Ukrainian)]
+    [InlineData("ru", LanguageChoice.Russian)]
+    public void A_language_keeps_its_word_on_disk(string word, LanguageChoice choice)
     {
         using var temp = new TempFolder();
         var store = new PreferencesStore(temp.File("preferences.json"));
+        File.WriteAllText(store.Path, $$"""{"language": "{{word}}", "theme": "dark", "technical": true}""");
 
+        Assert.Equal(new AppPreferences(choice, ThemeChoice.Dark, true), store.Load().Preferences);
+
+        store.Save(new AppPreferences(choice, ThemeChoice.Dark, true));
+        Assert.Contains($"\"language\": \"{word}\"", File.ReadAllText(store.Path));
+    }
+
+    [Theory]
+    [InlineData("system", ThemeChoice.System)]
+    [InlineData("light", ThemeChoice.Light)]
+    [InlineData("dark", ThemeChoice.Dark)]
+    public void A_theme_keeps_its_word_on_disk(string word, ThemeChoice choice)
+    {
+        using var temp = new TempFolder();
+        var store = new PreferencesStore(temp.File("preferences.json"));
+        File.WriteAllText(store.Path, $$"""{"language": "uk", "theme": "{{word}}", "technical": false}""");
+
+        Assert.Equal(new AppPreferences(LanguageChoice.Ukrainian, choice, false), store.Load().Preferences);
+
+        store.Save(new AppPreferences(LanguageChoice.Ukrainian, choice, false));
+        Assert.Contains($"\"theme\": \"{word}\"", File.ReadAllText(store.Path));
+    }
+
+    [Fact]
+    public void A_file_another_program_holds_reads_as_the_defaults_with_the_problem()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return; // Only Windows enforces FileShare.None.
+        }
+
+        using var temp = new TempFolder();
+        var store = new PreferencesStore(temp.File("preferences.json"));
         store.Save(new AppPreferences(LanguageChoice.Ukrainian, ThemeChoice.Dark, true));
+        using var held = new FileStream(store.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-        var text = File.ReadAllText(store.Path);
-        Assert.Contains("\"language\": \"uk\"", text);
-        Assert.Contains("\"theme\": \"dark\"", text);
-        Assert.Contains("\"technical\": true", text);
+        var loaded = store.Load();
+
+        Assert.Equal(AppPreferences.Default, loaded.Preferences);
+        Assert.IsAssignableFrom<IOException>(loaded.Problem);
     }
 
     [Theory]
@@ -70,7 +109,8 @@ public sealed class PreferencesStoreTests
 
         var loaded = new PreferencesStore(temp.File("preferences.json")).Load();
 
-        Assert.Equal(new LoadedPreferences(new AppPreferences(LanguageChoice.System, ThemeChoice.Dark, false), null), loaded);
+        Assert.Equal(new AppPreferences(LanguageChoice.System, ThemeChoice.Dark, false), loaded.Preferences);
+        Assert.Null(loaded.Problem);
     }
 
     [Fact]
@@ -90,8 +130,10 @@ public sealed class PreferencesStoreTests
         Directory.CreateDirectory(temp.File("preferences.json"));
         var store = new PreferencesStore(temp.File("preferences.json"));
 
-        Assert.ThrowsAny<Exception>(() => store.Save(AppPreferences.Default));
+        // The view model reports exactly these two; anything else would be a crash.
+        var e = Record.Exception(() => store.Save(AppPreferences.Default));
 
+        Assert.True(e is IOException or UnauthorizedAccessException, e?.ToString());
         Assert.False(File.Exists(store.Path + ".tmp"));
     }
 

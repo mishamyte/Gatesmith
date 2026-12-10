@@ -91,7 +91,7 @@
     <value>Відкрити папку</value>
   </data>
   <data name="Prefs_NotRead" xml:space="preserve">
-    <value>Не вдалося прочитати збережені параметри, тому діють типові.</value>
+    <value>Не вдалося прочитати збережені параметри, тому програма запустилася з типовими.</value>
   </data>
   <data name="Prefs_NotSaved" xml:space="preserve">
     <value>Не вдалося зберегти вибір. Він діятиме до закриття програми.</value>

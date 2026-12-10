@@ -1,27 +1,22 @@
 namespace Gatesmith.App.ViewModels;
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 /// <summary>
-/// One item of the navigation. The shell holds which page is shown: <see cref="IsSelected"/> asks it, and selecting
-/// the item tells it (false is ignored, as for a radio button); the shell then calls <see cref="Refresh"/> on every
-/// item.
+/// One item of the navigation. The shell holds which page is shown: <see cref="IsSelected"/> asks it, and
+/// <see cref="ShowCommand"/> tells it; the shell then calls <see cref="Refresh"/> on every item. Bound like a
+/// <see cref="Choice"/>, and for the same reason.
 /// </summary>
-public sealed class NavItem(PageViewModel page, Func<NavItem, bool> isShown, Action<NavItem> show) : ObservableObject
+public sealed partial class NavItem(PageViewModel page, Func<NavItem, bool> isShown, Action<NavItem> show)
+    : ObservableObject
 {
     public PageViewModel Page { get; } = page;
 
-    public bool IsSelected
-    {
-        get => isShown(this);
-        set
-        {
-            if (value && !isShown(this))
-            {
-                show(this);
-            }
-        }
-    }
+    public bool IsSelected => isShown(this);
 
     public void Refresh() => OnPropertyChanged(nameof(IsSelected));
+
+    [RelayCommand]
+    private void Show() => show(this);
 }
