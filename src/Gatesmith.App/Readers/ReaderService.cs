@@ -13,6 +13,7 @@ using Gatesmith.Protocol;
 /// </summary>
 public sealed partial class ReaderService(SessionStore store, IReaderPorts ports, string tool) : ObservableObject
 {
+    private readonly List<string> sessions = [];
     private ReaderConnection? connection;
 
     /// <summary>The ports a converter may be on, as last listed.</summary>
@@ -48,6 +49,12 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     [ObservableProperty]
     public partial bool IsBusy { get; private set; }
 
+    /// <summary>Gets the sessions this service started (one per connect, failed ones too), oldest first.</summary>
+    public IReadOnlyList<string> Sessions => sessions;
+
+    /// <summary>Gets where the sessions are kept.</summary>
+    public SessionStore Store => store;
+
     /// <summary>Gets why no change can be made on this connection (the record or its log stopped), or null.</summary>
     public string? RecordProblem => connection?.WriteBlocker;
 
@@ -70,7 +77,7 @@ public sealed partial class ReaderService(SessionStore store, IReaderPorts ports
     public Task ConnectAsync(ReaderPort port) => Run(async () =>
     {
         await CloseAsync(0, null);
-        connection = await ReaderConnection.OpenAsync(store, ports, port, tool, CancellationToken.None);
+        connection = await ReaderConnection.OpenAsync(store, ports, port, tool, sessions.Add, CancellationToken.None);
         Port = port;
         await ReadCoreAsync();
     });

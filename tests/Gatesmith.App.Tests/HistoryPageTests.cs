@@ -1,0 +1,155 @@
+namespace Gatesmith.App.Tests;
+
+using System.IO.Compression;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Gatesmith.App.Localization;
+using Gatesmith.App.ViewModels;
+
+/// <summary>
+/// The history page in a headless window: this session's changes as they were recorded, earlier sessions in the
+/// archive, one opened as a timeline and exported as a zip file, in the language of the moment.
+/// </summary>
+[Collection(UiCollection.Name)]
+public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
+{
+    [Fact]
+    public Task Before_any_reader_both_tabs_say_there_is_nothing_yet() => Run(temp =>
+    {
+        var (window, _) = Open(temp);
+        ShowHistory(window);
+
+        Assert.Equal("No reader was connected yet.", Named<TextBlock>(window, "Started").Text);
+        Assert.True(Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible);
+
+        Click(window, Radio(window, "Archive"));
+
+        Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
+        Assert.False(Named<StackPanel>(window, "ThisSession").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task A_change_shows_in_this_session_with_its_reader_and_how_it_ended() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp);
+        ChangeProtocol(window);
+        ShowHistory(window);
+
+        var changes = Texts(Named<ItemsControl>(window, "Changes"));
+        Assert.Contains("Settings changed", changes);
+        Assert.Contains("Verified", changes);
+        Assert.Contains(changes, t => t!.StartsWith("Matrix-II", StringComparison.Ordinal));
+        Assert.Contains(changes, t => t!.StartsWith("Protocol: ", StringComparison.Ordinal));
+        Assert.DoesNotContain(changes, t => t!.Contains("reply 55", StringComparison.Ordinal));
+        Assert.False(Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible);
+        Assert.StartsWith("Started at ", Named<TextBlock>(window, "Started").Text);
+        Snapshot(window, "Light-English-history-session");
+
+        Click(window, Radio(window, "Archive"));
+        Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Recorded_changes_read_in_the_language_of_the_moment() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp);
+        ChangeProtocol(window);
+        ShowPreferences(window);
+        Click(window, Radio(window, "Українська"));
+        ShowHistory(window);
+
+        var changes = Texts(Named<ItemsControl>(window, "Changes"));
+        Assert.Contains(Localizer.Instance["Write_Params"], changes);
+        var protocol = Localizer.Instance["Field_Protocol"] + ": ";
+        Assert.Contains(changes, t => t!.StartsWith(protocol, StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task An_earlier_session_opens_as_a_timeline_and_exports_as_one_file() => Run(temp =>
+    {
+        var (first, _, _) = Connect(temp);
+        ChangeProtocol(first);
+        Click(first, Named<RadioButton>(first, "ReaderButton"));
+        Click(first, Named<Button>(first, "Disconnect"));
+        first.Close();
+
+        var platform = new FakePlatform { SaveTo = temp.File("session.zip") };
+        var (window, vm) = Open(temp, keepSaved: true, platform: platform);
+        ShowHistory(window);
+        Assert.True(Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible);
+        Click(window, Radio(window, "Archive"));
+
+        var sessions = Texts(Named<ItemsControl>(window, "Sessions"));
+        Assert.Contains("Changes: 1", sessions);
+        Assert.Contains("Verified", sessions);
+        Assert.Contains("Matrix-II MF-I", sessions);
+        Snapshot(window, "Light-English-history-archive");
+
+        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+
+        var history = (HistoryPageViewModel)vm.HistoryNav.Page;
+        Assert.Equal(
+            ["Session started", "Reader read", "Settings saved before a change", "Settings changed", "Reader read",
+                "Session ended"],
+            history.Timeline.Select(r => r.Title));
+        var timeline = Texts(Named<ItemsControl>(window, "Timeline"));
+        Assert.Contains("Verified", timeline);
+        Assert.DoesNotContain(timeline, t => t!.StartsWith("1C", StringComparison.Ordinal));
+
+        vm.Preferences.SetTechnical(true);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Contains(
+            Texts(Named<ItemsControl>(window, "Timeline")), t => t!.Contains("reply 55", StringComparison.Ordinal));
+        Snapshot(window, "Light-English-history-opened");
+
+        Click(window, Named<Button>(window, "Export"));
+
+        Assert.Equal($"Saved: {platform.SaveTo}", Named<TextBlock>(window, "Exported").Text);
+        using (var zip = ZipFile.OpenRead(platform.SaveTo!))
+        {
+            Assert.Contains(zip.Entries, e => e.Name == "steps.jsonl");
+            Assert.Contains(zip.Entries, e => e.Name == "traffic.jsonl");
+        }
+
+        Click(window, Named<Button>(window, "Back"));
+        Assert.True(Named<StackPanel>(window, "Archive").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Export_replaces_a_file_the_user_chose_to_replace_and_does_nothing_when_cancelled() => Run(temp =>
+    {
+        var (first, _, _) = Connect(temp);
+        Click(first, Named<Button>(first, "Disconnect"));
+        first.Close();
+        var target = temp.File("old.zip");
+        File.WriteAllText(target, "not a zip");
+        var platform = new FakePlatform();
+        var (window, _) = Open(temp, keepSaved: true, platform: platform);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+        Click(window, Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().Single());
+
+        Click(window, Named<Button>(window, "Export"));
+
+        Assert.Single(platform.Suggested, n => n.StartsWith("gatesmith-", StringComparison.Ordinal));
+        Assert.False(Named<TextBlock>(window, "Exported").IsVisible);
+
+        platform.SaveTo = target;
+        Click(window, Named<Button>(window, "Export"));
+
+        using var zip = ZipFile.OpenRead(target);
+        Assert.Contains(zip.Entries, e => e.Name == "steps.jsonl");
+        Assert.Single(Directory.GetFiles(temp.Path, "*.zip"));
+    });
+
+    private static void ShowHistory(Window window) => Click(window, Named<RadioButton>(window, "HistoryButton"));
+
+    /// <summary>Sets the protocol to Wiegand 26 on the settings page and applies it.</summary>
+    private static void ChangeProtocol(Window window)
+    {
+        Click(window, Named<RadioButton>(window, "SettingsButton"));
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        Click(window, Named<Button>(window, "Apply"));
+    }
+}

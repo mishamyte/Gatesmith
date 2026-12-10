@@ -18,7 +18,7 @@ public sealed partial class MainViewModel : LocalizedObject
         SettingsNav = Nav(new SettingsPageViewModel(reader, preferences, ShowReaderPage));
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage));
         FirmwareNav = Nav(new PlaceholderPageViewModel("Nav_Firmware", "Page_Firmware_About"));
-        HistoryNav = Nav(new PlaceholderPageViewModel("Nav_History", "Page_History_About"));
+        HistoryNav = Nav(new HistoryPageViewModel(reader, preferences));
         PreferencesNav = Nav(preferences);
         var settings = SettingsNav;
         var filters = FiltersNav;
@@ -83,6 +83,7 @@ public sealed partial class MainViewModel : LocalizedObject
     public void Show(NavItem item)
     {
         Current = item.Page;
+        item.Page.OnShown();
         foreach (var i in Items)
         {
             i.Refresh();

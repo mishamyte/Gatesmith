@@ -32,6 +32,11 @@
         <Setter Property="CornerRadius" Value="999"/>
         <Setter Property="Padding" Value="10,3"/>
     </Style>
+    <Style Selector="Border.chip.warn">
+        <Setter Property="Background" Value="{DynamicResource Gs.AccentSoft}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.AccentText}"/>
+    </Style>
     <Style Selector="Border.chip.ok">
         <Setter Property="Background" Value="{DynamicResource Gs.OkSoft}"/>
         <Setter Property="BorderThickness" Value="0"/>

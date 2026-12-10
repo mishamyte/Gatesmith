@@ -79,6 +79,18 @@ public abstract class UiTest(UiSession ui)
         where T : Control =>
         root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
+    /// <summary>The drop-down a screen reader names <paramref name="caption"/>.</summary>
+    protected static ComboBox Box(Visual root, string caption) =>
+        root.GetVisualDescendants().OfType<ComboBox>().Single(c => AutomationProperties.GetName(c) == caption);
+
+    /// <summary>Picks an option of a list setting, as choosing it in the drop-down does.</summary>
+    protected static void Pick(Visual root, string caption, string option)
+    {
+        var box = Box(root, caption);
+        box.SelectedItem = box.Items.Cast<Choice>().Single(c => c.Label == option);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     /// <summary>The switch a screen reader names <paramref name="caption"/>.</summary>
     protected static ToggleSwitch Toggle(Visual root, string caption) =>
         root.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => AutomationProperties.GetName(t) == caption);

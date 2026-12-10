@@ -39,9 +39,6 @@
   <data name="Page_Firmware_About" xml:space="preserve">
     <value>Выберите файл прошивки. Gatesmith проверит, подходит ли он, и сделает остальное.</value>
   </data>
-  <data name="Page_History_About" xml:space="preserve">
-    <value>Все изменения за этот сеанс. Прошлые сеансы хранятся в архиве.</value>
-  </data>
   <data name="Page_NotReady" xml:space="preserve">
     <value>Эта страница ещё не готова.</value>
   </data>
@@ -533,5 +530,182 @@
   </data>
   <data name="Filters_Verified" xml:space="preserve">
     <value>Считыватель содержит новые фильтры.</value>
+  </data>
+  <data name="History_ThisSession" xml:space="preserve">
+    <value>Этот сеанс</value>
+  </data>
+  <data name="History_Archive" xml:space="preserve">
+    <value>Архив</value>
+  </data>
+  <data name="History_SessionAbout" xml:space="preserve">
+    <value>Изменения, сделанные с тех пор, как вы открыли Gatesmith. Перед каждым изменением настройки сохраняются.</value>
+  </data>
+  <data name="History_ArchiveAbout" xml:space="preserve">
+    <value>Предыдущие сеансы, сначала новые. Откройте сеанс, чтобы увидеть, что происходило, шаг за шагом.</value>
+  </data>
+  <data name="History_Started" xml:space="preserve">
+    <value>Начат в {0}</value>
+  </data>
+  <data name="History_NotStarted" xml:space="preserve">
+    <value>Считыватель ещё не подключали.</value>
+  </data>
+  <data name="History_Readers" xml:space="preserve">
+    <value>Считыватели: {0}</value>
+  </data>
+  <data name="History_NoChanges" xml:space="preserve">
+    <value>Изменений пока нет. Каждое применённое изменение появится здесь.</value>
+  </data>
+  <data name="History_When" xml:space="preserve">
+    <value>Когда</value>
+  </data>
+  <data name="History_Reader" xml:space="preserve">
+    <value>Считыватель</value>
+  </data>
+  <data name="History_Change" xml:space="preserve">
+    <value>Изменение</value>
+  </data>
+  <data name="History_Result" xml:space="preserve">
+    <value>Результат</value>
+  </data>
+  <data name="History_CloseTitle" xml:space="preserve">
+    <value>Когда вы закроете Gatesmith</value>
+  </data>
+  <data name="History_CloseText" xml:space="preserve">
+    <value>Этот сеанс переходит в архив со всем, что в нём происходило. Ничего не удаляется.</value>
+  </data>
+  <data name="History_Session" xml:space="preserve">
+    <value>Сеанс</value>
+  </data>
+  <data name="History_WhatHappened" xml:space="preserve">
+    <value>Что произошло</value>
+  </data>
+  <data name="History_Outcome" xml:space="preserve">
+    <value>Итог</value>
+  </data>
+  <data name="History_Open" xml:space="preserve">
+    <value>Открыть</value>
+  </data>
+  <data name="History_Empty" xml:space="preserve">
+    <value>Предыдущих сеансов нет.</value>
+  </data>
+  <data name="History_Kept" xml:space="preserve">
+    <value>Сеансов сохранено на этом компьютере: {0}. Ничего не удаляется автоматически.</value>
+  </data>
+  <data name="History_Span" xml:space="preserve">
+    <value>{0}–{1} · {2} мин</value>
+  </data>
+  <data name="History_Changes" xml:space="preserve">
+    <value>Изменений: {0}</value>
+  </data>
+  <data name="History_ReadOnly" xml:space="preserve">
+    <value>Только чтение</value>
+  </data>
+  <data name="History_CopiedIn" xml:space="preserve">
+    <value>Импортировано</value>
+  </data>
+  <data name="History_More" xml:space="preserve">
+    <value>ещё {0}</value>
+  </data>
+  <data name="History_Back" xml:space="preserve">
+    <value>Назад в архив</value>
+  </data>
+  <data name="History_Export" xml:space="preserve">
+    <value>Экспортировать сеанс</value>
+  </data>
+  <data name="History_ExportAbout" xml:space="preserve">
+    <value>Экспорт сохраняет шаги этого сеанса, сохранённые в нём настройки и его диагностический журнал в одном файле, чтобы отправить тому, кто вам помогает.</value>
+  </data>
+  <data name="History_Exported" xml:space="preserve">
+    <value>Сохранено: {0}</value>
+  </data>
+  <data name="History_ExportFailed" xml:space="preserve">
+    <value>Не удалось экспортировать сеанс.</value>
+  </data>
+  <data name="History_ListFailed" xml:space="preserve">
+    <value>Не удалось прочитать историю.</value>
+  </data>
+  <data name="History_LoadFailed" xml:space="preserve">
+    <value>Не удалось открыть этот сеанс.</value>
+  </data>
+  <data name="Write_Params" xml:space="preserve">
+    <value>Настройки изменены</value>
+  </data>
+  <data name="Write_Restore" xml:space="preserve">
+    <value>Настройки восстановлены</value>
+  </data>
+  <data name="Write_Filters" xml:space="preserve">
+    <value>Фильтры изменены</value>
+  </data>
+  <data name="Write_FiltersRestore" xml:space="preserve">
+    <value>Фильтры восстановлены</value>
+  </data>
+  <data name="Write_FilterAutoSet" xml:space="preserve">
+    <value>Автоматическая настройка фильтров</value>
+  </data>
+  <data name="Write_Other" xml:space="preserve">
+    <value>Другое изменение</value>
+  </data>
+  <data name="Outcome_Verified" xml:space="preserve">
+    <value>Проверено</value>
+  </data>
+  <data name="Outcome_Applied" xml:space="preserve">
+    <value>Выполнено</value>
+  </data>
+  <data name="Outcome_NotVerified" xml:space="preserve">
+    <value>Не проверено</value>
+  </data>
+  <data name="Outcome_Refused" xml:space="preserve">
+    <value>Ничего не изменилось</value>
+  </data>
+  <data name="Outcome_RefusedButChanged" xml:space="preserve">
+    <value>Отклонено, но изменено</value>
+  </data>
+  <data name="Outcome_RefusedUnchecked" xml:space="preserve">
+    <value>Отклонено, не проверено</value>
+  </data>
+  <data name="Outcome_Unconfirmed" xml:space="preserve">
+    <value>Не подтверждено</value>
+  </data>
+  <data name="Outcome_Unfinished" xml:space="preserve">
+    <value>Не завершён</value>
+  </data>
+  <data name="Outcome_Unreadable" xml:space="preserve">
+    <value>Не читается</value>
+  </data>
+  <data name="Outcome_NoChanges" xml:space="preserve">
+    <value>Без изменений</value>
+  </data>
+  <data name="Event_Opened" xml:space="preserve">
+    <value>Сеанс начат</value>
+  </data>
+  <data name="Event_Command" xml:space="preserve">
+    <value>Команда: {0}</value>
+  </data>
+  <data name="Event_Read" xml:space="preserve">
+    <value>Считыватель прочитан</value>
+  </data>
+  <data name="Event_Saved" xml:space="preserve">
+    <value>Настройки сохранены перед изменением</value>
+  </data>
+  <data name="Event_SavedUnreadable" xml:space="preserve">
+    <value>Сохранённую копию не удаётся прочитать.</value>
+  </data>
+  <data name="Event_Refused" xml:space="preserve">
+    <value>Не отправлено</value>
+  </data>
+  <data name="Event_RefusedDetail" xml:space="preserve">
+    <value>Gatesmith остановился, ничего не отправив.</value>
+  </data>
+  <data name="Event_Closed" xml:space="preserve">
+    <value>Сеанс завершён</value>
+  </data>
+  <data name="Event_ClosedError" xml:space="preserve">
+    <value>Он завершился с ошибкой.</value>
+  </data>
+  <data name="Event_Imported" xml:space="preserve">
+    <value>Скопировано из более старой версии Gatesmith</value>
+  </data>
+  <data name="Event_AutoRefused" xml:space="preserve">
+    <value>Вероятно, считыватель не был в мастер-режиме.</value>
   </data>
 </root>

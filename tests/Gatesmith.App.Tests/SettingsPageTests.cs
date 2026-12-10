@@ -515,17 +515,6 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
     private static string? Name(Control c) => AutomationProperties.GetName(c);
 
-    private static ComboBox Box(Window window, string caption) =>
-        window.GetVisualDescendants().OfType<ComboBox>().Single(c => Name(c) == caption);
-
-    /// <summary>Picks an option of a list setting, as choosing it in the drop-down does.</summary>
-    private static void Pick(Window window, string caption, string option)
-    {
-        var box = Box(window, caption);
-        box.SelectedItem = box.Items.Cast<Choice>().Single(c => c.Label == option);
-        Dispatcher.UIThread.RunJobs();
-    }
-
     /// <summary>The text blocks of a list of changes, in order: caption, before, after.</summary>
     private static List<TextBlock> RowText(Window window, string list) =>
         [.. Named<ItemsControl>(window, list).GetVisualDescendants().OfType<TextBlock>()];

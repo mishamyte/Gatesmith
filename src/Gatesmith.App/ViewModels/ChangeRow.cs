@@ -30,6 +30,10 @@ public sealed class ChangeRow : LocalizedObject
         () => ParamTexts.Value(change.Field, change.Before, beforeNoParity),
         () => ParamTexts.Value(change.Field, change.After, afterNoParity));
 
+    /// <summary>A field with its texts worked out each time they are shown, so they follow the language.</summary>
+    internal static ChangeRow Of(Func<string> caption, Func<string> before, Func<string> after) =>
+        new(caption, before, after);
+
     /// <summary>A filter switch.</summary>
     internal static ChangeRow Of(FilterChange change) => new(
         () => FilterTexts.Caption(change.Field),

@@ -39,9 +39,6 @@
   <data name="Page_Firmware_About" xml:space="preserve">
     <value>Choose a firmware file. Gatesmith checks it fits and does the rest.</value>
   </data>
-  <data name="Page_History_About" xml:space="preserve">
-    <value>Every change made in this session. Earlier sessions are in the archive.</value>
-  </data>
   <data name="Page_NotReady" xml:space="preserve">
     <value>This page is not ready yet.</value>
   </data>
@@ -533,5 +530,182 @@
   </data>
   <data name="Filters_Verified" xml:space="preserve">
     <value>The reader holds the new filters.</value>
+  </data>
+  <data name="History_ThisSession" xml:space="preserve">
+    <value>This session</value>
+  </data>
+  <data name="History_Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="History_SessionAbout" xml:space="preserve">
+    <value>Changes made since you opened Gatesmith. The settings are saved before each change.</value>
+  </data>
+  <data name="History_ArchiveAbout" xml:space="preserve">
+    <value>Earlier sessions, newest first. Open one to see what happened, step by step.</value>
+  </data>
+  <data name="History_Started" xml:space="preserve">
+    <value>Started at {0}</value>
+  </data>
+  <data name="History_NotStarted" xml:space="preserve">
+    <value>No reader was connected yet.</value>
+  </data>
+  <data name="History_Readers" xml:space="preserve">
+    <value>Readers: {0}</value>
+  </data>
+  <data name="History_NoChanges" xml:space="preserve">
+    <value>No changes yet. Each change you apply shows here.</value>
+  </data>
+  <data name="History_When" xml:space="preserve">
+    <value>When</value>
+  </data>
+  <data name="History_Reader" xml:space="preserve">
+    <value>Reader</value>
+  </data>
+  <data name="History_Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="History_Result" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="History_CloseTitle" xml:space="preserve">
+    <value>When you close Gatesmith</value>
+  </data>
+  <data name="History_CloseText" xml:space="preserve">
+    <value>This session moves to the archive with everything that happened in it. Nothing is deleted.</value>
+  </data>
+  <data name="History_Session" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="History_WhatHappened" xml:space="preserve">
+    <value>What happened</value>
+  </data>
+  <data name="History_Outcome" xml:space="preserve">
+    <value>Outcome</value>
+  </data>
+  <data name="History_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="History_Empty" xml:space="preserve">
+    <value>No earlier sessions.</value>
+  </data>
+  <data name="History_Kept" xml:space="preserve">
+    <value>Sessions kept on this computer: {0}. Nothing is deleted automatically.</value>
+  </data>
+  <data name="History_Span" xml:space="preserve">
+    <value>{0}–{1} · {2} min</value>
+  </data>
+  <data name="History_Changes" xml:space="preserve">
+    <value>Changes: {0}</value>
+  </data>
+  <data name="History_ReadOnly" xml:space="preserve">
+    <value>Read only</value>
+  </data>
+  <data name="History_CopiedIn" xml:space="preserve">
+    <value>Copied in</value>
+  </data>
+  <data name="History_More" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="History_Back" xml:space="preserve">
+    <value>Back to the archive</value>
+  </data>
+  <data name="History_Export" xml:space="preserve">
+    <value>Export session</value>
+  </data>
+  <data name="History_ExportAbout" xml:space="preserve">
+    <value>Export saves this session's steps, the settings saved in it and its diagnostic log as one file, to send to someone helping you.</value>
+  </data>
+  <data name="History_Exported" xml:space="preserve">
+    <value>Saved: {0}</value>
+  </data>
+  <data name="History_ExportFailed" xml:space="preserve">
+    <value>The session could not be exported.</value>
+  </data>
+  <data name="History_ListFailed" xml:space="preserve">
+    <value>The history could not be read.</value>
+  </data>
+  <data name="History_LoadFailed" xml:space="preserve">
+    <value>This session could not be opened.</value>
+  </data>
+  <data name="Write_Params" xml:space="preserve">
+    <value>Settings changed</value>
+  </data>
+  <data name="Write_Restore" xml:space="preserve">
+    <value>Settings restored</value>
+  </data>
+  <data name="Write_Filters" xml:space="preserve">
+    <value>Filters changed</value>
+  </data>
+  <data name="Write_FiltersRestore" xml:space="preserve">
+    <value>Filters restored</value>
+  </data>
+  <data name="Write_FilterAutoSet" xml:space="preserve">
+    <value>Automatic filter setup</value>
+  </data>
+  <data name="Write_Other" xml:space="preserve">
+    <value>Another change</value>
+  </data>
+  <data name="Outcome_Verified" xml:space="preserve">
+    <value>Verified</value>
+  </data>
+  <data name="Outcome_Applied" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Outcome_NotVerified" xml:space="preserve">
+    <value>Not verified</value>
+  </data>
+  <data name="Outcome_Refused" xml:space="preserve">
+    <value>Nothing changed</value>
+  </data>
+  <data name="Outcome_RefusedButChanged" xml:space="preserve">
+    <value>Refused, but changed</value>
+  </data>
+  <data name="Outcome_RefusedUnchecked" xml:space="preserve">
+    <value>Refused, not checked</value>
+  </data>
+  <data name="Outcome_Unconfirmed" xml:space="preserve">
+    <value>Not confirmed</value>
+  </data>
+  <data name="Outcome_Unfinished" xml:space="preserve">
+    <value>Unfinished</value>
+  </data>
+  <data name="Outcome_Unreadable" xml:space="preserve">
+    <value>Unreadable</value>
+  </data>
+  <data name="Outcome_NoChanges" xml:space="preserve">
+    <value>No changes</value>
+  </data>
+  <data name="Event_Opened" xml:space="preserve">
+    <value>Session started</value>
+  </data>
+  <data name="Event_Command" xml:space="preserve">
+    <value>Command: {0}</value>
+  </data>
+  <data name="Event_Read" xml:space="preserve">
+    <value>Reader read</value>
+  </data>
+  <data name="Event_Saved" xml:space="preserve">
+    <value>Settings saved before a change</value>
+  </data>
+  <data name="Event_SavedUnreadable" xml:space="preserve">
+    <value>The saved copy cannot be read.</value>
+  </data>
+  <data name="Event_Refused" xml:space="preserve">
+    <value>Not sent</value>
+  </data>
+  <data name="Event_RefusedDetail" xml:space="preserve">
+    <value>Gatesmith stopped before sending anything.</value>
+  </data>
+  <data name="Event_Closed" xml:space="preserve">
+    <value>Session ended</value>
+  </data>
+  <data name="Event_ClosedError" xml:space="preserve">
+    <value>It ended with an error.</value>
+  </data>
+  <data name="Event_Imported" xml:space="preserve">
+    <value>Copied in from an older Gatesmith</value>
+  </data>
+  <data name="Event_AutoRefused" xml:space="preserve">
+    <value>The reader was probably not in master mode.</value>
   </data>
 </root>

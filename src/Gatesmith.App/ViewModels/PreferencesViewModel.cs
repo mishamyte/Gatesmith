@@ -67,6 +67,9 @@ public sealed partial class PreferencesViewModel : PageViewModel
     /// <summary>Why the log folder did not open; null once it opens.</summary>
     public string? FolderProblem => Describe(folderProblem);
 
+    /// <summary>The platform the app runs on, for the pages that open or save files too.</summary>
+    internal IPlatform Platform => platform;
+
     /// <summary>Turns technical details on or off now, unless they already are.</summary>
     public void SetTechnical(bool on)
     {

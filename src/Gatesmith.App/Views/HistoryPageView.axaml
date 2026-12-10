@@ -1,0 +1,199 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:vm="using:Gatesmith.App.ViewModels"
+             x:Class="Gatesmith.App.Views.HistoryPageView"
+             x:DataType="vm:HistoryPageViewModel">
+    <UserControl.Styles>
+        <!-- Table rows: a line above each, under the column heads. -->
+        <Style Selector="Border.row">
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="Padding" Value="20,12"/>
+        </Style>
+        <Style Selector="Grid.head TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+        </Style>
+        <Style Selector="Border.chip.badge">
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="Margin" Value="0,5,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Fill" Value="{DynamicResource Gs.Off}"/>
+        </Style>
+        <Style Selector="Ellipse.dot.ok">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
+        </Style>
+        <Style Selector="Ellipse.dot.warn">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Accent}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="20">
+        <StackPanel Spacing="4">
+            <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
+            <TextBlock Name="About" Classes="muted" Text="{Binding About}" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <Border BorderBrush="{DynamicResource Gs.Border}" BorderThickness="0,0,0,1">
+            <ItemsControl Name="Tabs" ItemsSource="{Binding Tabs}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="4"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:Choice">
+                        <RadioButton Theme="{StaticResource TabButton}" GroupName="historyTab"
+                                     Content="{Binding Label}" IsChecked="{Binding IsSelected}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
+
+        <!-- This session: the changes it made. -->
+        <StackPanel Name="ThisSession" Spacing="16" IsVisible="{Binding IsSession}">
+            <WrapPanel ItemSpacing="20" LineSpacing="6">
+                <TextBlock Name="Started" Classes="muted small" Text="{Binding Started}"/>
+                <TextBlock Name="Readers" Classes="optional muted small" Text="{Binding Readers}"/>
+            </WrapPanel>
+            <Border Classes="card" Padding="0">
+                <StackPanel>
+                    <Grid Classes="head" ColumnDefinitions="80,190,*,150" Margin="20,14">
+                        <TextBlock Text="{l:Tr History_When}"/>
+                        <TextBlock Grid.Column="1" Text="{l:Tr History_Reader}"/>
+                        <TextBlock Grid.Column="2" Text="{l:Tr History_Change}"/>
+                        <TextBlock Grid.Column="3" Text="{l:Tr History_Result}"/>
+                    </Grid>
+                    <ItemsControl Name="Changes" ItemsSource="{Binding Changes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HistoryRow">
+                                <Border Classes="row">
+                                    <Grid ColumnDefinitions="80,190,*,150">
+                                        <TextBlock Classes="muted" Text="{Binding When}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Reader}" TextWrapping="Wrap"
+                                                   Margin="0,0,12,0"/>
+                                        <StackPanel Grid.Column="2" Spacing="2" Margin="0,0,12,0">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}"/>
+                                            <TextBlock Classes="optional muted small" Text="{Binding Detail}"
+                                                       TextWrapping="Wrap"/>
+                                            <SelectableTextBlock Classes="optional muted small"
+                                                                 Text="{Binding Technical}" TextWrapping="Wrap"
+                                                                 FontFamily="{DynamicResource Gs.MonoFont}"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
+                                                Classes.warn="{Binding IsWarn}">
+                                            <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Classes="row" IsVisible="{Binding HasNoChanges}">
+                        <TextBlock Name="NoChanges" Classes="muted" Text="{l:Tr History_NoChanges}"
+                                   TextWrapping="Wrap"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <Border Classes="card">
+                <StackPanel Spacing="4">
+                    <TextBlock FontWeight="SemiBold" Text="{l:Tr History_CloseTitle}"/>
+                    <TextBlock Classes="muted" Text="{l:Tr History_CloseText}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- The archive: earlier sessions. -->
+        <StackPanel Name="Archive" Spacing="12" IsVisible="{Binding IsArchive}">
+            <Border Classes="card" Padding="0">
+                <StackPanel>
+                    <Grid Classes="head" ColumnDefinitions="190,*,140,170,Auto" Margin="20,14">
+                        <TextBlock Text="{l:Tr History_Session}"/>
+                        <TextBlock Grid.Column="1" Text="{l:Tr History_Reader}"/>
+                        <TextBlock Grid.Column="2" Text="{l:Tr History_WhatHappened}"/>
+                        <TextBlock Grid.Column="3" Text="{l:Tr History_Outcome}"/>
+                    </Grid>
+                    <ItemsControl Name="Sessions" ItemsSource="{Binding Sessions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ArchiveRow">
+                                <Border Classes="row">
+                                    <Grid ColumnDefinitions="190,*,140,170,Auto">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding Date}"/>
+                                            <TextBlock Classes="muted small" Text="{Binding Span}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Readers}" TextWrapping="Wrap"
+                                                   Margin="0,0,12,0"/>
+                                        <TextBlock Grid.Column="2" Classes="muted" Text="{Binding What}"
+                                                   TextWrapping="Wrap" Margin="0,0,12,0"/>
+                                        <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
+                                                Classes.warn="{Binding IsWarn}">
+                                            <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Outcome}"/>
+                                        </Border>
+                                        <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Center"
+                                                Content="{l:Tr History_Open}" Command="{Binding OpenCommand}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Classes="row" IsVisible="{Binding HasNoSessions}">
+                        <TextBlock Name="NoSessions" Classes="muted" Text="{l:Tr History_Empty}"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <TextBlock Name="Kept" Classes="muted small" Text="{Binding Kept}"/>
+        </StackPanel>
+
+        <!-- One session of the archive, step by step. -->
+        <StackPanel Name="Opened" Spacing="16" IsVisible="{Binding IsOpened}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <Button Name="Back" Classes="quiet" Content="{l:Tr History_Back}" Command="{Binding BackCommand}"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Name="OpenedTitle" FontWeight="SemiBold" FontSize="16" Text="{Binding OpenedTitle}"/>
+                    <TextBlock Classes="optional muted small" Text="{Binding OpenedReaders}"/>
+                </StackPanel>
+                <Button Grid.Column="2" Name="Export" Classes="accent" Content="{l:Tr History_Export}"
+                        Command="{Binding ExportCommand}"/>
+            </Grid>
+            <TextBlock Name="Exported" Classes="optional" Text="{Binding Exported}" TextWrapping="Wrap"/>
+            <Border Classes="card" Padding="0">
+                <ItemsControl Name="Timeline" ItemsSource="{Binding Timeline}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HistoryRow">
+                            <Border Classes="row">
+                                <Grid ColumnDefinitions="60,Auto,*,Auto" ColumnSpacing="14">
+                                    <TextBlock Classes="muted" Text="{Binding When}"/>
+                                    <Ellipse Grid.Column="1" Classes="dot" Classes.ok="{Binding IsOk}"
+                                             Classes.warn="{Binding IsWarn}"/>
+                                    <StackPanel Grid.Column="2" Spacing="2">
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}"/>
+                                        <TextBlock Classes="optional muted small" Text="{Binding Detail}"
+                                                   TextWrapping="Wrap"/>
+                                        <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}"
+                                                             TextWrapping="Wrap"
+                                                             FontFamily="{DynamicResource Gs.MonoFont}"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
+                                            Classes.warn="{Binding IsWarn}" IsVisible="{Binding IsWrite}">
+                                        <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <TextBlock Classes="muted small" Text="{l:Tr History_ExportAbout}" TextWrapping="Wrap"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

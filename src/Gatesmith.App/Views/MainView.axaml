@@ -22,6 +22,9 @@
         <DataTemplate DataType="vm:FiltersPageViewModel">
             <v:FiltersPageView/>
         </DataTemplate>
+        <DataTemplate DataType="vm:HistoryPageViewModel">
+            <v:HistoryPageView/>
+        </DataTemplate>
         <DataTemplate DataType="vm:PreferencesViewModel">
             <v:PreferencesView/>
         </DataTemplate>
