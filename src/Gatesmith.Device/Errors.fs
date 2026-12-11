@@ -22,6 +22,8 @@ type ErrorCode =
     | ReaderChanged = 8
     /// A write got no reply: the reader may or may not have stored it. Read it again before anything else.
     | WriteUnconfirmed = 9
+    /// The system did not let Gatesmith use the port: Android asks the user for each converter plugged in.
+    | PortDenied = 10
 
 /// The one exception type Gatesmith's device layer and transports throw.
 type DeviceException =

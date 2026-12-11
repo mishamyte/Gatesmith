@@ -201,6 +201,9 @@
   <data name="Error_PortBusy" xml:space="preserve">
     <value>Этот порт использует другая программа. Закройте её и попробуйте снова.</value>
   </data>
+  <data name="Error_PortDenied" xml:space="preserve">
+    <value>Gatesmith не получил разрешения на конвертер. Подключитесь ещё раз и разрешите доступ.</value>
+  </data>
   <data name="Error_PortError" xml:space="preserve">
     <value>Не удалось открыть порт.</value>
   </data>

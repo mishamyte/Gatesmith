@@ -1,0 +1,41 @@
+namespace Gatesmith.App.Diagnostics;
+
+using System.Globalization;
+using Gatesmith.Device;
+
+/// <summary>
+/// Where a head leaves a trace of a crash and of Avalonia's warnings: there is no console, and app.log keeps only
+/// Avalonia's own.
+/// </summary>
+public static class CrashFile
+{
+    /// <summary>The log file for Avalonia's warnings, in the sessions folder (the diagnostic log includes it).</summary>
+    public static string AppLog => Path.Combine(new SessionStore(SessionStore.DefaultRoot).Folder, "app.log");
+
+    /// <summary>
+    /// Writes crash-&lt;time&gt;.txt into Gatesmith's data folder, or into a Gatesmith folder in the temp folder when
+    /// the data folder is what failed. The crash goes on either way.
+    /// </summary>
+    public static void Write(Exception crash)
+    {
+        var name = $"crash-{DateTime.Now.ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)}.txt";
+        var folders = new Func<string>[]
+        {
+            () => SessionStore.DefaultRoot,
+            () => Path.Combine(Path.GetTempPath(), "Gatesmith"),
+        };
+        foreach (var folder in folders)
+        {
+            try
+            {
+                var path = folder();
+                Directory.CreateDirectory(path);
+                File.WriteAllText(Path.Combine(path, name), crash.ToString());
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+}

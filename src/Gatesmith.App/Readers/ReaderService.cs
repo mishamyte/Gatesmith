@@ -364,6 +364,7 @@ public sealed partial class ReaderService(
             ErrorCode.DeviceStatus => "Error_Refused",
             ErrorCode.LinkLost => "Error_LinkLost",
             ErrorCode.PortBusy => "Error_PortBusy",
+            ErrorCode.PortDenied => "Error_PortDenied",
             ErrorCode.ReaderChanged => "Error_ReaderChanged",
             ErrorCode.WriteUnconfirmed => "Error_WriteUnconfirmed",
             _ => "Error_PortError",

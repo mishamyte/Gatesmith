@@ -557,6 +557,13 @@ public sealed class ReaderServiceTests : IDisposable
         Assert.Single(service.Ports);
     }
 
+    [Theory]
+    [InlineData(ErrorCode.PortBusy, "Error_PortBusy")]
+    [InlineData(ErrorCode.PortDenied, "Error_PortDenied")]
+    [InlineData(ErrorCode.PortError, "Error_PortError")]
+    public void A_port_failure_names_its_own_advice(ErrorCode code, string key) =>
+        Assert.Equal(key, ReaderService.Describe(new DeviceException(code, "COM11")).Key);
+
     [Fact]
     public async Task A_device_failure_becomes_a_problem_and_the_next_operation_clears_it()
     {

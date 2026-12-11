@@ -1,11 +1,9 @@
 namespace Gatesmith.Desktop;
 
-using System.Globalization;
 using Avalonia;
 using Avalonia.Logging;
 using Gatesmith.App;
 using Gatesmith.App.Diagnostics;
-using Gatesmith.Device;
 
 internal static class Program
 {
@@ -17,7 +15,7 @@ internal static class Program
         {
             if (e.ExceptionObject is Exception crash)
             {
-                WriteCrash(crash);
+                CrashFile.Write(crash);
             }
         };
 
@@ -30,36 +28,9 @@ internal static class Program
     /// </summary>
     public static AppBuilder BuildAvaloniaApp()
     {
-        Logger.Sink = new FileLogSink(Path.Combine(new SessionStore(SessionStore.DefaultRoot).Folder, "app.log"));
+        Logger.Sink = new FileLogSink(CrashFile.AppLog);
         return AppBuilder.Configure(() => new GatesmithApp(new SerialReaderPorts()))
             .UsePlatformDetect()
             .WithInterFont();
-    }
-
-    /// <summary>
-    /// Writes crash-&lt;time&gt;.txt into Gatesmith's data folder, or into a Gatesmith folder in the temp folder when
-    /// the data folder is what failed. The crash goes on either way.
-    /// </summary>
-    private static void WriteCrash(Exception crash)
-    {
-        var name = $"crash-{DateTime.Now.ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)}.txt";
-        var folders = new Func<string>[]
-        {
-            () => SessionStore.DefaultRoot,
-            () => Path.Combine(Path.GetTempPath(), "Gatesmith"),
-        };
-        foreach (var folder in folders)
-        {
-            try
-            {
-                var path = folder();
-                Directory.CreateDirectory(path);
-                File.WriteAllText(Path.Combine(path, name), crash.ToString());
-                return;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-            }
-        }
     }
 }
