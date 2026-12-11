@@ -8,8 +8,11 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     /// <summary>Gets or sets the path the save picker answers with; null cancels.</summary>
     public string? SaveTo { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether the place chosen has no local path.</summary>
+    /// <summary>Gets or sets a value indicating whether the platform cannot save where the user chose.</summary>
     public bool NotLocal { get; set; }
+
+    /// <summary>Gets or sets a document with no local path the save picker answers with, as on Android.</summary>
+    public MemoryStream? Document { get; set; }
 
     /// <summary>Gets the names the save picker suggested.</summary>
     public List<string> Suggested { get; } = [];
@@ -23,7 +26,11 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     public Task<SaveChoice?> PickZipToSaveAsync(string name)
     {
         Suggested.Add(name);
-        return Task.FromResult(NotLocal ? new SaveChoice(null) : SaveTo is { } path ? new SaveChoice(path) : null);
+        return Task.FromResult(
+            NotLocal ? SaveChoice.Nowhere
+            : Document is { } d ? new SaveChoice(null, name, () => Task.FromResult<Stream>(d))
+            : SaveTo is { } path ? SaveChoice.AtPath(path)
+            : null);
     }
 
     public Task<PickedFile?> PickFirmwareAsync(int maxBytes) =>

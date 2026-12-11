@@ -10,7 +10,10 @@ public interface IPlatform
     /// <summary>
     /// Asks where to save a zip file, suggesting <paramref name="name"/>; the picker asks before a file is replaced.
     /// </summary>
-    /// <returns>Null when the user cancelled; otherwise where they chose, which may have no local path.</returns>
+    /// <returns>
+    /// Null when the user cancelled; otherwise where they chose, which may have no local path and is then written
+    /// through <see cref="SaveChoice.OpenWrite"/>.
+    /// </returns>
     Task<SaveChoice?> PickZipToSaveAsync(string name);
 
     /// <summary>Asks for a firmware file (.rom) and reads it.</summary>

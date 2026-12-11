@@ -19,17 +19,35 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
     {
         if (topLevel() is not { StorageProvider.CanSave: true } top)
         {
-            return new SaveChoice(null);
+            return SaveChoice.Nowhere;
         }
 
-        using var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             SuggestedFileName = name,
             DefaultExtension = "zip",
             FileTypeChoices = [new FilePickerFileType("Zip") { Patterns = ["*.zip"] }],
             ShowOverwritePrompt = true,
         });
-        return file is null ? null : new SaveChoice(file.TryGetLocalPath());
+        if (file is null)
+        {
+            return null;
+        }
+
+        if (file.TryGetLocalPath() is { } path)
+        {
+            file.Dispose();
+            return SaveChoice.AtPath(path);
+        }
+
+        // An Android document: written through its stream, which outlives the picked item.
+        return new SaveChoice(null, file.Name, async () =>
+        {
+            using (file)
+            {
+                return await file.OpenWriteAsync();
+            }
+        });
     }
 
     public async Task<PickedFile?> PickFirmwareAsync(int maxBytes)

@@ -365,7 +365,7 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             return;
         }
 
-        if (choice.Path is not { } path)
+        if (choice is { Path: null, OpenWrite: null })
         {
             (exportedTo, problem) = (null, new Problem("History_ExportNotLocal", null));
             Refresh();
@@ -374,8 +374,16 @@ public sealed partial class HistoryPageViewModel : PageViewModel
 
         try
         {
-            reader.Store.Export(session.Id, path, replace: true);
-            (exportedTo, problem) = (path, null);
+            if (choice.Path is { } path)
+            {
+                reader.Store.Export(session.Id, path, replace: true);
+            }
+            else if (choice.OpenWrite is { } open)
+            {
+                await ExportToAsync(session.Id, open);
+            }
+
+            (exportedTo, problem) = (choice.Name, null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -383,5 +391,32 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         }
 
         Refresh();
+    }
+
+    /// <summary>
+    /// Exports a session to a place with no local path: the zip is made in the temp folder, then copied in, so a
+    /// failed export leaves the place untouched as long as it can be.
+    /// </summary>
+    private async Task ExportToAsync(string id, Func<Task<Stream>> open)
+    {
+        var zip = Path.Combine(Path.GetTempPath(), $"gatesmith-export-{Guid.NewGuid():N}.zip");
+        try
+        {
+            reader.Store.Export(id, zip);
+            await using var input = File.OpenRead(zip);
+            await using var output = await open();
+            await input.CopyToAsync(output);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(zip);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A leftover in the temp folder: the system clears it.
+            }
+        }
     }
 }

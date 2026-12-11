@@ -412,6 +412,30 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task Export_to_a_document_with_no_local_path_writes_the_zip_into_it() => Run(temp =>
+    {
+        var (first, _, _) = Connect(temp);
+        Click(first, Named<Button>(first, "Disconnect"));
+        first.Close();
+        using var document = new MemoryStream();
+        var platform = new FakePlatform { Document = document };
+        var (window, _) = Open(temp, keepSaved: true, platform: platform);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+        OpenOnlySession(window);
+
+        Click(window, Named<Button>(window, "Export"));
+
+        Assert.Equal($"Saved: {platform.Suggested.Single()}", Named<TextBlock>(window, "Exported").Text);
+        using (var zip = new ZipArchive(new MemoryStream(document.ToArray())))
+        {
+            Assert.Contains(zip.Entries, e => e.Name == SessionFiles.Steps);
+        }
+
+        Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "gatesmith-export-*.zip"));
+    });
+
+    [Fact]
     public Task Export_that_cannot_go_where_chosen_says_so_and_keeps_the_old_file() => Run(temp =>
     {
         var (first, _, _) = Connect(temp);
