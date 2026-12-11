@@ -436,6 +436,27 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task Export_into_a_document_that_cannot_be_written_says_so_and_discards_it() => Run(temp =>
+    {
+        var (first, _, _) = Connect(temp);
+        Click(first, Named<Button>(first, "Disconnect"));
+        first.Close();
+        using var document = new MemoryStream();
+        var platform = new FakePlatform { Document = document, DocumentFails = new IOException("grant lost") };
+        var (window, _) = Open(temp, keepSaved: true, platform: platform);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+        OpenOnlySession(window);
+
+        Click(window, Named<Button>(window, "Export"));
+
+        Assert.Equal("The session could not be exported.", Named<TextBlock>(window, "Problem").Text);
+        Assert.False(Named<TextBlock>(window, "Exported").IsVisible);
+        Assert.True(platform.Discarded);
+        Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "gatesmith-export-*.zip"));
+    });
+
+    [Fact]
     public Task Export_that_cannot_go_where_chosen_says_so_and_keeps_the_old_file() => Run(temp =>
     {
         var (first, _, _) = Connect(temp);

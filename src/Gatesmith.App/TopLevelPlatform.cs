@@ -42,14 +42,9 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
             return SaveChoice.AtPath(path);
         }
 
-        // An Android document: written through its stream, which outlives the picked item.
-        return new SaveChoice(null, file.Name, async () =>
-        {
-            using (file)
-            {
-                return await file.OpenWriteAsync();
-            }
-        });
+        // An Android document, written through its stream. Disposing the item only drops its activity, so the item
+        // goes with the choice.
+        return new SaveChoice(null, file.Name, () => OpenWriteAsync(file), () => DiscardAsync(file));
     }
 
     public async Task<PickedFile?> PickFirmwareAsync(int maxBytes)
@@ -88,5 +83,31 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
         }
 
         return new PickedFile(file.Name, read.ToArray());
+    }
+
+    /// <summary>Opens a document for writing; any platform error (Java's, on Android) is an IOException.</summary>
+    private static async Task<Stream> OpenWriteAsync(IStorageFile file)
+    {
+        try
+        {
+            return await file.OpenWriteAsync();
+        }
+        catch (Exception e) when (e is not (IOException or OperationCanceledException))
+        {
+            throw new IOException($"cannot write {file.Name}: {e.Message}", e);
+        }
+    }
+
+    /// <summary>Deletes a document an export could not fill, best effort: the export's error is what counts.</summary>
+    private static async Task DiscardAsync(IStorageFile file)
+    {
+        try
+        {
+            await file.DeleteAsync();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Left behind: the user was told the export failed.
+        }
     }
 }

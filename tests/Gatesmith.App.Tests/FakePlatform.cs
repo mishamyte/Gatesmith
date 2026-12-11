@@ -16,6 +16,12 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     /// <summary>Gets or sets a document with no local path the save picker answers with, as on Android.</summary>
     public MemoryStream? Document { get; set; }
 
+    /// <summary>Gets or sets what opening <see cref="Document"/> throws, as a document no one can write.</summary>
+    public IOException? DocumentFails { get; set; }
+
+    /// <summary>Gets a value indicating whether a failed export discarded <see cref="Document"/>.</summary>
+    public bool Discarded { get; private set; }
+
     /// <summary>Gets the names the save picker suggested.</summary>
     public List<string> Suggested { get; } = [];
 
@@ -30,7 +36,15 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
         Suggested.Add(name);
         return Task.FromResult(
             NotLocal ? SaveChoice.Nowhere
-            : Document is { } d ? new SaveChoice(null, name, () => Task.FromResult<Stream>(d))
+            : Document is { } d ? new SaveChoice(
+                null,
+                name,
+                () => DocumentFails is { } e ? Task.FromException<Stream>(e) : Task.FromResult<Stream>(d),
+                () =>
+                {
+                    Discarded = true;
+                    return Task.CompletedTask;
+                })
             : SaveTo is { } path ? SaveChoice.AtPath(path)
             : null);
     }

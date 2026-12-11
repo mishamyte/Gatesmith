@@ -378,9 +378,9 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             {
                 reader.Store.Export(session.Id, path, replace: true);
             }
-            else if (choice.OpenWrite is { } open)
+            else
             {
-                await ExportToAsync(session.Id, open);
+                await ExportToAsync(session.Id, choice);
             }
 
             (exportedTo, problem) = (choice.Name, null);
@@ -394,21 +394,31 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     }
 
     /// <summary>
-    /// Exports a session to a place with no local path: the zip is made in the temp folder, then copied in, so a
-    /// failed export leaves the place untouched as long as it can be.
+    /// Exports a session to a place with no local path: the zip is made in the temp folder, then copied in. A failed
+    /// export discards the place, so no empty or cut-off zip is left where the user chose.
     /// </summary>
-    private async Task ExportToAsync(string id, Func<Task<Stream>> open)
+    private async Task ExportToAsync(string id, SaveChoice choice)
     {
         var zip = Path.Combine(Path.GetTempPath(), $"gatesmith-export-{Guid.NewGuid():N}.zip");
+        var written = false;
         try
         {
             reader.Store.Export(id, zip);
-            await using var input = File.OpenRead(zip);
-            await using var output = await open();
-            await input.CopyToAsync(output);
+            await using (var input = File.OpenRead(zip))
+            await using (var output = await choice.OpenWrite!())
+            {
+                await input.CopyToAsync(output);
+            }
+
+            written = true;
         }
         finally
         {
+            if (!written && choice.Discard is { } discard)
+            {
+                await discard();
+            }
+
             try
             {
                 File.Delete(zip);
