@@ -14,15 +14,31 @@
                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
-                    <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                         <TextBlock Name="PART_Text" Text="{TemplateBinding Text}" TextWrapping="Wrap"/>
-                        <ContentPresenter Content="{TemplateBinding Action}"
+                        <ContentPresenter Name="PART_Action" Content="{TemplateBinding Action}"
                                           IsVisible="{TemplateBinding Action,
                                                       Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                    </StackPanel>
+                    </Grid>
                 </Border>
             </ControlTemplate>
         </Setter>
+
+        <!-- Set by styles, not in the template, so the beside class can change them: the action under the text. -->
+        <Style Selector="^ /template/ ContentPresenter#PART_Action">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Margin" Value="0,12,0,0"/>
+        </Style>
+        <!-- The beside class: the action at the text's right, as a bar across a page; under it again on a phone. -->
+        <Style Selector="^.beside[Stacked=False] /template/ ContentPresenter#PART_Action">
+            <Setter Property="Grid.Row" Value="0"/>
+            <Setter Property="Grid.Column" Value="1"/>
+            <Setter Property="Margin" Value="16,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="^.beside[Stacked=False] /template/ TextBlock#PART_Text">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
 
         <Style Selector="^.muted /template/ TextBlock#PART_Text">
             <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>

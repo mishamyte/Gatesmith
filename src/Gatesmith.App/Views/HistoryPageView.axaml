@@ -8,16 +8,11 @@
              x:DataType="vm:HistoryPageViewModel">
     <!-- The lists' rows: a table's on a wide screen, small cards on a phone (MainView's compact class). -->
     <UserControl.Resources>
-        <!-- A change's words and its Restore button, in both wide rows. -->
+        <!-- A change's words and what shows under them (Themes/Templates.axaml), in both wide rows. -->
         <DataTemplate x:Key="ChangeWords" x:DataType="vm:HistoryRow">
             <StackPanel Spacing="2">
                 <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap"/>
-                <TextBlock Classes="optional muted small" Text="{Binding Detail}" TextWrapping="Wrap"/>
-                <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}" TextWrapping="Wrap"
-                                     FontFamily="{DynamicResource Gs.MonoFont}"/>
-                <Button Classes="quiet restore" Command="{Binding RestoreCommand}" IsVisible="{Binding CanRestore}">
-                    <TextBlock Text="{l:Tr History_Restore}" TextWrapping="Wrap"/>
-                </Button>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ChangeDetailTemplate}"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="ChangeRow" x:DataType="vm:HistoryRow">

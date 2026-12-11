@@ -1,0 +1,109 @@
+<!-- Every button: Gatesmith's own template and states, not Fluent's palette. Plain unless a class below makes it
+     another kind: Gs.Surface2 with a border, darker under the pointer (views still say quiet, to show it is meant).
+     In a theme, later styles win, so the disabled looks come last. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+        <Setter Property="MinHeight" Value="44"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
+        <Setter Property="RenderTransform" Value="none"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:.075"/>
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
+                                  Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}" RecognizesAccessKey="True"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface3}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Gs.Border}"/>
+            <Setter Property="RenderTransform" Value="scale(0.98)"/>
+        </Style>
+
+        <!-- The one action a card leads to: the ink colour (Gs.Accent) with Gs.OnAccent text. -->
+        <Style Selector="^.accent">
+            <Setter Property="Padding" Value="18,0"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="{DynamicResource Gs.Accent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.OnAccent}"/>
+        </Style>
+        <Style Selector="^.accent:pointerover, ^.accent:pressed">
+            <Setter Property="Background" Value="{DynamicResource Gs.AccentHover}"/>
+        </Style>
+
+        <!-- The step that sends what is not sent yet (Review): signal yellow, the colour of unsent changes. -->
+        <Style Selector="^.signal">
+            <Setter Property="Background" Value="{DynamicResource Gs.Signal}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.OnSignal}"/>
+        </Style>
+        <Style Selector="^.signal:pointerover, ^.signal:pressed">
+            <Setter Property="Background" Value="{DynamicResource Gs.SignalHover}"/>
+        </Style>
+
+        <!-- On the faceplate (Controls/Faceplate.cs): outlined in the plate's line colour. -->
+        <Style Selector="^.plate">
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.PlateLine}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.PlateText}"/>
+        </Style>
+        <Style Selector="^.plate:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Gs.PlateTile}"/>
+        </Style>
+        <Style Selector="^.plate:pressed">
+            <Setter Property="Background" Value="{DynamicResource Gs.PlateLine}"/>
+        </Style>
+
+        <!-- Only an icon (Read again, the top bar's gear and cross): its tooltip and AutomationProperties.Name say
+             what it does. -->
+        <Style Selector="^.icon">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="^.plate.icon">
+            <Setter Property="Width" Value="40"/>
+        </Style>
+
+        <!-- Under a change's words, as long as its language makes it: it wraps rather than pushing the row wide. -->
+        <Style Selector="^.restore">
+            <Setter Property="Padding" Value="16,6"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+
+        <Style Selector="^:disabled">
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+        </Style>
+        <Style Selector="^.accent:disabled, ^.signal:disabled">
+            <Setter Property="Background" Value="{DynamicResource Gs.Border}"/>
+        </Style>
+        <Style Selector="^.plate:disabled">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.PlateMuted}"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

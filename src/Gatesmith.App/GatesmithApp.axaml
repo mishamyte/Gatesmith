@@ -8,6 +8,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/Tokens.axaml"/>
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/Icons.axaml"/>
+                <ResourceInclude Source="avares://Gatesmith.App/Themes/Button.axaml"/>
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/NavButton.axaml"/>
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/TabButton.axaml"/>
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/Templates.axaml"/>

@@ -54,25 +54,6 @@
         <Setter Property="CornerRadius" Value="{DynamicResource Gs.CardRadius}"/>
         <Setter Property="Padding" Value="{DynamicResource Gs.CardPadding}"/>
     </Style>
-    <!-- A plain button on a card: Gs.Surface2 with a border, darker under the pointer. -->
-    <Style Selector="Button.quiet">
-        <Setter Property="MinHeight" Value="44"/>
-        <Setter Property="Padding" Value="16,0"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="CornerRadius" Value="8"/>
-        <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
-    </Style>
-    <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Gs.Surface3}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
-    </Style>
-    <Style Selector="Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Gs.Border}"/>
-    </Style>
     <!-- An icon that turns while something runs: the spinner while connecting, and the icon of an icon button while
          it is disabled, which is while the reader is busy. Only then: even paused, an animation keeps the app
          redrawing. -->
@@ -94,37 +75,6 @@
         <Setter Property="StrokeThickness" Value="2.4"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.Accent}"/>
     </Style>
-    <!-- A quiet button that shows only an icon (Read again in a page's header, the top bar's gear); its tooltip and
-         AutomationProperties.Name say what it does. -->
-    <Style Selector="Button.quiet.icon">
-        <Setter Property="Width" Value="44"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    </Style>
-    <!-- The one action a card leads to: the ink colour (Gs.Accent) with Gs.OnAccent text. -->
-    <Style Selector="Button.accent">
-        <Setter Property="MinHeight" Value="44"/>
-        <Setter Property="Padding" Value="18,0"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="CornerRadius" Value="8"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Background" Value="{DynamicResource Gs.Accent}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.OnAccent}"/>
-    </Style>
-    <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Gs.AccentHover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.OnAccent}"/>
-    </Style>
-    <!-- The step that sends what is not sent yet (Review): signal yellow, the colour of unsent changes. Fluent's own
-         accent class paints the template's presenter, so this paints it too. -->
-    <Style Selector="Button.accent.signal:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Gs.Signal}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.OnSignal}"/>
-    </Style>
-    <Style Selector="Button.accent.signal:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Gs.SignalHover}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.OnSignal}"/>
-    </Style>
     <!-- Change rows: the fields asked for stand out; those the write sets besides are muted. -->
     <Style Selector="ItemsControl.changes Grid.change">
         <Setter Property="Margin" Value="0,2"/>
@@ -142,47 +92,11 @@
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
     </Style>
-    <!-- Under a change's words, as long as its language makes it: it wraps rather than pushing the row wide. -->
-    <Style Selector="Button.restore">
-        <Setter Property="HorizontalAlignment" Value="Left"/>
-        <Setter Property="Padding" Value="16,6"/>
-        <Setter Property="Margin" Value="0,6,0,0"/>
-    </Style>
     <!-- List rows (History, recent changes): a line above each. -->
     <Style Selector="Border.row">
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
         <Setter Property="BorderThickness" Value="0,1,0,0"/>
         <Setter Property="Padding" Value="20,12"/>
-    </Style>
-    <!-- A button on the faceplate (Controls/Faceplate.cs): outlined in the plate's line colour. -->
-    <Style Selector="Button.plate">
-        <Setter Property="MinHeight" Value="40"/>
-        <Setter Property="Padding" Value="14,0"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="CornerRadius" Value="8"/>
-        <Setter Property="FontWeight" Value="Medium"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Gs.PlateLine}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.PlateText}"/>
-    </Style>
-    <Style Selector="Button.plate:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Gs.PlateTile}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Gs.PlateLine}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.PlateText}"/>
-    </Style>
-    <Style Selector="Button.plate:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Gs.PlateLine}"/>
-    </Style>
-    <Style Selector="Button.plate:disabled /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Gs.PlateLine}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.PlateMuted}"/>
-    </Style>
-    <Style Selector="Button.plate.icon">
-        <Setter Property="Width" Value="40"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
     </Style>
     <!-- The number of a step in instructions. -->
     <Style Selector="Border.number">

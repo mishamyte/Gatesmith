@@ -33,6 +33,19 @@
         </Grid>
     </DataTemplate>
 
+    <!-- What a change shows under its words: why it ended so, its bytes when asked for, and Restore. History's rows
+         and the cards below. -->
+    <DataTemplate x:Key="ChangeDetailTemplate" x:DataType="vm:HistoryRow">
+        <StackPanel Spacing="2">
+            <TextBlock Classes="optional muted small" Text="{Binding Detail}" TextWrapping="Wrap"/>
+            <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}" TextWrapping="Wrap"
+                                 FontFamily="{DynamicResource Gs.MonoFont}"/>
+            <Button Classes="quiet restore" Command="{Binding RestoreCommand}" IsVisible="{Binding CanRestore}">
+                <TextBlock Text="{l:Tr History_Restore}" TextWrapping="Wrap"/>
+            </Button>
+        </StackPanel>
+    </DataTemplate>
+
     <!-- A change as a small card, its words first and how it ended beside them: History's change lists on a phone, and
          the Reader page's last changes. -->
     <DataTemplate x:Key="HistoryCardTemplate" x:DataType="vm:HistoryRow">
@@ -48,13 +61,7 @@
                     <TextBlock Classes="muted small" Text="{Binding When}"/>
                     <TextBlock Classes="optional muted small" Text="{Binding Reader}"/>
                 </WrapPanel>
-                <TextBlock Classes="optional muted small" Text="{Binding Detail}" TextWrapping="Wrap"/>
-                <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}" TextWrapping="Wrap"
-                                     FontFamily="{DynamicResource Gs.MonoFont}"/>
-                <Button Classes="quiet restore" Command="{Binding RestoreCommand}"
-                        IsVisible="{Binding CanRestore}">
-                    <TextBlock Text="{l:Tr History_Restore}" TextWrapping="Wrap"/>
-                </Button>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ChangeDetailTemplate}"/>
             </StackPanel>
         </Border>
     </DataTemplate>

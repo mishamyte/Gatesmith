@@ -273,6 +273,40 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task The_filters_and_firmware_rows_sum_them_up_and_lead_to_their_pages() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp, SimReader.NfcWithFilters());
+        var filters = Named<HoldRow>(window, "FiltersRow");
+
+        Assert.Matches(@"^\d+ on, \d+ off$", filters.Value);
+        Assert.Null(filters.Detail);
+        Click(window, Named<Button>(window, "SeeFilters"));
+        Assert.Same(vm.FiltersNav.Page, vm.Current);
+
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Click(window, Named<Button>(window, "UpdateFirmware"));
+        Assert.Same(vm.FirmwareNav.Page, vm.Current);
+    });
+
+    [Theory]
+    [InlineData(false, "Not shown", "The Filters page says why.", "0.0.15")]
+    [InlineData(true, null, "The reader sets them itself, by automatic setup in master mode.", "1.7.28")]
+    public Task The_filters_row_says_when_they_are_not_shown_or_set_by_the_reader(
+        bool cpz2, string? value, string detail, string firmware) => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, cpz2 ? SimReader.Cpz2AutoSetting(SimReader.DefaultFilters) : null);
+        var filters = Named<HoldRow>(window, "FiltersRow");
+
+        if (value is not null)
+        {
+            Assert.Equal(value, filters.Value);
+        }
+
+        Assert.Equal(detail, filters.Detail);
+        Assert.Equal(firmware, Named<HoldRow>(window, "FirmwareRow").Value);
+    });
+
+    [Fact]
     public Task Change_beside_what_the_reader_holds_opens_its_page() => Run(temp =>
     {
         var (window, vm, _) = Connect(temp);

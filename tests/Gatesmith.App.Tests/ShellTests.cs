@@ -131,6 +131,29 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         }
     });
 
+    /// <summary>The Reader page before a connection, with a converter and without, on a small phone.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_reader_page_before_a_connection_fits_a_phone_in_every_language(bool converter) => Run(temp =>
+    {
+        var (window, vm) = Open(temp, ports: converter ? new FakeReaderPorts(FakeReaderPorts.Z397) : null);
+        Resize(window, 360);
+        Assert.Equal(converter, Named<Border>(window, "ConnectCard").IsEffectivelyVisible);
+
+        var wrong = new List<string>();
+        foreach (var language in EachLanguage(window, vm))
+        {
+            vm.Show(vm.ReaderNav);
+            Dispatch();
+            Assert.Equal(converter, Named<Border>(window, "ConnectCard").IsEffectivelyVisible);
+            Snapshot(window, $"Light-{language}-360-ReaderBefore-{(converter ? "port" : "none")}");
+            wrong.AddRange(Clipped(window).Select(t => $"{language}: {t}"));
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    });
+
     /// <summary>
     /// Every page, with a reader connected and a change made, at a small phone's width, the widest compact one and
     /// the narrowest wide one, in every language: no card squeezed into a column too narrow to read, no text cut off.
@@ -569,10 +592,11 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     {
         File.WriteAllText(Store(temp).Path, "{ not json");
         var (window, vm) = Open(temp, keepSaved: true);
-        var notice = Named<Border>(window, "NoticeBar");
+        var notice = Named<NoticeCard>(window, "NoticeBar");
 
         Assert.True(notice.IsVisible);
-        Assert.Equal(Localizer.Instance["Prefs_NotRead"], Named<TextBlock>(window, "Notice").Text);
+        Assert.Equal(Localizer.Instance["Prefs_NotRead"], notice.Text);
+        Snapshot(window, "Light-English-notice");
         Click(window, Named<Button>(window, "OpenPreferences"));
         Assert.Same(vm.PreferencesNav.Page, vm.Current);
         Assert.False(notice.IsVisible);
@@ -591,7 +615,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     {
         var (window, _) = Open(temp);
 
-        Assert.False(Named<Border>(window, "NoticeBar").IsVisible);
+        Assert.False(Named<NoticeCard>(window, "NoticeBar").IsVisible);
     });
 
     [Fact]
