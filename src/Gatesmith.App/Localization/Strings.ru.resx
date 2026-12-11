@@ -1029,4 +1029,19 @@
   <data name="Reader_NoteUpdateMode" xml:space="preserve">
     <value>Обновление не завершилось: считыватель может ждать в режиме обновления и не читает карты. Начните обновление ещё раз на странице «Прошивка».</value>
   </data>
+  <data name="Close_Title" xml:space="preserve">
+    <value>Идёт обновление</value>
+  </data>
+  <data name="Close_Help" xml:space="preserve">
+    <value>Закрытие сначала остановит его. Считыватель тогда может остаться в режиме обновления и не читать карты, пока обновление не завершится.</value>
+  </data>
+  <data name="Close_Keep" xml:space="preserve">
+    <value>Продолжить обновление</value>
+  </data>
+  <data name="Close_Stop" xml:space="preserve">
+    <value>Остановить и закрыть</value>
+  </data>
+  <data name="Close_Stopping" xml:space="preserve">
+    <value>Останавливаем обновление…</value>
+  </data>
 </root>

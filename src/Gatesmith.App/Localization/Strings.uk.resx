@@ -1029,4 +1029,19 @@
   <data name="Reader_NoteUpdateMode" xml:space="preserve">
     <value>Оновлення не завершилося: зчитувач може чекати в режимі оновлення й не читає карток. Почніть оновлення ще раз на сторінці «Прошивка».</value>
   </data>
+  <data name="Close_Title" xml:space="preserve">
+    <value>Триває оновлення</value>
+  </data>
+  <data name="Close_Help" xml:space="preserve">
+    <value>Закриття спершу зупинить його. Зчитувач тоді може залишитися в режимі оновлення й не читати карток, доки оновлення не завершиться.</value>
+  </data>
+  <data name="Close_Keep" xml:space="preserve">
+    <value>Продовжити оновлення</value>
+  </data>
+  <data name="Close_Stop" xml:space="preserve">
+    <value>Зупинити й закрити</value>
+  </data>
+  <data name="Close_Stopping" xml:space="preserve">
+    <value>Зупиняємо оновлення…</value>
+  </data>
 </root>

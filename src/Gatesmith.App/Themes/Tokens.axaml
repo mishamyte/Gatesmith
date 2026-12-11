@@ -21,6 +21,7 @@
             <SolidColorBrush x:Key="Gs.OkSoft" Color="#2446C08A"/>
             <SolidColorBrush x:Key="Gs.Danger" Color="#F2766B"/>
             <SolidColorBrush x:Key="Gs.Off" Color="#3A414C"/>
+            <SolidColorBrush x:Key="Gs.Scrim" Color="#B3000000"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="Gs.Bg" Color="#F4F3F0"/>
@@ -41,6 +42,7 @@
             <SolidColorBrush x:Key="Gs.OkSoft" Color="#1A1A7A50"/>
             <SolidColorBrush x:Key="Gs.Danger" Color="#B42318"/>
             <SolidColorBrush x:Key="Gs.Off" Color="#B9B5AC"/>
+            <SolidColorBrush x:Key="Gs.Scrim" Color="#80191B1F"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

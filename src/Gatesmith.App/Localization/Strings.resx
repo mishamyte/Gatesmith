@@ -1029,4 +1029,19 @@
   <data name="Reader_NoteUpdateMode" xml:space="preserve">
     <value>An update did not finish: the reader may wait in update mode and won't read cards. Start the update again on the Firmware page.</value>
   </data>
+  <data name="Close_Title" xml:space="preserve">
+    <value>An update is running</value>
+  </data>
+  <data name="Close_Help" xml:space="preserve">
+    <value>Closing stops it first. The reader may then wait in update mode and won't read cards until an update finishes.</value>
+  </data>
+  <data name="Close_Keep" xml:space="preserve">
+    <value>Keep updating</value>
+  </data>
+  <data name="Close_Stop" xml:space="preserve">
+    <value>Stop and close</value>
+  </data>
+  <data name="Close_Stopping" xml:space="preserve">
+    <value>Stopping the update…</value>
+  </data>
 </root>

@@ -353,6 +353,51 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
     });
 
+    [Fact]
+    public Task Closing_during_an_update_asks_first_and_stops_it_before_closing() => Run(temp =>
+    {
+        var flasher = new FakeFlasher { PauseAt = 10 };
+        var (window, vm) = Chosen(temp, flasher);
+        var question = Named<Border>(window, "CloseQuestion");
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        window.Close();
+        Dispatch();
+        Assert.False(closed);
+        Assert.True(question.IsEffectivelyVisible);
+        Snapshot(window, "Light-English-close-question");
+
+        Click(window, Named<Button>(window, "KeepUpdating"));
+        Assert.False(question.IsEffectivelyVisible);
+        Assert.False(closed);
+
+        window.Close();
+        Dispatch();
+        Click(window, Named<Button>(window, "StopAndClose"));
+        Dispatch();
+        Dispatch();
+
+        Assert.True(closed);
+        Assert.Equal(ReaderState.UpdateMode, vm.Reader.State);
+    });
+
+    [Fact]
+    public Task Closing_without_an_update_closes_at_once() => Run(temp =>
+    {
+        var (window, _) = Chosen(temp, new FakeFlasher());
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+
+        window.Close();
+        Dispatch();
+
+        Assert.True(closed);
+        Assert.False(Named<Border>(window, "CloseQuestion").IsEffectivelyVisible);
+    });
+
     private static FirmwarePageViewModel Page(MainViewModel vm) => (FirmwarePageViewModel)vm.FirmwareNav.Page;
 
     private static void ShowFirmware(Window window) => Click(window, Named<RadioButton>(window, "FirmwareButton"));

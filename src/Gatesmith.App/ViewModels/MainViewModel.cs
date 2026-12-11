@@ -9,6 +9,7 @@ using Gatesmith.App.Readers;
 public sealed partial class MainViewModel : LocalizedObject
 {
     private readonly ReaderService reader;
+    private readonly FirmwarePageViewModel firmwarePage;
     private bool noticeDismissed;
 
     public MainViewModel(PreferencesViewModel preferences, ReaderService reader, IPlatform platform)
@@ -19,7 +20,8 @@ public sealed partial class MainViewModel : LocalizedObject
         var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage);
         SettingsNav = Nav(settingsPage);
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage));
-        FirmwareNav = Nav(new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage));
+        firmwarePage = new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage);
+        FirmwareNav = Nav(firmwarePage);
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
         PreferencesNav = Nav(preferences);
         var settings = SettingsNav;
@@ -48,6 +50,9 @@ public sealed partial class MainViewModel : LocalizedObject
         // Technical details on or off changes what the notice says.
         preferences.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Notice));
     }
+
+    /// <summary>Raised once the app may close: the update the user chose to stop has ended.</summary>
+    public event EventHandler? ReadyToClose;
 
     public PreferencesViewModel Preferences { get; }
 
@@ -88,7 +93,30 @@ public sealed partial class MainViewModel : LocalizedObject
     [ObservableProperty]
     public partial PageViewModel Current { get; private set; }
 
+    /// <summary>Closing was asked for during an update: the shell asks whether to stop it first.</summary>
+    [ObservableProperty]
+    public partial bool AsksToClose { get; private set; }
+
+    /// <summary>The user chose to stop the update and close: the app closes once it ended.</summary>
+    [ObservableProperty]
+    public partial bool IsClosing { get; private set; }
+
     internal ReaderService Reader => reader;
+
+    /// <summary>
+    /// Whether the app may close now: yes unless an update runs, which closing would cut short (the reader would wait
+    /// in update mode); then the shell asks first (<see cref="AsksToClose"/>) and the answer is no.
+    /// </summary>
+    public bool MayClose()
+    {
+        if (!firmwarePage.IsUpdating)
+        {
+            return true;
+        }
+
+        AsksToClose = true;
+        return false;
+    }
 
     /// <summary>Shows <paramref name="item"/>'s page: the one way to navigate.</summary>
     public void Show(NavItem item)
@@ -113,6 +141,28 @@ public sealed partial class MainViewModel : LocalizedObject
 
         newValue.IsShown = true;
         OnPropertyChanged(nameof(Notice));
+    }
+
+    /// <summary>Closing is called off: the update goes on.</summary>
+    [RelayCommand]
+    private Task KeepUpdatingAsync()
+    {
+        AsksToClose = false;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Stops the update, waits until it ended, then lets the app close (<see cref="ReadyToClose"/>).</summary>
+    [RelayCommand]
+    private async Task StopAndCloseAsync()
+    {
+        if (IsClosing)
+        {
+            return;
+        }
+
+        IsClosing = true;
+        await firmwarePage.StopAndWaitAsync();
+        ReadyToClose?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]

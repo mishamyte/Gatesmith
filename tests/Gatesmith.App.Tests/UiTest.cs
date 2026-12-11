@@ -260,6 +260,8 @@ public abstract class UiTest(UiSession ui)
                 {
                     foreach (var w in windows)
                     {
+                        // Without its shell the window does not ask to stop an update a test left running.
+                        w.DataContext = null;
                         w.Close();
                     }
 

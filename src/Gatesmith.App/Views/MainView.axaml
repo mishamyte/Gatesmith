@@ -195,5 +195,26 @@
                              Content="{l:Tr Nav_History}" IsChecked="{Binding HistoryNav.IsSelected}"/>
             </c:TabStrip>
         </Border>
+
+        <!-- Closing during an update asks first (MainViewModel.MayClose), over everything. -->
+        <Border Name="CloseQuestion" Grid.ColumnSpan="2" Grid.RowSpan="3" Background="{DynamicResource Gs.Scrim}"
+                IsVisible="{Binding AsksToClose}">
+            <Border Classes="card" MaxWidth="460" Margin="16" Padding="24" HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="h2" Text="{l:Tr Close_Title}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{l:Tr Close_Help}" TextWrapping="Wrap"/>
+                    <TextBlock Name="Stopping" Classes="muted" Text="{l:Tr Close_Stopping}" TextWrapping="Wrap"
+                               IsVisible="{Binding IsClosing}"/>
+                    <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8"
+                               IsVisible="{Binding !IsClosing}">
+                        <Button Name="KeepUpdating" Classes="quiet" Content="{l:Tr Close_Keep}"
+                                Command="{Binding KeepUpdatingCommand}"/>
+                        <Button Name="StopAndClose" Classes="accent" Content="{l:Tr Close_Stop}"
+                                Command="{Binding StopAndCloseCommand}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
 </UserControl>
