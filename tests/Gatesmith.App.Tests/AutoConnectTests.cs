@@ -100,6 +100,31 @@ public sealed class AutoConnectTests : IDisposable
         Assert.Equal(["COM11", "COM11"], ports.Opened);
     }
 
+    /// <summary>
+    /// A converter unplugged while nothing runs is lost at the next watch, not at the next operation, and the one
+    /// plugged in again (on Android under a new name) is connected.
+    /// </summary>
+    [Fact]
+    public async Task A_converter_unplugged_while_idle_closes_and_is_connected_again_when_plugged_in()
+    {
+        var (service, auto) = Watching();
+        await auto.WatchAsync();
+
+        ports.Ports.Clear();
+        await auto.WatchAsync();
+        var problem = service.Problem;
+        var afterUnplug = service.Port;
+        var ended = Assert.Single(new SessionStore(temp.Path).List());
+        ports.Ports.Add(FakeReaderPorts.Z397);
+        await auto.WatchAsync();
+
+        Assert.Equal("Error_LinkLost", problem?.Key);
+        Assert.Null(afterUnplug);
+        Assert.Equal(1, ended.ExitCode);
+        Assert.Equal(FakeReaderPorts.Z397, service.Port);
+        Assert.Equal(["COM11", "COM11"], ports.Opened);
+    }
+
     /// <summary>A failed listing empties the list: it is not an unplug, which would undo Disconnect.</summary>
     [Fact]
     public async Task A_failed_listing_is_not_an_unplug()

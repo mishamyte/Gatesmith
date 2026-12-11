@@ -375,7 +375,7 @@ public sealed partial class ReaderService(
     /// Lists the converter ports again for a watch (<see cref="AutoConnect"/>), off the UI thread, as listing can
     /// walk the registry: the list changes only when the ports did, and a "cannot list" problem goes once a listing
     /// works. A failure keeps the last list and the problem shown, as it repeats every few seconds; the user's own
-    /// listing (<see cref="ListPorts"/>) says why it failed.
+    /// listing (<see cref="ListPorts"/>) says why it failed. A connected port no longer listed closes, as lost.
     /// </summary>
     /// <returns>Whether the ports were listed.</returns>
     internal async Task<bool> WatchPortsAsync()
@@ -398,6 +398,12 @@ public sealed partial class ReaderService(
         if (Problem is { Key: "Error_ListPorts" })
         {
             Problem = null;
+        }
+
+        // Unplugged while nothing ran: the link failed unseen, so it closes now, as a link lost in an operation does.
+        if (Port is { } port && !now.Contains(port))
+        {
+            await Run(() => Task.FromException(new DeviceException(ErrorCode.LinkLost, $"{port.Name} was unplugged")));
         }
 
         return true;
