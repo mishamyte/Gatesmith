@@ -104,9 +104,10 @@ module Rom =
             Name: string
         }
 
-    /// The file size above which a "cpz2m" image is the CP-Z-2 MF-I's (see `products`): an old CP-Z-2 board's
-    /// ATmega168 has 16 KB of flash, its bootloader included (ironlogic_re REPORT, addendum 3), so no larger image
-    /// fits one. It splits the known images: 14 848 and 14 980 bytes below, 21 976 and up above.
+    /// The image size (`RomImage.Size`, the whole file in every known one) above which a "cpz2m" image is the CP-Z-2
+    /// MF-I's (see `products`): an old CP-Z-2 board's ATmega168 has 16 KB of flash, its bootloader included
+    /// (ironlogic_re REPORT, addendum 3), so no larger image fits one. It splits the known images: 14 848 and 14 980
+    /// bytes below, 21 976 and up above.
     [<Literal>]
     let SmallImage = 16384
 

@@ -607,7 +607,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
 
     /// Records that a firmware update of `device` with `image` started (`resuming` an unfinished one): its first stage
     /// was reported, so the reader may have been sent a write. A file that may be for another reader (`RomFit.Unsure`,
-    /// installed on the user's Start alone) names the readers whose images share its banner.
+    /// installed on the user's Start or yes alone) names the readers whose images share its banner.
     member _.FlashStarted(device: DeviceInfo, image: RomImage, resuming: bool) =
         let resumed = if resuming then "; resumed" else ""
 
