@@ -9,7 +9,7 @@ using Gatesmith.Device;
 /// </summary>
 public static class CrashFile
 {
-    /// <summary>The log file for Avalonia's warnings, in the sessions folder (the diagnostic log includes it).</summary>
+    /// <summary>The file for Avalonia's warnings, in the sessions folder (the diagnostic log includes it).</summary>
     public static string AppLog => Path.Combine(new SessionStore(SessionStore.DefaultRoot).Folder, "app.log");
 
     /// <summary>
