@@ -529,7 +529,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Dispatch();
     }
 
-    /// <summary>The row of <paramref name="list"/> showing <paramref name="text"/> gives it room; no table head.</summary>
+    /// <summary>The row of <paramref name="list"/> showing <paramref name="text"/> has room; no table head.</summary>
     private static void AssertCard(Window window, string list, string text)
     {
         var shown = Named<ItemsControl>(window, list).GetVisualDescendants().OfType<TextBlock>()
