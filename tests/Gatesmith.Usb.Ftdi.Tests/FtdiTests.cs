@@ -28,7 +28,8 @@ public sealed class FtdiTests
         var n = Ftdi.Payload(transfer, 64, target);
 
         Assert.Equal(62 + 62 + 3, n);
-        byte[] expected = [.. Enumerable.Repeat((byte)0xAA, 62), .. Enumerable.Repeat((byte)0xBB, 62), 0xCC, 0xCC, 0xCC];
+        byte[] expected =
+            [.. Enumerable.Repeat((byte)0xAA, 62), .. Enumerable.Repeat((byte)0xBB, 62), 0xCC, 0xCC, 0xCC];
         Assert.Equal(expected, target[..n]);
     }
 

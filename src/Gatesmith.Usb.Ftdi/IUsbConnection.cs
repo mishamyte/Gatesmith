@@ -23,7 +23,7 @@ public interface IUsbConnection : IDisposable
     /// <returns>The bytes the device gave; negative when it failed.</returns>
     int ControlIn(byte request, ushort value, ushort index, byte[] buffer, int timeoutMs);
 
-    /// <summary>Reads one bulk-in transfer into <paramref name="buffer"/>: whole packets, each with its status.</summary>
+    /// <summary>Reads one bulk-in transfer into <paramref name="buffer"/>: packets, each with its status.</summary>
     /// <returns>The bytes read; negative when nothing came in time or the device failed.</returns>
     int BulkIn(byte[] buffer, int timeoutMs);
 

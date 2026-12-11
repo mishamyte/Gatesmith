@@ -115,7 +115,7 @@ public sealed class FtdiLink : ILink
         }).ConfigureAwait(false);
     }
 
-    /// <summary>Runs one transfer; a platform's exception means the device is gone, as a failed transfer does.</summary>
+    /// <summary>Runs one transfer: a platform's exception means the device is gone, as a failed one does.</summary>
     private int Transfer(Func<int> transfer)
     {
         try
