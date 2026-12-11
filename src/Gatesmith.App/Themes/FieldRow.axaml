@@ -29,7 +29,7 @@
         <!-- Set by styles, not in the template, so Stacked and the heading class can change them. The help's size is
              not the global small class's: an application style would win over this theme's heading. -->
         <Style Selector="^ /template/ TextBlock#PART_Help, ^ /template/ TextBlock#PART_Was">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource Gs.SmallFontSize}"/>
         </Style>
         <Style Selector="^ /template/ ContentPresenter#PART_Control">
             <Setter Property="Grid.Column" Value="1"/>

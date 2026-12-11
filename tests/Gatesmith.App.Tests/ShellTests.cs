@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -139,7 +140,6 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm) = Open(temp, ports: converter ? new FakeReaderPorts(FakeReaderPorts.Z397) : null);
         Resize(window, 360);
-        Assert.Equal(converter, Named<Border>(window, "ConnectCard").IsEffectivelyVisible);
 
         var wrong = new List<string>();
         foreach (var language in EachLanguage(window, vm))
@@ -148,7 +148,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             Dispatch();
             Assert.Equal(converter, Named<Border>(window, "ConnectCard").IsEffectivelyVisible);
             Snapshot(window, $"Light-{language}-360-ReaderBefore-{(converter ? "port" : "none")}");
-            wrong.AddRange(Clipped(window).Select(t => $"{language}: {t}"));
+            wrong.AddRange(Misfits(window).Select(t => $"{language}: {t}"));
         }
 
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
@@ -178,12 +178,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
                 var page = nav.Page.GetType().Name.Replace("ViewModel", string.Empty);
                 Snapshot(window, $"Light-{language}-{width}-{page}");
 
-                // A card: the card class, or anything a PairPanel lays out (notices, the faceplate, the file card).
-                var cards = window.GetVisualDescendants().OfType<Control>()
-                    .Where(c => c.Classes.Contains("card") || c.Parent is PairPanel);
-                var squeezed = cards.Where(c => c.IsEffectivelyVisible && c.Bounds.Width < 200)
-                    .Select(c => $"{c.Name ?? "a card"} {c.Bounds.Width:0} wide");
-                wrong.AddRange(squeezed.Concat(Clipped(window)).Select(t => $"{language} {page}: {t}"));
+                wrong.AddRange(Misfits(window).Select(t => $"{language} {page}: {t}"));
             }
         }
 
@@ -606,8 +601,24 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "DismissNotice"));
 
         Assert.False(notice.IsVisible);
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Assert.False(notice.IsVisible);
+    });
+
+    [Fact]
+    public Task The_notice_bar_has_its_buttons_beside_its_text_and_under_it_on_a_phone() => Run(temp =>
+    {
+        File.WriteAllText(Store(temp).Path, "{ not json");
+        var (window, _) = Open(temp, keepSaved: true);
+        var bar = Named<NoticeCard>(window, "NoticeBar");
+        var text = Named<TextBlock>(bar, "PART_Text");
+        var action = Named<ContentPresenter>(bar, "PART_Action");
+
+        Assert.True(action.Bounds.Left >= text.Bounds.Right, $"action at {action.Bounds}, text at {text.Bounds}");
+        Resize(window, 360);
+
+        Assert.True(action.Bounds.Top >= text.Bounds.Bottom, $"action at {action.Bounds}, text at {text.Bounds}");
+        Assert.Empty(Misfits(window));
     });
 
     [Fact]

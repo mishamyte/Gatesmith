@@ -1,8 +1,8 @@
 namespace Gatesmith.App.Tests;
 
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Gatesmith.App.Controls;
@@ -60,7 +60,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Said(window, "Headline"));
         Assert.Equal(
             ["Save the current settings", "Done", "Check the reader still holds them", "Done",
                 "Send the change, once", "Done", "Read it back", "Done"],
@@ -106,7 +106,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Said(window, "Headline"));
         Assert.Equal(2, ports.Reader.Commands.Count(c => c == Command.WriteParams));
         Click(window, Named<Button>(window, "Done"));
         Assert.Equal("Factory settings", Selected(window, "Protocol"));
@@ -153,10 +153,11 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader did not confirm the change.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader did not confirm the change.", Said(window, "Headline"));
         Assert.Contains("No answer", Texts(Named<ItemsControl>(window, "Steps")));
         Assert.Empty(Marks(window, "Headline"));
-        var noAnswer = window.GetVisualDescendants().OfType<StepLine>().Single(s => s.Detail == "No answer");
+        var noAnswer = Named<ItemsControl>(window, "Steps").GetVisualDescendants().OfType<StepLine>()
+            .Single(s => s.Detail == "No answer");
         Assert.Contains("unknown", noAnswer.Classes);
         Assert.DoesNotContain("failed", noAnswer.Classes);
         Assert.StartsWith("The reader did not confirm the change, so", Named<TextBlock>(window, "ResultProblem").Text);
@@ -184,7 +185,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         gate.SetResult();
         Dispatch();
 
-        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Said(window, "Headline"));
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });
 
@@ -198,7 +199,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("Nothing was sent.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("Nothing was sent.", Said(window, "Headline"));
         Assert.Equal(
             "The reader's settings changed since they were read. Review the change again.",
             Named<TextBlock>(window, "ResultProblem").Text);
@@ -214,7 +215,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Review"));
 
         ports.Reader.Store("01 02 00 00 A4");
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowSettings(window);
 
@@ -240,7 +241,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     {
         var reader = new SimReader("01 00 01 0F", "01 00 02 00 00 0A 00 00 00");
         var (window, _) = Connected(temp, reader);
-        var time = window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => Name(n) == "Open time");
+        var time = Number(window, "Open time");
 
         foreach (var refused in new[] { 1550m, 0m })
         {
@@ -264,7 +265,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.All(also, t => Assert.Equal(FontWeight.Normal, t.FontWeight));
         Assert.NotEqual(asked[0].Foreground, also[0].Foreground);
         Click(window, Named<Button>(window, "Apply"));
-        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Said(window, "Headline"));
     });
 
     [Fact]
@@ -334,7 +335,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal(
             "The reader accepted the change, but reading it back failed, so it is not confirmed.",
-            Named<OutcomeMark>(window, "Headline").Text);
+            Said(window, "Headline"));
         Assert.Empty(Marks(window, "Headline"));
         Assert.True(Named<NoticeCard>(window, "Stale").IsEffectivelyVisible);
         Assert.False(Named<Button>(window, "Undo").IsEffectivelyVisible);
@@ -347,6 +348,23 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });
 
+    /// <summary>The button theme's states: Review greyed until a change, then signal yellow.</summary>
+    [Fact]
+    public Task Review_looks_off_until_something_changes_then_turns_yellow() => Run(temp =>
+    {
+        var (window, _) = Connected(temp);
+        var review = Named<Button>(window, "Review");
+
+        Assert.False(review.IsEffectivelyEnabled);
+        Assert.Equal(Token(window, "Gs.Border", ThemeVariant.Light), Color(review.Background));
+        Assert.Equal(Token(window, "Gs.Muted", ThemeVariant.Light), Color(review.Foreground));
+        Pick(window, "Protocol", "Wiegand 26");
+
+        Assert.True(review.IsEffectivelyEnabled);
+        Assert.Equal(Token(window, "Gs.Signal", ThemeVariant.Light), Color(review.Background));
+        Assert.Equal(Token(window, "Gs.OnSignal", ThemeVariant.Light), Color(review.Foreground));
+    });
+
     [Fact]
     public Task A_read_back_that_differs_lists_the_fields() => Run(temp =>
     {
@@ -357,7 +375,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.StartsWith("The reader took the change, but", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.StartsWith("The reader took the change, but", Said(window, "Headline"));
         Assert.Equal(["bad"], Marks(window, "Headline"));
         var differs = Texts(Named<ItemsControl>(window, "Differs"));
         Assert.Equal(["Protocol", "Wiegand 26", "Wiegand 34"], differs.Take(3));
@@ -390,7 +408,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         ports.Reader.Gate = null;
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Said(window, "Headline"));
         Assert.Null(Named<TextBlock>(window, "SettingsNotice").Text);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });
@@ -419,7 +437,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, ports) = Connected(temp, new SimReader("01 00 01 0F", "01 00 00 00 00 00 00 00 00"));
         Pick(window, "Protocol", "Wiegand 26");
-        var time = window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => Name(n) == "Open time");
+        var time = Number(window, "Open time");
         time.Value = 1500;
         Dispatcher.UIThread.RunJobs();
         Click(window, Named<Button>(window, "Review"));
@@ -433,13 +451,13 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Said(window, "Headline"));
         Assert.Null(Named<TextBlock>(window, "SettingsNotice").Text);
         Assert.Equal(2, ports.Reader.Commands.Count(c => c == Command.WriteParams));
         Click(window, Named<Button>(window, "Done"));
         Assert.Equal("Factory settings", Selected(window, "Protocol"));
         Assert.Equal(
-            1500m, window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => Name(n) == "Open time").Value);
+            1500m, Number(window, "Open time").Value);
     });
 
     [Fact]
@@ -466,7 +484,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("Nothing was sent.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("Nothing was sent.", Said(window, "Headline"));
         Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
         Click(window, Named<Button>(window, "Done"));
         Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
@@ -492,7 +510,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Review"));
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.StartsWith(headline, Named<OutcomeMark>(window, "Headline").Text);
+        Assert.StartsWith(headline, Said(window, "Headline"));
         Assert.Equal(bad ? ["bad"] : [], Marks(window, "Headline"));
         Assert.Equal(undo, Named<Button>(window, "Undo").IsEffectivelyVisible);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
@@ -540,7 +558,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     public Task Undo_never_stages_an_open_time_of_0() => Run(temp =>
     {
         var (window, ports) = Connected(temp, new SimReader("01 00 01 0F", "01 00 00 00 00 00 00 00 00"));
-        var time = window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => Name(n) == "Open time");
+        var time = Number(window, "Open time");
         time.Value = 1500;
         Dispatcher.UIThread.RunJobs();
         Click(window, Named<Button>(window, "Review"));
@@ -554,9 +572,9 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });
 
-    private static string? Name(Control c) => AutomationProperties.GetName(c);
-
     /// <summary>The text blocks of a list of changes, in order: caption, before, after.</summary>
+    private static Color Color(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+
     private static List<TextBlock> RowText(Window window, string list) =>
         [.. Named<ItemsControl>(window, list).GetVisualDescendants().OfType<TextBlock>()];
 
@@ -564,12 +582,10 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     private static string? Selected(Window window, string caption) =>
         (Box(window, caption).SelectedItem as Choice)?.Label;
 
-    private static void ShowSettings(Window window) => Click(window, Named<RadioButton>(window, "SettingsButton"));
-
     /// <summary>Reads the reader again from the reader page, then comes back.</summary>
     private static void ReadAgain(Window window)
     {
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowSettings(window);
     }

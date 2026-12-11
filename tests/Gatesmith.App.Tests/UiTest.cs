@@ -116,7 +116,7 @@ public abstract class UiTest(UiSession ui)
     /// <summary>Sets the protocol to Wiegand 26 on the settings page and applies it.</summary>
     protected static void ChangeProtocol(Window window)
     {
-        Click(window, Named<RadioButton>(window, "SettingsButton"));
+        ShowSettings(window);
         Pick(window, "Protocol", "Wiegand 26");
         Click(window, Named<Button>(window, "Review"));
         Click(window, Named<Button>(window, "Apply"));
@@ -125,7 +125,20 @@ public abstract class UiTest(UiSession ui)
     protected static void ShowPreferences(Window window) =>
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
 
+    protected static void ShowReader(Window window) => Click(window, Named<RadioButton>(window, "ReaderButton"));
+
+    protected static void ShowSettings(Window window) => Click(window, Named<RadioButton>(window, "SettingsButton"));
+
+    protected static void ShowFilters(Window window) => Click(window, Named<RadioButton>(window, "FiltersButton"));
+
+    protected static void ShowFirmware(Window window) => Click(window, Named<RadioButton>(window, "FirmwareButton"));
+
+    protected static void ShowHistory(Window window) => Click(window, Named<RadioButton>(window, "HistoryButton"));
+
     protected static ToggleSwitch Technical(Visual root) => Named<ToggleSwitch>(root, "Technical");
+
+    /// <summary>The heading of the outcome mark named <paramref name="name"/>.</summary>
+    protected static string? Said(Visual root, string name) => Named<OutcomeMark>(root, name).Text;
 
     /// <summary>The tone of the outcome mark named <paramref name="name"/>: ok, bad, or none (yellow).</summary>
     protected static string[] Marks(Visual root, string name) =>
@@ -146,6 +159,10 @@ public abstract class UiTest(UiSession ui)
         box.SelectedItem = box.Items.Cast<Choice>().Single(c => c.Label == option);
         Dispatcher.UIThread.RunJobs();
     }
+
+    /// <summary>The number box a screen reader names <paramref name="caption"/>.</summary>
+    protected static NumericUpDown Number(Visual root, string caption) =>
+        root.GetVisualDescendants().OfType<NumericUpDown>().Single(n => AutomationProperties.GetName(n) == caption);
 
     /// <summary>The switch a screen reader names <paramref name="caption"/>.</summary>
     protected static ToggleSwitch Toggle(Visual root, string caption) =>
@@ -179,6 +196,17 @@ public abstract class UiTest(UiSession ui)
     /// The texts shown cut off: a line wider than its block, which happens when its column or button is narrower
     /// than a word, or than a text that does not wrap.
     /// </summary>
+    /// <summary>
+    /// What does not fit on the page shown: a card squeezed into a column too narrow to read (the card class, a
+    /// notice, the faceplate, or anything a PairPanel lays out), and text cut off.
+    /// </summary>
+    protected static IEnumerable<string> Misfits(Visual root) =>
+        root.GetVisualDescendants().OfType<Control>()
+            .Where(c => c.Classes.Contains("card") || c is NoticeCard or Faceplate || c.Parent is PairPanel)
+            .Where(c => c.IsEffectivelyVisible && c.Bounds.Width < 200)
+            .Select(c => $"{c.Name ?? "a card"} {c.Bounds.Width:0} wide")
+            .Concat(Clipped(root));
+
     protected static IEnumerable<string> Clipped(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>()
             .Where(t => t.IsEffectivelyVisible && t.TextLayout.TextLines.Any(l => l.Width > t.Bounds.Width + 0.5))

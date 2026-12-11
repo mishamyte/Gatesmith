@@ -18,10 +18,6 @@
             <Setter Property="TextElement.FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="Border.verdict">
-            <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Padding" Value="22,16"/>
         </Style>
         <Style Selector="Border.verdict.bad">
@@ -38,7 +34,7 @@
         <StackPanel Spacing="4">
             <Grid ColumnDefinitions="*,Auto" MinHeight="44">
                 <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
-                <Button Name="Refresh" Grid.Column="1" Classes="quiet icon"
+                <Button Name="Refresh" Grid.Column="1" Classes="icon"
                         Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
                         IsVisible="{Binding IsConnected}"
                         ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
@@ -67,7 +63,7 @@
 
         <c:NoticeCard Name="NotConnected" Classes="muted" Text="{l:Tr Firmware_Connect}"
                       IsVisible="{Binding NotConnected}">
-            <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
+            <Button Name="GoToReader" Content="{l:Tr Settings_GoToReader}"
                     Command="{Binding GoToReaderCommand}"/>
         </c:NoticeCard>
 
@@ -84,12 +80,12 @@
                 <Border Classes="card">
                     <StackPanel Spacing="12">
                         <TextBlock Classes="muted" Text="{l:Tr Firmware_ChooseHelp}" TextWrapping="Wrap"/>
-                        <Button Name="ChooseFile" Classes="quiet" Content="{l:Tr Firmware_Choose}"
+                        <Button Name="ChooseFile" Content="{l:Tr Firmware_Choose}"
                                 Command="{Binding ChooseFileCommand}"/>
                     </StackPanel>
                 </Border>
 
-                <Border Name="FileCard" Classes="verdict" Classes.bad="{Binding DoesNotFit}"
+                <Border Name="FileCard" Classes="card verdict" Classes.bad="{Binding DoesNotFit}"
                         IsVisible="{Binding HasFile}">
                     <StackPanel Spacing="12">
                         <c:OutcomeMark Name="Verdict" Text="{Binding Verdict}" Classes.ok="{Binding FitsReader}"
@@ -120,7 +116,7 @@
                             <TextBlock Name="SizeText" Grid.Row="4" Grid.Column="1" Classes="optional small"
                                        Text="{Binding SizeText}" Margin="0,8,0,0"/>
                         </Grid>
-                        <Button Name="Clear" Classes="quiet" Content="{l:Tr Firmware_Clear}"
+                        <Button Name="Clear" Content="{l:Tr Firmware_Clear}"
                                 Command="{Binding ClearCommand}"/>
                     </StackPanel>
                 </Border>
@@ -192,7 +188,7 @@
             <StackPanel Spacing="12" IsVisible="{Binding IsUpdating}">
                 <TextBlock Classes="h2" Text="{l:Tr Firmware_KeepPluggedTitle}" TextWrapping="Wrap"/>
                 <TextBlock Text="{l:Tr Firmware_KeepPluggedHelp}" TextWrapping="Wrap"/>
-                <Button Name="Stop" Classes="quiet" Content="{l:Tr Firmware_Stop}" Command="{Binding StopCommand}"
+                <Button Name="Stop" Content="{l:Tr Firmware_Stop}" Command="{Binding StopCommand}"
                         IsVisible="{Binding CanStop}"/>
                 <TextBlock Classes="muted small" Text="{l:Tr Firmware_StopHelp}" TextWrapping="Wrap"
                            IsVisible="{Binding CanStop}"/>

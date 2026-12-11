@@ -13,8 +13,8 @@
                         <c:LineIcon Name="PART_Icon" Width="24" Height="24" StrokeThickness="2.2"
                                     Foreground="{TemplateBinding Foreground}"/>
                     </Border>
-                    <TextBlock Grid.Column="1" Text="{TemplateBinding Text}" FontSize="15" FontWeight="SemiBold"
-                               TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Gs.Text}"/>
+                    <TextBlock Grid.Column="1" Classes="h2" Text="{TemplateBinding Text}" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Gs.Text}"/>
                 </Grid>
             </ControlTemplate>
         </Setter>

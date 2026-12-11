@@ -12,7 +12,7 @@
         <DataTemplate x:Key="ChangeWords" x:DataType="vm:HistoryRow">
             <StackPanel Spacing="2">
                 <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap"/>
-                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ChangeDetailTemplate}"/>
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ChangeDetailTemplate}"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="ChangeRow" x:DataType="vm:HistoryRow">
@@ -20,7 +20,8 @@
                 <Grid ColumnDefinitions="70,170,*,130" ColumnSpacing="12">
                     <TextBlock Classes="muted" Text="{Binding When}"/>
                     <TextBlock Grid.Column="1" Text="{Binding Reader}" TextWrapping="Wrap"/>
-                    <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource ChangeWords}"/>
+                    <ContentPresenter Grid.Column="2" Content="{Binding}"
+                                      ContentTemplate="{StaticResource ChangeWords}"/>
                     <c:Badge Grid.Column="3" Text="{Binding Badge}"
                              Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"/>
                 </Grid>
@@ -44,8 +45,7 @@
                     <TextBlock Grid.Column="2" Classes="muted" Text="{Binding What}" TextWrapping="Wrap"/>
                     <c:Badge Grid.Column="3" Text="{Binding Outcome}"
                              Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"/>
-                    <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Center"
-                            Content="{l:Tr History_Open}" Command="{Binding OpenCommand}"/>
+                    <Button Grid.Column="4" Content="{l:Tr History_Open}" Command="{Binding OpenCommand}"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -55,8 +55,8 @@
                     <TextBlock Classes="muted" Text="{Binding When}"/>
                     <Ellipse Grid.Column="1" Classes="dot" Classes.ok="{Binding IsOk}"
                              Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"/>
-                    <ContentControl Grid.Column="2" Content="{Binding}"
-                                    ContentTemplate="{StaticResource ChangeWords}"/>
+                    <ContentPresenter Grid.Column="2" Content="{Binding}"
+                                      ContentTemplate="{StaticResource ChangeWords}"/>
                     <c:Badge Grid.Column="3" Text="{Binding Badge}"
                              Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}"
                              Classes.bad="{Binding IsBad}" IsVisible="{Binding IsWrite}"/>
@@ -76,7 +76,7 @@
                         <c:Badge Text="{Binding Outcome}"
                                  Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}"
                                  Classes.bad="{Binding IsBad}" HorizontalAlignment="Right"/>
-                        <Button Classes="quiet" HorizontalAlignment="Right" Content="{l:Tr History_Open}"
+                        <Button HorizontalAlignment="Right" Content="{l:Tr History_Open}"
                                 Command="{Binding OpenCommand}"/>
                     </StackPanel>
                 </Grid>
@@ -156,7 +156,7 @@
                 <TextBlock Name="ConfirmText" Text="{Binding ConfirmText}" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Name="GoOn" Classes="accent" Content="{l:Tr History_GoOn}" Command="{Binding GoOnCommand}"/>
-                    <Button Name="Cancel" Classes="quiet" Content="{l:Tr History_Cancel}"
+                    <Button Name="Cancel" Content="{l:Tr History_Cancel}"
                             Command="{Binding CancelCommand}"/>
                 </StackPanel>
             </StackPanel>
@@ -236,7 +236,7 @@
         <!-- One session of the archive, step by step. -->
         <StackPanel Name="Opened" Spacing="16" IsVisible="{Binding IsOpened}">
             <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
-                <Button Name="Back" Classes="quiet" Content="{l:Tr History_Back}" Command="{Binding BackCommand}"/>
+                <Button Name="Back" Content="{l:Tr History_Back}" Command="{Binding BackCommand}"/>
                 <StackPanel Name="OpenedHead" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Name="OpenedTitle" FontWeight="SemiBold" FontSize="16" Text="{Binding OpenedTitle}"
                                TextWrapping="Wrap"/>

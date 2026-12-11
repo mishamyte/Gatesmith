@@ -86,7 +86,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         ShowPreferences(window);
         Click(window, Named<ToggleSwitch>(window, "AutoConnect"));
         Assert.False(Store(temp).Load().Preferences.AutoConnect);
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
 
         ports.Ports.Add(FakeReaderPorts.Z397);
         Watch(vm);
@@ -262,7 +262,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Assert.Equal("Not read", plate.Status);
         Assert.True(plate.IsWaiting);
         Assert.False(Named<Border>(window, "Holds").IsEffectivelyVisible);
-        Assert.NotNull(Named<TextBlock>(window, "Problem").Text);
+        Assert.StartsWith("The reader's answer came garbled.", Named<TextBlock>(window, "Problem").Text);
 
         ports.Reader.GarbleReads = false;
         Click(window, Named<Button>(window, "ReadAgain"));
@@ -278,30 +278,26 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         var (window, vm, _) = Connect(temp, SimReader.NfcWithFilters());
         var filters = Named<HoldRow>(window, "FiltersRow");
 
-        Assert.Matches(@"^\d+ on, \d+ off$", filters.Value);
+        Assert.Equal("8 on, 9 off", filters.Value);
         Assert.Null(filters.Detail);
         Click(window, Named<Button>(window, "SeeFilters"));
         Assert.Same(vm.FiltersNav.Page, vm.Current);
 
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Click(window, Named<Button>(window, "UpdateFirmware"));
         Assert.Same(vm.FirmwareNav.Page, vm.Current);
     });
 
     [Theory]
     [InlineData(false, "Not shown", "The Filters page says why.", "0.0.15")]
-    [InlineData(true, null, "The reader sets them itself, by automatic setup in master mode.", "1.7.28")]
+    [InlineData(true, "8 on, 9 off", "The reader sets them itself, by automatic setup in master mode.", "1.7.28")]
     public Task The_filters_row_says_when_they_are_not_shown_or_set_by_the_reader(
-        bool cpz2, string? value, string detail, string firmware) => Run(temp =>
+        bool cpz2, string value, string detail, string firmware) => Run(temp =>
     {
         var (window, _, _) = Connect(temp, cpz2 ? SimReader.Cpz2AutoSetting(SimReader.DefaultFilters) : null);
         var filters = Named<HoldRow>(window, "FiltersRow");
 
-        if (value is not null)
-        {
-            Assert.Equal(value, filters.Value);
-        }
-
+        Assert.Equal(value, filters.Value);
         Assert.Equal(detail, filters.Detail);
         Assert.Equal(firmware, Named<HoldRow>(window, "FirmwareRow").Value);
     });
@@ -377,7 +373,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Assert.False(Named<Border>(window, "Recent").IsEffectivelyVisible);
 
         ChangeProtocol(window);
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
 
         Snapshot(window, "Light-English-reader-recent");
         var recent = Texts(Named<ItemsControl>(window, "RecentChanges"));

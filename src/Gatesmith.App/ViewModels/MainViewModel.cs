@@ -155,13 +155,12 @@ public sealed partial class MainViewModel : LocalizedObject
         if (oldValue is not null)
         {
             oldValue.IsShown = false;
+
+            // While Preferences shows, this is the page shown before it.
+            openedFrom = Items.FirstOrDefault(i => i.Page == oldValue);
         }
 
         newValue.IsShown = true;
-        if (newValue == PreferencesNav.Page && oldValue is not null)
-        {
-            openedFrom = Items.FirstOrDefault(i => i.Page == oldValue);
-        }
 
         OnPropertyChanged(nameof(Notice));
         OnPropertyChanged(nameof(ShowsPreferences));
@@ -199,7 +198,7 @@ public sealed partial class MainViewModel : LocalizedObject
         return Task.CompletedTask;
     }
 
-    /// <summary>Goes back from Preferences to the page it was opened from, or to the reader.</summary>
+    /// <summary>Goes back from Preferences to the page shown before it, or to the reader.</summary>
     [RelayCommand]
     private Task ClosePreferencesAsync()
     {

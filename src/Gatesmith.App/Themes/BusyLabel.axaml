@@ -7,7 +7,7 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                    <c:LineIcon Name="PART_Spinner" Classes="spinner" Width="16" Height="16"
+                    <c:LineIcon Classes="spinner" Width="16" Height="16"
                                 VerticalAlignment="Center" IsVisible="{TemplateBinding IsBusy}"
                                 Classes.spin="{Binding IsBusy, RelativeSource={RelativeSource TemplatedParent}}"/>
                     <TextBlock Text="{TemplateBinding Shown}" VerticalAlignment="Center"/>

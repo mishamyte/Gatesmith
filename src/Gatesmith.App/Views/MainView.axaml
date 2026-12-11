@@ -130,15 +130,15 @@
         </Border>
 
         <Border Name="TopBar" Grid.Column="1" Padding="20,12,12,4">
-            <Grid ColumnDefinitions="Auto,*,Auto">
+            <Grid ColumnDefinitions="*,Auto">
                 <TemplatedControl Template="{StaticResource BrandTemplate}" VerticalAlignment="Center"/>
-                <!-- Preferences: the gear opens it, and on it the cross goes back to the page it was opened from. -->
-                <Button Name="PreferencesGear" Grid.Column="2" Classes="quiet icon"
+                <!-- Preferences: the gear opens it; there the cross goes back to the page shown before. -->
+                <Button Name="PreferencesGear" Grid.Column="1" Classes="icon"
                         Command="{Binding OpenPreferencesCommand}" IsVisible="{Binding !ShowsPreferences}"
                         ToolTip.Tip="{l:Tr Nav_Preferences}" AutomationProperties.Name="{l:Tr Nav_Preferences}">
                     <c:LineIcon Data="{StaticResource Icon.Preferences}" Width="20" Height="20"/>
                 </Button>
-                <Button Name="ClosePreferences" Grid.Column="2" Classes="quiet icon"
+                <Button Name="ClosePreferences" Grid.Column="1" Classes="icon"
                         Command="{Binding ClosePreferencesCommand}" IsVisible="{Binding ShowsPreferences}"
                         ToolTip.Tip="{l:Tr Nav_ClosePreferences}"
                         AutomationProperties.Name="{l:Tr Nav_ClosePreferences}">
@@ -151,9 +151,9 @@
             <StackPanel Name="PageArea" MaxWidth="900" Spacing="20" HorizontalAlignment="Stretch">
                 <c:NoticeCard Name="NoticeBar" Classes="warn beside" Text="{Binding Notice}">
                     <WrapPanel ItemSpacing="8" LineSpacing="8">
-                        <Button Name="OpenPreferences" Classes="quiet" Content="{l:Tr Shell_OpenPreferences}"
+                        <Button Name="OpenPreferences" Content="{l:Tr Shell_OpenPreferences}"
                                 Command="{Binding OpenPreferencesCommand}"/>
-                        <Button Name="DismissNotice" Classes="quiet" Content="{l:Tr Shell_Dismiss}"
+                        <Button Name="DismissNotice" Content="{l:Tr Shell_Dismiss}"
                                 Command="{Binding DismissNoticeCommand}"/>
                     </WrapPanel>
                 </c:NoticeCard>
@@ -191,7 +191,7 @@
                                IsVisible="{Binding IsClosing}"/>
                     <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8"
                                IsVisible="{Binding !IsClosing}">
-                        <Button Name="KeepUpdating" Classes="quiet" Content="{l:Tr Close_Keep}"
+                        <Button Name="KeepUpdating" Content="{l:Tr Close_Keep}"
                                 Command="{Binding KeepUpdatingCommand}"/>
                         <Button Name="StopAndClose" Classes="accent" Content="{l:Tr Close_Stop}"
                                 Command="{Binding StopAndCloseCommand}"/>

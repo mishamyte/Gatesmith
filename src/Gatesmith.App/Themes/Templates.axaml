@@ -33,14 +33,16 @@
         </Grid>
     </DataTemplate>
 
-    <!-- What a change shows under its words: why it ended so, its bytes when asked for, and Restore. History's rows
-         and the cards below. -->
+    <!-- What a change shows under its words: its detail (the fields it set, before → after, or a step's note), its
+         bytes when asked for, and Restore. History's wide rows (ChangeWords) and HistoryCardTemplate below. -->
     <DataTemplate x:Key="ChangeDetailTemplate" x:DataType="vm:HistoryRow">
         <StackPanel Spacing="2">
             <TextBlock Classes="optional muted small" Text="{Binding Detail}" TextWrapping="Wrap"/>
             <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}" TextWrapping="Wrap"
                                  FontFamily="{DynamicResource Gs.MonoFont}"/>
-            <Button Classes="quiet restore" Command="{Binding RestoreCommand}" IsVisible="{Binding CanRestore}">
+            <!-- As long as its language makes it: it wraps rather than pushing the row wide. -->
+            <Button Padding="16,6" Margin="0,6,0,0" Command="{Binding RestoreCommand}"
+                    IsVisible="{Binding CanRestore}">
                 <TextBlock Text="{l:Tr History_Restore}" TextWrapping="Wrap"/>
             </Button>
         </StackPanel>
@@ -61,7 +63,7 @@
                     <TextBlock Classes="muted small" Text="{Binding When}"/>
                     <TextBlock Classes="optional muted small" Text="{Binding Reader}"/>
                 </WrapPanel>
-                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ChangeDetailTemplate}"/>
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ChangeDetailTemplate}"/>
             </StackPanel>
         </Border>
     </DataTemplate>

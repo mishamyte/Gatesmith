@@ -234,7 +234,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     public string? Problem => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
     /// <summary>The switches as the reader holds them, when it takes them one by one and they were read.</summary>
-    internal FilterSet? Current => CanSwitch && ReadBlock is { } b ? b.Decode(Last!.Capabilities.ZeroInverted) : null;
+    internal FilterSet? Current => CanSwitch && ReadBlock is not null ? NowSet : null;
 
     /// <summary>The switches the page shows: as edited, or else as the reader holds them.</summary>
     internal FilterSet? Shown => edited ?? Current;

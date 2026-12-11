@@ -80,6 +80,8 @@
 
     <!-- A card's shape, shared by the card class and the controls drawn as cards (NoticeCard, Faceplate). -->
     <CornerRadius x:Key="Gs.CardRadius">14</CornerRadius>
+    <!-- The small text size: the small class, badges, a setting's help line, the faceplate's status. -->
+    <x:Double x:Key="Gs.SmallFontSize">13</x:Double>
     <Thickness x:Key="Gs.CardPadding">22,18</Thickness>
 
     <!-- On the faceplate, in both themes: its lines, text and status light (green on, yellow waiting). -->

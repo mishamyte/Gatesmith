@@ -10,7 +10,7 @@
         <StackPanel Spacing="4">
             <Grid ColumnDefinitions="*,Auto" MinHeight="44">
                 <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
-                <Button Name="Refresh" Grid.Column="1" Classes="quiet icon"
+                <Button Name="Refresh" Grid.Column="1" Classes="icon"
                         Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
                         IsVisible="{Binding IsConnected}"
                         ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
@@ -27,12 +27,12 @@
 
         <c:NoticeCard Name="NotConnected" Classes="muted" Text="{l:Tr Filters_Connect}"
                       IsVisible="{Binding NotConnected}">
-            <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
+            <Button Name="GoToReader" Content="{l:Tr Settings_GoToReader}"
                     Command="{Binding GoToReaderCommand}"/>
         </c:NoticeCard>
 
         <c:NoticeCard Name="FiltersNote" Classes="muted" Text="{Binding Note}">
-            <Button Name="NoteReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
+            <Button Name="NoteReadAgain" Content="{l:Tr Reader_ReadAgain}"
                     Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
         </c:NoticeCard>
 
@@ -47,9 +47,9 @@
             <StackPanel Spacing="10">
                 <TextBlock Classes="h2" Text="{l:Tr Filters_NotShown}"/>
                 <TextBlock Name="FiltersMissing" Text="{Binding FiltersMissing}" TextWrapping="Wrap"/>
-                <Button Name="ToFirmware" Classes="quiet" Content="{l:Tr Task_Firmware}"
+                <Button Name="ToFirmware" Content="{l:Tr Task_Firmware}"
                         Command="{Binding GoToFirmwareCommand}" IsVisible="{Binding OffersFirmware}"/>
-                <Button Name="MissingReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
+                <Button Name="MissingReadAgain" Content="{l:Tr Reader_ReadAgain}"
                         Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
                         IsVisible="{Binding OffersReadAgain}"/>
             </StackPanel>
@@ -63,7 +63,7 @@
                 <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="10">
                     <TextBlock Classes="muted small" Text="{l:Tr Filters_OnLabel}" Margin="0,5,0,0"/>
                     <StackPanel Grid.Column="1">
-                        <ItemsControl Name="On" Classes="chips" ItemsSource="{Binding On}">
+                        <ItemsControl Name="On" Classes="badges" ItemsSource="{Binding On}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
                                     <c:Badge Classes="ok" Text="{Binding}"/>
@@ -75,7 +75,7 @@
                     </StackPanel>
                     <TextBlock Grid.Row="1" Classes="muted small" Text="{l:Tr Filters_OffLabel}" Margin="0,5,0,0"
                                IsVisible="{Binding HasOff}"/>
-                    <ItemsControl Grid.Row="1" Grid.Column="1" Name="Off" Classes="chips" ItemsSource="{Binding Off}">
+                    <ItemsControl Grid.Row="1" Grid.Column="1" Name="Off" Classes="badges" ItemsSource="{Binding Off}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
                                 <c:Badge Classes="bad" Text="{Binding}"/>
@@ -100,7 +100,7 @@
                               ItemTemplate="{StaticResource HelpStepTemplate}"/>
                 <TextBlock Name="AutoRecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
                 <Button Name="Start" Classes="accent" IsDefault="True" MinHeight="64" HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Center" FontSize="18" FontWeight="SemiBold"
+                        HorizontalContentAlignment="Center" FontSize="18"
                         Content="{l:Tr Filters_Start}" Command="{Binding StartCommand}"
                         IsEnabled="{Binding CanStart}"/>
                 <TextBlock Name="AutoWarning" Classes="muted" Text="{Binding AutoWarning}" TextWrapping="Wrap"/>

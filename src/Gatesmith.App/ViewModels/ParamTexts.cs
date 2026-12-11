@@ -37,8 +37,10 @@ internal static class ParamTexts
     public static bool IsChoice(ParamField field) =>
         field is ParamField.Protocol or ParamField.Interface or ParamField.CodeType;
 
-    /// <summary>A setting that is on or off.</summary>
-    public static bool IsSwitch(ParamField field) => field != ParamField.OpenTime && !IsChoice(field);
+    /// <summary>A setting that is on or off: those <c>ParamEdits.choices</c> gives 0 and 1.</summary>
+    public static bool IsSwitch(ParamField field) =>
+        field is ParamField.ReverseCode or ParamField.RestrictTm or ParamField.WiegandNoParity or ParamField.Bcc7Uid
+            or ParamField.HidAnalysis or ParamField.Lock or ParamField.LockPolarity;
 
     /// <summary>What <paramref name="p"/> holds for <paramref name="field"/>, as the user knows it.</summary>
     public static string Held(ParamBlock p, ParamField field) =>

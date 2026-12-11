@@ -53,7 +53,7 @@
                      shown (Android), a session's log leaves through History's export, once the session ended. -->
                 <SelectableTextBlock Name="LogFolder" Classes="small" Text="{Binding LogFolder}" TextWrapping="Wrap"
                                      FontFamily="{DynamicResource Gs.MonoFont}" IsVisible="{Binding CanOpenFolder}"/>
-                <Button Name="OpenFolder" Classes="quiet" Content="{l:Tr Prefs_OpenFolder}"
+                <Button Name="OpenFolder" Content="{l:Tr Prefs_OpenFolder}"
                         Command="{Binding OpenLogFolderCommand}" IsVisible="{Binding CanOpenFolder}"/>
                 <TextBlock Name="LogExport" Classes="muted" Text="{l:Tr Prefs_LogExport}" TextWrapping="Wrap"
                            IsVisible="{Binding !CanOpenFolder}"/>

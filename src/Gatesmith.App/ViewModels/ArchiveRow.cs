@@ -31,15 +31,13 @@ public sealed partial class ArchiveRow(SessionSummary summary, Action<ArchiveRow
         { Outcome: var o } => RecordTexts.Outcome(o),
     };
 
-    public bool IsOk => summary is { Problem.Length: 0, WriteInFlight: false, Writes: > 0 } s
-        && RecordTexts.IsOk(s.Outcome);
+    public bool IsOk => RecordTexts.IsOk(LastWrite);
 
     /// <summary>
-    /// Its last write left the reader holding something other than what was asked. The summary does not say whether
-    /// that write was read back, so one not confirmed is a warning.
+    /// Its last write was refused yet changed the reader. The summary does not say whether a write was read back, so
+    /// one accepted whose read-back differed is a warning here, though red in the opened session's timeline.
     /// </summary>
-    public bool IsBad => summary is { Problem.Length: 0, WriteInFlight: false, Writes: > 0 } s
-        && RecordTexts.IsBad(s.Outcome, readBack: false);
+    public bool IsBad => RecordTexts.IsBad(LastWrite, readBack: false);
 
     public bool IsWarn => summary.Problem.Length > 0 || summary.WriteInFlight
         || (summary.Writes > 0 && RecordTexts.IsWarn(summary.Outcome, readBack: false));
@@ -47,6 +45,10 @@ public sealed partial class ArchiveRow(SessionSummary summary, Action<ArchiveRow
     internal SessionSummary Summary => summary;
 
     private static Localizer L => Localizer.Instance;
+
+    /// <summary>How its last write ended, for a readable session that ended and wrote; otherwise null.</summary>
+    private WriteOutcome? LastWrite =>
+        summary is { Problem.Length: 0, WriteInFlight: false, Writes: > 0 } s ? s.Outcome : null;
 
     /// <summary>The day <paramref name="s"/> started, as the language writes it.</summary>
     internal static string Day(SessionSummary s) => s.Started.ToLocalTime().ToString("d MMM yyyy", L.Culture);

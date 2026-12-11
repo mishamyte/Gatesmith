@@ -10,7 +10,7 @@
         <StackPanel Spacing="4">
             <Grid ColumnDefinitions="*,Auto" MinHeight="44">
                 <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
-                <Button Name="Refresh" Grid.Column="1" Classes="quiet icon"
+                <Button Name="Refresh" Grid.Column="1" Classes="icon"
                         Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
                         IsVisible="{Binding IsConnected}"
                         ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
@@ -26,7 +26,7 @@
 
         <c:NoticeCard Name="NotConnected" Classes="muted" Text="{l:Tr Settings_Connect}"
                       IsVisible="{Binding NotConnected}">
-            <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
+            <Button Name="GoToReader" Content="{l:Tr Settings_GoToReader}"
                     Command="{Binding GoToReaderCommand}"/>
         </c:NoticeCard>
 
@@ -34,7 +34,7 @@
                       IsVisible="{Binding Unsupported}"/>
 
         <c:NoticeCard Name="NotRead" Classes="muted" Text="{Binding ParamsNote}">
-            <Button Name="NotReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
+            <Button Name="NotReadAgain" Content="{l:Tr Reader_ReadAgain}"
                     Command="{Binding ReadAgainCommand}"
                     IsEnabled="{Binding !IsBusy}"/>
         </c:NoticeCard>
@@ -115,7 +115,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
                             Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>
-                    <Button Name="Undo" Classes="quiet" Content="{l:Tr Settings_Undo}"
+                    <Button Name="Undo" Content="{l:Tr Settings_Undo}"
                             Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}"
                             IsEnabled="{Binding !IsBusy}"/>
                 </StackPanel>

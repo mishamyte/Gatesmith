@@ -5,17 +5,14 @@ using Avalonia;
 using Avalonia.Controls;
 
 /// <summary>
-/// The last step before a write: its <see cref="Title"/>, what it sets (the content), a line of <see cref="Help"/>
-/// (by default, what Gatesmith does on Apply), then Apply (with a spinner while <see cref="IsBusy"/>) and Back, both
+/// The last step before a write: its <see cref="Title"/>, what it sets (the content), a line on what Gatesmith does
+/// on Apply, then Apply (with a spinner while <see cref="IsBusy"/>) and Back, both
 /// off while busy. The buttons are named Apply and Back. Themes/ReviewCard.axaml draws it.
 /// </summary>
 public sealed class ReviewCard : ContentControl
 {
     public static readonly StyledProperty<string?> TitleProperty =
         AvaloniaProperty.Register<ReviewCard, string?>(nameof(Title));
-
-    public static readonly StyledProperty<string?> HelpProperty =
-        AvaloniaProperty.Register<ReviewCard, string?>(nameof(Help));
 
     public static readonly StyledProperty<ICommand?> ApplyCommandProperty =
         AvaloniaProperty.Register<ReviewCard, ICommand?>(nameof(ApplyCommand));
@@ -30,12 +27,6 @@ public sealed class ReviewCard : ContentControl
     {
         get => GetValue(TitleProperty);
         set => SetValue(TitleProperty, value);
-    }
-
-    public string? Help
-    {
-        get => GetValue(HelpProperty);
-        set => SetValue(HelpProperty, value);
     }
 
     public ICommand? ApplyCommand

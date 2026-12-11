@@ -80,7 +80,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// <summary>A connection is opening and reading the reader for the first time.</summary>
     public bool IsConnecting => reader.Connecting is not null;
 
-    /// <summary>The reader as read, once a connection has read it.</summary>
+    /// <summary>Connected and done connecting: the faceplate shows, read or not (<see cref="ShowsHolds"/>).</summary>
     public bool ShowsReader => IsConnected && !IsConnecting;
 
     public bool IsBusy => reader.IsBusy;
@@ -149,9 +149,9 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
     /// <summary>What the status light says.</summary>
     public string Status => L[reader.IsFlashing ? "Reader_StatusUpdating"
-        : !HasRead ? "Reader_StatusNotRead"
-        : StatusOk ? "Reader_StatusConnected"
-        : "Reader_StatusUpdateMode"];
+        : reader.State is ReaderState.UpdateMode or ReaderState.UpdateModeStuck ? "Reader_StatusUpdateMode"
+        : HasRead ? "Reader_StatusConnected"
+        : "Reader_StatusNotRead"];
 
     /// <summary>The reader answered a read on this connection.</summary>
     public bool HasRead => reader.Last is not null;
@@ -207,9 +207,10 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// <summary>What to know about this read: out of date, settings not read, or what Gatesmith cannot do.</summary>
     public string? Note => (reader.Last, reader.State) switch
     {
-        (null, _) => null,
+        // An unfinished update comes first: a reader left in update mode may not answer a read at all.
         (_, ReaderState.UpdateModeStuck) => L["Firmware_BootModeStuck"],
         (_, ReaderState.UpdateMode) => L["Reader_NoteUpdateMode"],
+        (null, _) => null,
         (_, ReaderState.Stale) => L["Reader_NoteStale"],
         ({ Device.Model: null }, _) => L["Reader_NoteUnknown"],
         ({ Capabilities.ReadsParams: false }, _) => L["Reader_NoteDesktop"],

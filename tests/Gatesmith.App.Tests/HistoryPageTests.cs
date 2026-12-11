@@ -1,6 +1,7 @@
 namespace Gatesmith.App.Tests;
 
 using System.IO.Compression;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Gatesmith.App.Controls;
@@ -65,7 +66,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, Radio(window, "Archive"));
         Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
 
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Click(window, Named<Button>(window, "Disconnect"));
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
@@ -192,7 +193,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var (window, vm, ports) = Connect(temp);
         ChangeProtocol(window);
         ports.Reader!.Store("01 02 00 00 A4");
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowHistory(window);
 
@@ -228,7 +229,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, RestoreButton(window, "Timeline"));
         Assert.StartsWith("Connect and read the reader first", Named<TextBlock>(window, "HistoryNotice").Text);
 
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Click(window, Named<Button>(window, "Connect"));
         ShowHistory(window);
         Click(window, RestoreButton(window, "Timeline"));
@@ -258,7 +259,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("Copied in", Texts(Named<ItemsControl>(window, "Sessions")));
         Assert.True(File.Exists(file));
 
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         ShowHistory(window);
         Assert.Single(Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>());
     });
@@ -289,7 +290,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var (window, vm, ports) = Connect(temp);
         ChangeProtocol(window);
         ports.Reader!.Store("01 02 00 00 A4");
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowHistory(window);
         Click(window, RestoreButton(window, "Changes"));
@@ -307,11 +308,11 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         // A question left open is dropped when the page is shown again.
         ports.Reader.Identity = "0F 00 00 01";
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowHistory(window);
         Click(window, RestoreButton(window, "Changes"));
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         ShowHistory(window);
 
         Assert.False(Named<Border>(window, "Confirm").IsEffectivelyVisible);
@@ -394,7 +395,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         const string Unreadable = "Some steps of the record could not be read, so they are left out here.";
         Assert.Equal(Unreadable, Named<TextBlock>(window, "Problem").Text);
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         ShowHistory(window);
         Assert.Equal(Unreadable, Named<TextBlock>(window, "Problem").Text);
 
@@ -507,6 +508,35 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
     /// <summary>On a phone the lists are small cards: no table heads, and the words get the width.</summary>
     [Fact]
+    public Task A_change_read_back_otherwise_is_red_here_and_on_the_reader_page() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp);
+        ports.Reader.StoresInstead = "01 0A 00 00 9C";
+        ChangeProtocol(window);
+        Assert.Equal(["bad"], Marks(window, "Headline"));
+
+        ShowHistory(window);
+        Assert.Equal(["bad"], Tones(Named<ItemsControl>(window, "Changes")));
+        ShowReader(window);
+        Assert.Equal(["bad"], Tones(Named<ItemsControl>(window, "RecentChanges")));
+    });
+
+    [Fact]
+    public Task On_a_phone_a_change_card_shows_its_fields_and_restores_them() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp);
+        ChangeProtocol(window);
+        Resize(window, 400);
+        Click(window, Named<RadioButton>(window, "HistoryTab"));
+
+        Assert.Contains("Protocol: Factory settings → Wiegand 26", Texts(Named<ItemsControl>(window, "Changes")));
+        Click(window, RestoreButton(window, "Changes"));
+
+        Assert.Same(vm.SettingsNav.Page, vm.Current);
+        Assert.True(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
+    });
+
+    [Fact]
     public Task On_a_phone_changes_sessions_and_the_timeline_are_cards() => Run(temp =>
     {
         var (first, _, _) = Connect(temp);
@@ -535,6 +565,11 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Snapshot(window, "Light-English-compact-history-opened");
     });
 
+    /// <summary>The tones of the badges shown in <paramref name="list"/>.</summary>
+    private static string[] Tones(Visual list) =>
+        [.. list.GetVisualDescendants().OfType<Badge>().Where(b => b.IsEffectivelyVisible)
+            .SelectMany(b => b.Classes.Where(c => c is "ok" or "warn" or "bad"))];
+
     /// <summary>The one Restore button shown in the list named <paramref name="list"/>.</summary>
     private static Button RestoreButton(Window window, string list) =>
         Named<ItemsControl>(window, list).GetVisualDescendants().OfType<Button>()
@@ -549,8 +584,6 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.DoesNotContain(
             window.GetVisualDescendants().OfType<Grid>(), g => g.Classes.Contains("head") && g.IsEffectivelyVisible);
     }
-
-    private static void ShowHistory(Window window) => Click(window, Named<RadioButton>(window, "HistoryButton"));
 
     /// <summary>Opens the one session the archive lists.</summary>
     private static void OpenOnlySession(Window window) =>

@@ -1,6 +1,6 @@
-<!-- Every button: Gatesmith's own template and states, not Fluent's palette. Plain unless a class below makes it
-     another kind: Gs.Surface2 with a border, darker under the pointer (views still say quiet, to show it is meant).
-     In a theme, later styles win, so the disabled looks come last. -->
+<!-- Every button: Gatesmith's own template and states, not Fluent's palette. Without a class below it is plain:
+     Gs.Surface2 with a border, Gs.Surface3 under the pointer and Gs.Border pressed. In a theme, later styles win, so
+     the disabled looks come last. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
@@ -52,7 +52,8 @@
             <Setter Property="Background" Value="{DynamicResource Gs.AccentHover}"/>
         </Style>
 
-        <!-- The step that sends what is not sent yet (Review): signal yellow, the colour of unsent changes. -->
+        <!-- With accent, the step towards sending what is not sent yet (Review): signal yellow, the colour of unsent
+             changes. -->
         <Style Selector="^.signal">
             <Setter Property="Background" Value="{DynamicResource Gs.Signal}"/>
             <Setter Property="Foreground" Value="{DynamicResource Gs.OnSignal}"/>
@@ -88,17 +89,11 @@
             <Setter Property="Width" Value="40"/>
         </Style>
 
-        <!-- Under a change's words, as long as its language makes it: it wraps rather than pushing the row wide. -->
-        <Style Selector="^.restore">
-            <Setter Property="Padding" Value="16,6"/>
-            <Setter Property="Margin" Value="0,6,0,0"/>
-        </Style>
-
         <Style Selector="^:disabled">
             <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
             <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
         </Style>
-        <Style Selector="^.accent:disabled, ^.signal:disabled">
+        <Style Selector="^.accent:disabled">
             <Setter Property="Background" Value="{DynamicResource Gs.Border}"/>
         </Style>
         <Style Selector="^.plate:disabled">

@@ -43,7 +43,7 @@ public sealed class Faceplate : TemplatedControl
         set => SetValue(StatusProperty, value);
     }
 
-    /// <summary>Gets or sets a value indicating whether the light is yellow: the reader waits or updates.</summary>
+    /// <summary>Gets or sets a value indicating whether the light is yellow: not read, waiting or updating.</summary>
     public bool IsWaiting
     {
         get => GetValue(IsWaitingProperty);

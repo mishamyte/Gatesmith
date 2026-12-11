@@ -92,7 +92,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new filters.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new filters.", Said(window, "Headline"));
         Assert.Single(ports.Reader.Commands, c => c == 0x2C);
         Assert.Equal(0x31, Hex.Parse(ports.Reader.Filters!)[0x10]);
         Click(window, Named<Button>(window, "Done"));
@@ -131,7 +131,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         ports.Reader!.Identity = "01 00 02 0F";
-        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        ShowReader(window);
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowFilters(window);
 
@@ -263,7 +263,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.Equal("Done: the reader accepted automatic setup.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("Done: the reader accepted automatic setup.", Said(window, "Headline"));
         Assert.Equal(["Counter", "Off", "On"], Texts(Named<ItemsControl>(window, "AutoChanges")));
         Assert.Contains(
             "On this reader model, Gatesmith cannot yet confirm what every filter means.",
@@ -290,7 +290,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.Equal("The reader did not confirm the change.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader did not confirm the change.", Said(window, "Headline"));
         Assert.False(Named<ItemsControl>(window, "AutoChanges").IsEffectivelyVisible);
         Assert.Null(((FiltersPageViewModel)vm.FiltersNav.Page).AutoEffect);
         Press(window, Key.Enter, PhysicalKey.Enter);
@@ -310,7 +310,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader did not confirm the change.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("The reader did not confirm the change.", Said(window, "Headline"));
         Assert.Single(reader.Commands, c => c == 0x2C);
         Click(window, Named<Button>(window, "Done"));
         Assert.False(Named<Button>(window, "Review").IsEnabled);
@@ -336,7 +336,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Assert.Single(reader.Commands, c => c == 0x2C);
-        Assert.Equal("Done: the reader accepted automatic setup.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal("Done: the reader accepted automatic setup.", Said(window, "Headline"));
     });
 
     [Fact]
@@ -377,12 +377,10 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.StartsWith("The reader did not accept it", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.StartsWith("The reader did not accept it", Said(window, "Headline"));
         Assert.Single(reader.Commands, c => c == 0x2C);
         Assert.Equal(SimReader.DefaultFilters, reader.Filters);
         Click(window, Named<Button>(window, "Done"));
         Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
     });
-
-    private static void ShowFilters(Window window) => Click(window, Named<RadioButton>(window, "FiltersButton"));
 }

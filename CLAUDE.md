@@ -74,7 +74,8 @@ dotnet tool restore && dotnet fantomas src tests                                
    to open the app). `MainView` turns `compact` below `MainView.CompactWidth` (1000 px: a phone either way up, or a
    narrowed desktop window): a top bar (its gear opens Preferences; there a cross in its place goes back to the page
    shown before) and five tabs (`TabStrip`) instead of the sidebar, the controls laid out for it stack (the inherited
-   `NarrowLayout.Stacked`: `PairPanel` cards, the faceplate, setting rows), and History's lists turn into cards;
+   `NarrowLayout.Stacked`: `PairPanel` cards, the faceplate, setting and hold rows, the pending bar, a `beside`
+   notice's action), and History's lists turn into cards;
    `ShellTests` checks every page on both sides of it in every language for squeezed cards and cut-off text.
    `GatesmithApp.CreateMain` loads and applies the preferences
    (`preferences.json` next to `sessions`). `AutoConnect` connects to the only Z-397 plugged in, once per plug-in
@@ -90,7 +91,7 @@ dotnet tool restore && dotnet fantomas src tests                                
    every field the write sets (`ReaderService.Plan`, the plan `ApplyParamsAsync` sends), drops its edits and result when
    another reader is read (a refused change keeps its result), and its undo stages the reverse change for a new review.
    The Filters page follows `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are),
-   automatic setup in master mode (Start, or Enter), or the filters as read (on and off chips); when none came, a card
+   automatic setup in master mode (Start, or Enter), or the filters as read (on and off badges); when none came, a card
    says why and the way forward (newer firmware, or reading again). The Firmware page checks a file against the reader
    read last and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date
    and the file is for the reader or may be (`Unsure`); after an unfinished update the same reader may start again, as

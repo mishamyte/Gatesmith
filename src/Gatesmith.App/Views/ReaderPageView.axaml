@@ -65,7 +65,7 @@
                     <c:HoldRow Name="OutputRow" Classes="top" Caption="{l:Tr Reader_Output}" Value="{Binding Output}"
                                Detail="{Binding OutputDetail}"
                                IsVisible="{Binding Output, Converter={x:Static ObjectConverters.IsNotNull}}">
-                        <Button Name="ChangeSettings" Classes="quiet" Content="{l:Tr Reader_Change}"
+                        <Button Name="ChangeSettings" Content="{l:Tr Reader_Change}"
                                 Command="{Binding OpenSettingsCommand}" IsVisible="{Binding CanChangeSettings}"/>
                     </c:HoldRow>
                     <c:HoldRow Name="ModeRow" Caption="{l:Tr Reader_CardCheck}" Value="{Binding Mode}"
@@ -74,12 +74,12 @@
                     <c:HoldRow Name="FiltersRow" Caption="{l:Tr Nav_Filters}" Value="{Binding FiltersSummary}"
                                Detail="{Binding FiltersDetail}"
                                Classes.top="{Binding Output, Converter={x:Static ObjectConverters.IsNull}}">
-                        <Button Name="SeeFilters" Classes="quiet" Content="{l:Tr Reader_SeeFilters}"
+                        <Button Name="SeeFilters" Content="{l:Tr Reader_SeeFilters}"
                                 Command="{Binding OpenFiltersCommand}" IsVisible="{Binding CanChange}"/>
                     </c:HoldRow>
                     <c:HoldRow Name="FirmwareRow" Caption="{l:Tr Nav_Firmware}" Value="{Binding FirmwareVersion}"
                                Detail="{l:Tr Reader_FirmwareFiles}">
-                        <Button Name="UpdateFirmware" Classes="quiet" Content="{l:Tr Reader_Update}"
+                        <Button Name="UpdateFirmware" Content="{l:Tr Reader_Update}"
                                 Command="{Binding OpenFirmwareCommand}" IsVisible="{Binding CanChange}"/>
                     </c:HoldRow>
                 </StackPanel>
@@ -92,7 +92,7 @@
                     <ItemsControl Name="RecentChanges" ItemsSource="{Binding Recent}"
                                   ItemTemplate="{StaticResource HistoryCardTemplate}"/>
                     <Border Classes="row">
-                        <Button Name="SeeAll" Classes="quiet" Content="{l:Tr Reader_SeeAll}"
+                        <Button Name="SeeAll" Content="{l:Tr Reader_SeeAll}"
                                 Command="{Binding OpenHistoryCommand}"/>
                     </Border>
                 </StackPanel>
@@ -105,7 +105,7 @@
                 <TextBlock Classes="h2" Text="{l:Tr Reader_NoPorts}"/>
                 <ItemsControl Name="PlugSteps" ItemsSource="{Binding PlugSteps}"
                               ItemTemplate="{StaticResource HelpStepTemplate}"/>
-                <Button Name="LookAgain" Classes="quiet" Content="{l:Tr Reader_LookAgain}"
+                <Button Name="LookAgain" Content="{l:Tr Reader_LookAgain}"
                         Command="{Binding LookAgainCommand}"/>
             </StackPanel>
         </Border>
@@ -141,7 +141,7 @@
             <StackPanel Name="Waits" Spacing="10" Margin="4,6"
                         IsVisible="{Binding WaitReason, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <TextBlock Name="WaitReason" Classes="muted" Text="{Binding WaitReason}" TextWrapping="Wrap"/>
-                <Button Name="ConnectByItself" Classes="quiet" Content="{l:Tr Reader_AutoOn}"
+                <Button Name="ConnectByItself" Content="{l:Tr Reader_AutoOn}"
                         Command="{Binding ConnectByItselfCommand}" IsVisible="{Binding OffersAutoConnect}"/>
             </StackPanel>
         </c:PairPanel>

@@ -19,10 +19,10 @@
                                  Fill="{DynamicResource Gs.Signal}" IsVisible="{TemplateBinding IsPending}"/>
                         <TextBlock Name="PART_Text" Grid.Column="1" Text="{TemplateBinding Text}" TextWrapping="Wrap"
                                    VerticalAlignment="Center"/>
-                        <!-- Named for screen readers and tests; one bar a page. -->
+                        <!-- Named for UI Automation (a name is its AutomationId) and tests; one bar a page. -->
                         <StackPanel Name="PART_Actions" Orientation="Horizontal" Spacing="10"
                                     VerticalAlignment="Center">
-                            <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
+                            <Button Name="Discard" Content="{l:Tr Settings_Discard}"
                                     Command="{TemplateBinding DiscardCommand}" IsEnabled="{TemplateBinding IsPending}"/>
                             <Button Name="Review" Classes="accent signal" Content="{l:Tr Settings_Review}"
                                     Command="{TemplateBinding ReviewCommand}" IsEnabled="{TemplateBinding CanReview}"/>

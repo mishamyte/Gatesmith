@@ -29,8 +29,8 @@
                                         <Ellipse Name="PART_Halo"/>
                                         <Ellipse Name="PART_Light" Width="9" Height="9"/>
                                     </Grid>
-                                    <TextBlock Name="PART_Status" FontSize="13" FontWeight="Medium"
-                                               Foreground="{DynamicResource Gs.PlateStatus}"
+                                    <TextBlock Name="PART_Status" FontSize="{DynamicResource Gs.SmallFontSize}"
+                                               FontWeight="Medium" Foreground="{DynamicResource Gs.PlateStatus}"
                                                Text="{TemplateBinding Status}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </WrapPanel>

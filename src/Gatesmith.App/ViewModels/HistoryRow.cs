@@ -95,7 +95,7 @@ public sealed partial class HistoryRow : LocalizedObject
     /// What the read-back after a write showed (2A data for a settings write, 2B for a filter write), or null when
     /// there was none.
     /// </summary>
-    internal byte[]? After => Result is { } r ? RecordTexts.Data("read back", r.Technical) : null;
+    internal byte[]? After => ReadBackOf(Result);
 
     /// <summary>Where Restore goes; null where the page offers none.</summary>
     private Action<HistoryRow>? OnRestore { get; init; }
@@ -217,7 +217,9 @@ public sealed partial class HistoryRow : LocalizedObject
         var any = (sent ?? result)!;
         var kind = any.Write;
         var outcome = result?.Outcome;
-        var readBack = result is { } r && RecordTexts.Data("read back", r.Technical) is not null;
+
+        // Only a write not confirmed asks whether it was read back (RecordTexts.IsBad).
+        var readBack = outcome is WriteOutcome.NotVerified && ReadBackOf(result) is not null;
         var changes = sent?.Changes ?? [];
         var noParity = RecordTexts.NoParity(reader);
         var parity = changes.FirstOrDefault(c => c.Field == ParamFields.Caption(ParamField.WiegandNoParity));
@@ -263,6 +265,10 @@ public sealed partial class HistoryRow : LocalizedObject
     /// The file of <paramref name="backup"/> in <paramref name="record"/>'s folder; null when it was recorded as
     /// unreadable (copied in), or names anything but a backup file right in that folder.
     /// </summary>
+    /// <summary>The data a write's result step recorded as read back, or null when it read nothing back.</summary>
+    private static byte[]? ReadBackOf(SessionStep? result) =>
+        result is { } r ? RecordTexts.Data("read back", r.Technical) : null;
+
     private static string? BackupIn(SessionRecord record, SessionStep? backup) =>
         backup is { File: { Length: > 0 } file, Text.Length: 0 } && Path.GetFileName(file) == file
             && file.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
