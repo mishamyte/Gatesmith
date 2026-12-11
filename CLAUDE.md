@@ -30,15 +30,14 @@ dotnet tool restore && dotnet fantomas src tests                                
 
 "F# knows the protocol, C# knows a platform."
 
-1. `Gatesmith.Protocol` (F#, pure, `--reflectionfree`): `Bytes` → `Frame` → `Commands` → `Model` →
-   `Params` → `ParamEdits` → `Filters` → `Keys` → `Firmware` → `Boot`. Compile order is the dependency graph.
-   `Rom.read` checks a `.rom` (trailer, banner, whole records of its family) and `Rom.fit` matches its banner's product whole against
-   the reader: `Fits` only when its banner is made for that model alone ("cpz2m" is on CP-Z-2 and Matrix-II images,
-   so `Unsure`), and the 32-bit family and Z-2 desktop readers are `NotYet`. Diffs name fields by enum
-   (`ParamField`, `FilterField`) and hold values, not text; `ParamEdits` allows only the settings the original shows
-   for the model and firmware, for the CLI and the app alike. `Boot` is the 8-bit family's bootloader without I/O:
-   old-type records as the original sends them (the last one with its stale tail), the 4-byte answers, and
-   `Boot.next`, the order of an update.
+1. `Gatesmith.Protocol` (F#, pure, `--reflectionfree`): `Bytes` → `Frame` → `Commands` → `Model` → `Params` →
+   `ParamEdits` → `Filters` → `Keys` → `Firmware` → `Boot`. Compile order is the dependency graph. `Rom.read` checks a
+   `.rom` (trailer, banner, whole records of its family) and `Rom.fit` matches its banner's product whole against the
+   reader: `Fits` only when its banner is made for that model alone ("cpz2m" is on CP-Z-2 and Matrix-II images, so
+   `Unsure`), and the 32-bit family and Z-2 desktop readers are `NotYet`. Diffs name fields by enum (`ParamField`,
+   `FilterField`) and hold values, not text; `ParamEdits` allows only the settings the original shows for the model and
+   firmware, for the CLI and the app alike. `Boot` is the 8-bit family's bootloader without I/O: old-type records as the
+   original sends them (the last one with its stale tail), the 4-byte answers, and `Boot.next`, the order of an update.
 2. `Gatesmith.Device` (F#): `ILink` (a byte pipe), `Session` (one exchange at a time, owns all timeouts, resync,
    logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys, `WriteParamsAsync`,
    `WriteFiltersAsync`, `AutoSetFiltersAsync`), `IFlasher` (firmware updates; its doc is the contract;
