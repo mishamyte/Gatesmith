@@ -1,0 +1,169 @@
+namespace Gatesmith.Usb.Ftdi;
+
+using Gatesmith.Device;
+
+/// <summary>
+/// A reader behind an FTDI converter reached over USB directly (Android's USB host), at the original configurator's
+/// port settings (00_core §2): 9600 8N1, no flow control, DTR and RTS off. One background thread reads the chip into
+/// a <see cref="ReceiveQueue"/>. The chip sends its status every few milliseconds even with nothing to say, so a read
+/// that times out asks the chip whether it is still there: a chip that does not answer was unplugged.
+/// </summary>
+public sealed class FtdiLink : ILink
+{
+    /// <summary>The original configurator's speed.</summary>
+    public const int BaudRate = 9600;
+
+    private const int ControlTimeoutMs = 500;
+    private const int ReadTimeoutMs = 200;
+    private const int WriteTimeoutMs = 1000;
+
+    private readonly IUsbConnection usb;
+    private readonly ReceiveQueue received;
+    private readonly Thread readerThread;
+    private volatile bool disposed;
+
+    private FtdiLink(IUsbConnection usb)
+    {
+        this.usb = usb;
+        received = new ReceiveQueue(usb.Name);
+        readerThread = new Thread(ReadLoop) { IsBackground = true, Name = $"Gatesmith USB {usb.Name}" };
+        readerThread.Start();
+    }
+
+    public string Name => usb.Name;
+
+    /// <summary>
+    /// Sets the chip up and starts reading it: reset, speed, 8N1, no flow control, DTR and RTS off, then both buffers
+    /// purged, as opening a serial port does. Owns <paramref name="usb"/> from here, also when it throws.
+    /// </summary>
+    /// <exception cref="DeviceException">PortError when the chip refuses a request.</exception>
+    public static FtdiLink Open(IUsbConnection usb)
+    {
+        ArgumentNullException.ThrowIfNull(usb);
+        var (baudValue, baudIndex) = Ftdi.Divisor(BaudRate);
+        (string What, byte Request, ushort Value, ushort Index)[] setup =
+        [
+            ("reset", Ftdi.Reset, 0, 0),
+            ("set the speed", Ftdi.SetBaudRate, baudValue, baudIndex),
+            ("set 8N1", Ftdi.SetData, Ftdi.EightNoneOne, 0),
+            ("turn flow control off", Ftdi.SetFlowControl, 0, 0),
+            ("turn DTR and RTS off", Ftdi.SetModemControl, Ftdi.DtrRtsOff, 0),
+            ("purge what it received", Ftdi.Reset, Ftdi.PurgeReceived, 0),
+            ("purge what it was to send", Ftdi.Reset, Ftdi.PurgeToSend, 0),
+        ];
+        try
+        {
+            foreach (var (what, request, value, index) in setup)
+            {
+                if (usb.ControlOut(request, value, index, ControlTimeoutMs) < 0)
+                {
+                    throw new DeviceException(ErrorCode.PortError, $"{usb.Name}: the converter did not {what}");
+                }
+            }
+
+            return new FtdiLink(usb);
+        }
+        catch
+        {
+            usb.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Sends the bytes off the caller's thread: a USB transfer blocks.</summary>
+    public async Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        received.ThrowIfLost();
+        var bytes = data.ToArray();
+        await Task.Run(
+            () =>
+            {
+                for (var sent = 0; sent < bytes.Length;)
+                {
+                    var n = Transfer(() => usb.BulkOut(bytes, sent, bytes.Length - sent, WriteTimeoutMs));
+                    if (n <= 0)
+                    {
+                        throw new DeviceException(ErrorCode.LinkLost, $"{Name}: write failed");
+                    }
+
+                    sent += n;
+                }
+            },
+            CancellationToken.None).ConfigureAwait(false);
+    }
+
+    public Task<int> ReadAsync(Memory<byte> buffer, TimeSpan timeout, CancellationToken ct) =>
+        received.ReadAsync(buffer, timeout, ct);
+
+    /// <summary>
+    /// Stops the reader thread, then closes the connection off the caller's thread: the thread takes up to a read
+    /// timeout to stop, and the connection must not close under a transfer.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+        await Task.Run(() =>
+        {
+            readerThread.Join(TimeSpan.FromSeconds(1));
+            usb.Dispose();
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>Runs one transfer; a platform's exception means the device is gone, as a failed transfer does.</summary>
+    private int Transfer(Func<int> transfer)
+    {
+        try
+        {
+            return transfer();
+        }
+        catch (Exception e) when (e is not DeviceException)
+        {
+            throw new DeviceException(ErrorCode.LinkLost, $"{Name} was disconnected: {e.Message}", e);
+        }
+    }
+
+    /// <summary>Whether the chip still answers a status poll.</summary>
+    private bool Answers() =>
+        Transfer(() => usb.ControlIn(Ftdi.PollModemStatus, 0, 0, new byte[2], ControlTimeoutMs)) >= 0;
+
+    private void ReadLoop()
+    {
+        var transfer = new byte[usb.PacketSize * 16];
+        var data = new byte[transfer.Length];
+        try
+        {
+            while (!disposed)
+            {
+                var n = Transfer(() => usb.BulkIn(transfer, ReadTimeoutMs));
+                if (n >= 0)
+                {
+                    received.Post(data.AsSpan(0, Ftdi.Payload(transfer.AsSpan(0, n), usb.PacketSize, data)));
+                }
+                else if (!disposed && !Answers())
+                {
+                    throw new DeviceException(ErrorCode.LinkLost, $"{Name} was unplugged");
+                }
+            }
+
+            received.Complete();
+        }
+        catch (DeviceException e)
+        {
+            // An exception escaping this thread would kill the process.
+            if (disposed)
+            {
+                received.Complete();
+            }
+            else
+            {
+                received.Fail(e);
+            }
+        }
+    }
+}

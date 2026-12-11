@@ -15,6 +15,7 @@
         <Project Path="src/Gatesmith.Protocol/Gatesmith.Protocol.fsproj"/>
         <Project Path="src/Gatesmith.Device/Gatesmith.Device.fsproj"/>
         <Project Path="src/Gatesmith.Transport.Serial/Gatesmith.Transport.Serial.csproj"/>
+        <Project Path="src/Gatesmith.Usb.Ftdi/Gatesmith.Usb.Ftdi.csproj"/>
         <Project Path="src/Gatesmith.Cli/Gatesmith.Cli.csproj"/>
         <Project Path="src/Gatesmith.App/Gatesmith.App.csproj"/>
         <Project Path="src/Gatesmith.Desktop/Gatesmith.Desktop.csproj"/>
@@ -24,5 +25,6 @@
         <Project Path="tests/Gatesmith.Device.Tests/Gatesmith.Device.Tests.fsproj"/>
         <Project Path="tests/Gatesmith.Cli.Tests/Gatesmith.Cli.Tests.csproj"/>
         <Project Path="tests/Gatesmith.App.Tests/Gatesmith.App.Tests.csproj"/>
+        <Project Path="tests/Gatesmith.Usb.Ftdi.Tests/Gatesmith.Usb.Ftdi.Tests.csproj"/>
     </Folder>
 </Solution>

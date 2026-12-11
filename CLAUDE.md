@@ -44,6 +44,10 @@ dotnet tool restore && dotnet fantomas src tests                                
    `SessionRecorder.RecordWriteAsync` records a write as sent only once it went out.
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a channel, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
+   `Gatesmith.Usb.Ftdi` (C#, no platform code): `FtdiLink` drives a single-port FTDI chip over an `IUsbConnection`
+   (Android's USB host gives one): set up as the serial port is, 2 status bytes dropped from each bulk-in packet, and
+   a read that times out polls the chip, since a chip that is still there sends its status every few milliseconds.
+   Links share `ReceiveQueue` (Device), which keeps a read's timeout whatever the platform's read does.
 4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`, `filters`, `archive`. Each run that opens a
    port is one session (`Run.Steps`, also `Commands.Journal`): reads, refusals (`Commands.Refuse`, or
    `Journal.Refused` where the report prints apart), writes and the exit are recorded as its steps; no write starts
