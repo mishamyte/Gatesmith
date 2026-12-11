@@ -153,6 +153,28 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.Single(ports.Reader!.Commands, c => c == 0x2B);
     });
 
+    /// <summary>
+    /// The page for a CP-Z-2 on firmware 1.6.5, which refuses its filters (SPEC §8 row 23), at the desktop's and a
+    /// phone's width in every language: its snapshots are where a revisit of this page starts.
+    /// </summary>
+    [Fact]
+    public Task A_CP_Z_2_on_firmware_1_6_5_shows_why_its_filters_are_missing_everywhere() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp, new SimReader("05 06 01 04"));
+        foreach (var language in EachLanguage(window, vm))
+        {
+            foreach (var (size, width) in new[] { ("desktop", 1180.0), ("phone", 400.0) })
+            {
+                Resize(window, width);
+                ShowFilters(window);
+                Snapshot(window, $"Filters-refused-{language}-{size}");
+
+                Assert.Contains("1.7.28", Named<TextBlock>(window, "FiltersMissing").Text);
+                Assert.True(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
+            }
+        }
+    });
+
     /// <summary>Out of protected mode the CP-Z-2 is not asked for its filters: those read before go.</summary>
     [Fact]
     public Task Filters_read_before_go_when_the_reader_leaves_protected_mode() => Run(temp =>
