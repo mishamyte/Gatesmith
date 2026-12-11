@@ -9,7 +9,7 @@ using global::Android.Hardware.Usb;
 /// <summary>
 /// FTDI converters on Android's USB host (On-The-Go). Only FTDI chips (vendor 0x0403) are listed: frames sent to
 /// another device can confuse it. Opening one asks the user's permission first, unless Android already has it (the
-/// app was opened from the "converter plugged in" prompt, with Always).
+/// app was opened from the "converter plugged in" prompt, which gives it that converter until it is unplugged).
 /// </summary>
 public sealed class UsbConverters(Context context)
 {
@@ -66,7 +66,7 @@ public sealed class UsbConverters(Context context)
         }
     }
 
-    /// <summary>"USB 001/004" for /dev/bus/usb/001/004; the whole name when it has no bus and device number.</summary>
+    /// <summary>"USB 001/004" for /dev/bus/usb/001/004: the path's last two parts, or the whole name.</summary>
     private static string NameOf(UsbDevice d) =>
         (d.DeviceName ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries) is [.., var bus, var number]
             ? $"USB {bus}/{number}"
@@ -77,6 +77,7 @@ public sealed class UsbConverters(Context context)
     {
         var connection = Usb.OpenDevice(device)
             ?? throw new DeviceException(ErrorCode.PortError, $"{name}: Android would not open it");
+        AndroidUsbConnection usb;
         try
         {
             var usbInterface = device.InterfaceCount > 0
@@ -100,13 +101,16 @@ public sealed class UsbConverters(Context context)
                 throw new DeviceException(ErrorCode.PortError, $"{name} has no bulk endpoints");
             }
 
-            return FtdiLink.Open(new AndroidUsbConnection(name, connection, usbInterface, input, output));
+            usb = new AndroidUsbConnection(name, connection, usbInterface, input, output);
         }
-        catch (Exception e) when (e is DeviceException or Java.Lang.Exception)
+        catch
         {
             connection.Close();
             throw;
         }
+
+        // The link owns the connection from here, and closes it when it fails.
+        return FtdiLink.Open(usb);
     }
 
     private IEnumerable<UsbDevice> Ftdi() =>
@@ -134,7 +138,8 @@ public sealed class UsbConverters(Context context)
     /// </summary>
     private async Task<bool?> AskAsync(UsbDevice device, CancellationToken ct)
     {
-        var action = context.PackageName + ".USB_PERMISSION";
+        // One action per device: an answer about another converter (a dialog left open) is not this one's.
+        var action = $"{context.PackageName}.USB_PERMISSION.{device.DeviceId}";
         var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var receiver = new PermissionReceiver(answer);
         if (OperatingSystem.IsAndroidVersionAtLeast(33))

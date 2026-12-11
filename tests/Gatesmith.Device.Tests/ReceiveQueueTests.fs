@@ -97,3 +97,29 @@ let ``a cancelled read throws OperationCanceledException`` () =
         let! _ = Assert.ThrowsAnyAsync<OperationCanceledException>(fun () -> pending :> Task)
         ()
     }
+
+[<Fact>]
+let ``a waiting read wakes as soon as the device goes away or the link closes`` () =
+    task {
+        let failed = ReceiveQueue "test"
+        let closed = ReceiveQueue "test"
+        let waitFailed = read failed 8 (TimeSpan.FromSeconds 10.0)
+        let waitClosed = read closed 8 (TimeSpan.FromSeconds 10.0)
+        failed.Fail(DeviceException(ErrorCode.LinkLost, "test was unplugged"))
+        closed.Complete()
+
+        let ended (pending: Task<byte[]>) =
+            task {
+                let! first = Task.WhenAny(pending :> Task, Task.Delay(TimeSpan.FromSeconds 5.0))
+
+                try
+                    do! first
+                    return if first = (pending :> Task) then Some "returned" else None
+                with :? DeviceException as e ->
+                    return Some e.Message
+            }
+
+        let! byFail = ended waitFailed
+        let! byClose = ended waitClosed
+        test <@ byFail = Some "test was unplugged" && byClose = Some "test is closed" @>
+    }

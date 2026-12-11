@@ -16,7 +16,7 @@ public sealed class SerialLink : ILink
     private readonly SerialPort port;
     private readonly ReceiveQueue received;
     private readonly Thread readerThread;
-    private volatile bool disposed;
+    private int disposed;
 
     private SerialLink(SerialPort port)
     {
@@ -27,6 +27,8 @@ public sealed class SerialLink : ILink
     }
 
     public string Name => port.PortName;
+
+    private bool Disposed => Volatile.Read(ref disposed) != 0;
 
     /// <summary>
     /// Opens a port. Throws <see cref="DeviceException"/> with PortBusy or PortError, or LinkLost when the converter
@@ -101,12 +103,11 @@ public sealed class SerialLink : ILink
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        if (disposed)
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
         {
             return;
         }
 
-        disposed = true;
         await Task.Run(() =>
         {
             TryClose(port);
@@ -131,7 +132,7 @@ public sealed class SerialLink : ILink
     private void ReadLoop()
     {
         var buffer = new byte[256];
-        while (!disposed)
+        while (!Disposed)
         {
             int n;
             try
@@ -145,7 +146,7 @@ public sealed class SerialLink : ILink
             catch (Exception ex)
             {
                 // Any failure of the port ends the link; an exception escaping this thread would kill the process.
-                if (disposed)
+                if (Disposed)
                 {
                     received.Complete();
                 }

@@ -10,6 +10,7 @@ internal sealed class FakeUsb : IUsbConnection
 {
     private readonly BlockingCollection<Func<byte[], int>> transfers = [];
     private int polls;
+    private int bulkOuts;
 
     public string Name => "usb-test";
 
@@ -27,6 +28,12 @@ internal sealed class FakeUsb : IUsbConnection
 
     /// <summary>Bulk-out takes at most this many bytes a transfer.</summary>
     public int WriteChunk { get; set; } = int.MaxValue;
+
+    /// <summary>Gets or sets how many bytes the chip takes before its writes fail (pulled mid-write).</summary>
+    public int WriteLimit { get; set; } = int.MaxValue;
+
+    /// <summary>Gets the bulk-out transfers tried, failed ones too.</summary>
+    public int BulkOuts => Volatile.Read(ref bulkOuts);
 
     public bool Disposed { get; private set; }
 
@@ -94,12 +101,13 @@ internal sealed class FakeUsb : IUsbConnection
 
     public int BulkOut(byte[] buffer, int offset, int length, int timeoutMs)
     {
-        if (Unplugged)
+        Interlocked.Increment(ref bulkOuts);
+        if (Unplugged || Written.Count >= WriteLimit)
         {
             return -1;
         }
 
-        var n = Math.Min(length, WriteChunk);
+        var n = Math.Min(Math.Min(length, WriteChunk), WriteLimit - Written.Count);
         foreach (var b in buffer.AsSpan(offset, n))
         {
             Written.Enqueue(b);

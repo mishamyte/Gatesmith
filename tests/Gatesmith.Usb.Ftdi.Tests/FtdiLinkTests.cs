@@ -150,6 +150,33 @@ public sealed class FtdiLinkTests
     }
 
     [Fact]
+    public async Task A_write_cut_off_partway_is_a_lost_link_and_its_rest_is_not_sent_again()
+    {
+        var usb = new FakeUsb { WriteChunk = 3, WriteLimit = 3 };
+        await using var link = FtdiLink.Open(usb);
+
+        var e = await Assert.ThrowsAsync<DeviceException>(
+            () => link.WriteAsync(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, default));
+
+        Assert.Equal(ErrorCode.LinkLost, e.Code);
+        Assert.Equal([1, 2, 3], usb.Written.ToArray());
+        Assert.Equal(2, usb.BulkOuts);
+    }
+
+    [Fact]
+    public async Task A_closed_link_sends_nothing()
+    {
+        var usb = new FakeUsb();
+        var link = FtdiLink.Open(usb);
+        await link.DisposeAsync();
+
+        var e = await Assert.ThrowsAsync<DeviceException>(() => link.WriteAsync(new byte[] { 1 }, default));
+
+        Assert.Equal(ErrorCode.LinkLost, e.Code);
+        Assert.Equal(0, usb.BulkOuts);
+    }
+
+    [Fact]
     public async Task Closing_stops_the_reader_and_closes_the_connection()
     {
         var usb = new FakeUsb();

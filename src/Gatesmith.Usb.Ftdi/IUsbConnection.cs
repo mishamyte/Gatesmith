@@ -3,7 +3,9 @@ namespace Gatesmith.Usb.Ftdi;
 /// <summary>
 /// An open USB connection to a single-port FTDI chip, its interface claimed: what <see cref="FtdiLink"/> needs from a
 /// platform's USB stack (Android's UsbDeviceConnection, or a test fake). Calls block for at most their timeout; a
-/// negative result means the transfer failed or timed out, as Android reports both.
+/// negative result means the transfer failed or timed out, as Android reports both. Two threads call it at once: the
+/// link's reader thread (bulk-in, status polls) and a writer (bulk-out); <see cref="IDisposable.Dispose"/> comes once
+/// the reader thread stopped, or had a second to.
 /// </summary>
 public interface IUsbConnection : IDisposable
 {

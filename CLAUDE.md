@@ -44,11 +44,12 @@ dotnet tool restore && dotnet fantomas src tests                                
    reflection), `SessionStore` (one folder per session: `steps.jsonl`, `traffic.jsonl`, backups; the archive reads it;
    `ImportLegacy` copies the old `logs`/`backups` folders in, once every old file could be read).
    `SessionRecorder.RecordWriteAsync` records a write as sent only once it went out.
-3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a channel, because
+3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a `ReceiveQueue`, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
    `Gatesmith.Usb.Ftdi` (C#, no platform code): `FtdiLink` drives a single-port FTDI chip over an `IUsbConnection`
    (Android's USB host gives one): set up as the serial port is, 2 status bytes dropped from each bulk-in packet, and
-   a read that times out polls the chip, since a chip that is still there sends its status every few milliseconds.
+   a bulk-in transfer that times out on its reader thread polls the chip, since a chip that is still there sends its
+   status every few milliseconds.
    Links share `ReceiveQueue` (Device), which keeps a read's timeout whatever the platform's read does.
    `Gatesmith.Transport.Android` (net11.0-android): `UsbConverters` lists FTDI devices on the USB host and opens one
    (Android's permission dialog first; a refusal is `PortDenied`) as an `FtdiLink`.
@@ -145,7 +146,8 @@ dotnet tool restore && dotnet fantomas src tests                                
 The Android projects need the `android` workload and JDK 21: `Directory.Build.props` uses
 `%LOCALAPPDATA%\Android\openjdk` (where `dotnet build -t:InstallAndroidDependencies` puts it) unless the build names
 a `JavaSdkDirectory`. Nothing tests `Gatesmith.Transport.Android` off a device; `FtdiLink` is tested with a fake
-`IUsbConnection`. A smoke test runs the APK on an emulator (`adb install`, `adb exec-out screencap`): it has no USB.
+`IUsbConnection`. A smoke test runs the APK on an emulator (`adb install`, `adb exec-out screencap`), which has no
+USB; a converter is tried on a phone.
 
 ## Build telemetry
 

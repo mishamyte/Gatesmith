@@ -4,9 +4,9 @@ using Gatesmith.Device;
 
 /// <summary>
 /// A reader behind an FTDI converter reached over USB directly (Android's USB host), at the original configurator's
-/// port settings (00_core §2): 9600 8N1, no flow control, DTR and RTS off. One background thread reads the chip into
-/// a <see cref="ReceiveQueue"/>. The chip sends its status every few milliseconds even with nothing to say, so a read
-/// that times out asks the chip whether it is still there: a chip that does not answer was unplugged.
+/// port settings (00_core §2, C §1): 9600 8N1, no flow control, DTR and RTS off. One background thread reads the chip
+/// into a <see cref="ReceiveQueue"/>. The chip sends its status every few milliseconds even with nothing to say, so a
+/// read that times out asks the chip whether it is still there: a chip that does not answer was unplugged.
 /// </summary>
 public sealed class FtdiLink : ILink
 {
@@ -21,7 +21,7 @@ public sealed class FtdiLink : ILink
     private readonly int packetSize;
     private readonly ReceiveQueue received;
     private readonly Thread readerThread;
-    private volatile bool disposed;
+    private int disposed;
 
     private FtdiLink(IUsbConnection usb, int packetSize)
     {
@@ -33,6 +33,8 @@ public sealed class FtdiLink : ILink
     }
 
     public string Name => usb.Name;
+
+    private bool Disposed => Volatile.Read(ref disposed) != 0;
 
     /// <summary>
     /// Sets the chip up and starts reading it: reset, speed, 8N1, no flow control, DTR and RTS off, then both buffers
@@ -58,7 +60,7 @@ public sealed class FtdiLink : ILink
         try
         {
             var packetSize = usb.PacketSize;
-            if (packetSize <= 2)
+            if (packetSize <= Ftdi.StatusBytes)
             {
                 throw new DeviceException(ErrorCode.PortError, $"{usb.Name}: {packetSize}-byte packets hold no data");
             }
@@ -84,6 +86,11 @@ public sealed class FtdiLink : ILink
     public async Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (Disposed)
+        {
+            throw new DeviceException(ErrorCode.LinkLost, $"{Name} is closed");
+        }
+
         received.ThrowIfLost();
         var bytes = data.ToArray();
         await Task.Run(
@@ -112,12 +119,11 @@ public sealed class FtdiLink : ILink
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        if (disposed)
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
         {
             return;
         }
 
-        disposed = true;
         await Task.Run(() =>
         {
             readerThread.Join(TimeSpan.FromSeconds(1));
@@ -125,7 +131,10 @@ public sealed class FtdiLink : ILink
         }).ConfigureAwait(false);
     }
 
-    /// <summary>Runs one transfer: a platform's exception means the device is gone, as a failed one does.</summary>
+    /// <summary>
+    /// Runs one transfer: a platform's exception means the device is gone. A negative result is the caller's to judge
+    /// (a read that timed out, or a request the chip refused).
+    /// </summary>
     private static int Transfer(string name, Func<int> transfer)
     {
         try
@@ -140,7 +149,8 @@ public sealed class FtdiLink : ILink
 
     /// <summary>Whether the chip still answers a status poll.</summary>
     private bool Answers() =>
-        Transfer(Name, () => usb.ControlIn(Ftdi.PollModemStatus, 0, 0, new byte[2], ControlTimeoutMs)) >= 0;
+        Transfer(Name, () => usb.ControlIn(Ftdi.PollModemStatus, 0, 0, new byte[Ftdi.StatusBytes], ControlTimeoutMs))
+        >= 0;
 
     private void ReadLoop()
     {
@@ -148,7 +158,7 @@ public sealed class FtdiLink : ILink
         var data = new byte[transfer.Length];
         try
         {
-            while (!disposed)
+            while (!Disposed)
             {
                 var n = Transfer(Name, () => usb.BulkIn(transfer, ReadTimeoutMs));
                 if (n > transfer.Length)
@@ -160,7 +170,7 @@ public sealed class FtdiLink : ILink
                 {
                     received.Post(data.AsSpan(0, Ftdi.Payload(transfer.AsSpan(0, n), packetSize, data)));
                 }
-                else if (!disposed && !Answers())
+                else if (!Disposed && !Answers())
                 {
                     throw new DeviceException(ErrorCode.LinkLost, $"{Name} was unplugged");
                 }
@@ -171,14 +181,14 @@ public sealed class FtdiLink : ILink
         catch (Exception e)
         {
             // Any failure ends the link: an exception escaping this thread would kill the process.
-            if (disposed)
+            if (Disposed)
             {
                 received.Complete();
             }
             else
             {
                 received.Fail(e as DeviceException
-                    ?? new DeviceException(ErrorCode.LinkLost, $"{Name} failed: {e.Message}", e));
+                    ?? new DeviceException(ErrorCode.LinkLost, $"{Name} failed: {e.GetType().Name}: {e.Message}", e));
             }
         }
     }

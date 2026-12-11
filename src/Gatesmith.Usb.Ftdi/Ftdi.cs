@@ -7,7 +7,10 @@ namespace Gatesmith.Usb.Ftdi;
 /// </summary>
 public static class Ftdi
 {
-    /// <summary>SIO_RESET: value 0 resets the chip, 1 purges what it received, 2 what it was to send.</summary>
+    /// <summary>
+    /// SIO_RESET: value 0 resets the chip; <see cref="PurgeHostToChip"/> and <see cref="PurgeChipToHost"/> purge a
+    /// buffer.
+    /// </summary>
     public const byte Reset = 0x00;
 
     /// <summary>SIO_SET_MODEM_CTRL: the high byte masks DTR (0x01) and RTS (0x02), the low byte sets them.</summary>
@@ -43,14 +46,16 @@ public static class Ftdi
     /// <summary>The value of <see cref="SetModemControl"/> that sets DTR and RTS both off.</summary>
     public const ushort DtrRtsOff = 0x0300;
 
-    private const int StatusBytes = 2;
+    /// <summary>The status bytes at the start of each bulk-in packet, and the size of a status poll's answer.</summary>
+    public const int StatusBytes = 2;
 
     /// <summary>Eighths of the divisor as the chip codes them in bits 14–16 (libftdi's frac_code).</summary>
     private static readonly int[] Eighths = [0, 3, 2, 4, 1, 5, 6, 7];
 
     /// <summary>
-    /// The value and index of <see cref="SetBaudRate"/> for <paramref name="baud"/>, on the 3 MHz clock every
-    /// single-port chip has (libftdi's ftdi_to_clkbits): 9600 is 0x4138, 115200 is 0x001A.
+    /// The value and index of <see cref="SetBaudRate"/> for <paramref name="baud"/>, on the 3 MHz clock (libftdi's
+    /// ftdi_to_clkbits): 9600 is 0x4138, 115200 is 0x001A. The index holds bit 16 as an FT232R, FT232BM or FT230X
+    /// wants it; an FT232H wants it in the index's high byte, which differs only where bit 16 is set (not at 9600).
     /// </summary>
     public static (ushort Value, ushort Index) Divisor(int baud)
     {
@@ -81,8 +86,9 @@ public static class Ftdi
     }
 
     /// <summary>
-    /// Copies the data of one bulk-in transfer into <paramref name="target"/>, dropping the 2 status bytes at the start
-    /// of each packet of <paramref name="packetSize"/> bytes. A packet of status alone carries no data.
+    /// Copies the data of one bulk-in transfer into <paramref name="target"/>, dropping the status bytes at the start
+    /// of each packet of <paramref name="packetSize"/> bytes. A packet of status alone carries no data. A target as
+    /// long as the transfer always holds the data.
     /// </summary>
     /// <returns>The data bytes copied.</returns>
     public static int Payload(ReadOnlySpan<byte> transfer, int packetSize, Span<byte> target)

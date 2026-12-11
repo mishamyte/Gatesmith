@@ -76,7 +76,8 @@ type ReceiveQueue(name: string) =
     member _.Fail(error: DeviceException) =
         received.Writer.TryComplete error |> ignore
 
-    /// Throws what ended the queue once every byte has been read; for a write, which cannot reach a lost device.
+    /// Throws what ended the queue, once a read has taken its last chunk; for a write, which cannot reach a lost
+    /// device.
     member _.ThrowIfLost() = throwIfLost ()
 
     /// ILink.ReadAsync: copies what arrived, waiting up to `timeout` for the first byte; 0 when nothing came.

@@ -125,6 +125,53 @@ public sealed class AutoConnectTests : IDisposable
         Assert.Equal(["COM11", "COM11"], ports.Opened);
     }
 
+    /// <summary>
+    /// A converter unplugged and plugged in again between two watches comes back under a new name on Android: the old
+    /// connection closes and the new one opens in the same watch.
+    /// </summary>
+    [Fact]
+    public async Task A_converter_plugged_in_again_under_a_new_name_is_connected_in_one_watch()
+    {
+        var (service, auto) = Watching();
+        await auto.WatchAsync();
+        var replugged = FakeReaderPorts.Z397 with { Name = "USB 001/005" };
+
+        ports.Ports[0] = replugged;
+        await auto.WatchAsync();
+
+        Assert.Equal(replugged, service.Port);
+        Assert.Equal(["COM11", "USB 001/005"], ports.Opened);
+        Assert.Equal<int?>([null, 1], new SessionStore(temp.Path).List().Select(s => s.ExitCode).Order());
+    }
+
+    /// <summary>
+    /// A watch that misses the port while an operation runs leaves it alone (it fails on its own if the link is
+    /// gone); the next watch closes the connection.
+    /// </summary>
+    [Fact]
+    public async Task A_watch_that_misses_the_port_leaves_a_running_read_alone()
+    {
+        var (service, auto) = Watching();
+        await auto.WatchAsync();
+        var gate = new TaskCompletionSource();
+        ports.Reader.Gate = gate.Task;
+        var reading = service.ReadAsync();
+
+        ports.Ports.Clear();
+        await auto.WatchAsync();
+        var (portDuring, problemDuring) = (service.Port, service.Problem);
+        gate.SetResult();
+        await reading;
+        var afterRead = service.Port;
+        await auto.WatchAsync();
+
+        Assert.Equal(FakeReaderPorts.Z397, portDuring);
+        Assert.Null(problemDuring);
+        Assert.Equal(FakeReaderPorts.Z397, afterRead);
+        Assert.Null(service.Port);
+        Assert.Equal("Error_LinkLost", service.Problem?.Key);
+    }
+
     /// <summary>A failed listing empties the list: it is not an unplug, which would undo Disconnect.</summary>
     [Fact]
     public async Task A_failed_listing_is_not_an_unplug()
