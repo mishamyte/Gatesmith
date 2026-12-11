@@ -93,32 +93,32 @@ public sealed partial class FiltersPageViewModel : PageViewModel
 
     /// <summary>
     /// Why no filters show though the read asked for them, where no note already says why: a refusal, which a CP-Z-2
-    /// on older firmware (1.6.5) gives every time, or no usable reply (none, a broken one, or a block that cannot be
-    /// decoded), which reading again may mend. Null otherwise.
+    /// on older firmware (1.6.5) gives to every read in protected mode, or no usable reply (none, a broken one, or a
+    /// block that cannot be decoded), which reading again may mend. Null otherwise.
     /// </summary>
-    public string? FiltersMissing =>
-        Last is { FiltersRead: not BlockRead.NotSent and var read } && NowSet is null && Note is null && !IsStale
-            ? L[read == BlockRead.Refused ? "Filters_Refused" : "Filters_NoAnswer"]
-            : null;
+    public string? FiltersMissing => Missing switch
+    {
+        null => null,
+        BlockRead.Refused => L["Filters_Refused"],
+        _ => L["Filters_NoAnswer"],
+    };
 
     /// <summary>
     /// The reader's firmware refuses to give its filters, and this app can install another: the page offers the
-    /// Firmware page, as reading again would be refused too.
+    /// Firmware page, as reading again in protected mode is refused too (master mode: TESTPLAN L5).
     /// </summary>
-    public bool OffersFirmware => FiltersMissing is not null && RefusesFilters && reader.CanFlash;
+    public bool OffersFirmware => Missing == BlockRead.Refused && reader.CanFlash;
 
     /// <summary>The filters did not come this time but may next time: the page offers to read again.</summary>
-    public bool OffersReadAgain => FiltersMissing is not null && !RefusesFilters;
+    public bool OffersReadAgain => Missing is { } m && m != BlockRead.Refused;
 
     /// <summary>The filters that are on, as read.</summary>
-    public IReadOnlyList<string> On =>
-        NowSet is { } s ? [.. FilterFields.All.Where(s.Get).Select(FilterTexts.Caption)] : [];
+    public IReadOnlyList<string> On => Captions(on: true);
 
     /// <summary>The filters that are off, as read.</summary>
-    public IReadOnlyList<string> Off =>
-        NowSet is { } s ? [.. FilterFields.All.Where(f => !s.Get(f)).Select(FilterTexts.Caption)] : [];
+    public IReadOnlyList<string> Off => Captions(on: false);
 
-    public bool HasOff => Off.Count > 0;
+    public bool HasOff => NowSet is { } s && !FilterFields.All.All(s.Get);
 
     /// <summary>The filters as read come from a model whose filter layout Gatesmith knows only by assumption.</summary>
     public bool FiltersUnsure => ShowsFiltersNow && Last is { Capabilities.ReadsFilters: false } && !AutoUnsure;
@@ -249,7 +249,14 @@ public sealed partial class FiltersPageViewModel : PageViewModel
         ? f.Decode(r.Capabilities.ZeroInverted)
         : null;
 
-    private bool RefusesFilters => Last?.FiltersRead == BlockRead.Refused;
+    /// <summary>
+    /// How the filter read went when it was asked for and gave no filters, where no note already says why; null
+    /// otherwise.
+    /// </summary>
+    private BlockRead? Missing =>
+        Last is { FiltersRead: not BlockRead.NotSent and var read } && NowSet is null && Note is null && !IsStale
+            ? read
+            : null;
 
     private bool CanSwitch => Note is null && Last is { Capabilities.FilterWrite: FilterWriteKind.Tlv } && !IsStale;
 
@@ -356,6 +363,10 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     }
 
     private void Refresh() => OnPropertyChanged(string.Empty);
+
+    /// <summary>The captions of the filters that are on, or off, as read.</summary>
+    private IReadOnlyList<string> Captions(bool on) =>
+        NowSet is { } s ? [.. FilterFields.All.Where(f => s.Get(f) == on).Select(FilterTexts.Caption)] : [];
 
     /// <summary>Lists what the last change's read-back or automatic setup shows.</summary>
     private void ListResult()

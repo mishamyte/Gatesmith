@@ -50,11 +50,18 @@
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.OkText}"/>
     </Style>
-    <!-- Something that is off where on protects, such as a filter. -->
-    <Style Selector="Border.chip.off">
+    <Style Selector="Border.chip.bad">
         <Setter Property="Background" Value="{DynamicResource Gs.DangerSoft}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.DangerText}"/>
+    </Style>
+    <!-- A list of chips that wraps. -->
+    <Style Selector="ItemsControl.chips">
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="6" LineSpacing="6"/>
+            </ItemsPanelTemplate>
+        </Setter>
     </Style>
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>

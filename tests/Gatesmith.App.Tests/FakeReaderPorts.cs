@@ -17,6 +17,9 @@ public sealed class FakeReaderPorts(params ReaderPort[] ports) : IReaderPorts
     /// <summary>Gets or sets what opening a port throws instead of giving <see cref="Reader"/>.</summary>
     public DeviceException? OpenFailure { get; set; }
 
+    /// <summary>Gets the ports another program holds: opening one of them throws PortBusy.</summary>
+    public HashSet<string> Held { get; } = [];
+
     /// <summary>Gets or sets what listing the ports throws instead.</summary>
     public DeviceException? ListFailure { get; set; }
 
@@ -27,6 +30,11 @@ public sealed class FakeReaderPorts(params ReaderPort[] ports) : IReaderPorts
     public Task<ILink> OpenAsync(ReaderPort port, CancellationToken ct)
     {
         Opened.Add(port.Name);
+        if (Held.Contains(port.Name))
+        {
+            return Task.FromException<ILink>(new DeviceException(ErrorCode.PortBusy, $"{port.Name} is in use"));
+        }
+
         return OpenFailure is { } e ? Task.FromException<ILink>(e) : Task.FromResult<ILink>(Reader);
     }
 }

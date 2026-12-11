@@ -118,6 +118,65 @@ public sealed class AutoConnectTests : IDisposable
 
         Assert.Equal(FakeReaderPorts.Z397, busy);
         Assert.Null(service.BusyPort);
+        Assert.Null(service.Problem);
+        Assert.Single(ports.Opened);
+    }
+
+    /// <summary>A port freed that then fails another way says so once, and is not looked at again.</summary>
+    [Fact]
+    public async Task A_freed_port_that_fails_another_way_is_tried_once()
+    {
+        enabled = false;
+        var (service, auto) = Watching();
+        ports.Held.Add("COM11");
+        await service.ConnectAsync(FakeReaderPorts.Z397);
+
+        ports.Held.Clear();
+        ports.OpenFailure = new DeviceException(ErrorCode.PortError, "COM11 is broken");
+        await auto.WatchAsync();
+        await auto.WatchAsync();
+
+        Assert.Equal(["COM11", "COM11", "COM11"], ports.Opened);
+        Assert.Equal("Error_PortError", service.Problem?.Key);
+        Assert.Null(service.BusyPort);
+        Assert.Equal(2, service.Sessions.Count);
+    }
+
+    /// <summary>A port another program keeps does not stop a Z-397 plugged in meanwhile from connecting.</summary>
+    [Fact]
+    public async Task A_port_still_in_use_does_not_keep_a_new_Z397_from_connecting()
+    {
+        ports.Ports.Clear();
+        ports.Ports.Add(FakeReaderPorts.Other);
+        var (service, auto) = Watching();
+        ports.Held.Add("COM7");
+        await service.ConnectAsync(FakeReaderPorts.Other);
+
+        ports.Ports.Add(FakeReaderPorts.Z397);
+        await auto.WatchAsync();
+
+        Assert.Equal(FakeReaderPorts.Z397, service.Port);
+        Assert.Equal(["COM7", "COM7", "COM11"], ports.Opened);
+    }
+
+    /// <summary>
+    /// A port automatic connection found in use is waited for only while automatic connection is on: turned off, it
+    /// leaves the port to the other program.
+    /// </summary>
+    [Fact]
+    public async Task An_automatic_connect_to_a_port_in_use_is_not_retried_once_automatic_connection_is_off()
+    {
+        var (service, auto) = Watching();
+        ports.Held.Add("COM11");
+        await auto.WatchAsync();
+        var busy = service.BusyPort;
+
+        enabled = false;
+        ports.Held.Clear();
+        await auto.WatchAsync();
+
+        Assert.Equal(FakeReaderPorts.Z397, busy);
+        Assert.Null(service.Port);
         Assert.Single(ports.Opened);
     }
 

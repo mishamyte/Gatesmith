@@ -26,6 +26,12 @@ public sealed partial class ReaderService(
 
     /// <summary>The update <see cref="FlashAsync"/> runs and the Stop it links in, while it runs.</summary>
     private Task<FlashRun?>? flashing;
+
+    /// <summary>The port that <see cref="Problem"/> says another program holds; see <see cref="BusyPort"/>.</summary>
+    private ReaderPort? busyPort;
+
+    /// <summary>The last <see cref="IsFreeAsync"/>: a connect waits for it, so as not to find its port held.</summary>
+    private Task<bool>? probing;
     private CancellationTokenSource? flashStop;
 
     /// <summary>The ports a converter may be on, as last listed.</summary>
@@ -41,11 +47,11 @@ public sealed partial class ReaderService(
     public partial ReaderPort? Connecting { get; private set; }
 
     /// <summary>
-    /// The port the last connect found in use by another program, until a connect starts again or it is no longer
-    /// listed: <see cref="AutoConnect"/> connects to it once <see cref="IsFreeAsync"/> finds it free.
+    /// The port the last connect found in use by another program, while <see cref="Problem"/> says so: the next
+    /// operation or listing clears both, and so does unplugging it. <see cref="AutoConnect"/> connects to it once
+    /// <see cref="IsFreeAsync"/> finds it free, so the problem's promise holds.
     /// </summary>
-    [ObservableProperty]
-    public partial ReaderPort? BusyPort { get; private set; }
+    public ReaderPort? BusyPort => Problem is { Key: "Error_PortBusy" } ? busyPort : null;
 
     /// <summary>The last read of the connected reader, or null before one worked.</summary>
     [ObservableProperty]
@@ -72,6 +78,7 @@ public sealed partial class ReaderService(
     /// A change reports its own failures in the <see cref="ChangeApply{TWrite}"/> it returns.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BusyPort))]
     public partial Problem? Problem { get; private set; }
 
     [ObservableProperty]
@@ -128,9 +135,13 @@ public sealed partial class ReaderService(
     public Task ConnectAsync(ReaderPort port) => Run(async () =>
     {
         Connecting = port;
-        BusyPort = null;
         try
         {
+            if (probing is { } look)
+            {
+                await look;
+            }
+
             await CloseAsync(0, null);
             connection =
                 await ReaderConnection.OpenAsync(store, ports, port, tool, sessions.Add, CancellationToken.None);
@@ -139,7 +150,7 @@ public sealed partial class ReaderService(
         }
         catch (DeviceException e) when (e.Code == ErrorCode.PortBusy)
         {
-            BusyPort = port;
+            busyPort = port;
             throw;
         }
         finally
@@ -379,9 +390,10 @@ public sealed partial class ReaderService(
             Problem = null;
         }
 
+        // A busy port unplugged: nothing will free it, so the problem's promise to connect goes with it.
         if (BusyPort is { } busy && !now.Contains(busy))
         {
-            BusyPort = null;
+            Problem = null;
         }
 
         // Unplugged while nothing ran: the link failed unseen, so it closes now, as a link lost in an operation does.
@@ -394,24 +406,12 @@ public sealed partial class ReaderService(
     }
 
     /// <summary>
-    /// Whether <paramref name="port"/> can be opened now: it is opened and closed again, off the UI thread, sending
-    /// nothing and starting no session, so a watch may look every few seconds. Only a port in use by another program
-    /// is not free; any other failure is left to the connect that follows, which says what it is. It runs beside the
-    /// one operation at a time, as it holds the port for a moment only: a connect in that moment finds it busy.
+    /// Whether <paramref name="port"/> can be opened now: it is opened and closed again, sending nothing and starting
+    /// no session, so a watch may look every few seconds. Only a port in use by another program is not free; any other
+    /// failure is left to the connect that follows, which says what it is. It runs beside the one operation at a time,
+    /// holding the port for a moment only, and a connect waits for it first.
     /// </summary>
-    internal async Task<bool> IsFreeAsync(ReaderPort port)
-    {
-        try
-        {
-            var link = await Task.Run(() => ports.OpenAsync(port, CancellationToken.None));
-            await link.DisposeAsync();
-            return true;
-        }
-        catch (DeviceException e)
-        {
-            return e.Code != ErrorCode.PortBusy;
-        }
-    }
+    internal Task<bool> IsFreeAsync(ReaderPort port) => probing = ProbeAsync(port);
 
     /// <summary>
     /// Runs a change: refuses unless the last read is up to date, still <paramref name="device"/> with
@@ -664,6 +664,20 @@ public sealed partial class ReaderService(
 
                 return FlashRun.Unfinished(device, result.End, problem);
             }
+        }
+    }
+
+    private async Task<bool> ProbeAsync(ReaderPort port)
+    {
+        try
+        {
+            var link = await ports.OpenAsync(port, CancellationToken.None);
+            await link.DisposeAsync();
+            return true;
+        }
+        catch (DeviceException e)
+        {
+            return e.Code != ErrorCode.PortBusy;
         }
     }
 

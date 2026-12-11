@@ -158,10 +158,11 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
             OpenFailure = new DeviceException(ErrorCode.PortBusy, "COM11 is in use by another program"),
         };
         Store(temp).Save(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false, AutoConnect: false));
-        var (window, vm) = Open(temp, ports: ports);
+        var (window, vm) = Open(temp, keepSaved: true, ports: ports);
 
         Click(window, Named<Button>(window, "Connect"));
 
+        Assert.False(vm.Preferences.Current.AutoConnect);
         Assert.StartsWith(
             "Another program is using this port, such as Iron Logic's configurator or a terminal.",
             Named<TextBlock>(window, "ConnectProblem").Text);
@@ -175,6 +176,37 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Assert.True(vm.IsConnected);
         Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
+    });
+
+    /// <summary>A busy port unplugged is not waited for: its promise to connect goes, and its status too.</summary>
+    [Fact]
+    public Task A_busy_port_unplugged_drops_its_problem_and_status() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397);
+        ports.Held.Add("COM11");
+        var (window, vm) = Open(temp, ports: ports);
+        Click(window, Named<Button>(window, "Connect"));
+
+        ports.Ports.Clear();
+        Watch(vm);
+
+        Assert.Equal("No reader connected", Named<TextBlock>(window, "Status").Text);
+        Assert.Null(Named<TextBlock>(window, "Problem").Text);
+        Assert.True(Named<Border>(window, "NoPorts").IsEffectivelyVisible);
+    });
+
+    /// <summary>A problem with no ports to offer shows at the top of the page.</summary>
+    [Fact]
+    public Task A_problem_without_ports_to_offer_shows_at_the_top() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397)
+        {
+            ListFailure = new DeviceException(ErrorCode.PortError, "the registry is busy"),
+        };
+        var (window, _) = Open(temp, ports: ports);
+
+        Assert.Equal("The list of ports could not be read.", Named<TextBlock>(window, "Problem").Text);
+        Assert.False(Named<Border>(window, "ConnectCard").IsEffectivelyVisible);
     });
 
     [Fact]

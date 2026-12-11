@@ -127,17 +127,15 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         : null;
 
     /// <summary>What went wrong, above the page; while the ports are offered it shows beside them instead.</summary>
-    public string? Problem => CanConnect ? null : ProblemText;
+    public string? Problem => CanConnect ? null : ConnectProblem;
 
     /// <summary>
-    /// What went wrong, beside the ports while they are offered: there it is about connecting (a port in use, a
-    /// reader that did not answer). Null otherwise.
+    /// What went wrong, shown beside the ports while they are offered, where Connect can try again: a failed connect
+    /// (a port in use, a reader that did not answer) or a lost connection.
     /// </summary>
-    public string? ConnectProblem => CanConnect ? ProblemText : null;
+    public string? ConnectProblem => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
     private DeviceInfo? Device => reader.Last?.Device;
-
-    private string? ProblemText => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
     /// <summary>Neither connected nor connecting: the page offers the ports.</summary>
     private bool Idle => !IsConnected && !IsConnecting;

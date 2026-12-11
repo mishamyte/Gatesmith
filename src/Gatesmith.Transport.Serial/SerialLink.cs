@@ -13,6 +13,9 @@ public sealed class SerialLink : ILink
 {
     private const int BaudRate = 9600;
 
+    /// <summary>The errno for a device in use, on Linux and macOS alike.</summary>
+    private const int Ebusy = 16;
+
     private readonly SerialPort port;
     private readonly ReceiveQueue received;
     private readonly Thread readerThread;
@@ -49,10 +52,17 @@ public sealed class SerialLink : ILink
         {
             port.Open();
         }
-        catch (UnauthorizedAccessException ex)
+        catch (UnauthorizedAccessException ex) when (HeldByAnother(ex))
         {
             port.Dispose();
             throw new DeviceException(ErrorCode.PortBusy, $"{portName} is in use by another program", ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            // Linux or macOS: not another program, so waiting for the port would not help (a permission, most likely).
+            port.Dispose();
+            var why = ex.InnerException?.Message ?? ex.Message;
+            throw new DeviceException(ErrorCode.PortError, $"cannot open {portName}: {why}", ex);
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException)
         {
@@ -116,6 +126,14 @@ public sealed class SerialLink : ILink
             port.Dispose();
         }).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Whether a failed open means another program holds the port. Windows says so with this exception alone. On Linux
+    /// and macOS .NET wraps every failed open in it, with the errno's exception inside (an <see cref="IOException"/>
+    /// whose HResult is the errno, when no exception type fits it): only EBUSY means another program.
+    /// </summary>
+    private static bool HeldByAnother(UnauthorizedAccessException ex) =>
+        OperatingSystem.IsWindows() || ex.InnerException is IOException { HResult: Ebusy };
 
     /// <summary>Closes the port, best effort: the device may be gone, and that must not replace the error.</summary>
     private static void TryClose(SerialPort port)

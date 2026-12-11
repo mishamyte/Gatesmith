@@ -700,8 +700,14 @@ public sealed class ReaderServiceTests : IDisposable
         Assert.Equal(1, Assert.Single(new SessionStore(temp.Path).List()).ExitCode);
 
         ports.OpenFailure = null;
+        var free = await service.IsFreeAsync(FakeReaderPorts.Z397);
+        var closedAfterLook = ports.Reader.Closed;
+        var sessionsAfterLook = new SessionStore(temp.Path).List().Length;
         await service.ConnectAsync(FakeReaderPorts.Z397);
 
+        Assert.True(free);
+        Assert.True(closedAfterLook);
+        Assert.Equal(1, sessionsAfterLook);
         Assert.Null(service.Problem);
         Assert.Null(service.BusyPort);
         Assert.NotNull(service.Last);

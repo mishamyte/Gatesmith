@@ -84,9 +84,10 @@ type IFlasher =
 /// first and refuses another reader, sends E0 (unless, resuming, the reader is silent in normal mode), and every
 /// record in turn (`Boot.next` decides), then E1. Stop is honoured between records; once every record was taken the
 /// end goes out, as a reader left in update mode is worse off. The original flashing a CP-Z-2 MF-I (TESTPLAN L7)
-/// sent these frames byte for byte, and `Boot.next` on its captured answers sends them in the same order; a
-/// Matrix-II MF-I (L9) took them at the same pace and answered the same way. `StartWait` and `RestartWait` are
-/// Gatesmith's (the original waits for the user): L7 shows the first is enough and set the second.
+/// sent these frames byte for byte, and `Boot.next` on its captured answers sends them in the same order. Gatesmith's
+/// update of a Matrix-II MF-I (L9, another image) ran at the same pace and got answers of the same shape.
+/// `StartWait` and `RestartWait` are Gatesmith's (the original waits for the user): L7 shows the first is enough and
+/// set the second.
 [<Sealed>]
 type OldTypeFlasher(time: TimeProvider) =
 
@@ -110,8 +111,8 @@ type OldTypeFlasher(time: TimeProvider) =
 
     /// 28: true when `device` answered it in normal mode; another reader, or a refusal, throws. After an unfinished
     /// update (`resuming`) the reader may wait in update mode: then 28 goes once, and silence or a broken answer is
-    /// false. It may also be back in normal mode: a Matrix-II MF-I cut off after 30 records answered 28 as before 27 s
-    /// later, and took E0 and a whole update (TESTPLAN L10).
+    /// false. It may also be back in normal mode: 27 s after its update was cut off after 30 records, a Matrix-II MF-I
+    /// answered 28 as before the update, then took E0 and a whole update (TESTPLAN L10).
     static member private InNormalModeAsync
         (session: Session, device: DeviceInfo, resuming: bool, stop: CancellationToken)
         : Task<bool> =
