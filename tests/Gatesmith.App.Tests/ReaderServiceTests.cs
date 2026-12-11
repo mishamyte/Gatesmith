@@ -420,13 +420,15 @@ public sealed class ReaderServiceTests : IDisposable
         var service = await Connected(flasher);
         var running = Flash(service, Image(MatrixRom, 9 * 132));
         var flashing = service.IsFlashing;
+        var refused = await Flash(service, Image(MatrixRom, 9 * 132));
 
-        // Past sending, Stop has no effect: the update goes on until resumed.
+        // Past sending, Stop has no effect: the update goes on until resumed, the refused one aside.
         var cutShort = await service.StopFlashAsync(TimeSpan.FromMilliseconds(50));
         var stopping = service.StopFlashAsync(TimeSpan.FromSeconds(30));
         flasher.Resume();
 
         Assert.True(flashing);
+        Assert.Null(refused);
         Assert.False(cutShort);
         Assert.True(await stopping);
         Assert.Equal(FlashEnd.Done, (await running)!.End);

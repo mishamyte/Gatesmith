@@ -248,9 +248,10 @@ public sealed partial class ReaderService(
         CancellationToken stop)
     {
         var running = FlashCoreAsync(device, image, confirmed, progress, stop);
-        if (IsFlashing)
+        if (IsFlashing && !running.IsCompleted)
         {
-            // It started and waits: StopFlashAsync waits for this task, which ends once the next operation may run.
+            // This call started and waits (one refused while another runs has ended): StopFlashAsync waits for this
+            // task, which ends once the next operation may run.
             flashing = running;
         }
 
