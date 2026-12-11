@@ -52,7 +52,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.Equal("mii_mfi_0_0_16.rom", Named<TextBlock>(window, "FileName").Text);
         Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "MadeFor").Text);
         Assert.Equal("1 Feb 2019", Named<TextBlock>(window, "Built").Text);
-        Assert.EndsWith("It takes about 3 min.", Named<TextBlock>(window, "Estimate").Text);
+        Assert.EndsWith("It takes about 2 min.", Named<TextBlock>(window, "Estimate").Text);
         Assert.False(Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible);
         Assert.False(Named<CheckBox>(window, "Confirm").IsEffectivelyVisible);
         Snapshot(window, "Light-English-firmware-file");

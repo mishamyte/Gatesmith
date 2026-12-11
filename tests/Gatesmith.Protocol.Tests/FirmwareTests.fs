@@ -156,8 +156,8 @@ let ``the 32-bit family and Z-2 desktop readers are not installed yet`` () =
     test <@ Rom.fit z2 z2Image = RomFit.NotYet @>
 
 [<Fact>]
-let ``the time estimate follows the original's waits per record`` () =
+let ``the time estimate counts old-type records as a reader took them`` () =
     let i = image (rom cpz2m (223 * Rom.OldRecord))
     let seconds = (Rom.estimate i).TotalSeconds
-    // 224 records of 20 + 400 ms plus a 139-byte frame at 960 bytes a second (C §7).
-    test <@ abs (seconds - 224.0 * (0.42 + 139.0 / 960.0)) < 0.001 @>
+    // 224 records at 0.51 s, as a CP-Z-2 MF-I took them (TESTPLAN L7).
+    test <@ abs (seconds - 224.0 * 0.51) < 0.001 @>

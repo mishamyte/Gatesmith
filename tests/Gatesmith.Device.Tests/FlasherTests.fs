@@ -120,6 +120,15 @@ type private Bootloader
 
 let private everyRecordTaken _ _ = [ status BootStatus.Taken ]
 
+/// A 4-byte answer as a reader sends it, with the index of the record it expects next (C §6.3).
+let private statusFor (code: byte) (index: int) =
+    [|
+        code
+        byte index
+        0uy
+        byte ((0x100 - ((0x5A + int code + index) &&& 0xFF)) &&& 0xFF)
+    |]
+
 /// Runs an update of `image` on the CP-Z-2 the bootloader plays, logging to `log`; `onReport` sees the link and each
 /// report as it comes.
 let private flashOn
@@ -190,6 +199,48 @@ let ``an update reads 28, sends E0, every record in turn and E1, and reports eac
                     FlashStage.Restart, 4, 4
                 ]
         @>
+
+[<Fact>]
+let ``a CP-Z-2 MF-I's answers to a whole update, as captured, end it`` () =
+    // TESTPLAN L7: 225 records; the reader says after the last but one that one more ends it, and answers E1 as it
+    // answered the last record.
+    let whole =
+        romImage "cpz2m(1-65535) /bild 12:51 29.03.23 /code 13:00 29.03.23"B (224 * Rom.OldRecord)
+
+    let answer i _ =
+        [
+            if i = 223 then
+                statusFor BootStatus.TakenEnding 224
+            else
+                statusFor BootStatus.Taken (min (i + 1) 224)
+        ]
+
+    let boot = Bootloader(answer, finish = [ statusFor BootStatus.Taken 224 ])
+    let time = FakeTimeProvider()
+    let link = FakeLink(time, boot.Respond)
+    let session = Session(link, MemoryTrafficLog(), time, SessionOptions.Default)
+
+    let silent =
+        { new IProgress<FlashProgress> with
+            member _.Report _ = ()
+        }
+
+    let result =
+        (OldTypeFlasher(time) :> IFlasher)
+            .FlashAsync(Reader(session), Cpz2.info, whole, false, silent, Threading.CancellationToken.None)
+            .Result
+
+    let written = link.Written
+    let sent = records written
+
+    let captured =
+        [ statusFor 0xABuy 1; statusFor 0xACuy 224; statusFor 0xABuy 224 ]
+        |> List.map Hex.format
+
+    test <@ Hex.format (replyFrame 0xE0uy 0x55uy [||]) = "02 07 07 E0 55 45 01" @>
+    test <@ captured = [ "AB 01 00 FA"; "AC E0 00 1A"; "AB E0 00 1B" ] @>
+    test <@ result.End = FlashEnd.Done @>
+    test <@ sent.Length = 225 && List.last written = ending @>
 
 [<Fact>]
 let ``each answer is read 400 ms after its record, 20 ms after the one before, and the bootloader gets 1 s first`` () =

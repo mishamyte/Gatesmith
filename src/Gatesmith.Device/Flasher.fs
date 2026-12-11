@@ -82,19 +82,22 @@ type IFlasher =
 /// pacing, its host-side defects fixed (SPEC §4 items 8–10, 13): it holds the session for the whole update, reads 28
 /// first and refuses another reader, sends E0 (unless, resuming, the reader is silent in normal mode), and every
 /// record in turn (`Boot.next` decides), then E1. Stop is honoured between records; once every record was taken the
-/// end goes out, as a reader left in update mode is worse off. Spec-only until a capture of the original flashing a
-/// reader (TESTPLAN L7): the replies, `Settle`, and the two waits, which are Gatesmith's.
+/// end goes out, as a reader left in update mode is worse off. The original flashing a CP-Z-2 MF-I (TESTPLAN L7)
+/// sent these frames byte for byte and got these replies; the two waits are Gatesmith's, set from what it showed.
 [<Sealed>]
 type OldTypeFlasher(time: TimeProvider) =
 
-    /// How long after sending a frame its answer is read: the original's Sleep(400) (C §6.1).
+    /// How long after sending a frame its answer is read: the original's Sleep(400) (C §6.1). In L7 each record's
+    /// answer was there when the original read it, about 465 ms after sending began.
     static member val Settle = TimeSpan.FromMilliseconds 400.
 
-    /// The wait for the bootloader after E0, answered or not; the original waits for the user to press PGM.
+    /// The wait for the bootloader after E0, answered or not; the original waits for the user to press PGM (in L7 the
+    /// bootloader took the first record 0.64 s after E0).
     static member val StartWait = TimeSpan.FromSeconds 1.
 
-    /// The wait for the new firmware to start after the end of programming, before the reader is read again.
-    static member val RestartWait = TimeSpan.FromSeconds 1.
+    /// The wait for the new firmware to start after the end of programming, before the reader is read again: in L7 a
+    /// read 3.9 s after E1's answer was answered, and nothing shows that sooner works.
+    static member val RestartWait = TimeSpan.FromSeconds 4.
 
     new() = OldTypeFlasher(TimeProvider.System)
 
