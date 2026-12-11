@@ -5,10 +5,11 @@ abandoned Matrix Configurator (v15), "the original" below, which was the source 
 knowledge. Not affiliated with Iron Logic.
 
 Status: **early work**. M1 (protocol core), M2 (device layer, serial transport, CLI), H (reference harness) and
-parameter and filter writes are done. The core reproduces every frame the original sends in 30 of 31 harness runs
-across 12 models (a Z-2 parameter write is left out on purpose), and reads a real CP-Z-2, Matrix-II and Z2USB-MF
-exactly as the original does. The desktop app has its shell (navigation, Preferences: language, theme, technical
-details); firmware flashing and the app's reader pages are not done yet.
+parameter and filter writes are done. The core reproduces every frame the original sends in 30 of 31 harness runs across
+12 models (a Z-2 parameter write is left out on purpose), and reads a real CP-Z-2, Matrix-II and Z2USB-MF exactly as the
+original does. The desktop app reads, changes and backs up a reader's settings and filters, keeps a history of every
+session, and installs firmware on the 8-bit family: a CP-Z-2 MF-I update from the app matched the original's frames byte
+for byte.
 
 ## Use
 

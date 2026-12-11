@@ -21,9 +21,9 @@ type RomProblem =
     /// short, as only a known banner gets here.
     | BadLength = 4
 
-/// Whether a firmware image is for a reader, by its banner (SPEC §7, audit item 2).
+/// Whether a firmware image is for a reader, by its banner and, for "cpz2m", its size (SPEC §7, audit item 2).
 type RomFit =
-    /// Images with this banner are made for this reader's model only.
+    /// Images with this banner (and, for "cpz2m", of this size) are made for this reader's model only.
     | Fits = 0
     /// Images for this reader's model and for others carry this banner, so the file may be for another reader (a
     /// "cpz2m" image of 16 KB or less may be for a CP-Z-2 or an old Matrix-II MF-I).
@@ -94,21 +94,26 @@ module Rom =
         {
             Token: string
             Mode: BootMode
-            /// The readers images with this banner are made for, or may be.
+            /// The readers images with this banner are made for, or may be (with `Large` set: those of `SmallImage`
+            /// bytes or less).
             Models: Model list
-            /// The readers images over `SmallImage` bytes with this banner are made for, when fewer than `Models`.
+            /// The readers, some of `Models`, images over `SmallImage` bytes with this banner are made for; None when
+            /// the size makes no difference.
             Large: Model list option
             /// A product that is not one of the readers, by name.
             Name: string
         }
 
-    /// The largest image an old CP-Z-2 board takes: its ATmega168 has 16 KB of flash (REPORT, addendum 3).
+    /// The file size above which a "cpz2m" image is the CP-Z-2 MF-I's (see `products`): an old CP-Z-2 board's
+    /// ATmega168 has 16 KB of flash, its bootloader included (ironlogic_re REPORT, addendum 3), so no larger image
+    /// fits one. It splits the known images: 14 848 and 14 980 bytes below, 21 976 and up above.
     [<Literal>]
     let SmallImage = 16384
 
-    /// The banners of the known images (ironlogic_re REPORT §14). "cpz2m" is on CP-Z-2 images, on an old Matrix-II
-    /// MF-I image (2017) and on one for newer readers (REPORT, addendum 3), all of 15 KB, so no reader can be sure of
-    /// such an image; the CP-Z-2 MF-I's are 21–30 KB, more than an old board or a Matrix-II image holds.
+    /// The banners of the known images (ironlogic_re REPORT §14). "cpz2m" is on the CP-Z-2 MF-I images (21 976 to
+    /// 29 632 bytes), on an old Matrix-II MF-I image (2017, 14 848 bytes) and on one said to be for
+    /// newer readers (14 980 bytes; REPORT, addendum 3): no reader can be sure of a file that small. A larger one is
+    /// taken as the CP-Z-2 MF-I's: every known one is, and it is larger than any known Matrix-II image.
     let private products =
         [
             {
@@ -253,7 +258,7 @@ module Rom =
                                 Problem = RomProblem.None
                             }
 
-    /// Whether `image` is for `device`, by its banner.
+    /// Whether `image` is for `device`, by its banner and, for "cpz2m", its size.
     [<CompiledName("Fit")>]
     let fit (device: DeviceInfo) (image: RomImage) : RomFit =
         match productOf image.Product with

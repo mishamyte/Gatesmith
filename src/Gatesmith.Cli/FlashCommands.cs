@@ -19,10 +19,10 @@ public static class FlashCommands
         var image = read.Image ?? throw new ArgumentException($"{path} is not a firmware file ({read.Problem})");
         var resumed = options.ResumeFrom is { } file ? Backup.OfJson(await File.ReadAllTextAsync(file, ct)) : null;
         await using var run = Run.Start(options, ct);
-        var madeFor = Rom.MadeFor(image);
+        var madeFor = string.Join(", ", Rom.MadeFor(image));
         Row("File", path);
         TechRow("Banner", image.Banner);
-        Row("Made for", madeFor.Length > 0 ? string.Join(", ", madeFor) : "a product Gatesmith does not know");
+        Row("Made for", madeFor.Length > 0 ? madeFor : "a product Gatesmith does not know");
         Row("Records", $"{image.Records}, about {Math.Ceiling(Rom.Estimate(image).TotalMinutes):0} min");
 
         ReadResult? r = null;
@@ -45,8 +45,7 @@ public static class FlashCommands
             case RomFit.Fits:
                 break;
             case RomFit.Unsure:
-                var others = string.Join(", ", madeFor);
-                Row("Note", $"images for {others} share this banner: install it only if it is for this reader");
+                Row("Note", $"images for {madeFor} share this banner: install it only if it is for this reader");
                 break;
             case var fit:
                 Refuse("Flash", $"the file is not for this reader ({fit})");

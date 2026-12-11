@@ -24,6 +24,7 @@ let private device hex =
     | null -> failwith "not decoded"
     | d -> d
 
+let private cpz2mf = device "00 00 00 00"
 let private cpz2mfi = device "1C 07 01 04"
 let private matrix2 = device "0F 00 00 01"
 let private matrix3nfc = device "01 00 01 0F"
@@ -108,8 +109,6 @@ let ``a banner may be up to 255 bytes long`` () =
 
 [<Fact>]
 let ``a file fits only the readers its banner names, matched whole`` () =
-    let cpz2 = image (rom cpz2m Rom.OldRecord)
-
     let matrix =
         image (rom "MIIimfi(1-65535) /bild 10:00 01.02.19 /code 10:00 01.02.19" Rom.OldRecord)
 
@@ -118,9 +117,6 @@ let ``a file fits only the readers its banner names, matched whole`` () =
     let unknown = image (rom "cpz2(1-65535) /bild 10:00 01.02.19" Rom.OldRecord)
 
     test <@ Rom.fit matrix2 matrix = RomFit.Fits @>
-    // CP-Z-2 images say "cpz2m", and so does an old Matrix-II one: no reader can be sure of such a file.
-    test <@ Rom.fit cpz2mfi cpz2 = RomFit.Unsure @>
-    test <@ Rom.fit matrix2 cpz2 = RomFit.Unsure @>
     test <@ Rom.fit cpz2mfi matrix = RomFit.OtherProduct @>
     test <@ Rom.fit cpz2mfi nfc = RomFit.OtherProduct @>
 
@@ -135,13 +131,25 @@ let ``a file fits only the readers its banner names, matched whole`` () =
 
 [<Fact>]
 let ``a "cpz2m" file over 16 KB is for the CP-Z-2 MF-I alone, one of 16 KB or less may be for any of three`` () =
-    // 123 records of 132 bytes, the payload, the 56-byte banner and 8 bytes of trailer: 16 300 bytes.
-    let small = image (rom cpz2m (123 * Rom.OldRecord))
-    let large = image (rom cpz2m (124 * Rom.OldRecord))
-    let cpz2mf = device "00 00 00 00"
+    // CP-Z-2 images say "cpz2m", and so do two small ones, an old Matrix-II one among them. 124 records of 132 bytes,
+    // an 8- or 9-byte banner and its two u32 fields: 16 384 bytes and one more, in as many records.
+    let small = image (rom "cpz2m(1)" (124 * Rom.OldRecord))
+    let large = image (rom "cpz2m(12)" (124 * Rom.OldRecord))
 
-    test <@ small.Size <= Rom.SmallImage && large.Size > Rom.SmallImage @>
-    test <@ Rom.fit cpz2mfi small = RomFit.Unsure && Rom.fit matrix2 small = RomFit.Unsure @>
+    test
+        <@
+            small.Size = Rom.SmallImage
+            && large.Size = Rom.SmallImage + 1
+            && small.Records = large.Records
+        @>
+
+    test
+        <@
+            Rom.fit cpz2mf small = RomFit.Unsure
+            && Rom.fit cpz2mfi small = RomFit.Unsure
+            && Rom.fit matrix2 small = RomFit.Unsure
+        @>
+
     test <@ Rom.madeFor small = [| "CP-Z-2 MF"; "CP-Z-2 MF-I"; "Matrix-II MF-I" |] @>
     test <@ Rom.fit cpz2mfi large = RomFit.Fits && Rom.madeFor large = [| "CP-Z-2 MF-I" |] @>
 

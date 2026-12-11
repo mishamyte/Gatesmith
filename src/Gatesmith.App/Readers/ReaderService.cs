@@ -282,8 +282,8 @@ public sealed partial class ReaderService(
     /// <summary>
     /// Why <see cref="FlashAsync"/> would refuse <paramref name="image"/> for <paramref name="device"/> now, or null
     /// when it would start: no flasher, no reader read, another reader read since, a stale read (unless the reader may
-    /// wait in update mode), a file not for the reader (<see cref="Rom.Fit"/>: Fits, or Unsure, which the page warns
-    /// about), no settings read to back up, or a stopped session record.
+    /// wait in update mode), a file not for the reader (<see cref="Rom.Fit"/> neither Fits nor Unsure: an Unsure file
+    /// goes, and the Firmware page warns about it), no settings read to back up, or a stopped session record.
     /// </summary>
     public Problem? WhyNotFlash(DeviceInfo device, RomImage image)
     {

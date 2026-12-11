@@ -606,15 +606,23 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         record (SessionStep.Of(now (), StepKind.Refused, why))
 
     /// Records that a firmware update of `device` with `image` started (`resuming` an unfinished one): its first stage
-    /// was reported, so the reader may have been sent a write.
+    /// was reported, so the reader may have been sent a write. A file that may be for another reader (`RomFit.Unsure`,
+    /// installed on the user's Start alone) names the readers whose images share its banner.
     member _.FlashStarted(device: DeviceInfo, image: RomImage, resuming: bool) =
         let resumed = if resuming then "; resumed" else ""
+
+        let shared =
+            if Rom.fit device image = RomFit.Unsure then
+                let readers = String.Join(", ", Rom.madeFor image)
+                $"; images for {readers} share its banner"
+            else
+                ""
 
         record
             { SessionStep.Of(now (), StepKind.Sent, "") with
                 Reader = StepJson.readerName device
                 Write = Nullable WriteKind.Firmware
-                Technical = $"{image.Records} records; banner {image.Banner}{resumed}"
+                Technical = $"{image.Records} records; banner {image.Banner}{shared}{resumed}"
             }
 
     /// Records how a firmware update that started ended: Applied when the reader confirmed the end, else Unconfirmed

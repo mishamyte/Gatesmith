@@ -26,12 +26,18 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     private static readonly PickedFile MatrixFile =
         new("mii_mfi_0_0_16.rom", FakeFlasher.File(MatrixBanner, 223 * 132));
 
+    /// <summary>
+    /// 29 500 bytes, as the CP-Z-2 MF-I's files: over <see cref="Rom.SmallImage"/>, so for that reader alone.
+    /// </summary>
     private static readonly PickedFile Cpz2File =
         new("cpz2mfi_v4_1_7_29.rom", FakeFlasher.File(Cpz2Banner, 223 * 132));
 
-    /// <summary>15 KB, as the old Matrix-II file whose banner a CP-Z-2's shares.</summary>
+    /// <summary>
+    /// 14 848 bytes, as the old Matrix-II MF-I file that carries the CP-Z-2's banner: under
+    /// <see cref="Rom.SmallImage"/>, so it may be for any of three readers.
+    /// </summary>
     private static readonly PickedFile SmallCpz2File =
-        new("mt2_1003.rom", FakeFlasher.File(Cpz2Banner, 111 * 132));
+        new("mt2_1003.rom", FakeFlasher.File(Cpz2Banner, 112 * 132));
 
     [Fact]
     public Task Without_a_reader_it_leads_to_the_reader_page() => Run(temp =>
@@ -200,8 +206,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         var (window, vm, _) = Stopped(temp);
         using var steps = new ReadOnlyFile(temp.StepsFile());
 
-        // A refusal is the next step recorded, and the record stops there.
-        var other = Rom.Read(FakeFlasher.File(Cpz2Banner, 132)).Image!;
+        // A CP-Z-2 MF-I file is not for this Matrix-II: its refusal is the next step recorded, and the record stops
+        // there.
+        var other = Rom.Read(FakeFlasher.File(Cpz2Banner, 223 * 132)).Image!;
         vm.Reader.FlashAsync(vm.Reader.Last!.Device, other, new Relay(_ => { }), default)
             .GetAwaiter().GetResult();
         Dispatch();
@@ -272,7 +279,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
-    public Task A_CP_Z_2_MF_I_file_fits_a_CP_Z_2_though_small_files_for_other_readers_carry_its_name() => Run(temp =>
+    public Task A_CP_Z_2_MF_I_file_fits_its_reader_though_small_files_for_other_readers_carry_its_name() => Run(temp =>
     {
         var (window, _) = Chosen(temp, new FakeFlasher(), new SimReader(SimReader.Cpz2), Cpz2File);
 

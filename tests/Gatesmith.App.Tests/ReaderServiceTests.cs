@@ -290,18 +290,23 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_file_that_may_be_for_another_reader_goes_out_on_the_users_start()
+    public async Task A_file_that_may_be_for_another_reader_goes_out_on_the_users_start_and_its_record_says_so()
     {
         var flasher = new FakeFlasher();
         var service = await Connected(flasher);
         var image = Image("cpz2m(1-65535)", 132);
 
+        await Flash(service, Image(MatrixRom, 132));
         var run = await Flash(service, image);
 
         Assert.Equal(RomFit.Unsure, Rom.Fit(run!.Device, image));
         Assert.Equal(FlashEnd.Done, run!.End);
-        Assert.Same(image, Assert.Single(flasher.Sent));
+        Assert.Same(image, flasher.Sent[1]);
         Assert.Equal(run.Device, run.After);
+        var store = new SessionStore(temp.Path);
+        var sent = store.Load(Assert.Single(store.List()).Id).Steps.Where(s => s.Kind == StepKind.Sent).ToList();
+        Assert.DoesNotContain("share", sent[0].Technical);
+        Assert.EndsWith("; images for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I share its banner", sent[1].Technical);
     }
 
     [Fact]
