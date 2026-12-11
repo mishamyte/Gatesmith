@@ -134,14 +134,20 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.False(Named<Button>(window, "Review").IsEnabled);
     });
 
-    [Fact]
-    public Task A_CP_Z_2_that_gives_no_filters_says_so_and_still_offers_automatic_setup() => Run(temp =>
+    /// <summary>
+    /// A CP-Z-2 whose firmware refuses its filters (1.6.5 does, every time) is not told to read again; one whose reply
+    /// cannot be used is. Automatic setup is offered either way.
+    /// </summary>
+    [Theory]
+    [InlineData(null, "This reader's firmware does not give its filters")]
+    [InlineData("AA 55 01", "The reader did not give its filters this time")]
+    public Task A_CP_Z_2_that_gives_no_filters_says_why_and_still_offers_automatic_setup(
+        string? filters, string says) => Run(temp =>
     {
-        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Cpz2));
+        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Cpz2) { Filters = filters });
         ShowFilters(window);
 
-        Assert.StartsWith(
-            "The reader did not give its filters this time", Named<TextBlock>(window, "FiltersMissing").Text);
+        Assert.StartsWith(says, Named<TextBlock>(window, "FiltersMissing").Text);
         Assert.False(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
         Assert.True(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
         Assert.Single(ports.Reader!.Commands, c => c == 0x2B);

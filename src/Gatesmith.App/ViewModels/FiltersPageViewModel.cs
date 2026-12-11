@@ -89,12 +89,12 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     public bool ShowsFiltersNow => NowSet is not null && !CanSwitch && !IsStale;
 
     /// <summary>
-    /// Why no filters show though the read asked for them (no usable reply, a refusal, a block that cannot be decoded),
-    /// where no note already says why. Null otherwise.
+    /// Why no filters show though the read asked for them, where no note already says why: a refusal, which a CP-Z-2
+    /// on older firmware (1.6.5) gives every time, or no usable reply, which reading again may mend. Null otherwise.
     /// </summary>
     public string? FiltersMissing =>
-        Last is { FiltersRead: not BlockRead.NotSent } && NowSet is null && Note is null && !IsStale
-            ? L["Filters_NoAnswer"]
+        Last is { FiltersRead: not BlockRead.NotSent and var read } && NowSet is null && Note is null && !IsStale
+            ? L[read == BlockRead.Refused ? "Filters_Refused" : "Filters_NoAnswer"]
             : null;
 
     /// <summary>The filters that are on, as read.</summary>
