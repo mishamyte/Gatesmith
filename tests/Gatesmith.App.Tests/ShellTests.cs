@@ -543,7 +543,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         Assert.False(Named<Button>(window, "OpenFolder").IsEffectivelyVisible);
         Assert.False(Named<SelectableTextBlock>(window, "LogFolder").IsEffectivelyVisible);
-        Assert.StartsWith("To send it, open a session", Named<TextBlock>(window, "LogExport").Text);
+        Assert.StartsWith("To send it, disconnect the reader", Named<TextBlock>(window, "LogExport").Text);
     });
 
     [Fact]

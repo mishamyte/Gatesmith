@@ -9,7 +9,10 @@ using Gatesmith.Device;
 /// </summary>
 public static class CrashFile
 {
-    /// <summary>The file for Avalonia's warnings, in the sessions folder (the diagnostic log includes it).</summary>
+    /// <summary>
+    /// The file for Avalonia's warnings, in the sessions folder, which Preferences opens on a desktop. No session's
+    /// export includes it, so on Android it stays on the device, as crash files do.
+    /// </summary>
     public static string AppLog => Path.Combine(new SessionStore(SessionStore.DefaultRoot).Folder, "app.log");
 
     /// <summary>

@@ -51,6 +51,29 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
     });
 
+    /// <summary>
+    /// A session this run ended is in the archive at once, so it can be exported without restarting the app (on a
+    /// phone, rarely); the open one is not.
+    /// </summary>
+    [Fact]
+    public Task A_session_this_run_ended_is_in_the_archive_and_the_open_one_is_not() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp);
+        ChangeProtocol(window);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+        Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
+
+        Click(window, Named<RadioButton>(window, "ReaderButton"));
+        Click(window, Named<Button>(window, "Disconnect"));
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+
+        Assert.Contains("Changes: 1", Texts(Named<ItemsControl>(window, "Sessions")));
+        OpenOnlySession(window);
+        Assert.True(Named<Button>(window, "Export").IsEffectivelyVisible);
+    });
+
     [Fact]
     public Task Recorded_changes_read_in_the_language_of_the_moment() => Run(temp =>
     {

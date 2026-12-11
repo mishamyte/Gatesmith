@@ -72,6 +72,9 @@ public sealed partial class ReaderService(
     /// </summary>
     public IReadOnlyList<string> Sessions => sessions;
 
+    /// <summary>Gets the session of the connection open now (the last one started), or null if none is.</summary>
+    public string? OpenSession => connection is null ? null : sessions.LastOrDefault();
+
     /// <summary>Gets where the sessions are kept.</summary>
     public SessionStore Store => store;
 

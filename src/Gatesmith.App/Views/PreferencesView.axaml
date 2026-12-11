@@ -74,7 +74,7 @@
                 <TextBlock Classes="h2" Text="{l:Tr Prefs_Log}"/>
                 <TextBlock Classes="muted" Text="{l:Tr Prefs_LogNote}" TextWrapping="Wrap"/>
                 <!-- The path too: a file manager may not open it, and support may ask for it. Where no folder can be
-                     shown (Android), History's export is the way out. -->
+                     shown (Android), a session's log leaves through History's export, once the session ended. -->
                 <SelectableTextBlock Name="LogFolder" Classes="small" Text="{Binding LogFolder}" TextWrapping="Wrap"
                                      FontFamily="{DynamicResource Gs.MonoFont}" IsVisible="{Binding CanOpenFolder}"/>
                 <Button Name="OpenFolder" Classes="quiet" Content="{l:Tr Prefs_OpenFolder}"

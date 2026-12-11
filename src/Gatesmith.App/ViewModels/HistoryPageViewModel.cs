@@ -170,7 +170,10 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         {
             var all = store.List();
             var mine = all.Where(s => own.Contains(s.Id)).OrderBy(s => s.Started).ToList();
-            Sessions = [.. all.Where(s => !own.Contains(s.Id)).Select(s => new ArchiveRow(s, Open))];
+
+            // Every session but the open one, this run's ended ones too: a phone app is rarely restarted, and a
+            // session leaves the device only through its export.
+            Sessions = [.. all.Where(s => s.Id != reader.OpenSession).Select(s => new ArchiveRow(s, Open))];
             started = mine.FirstOrDefault()?.Started;
             readers = [.. mine.SelectMany(s => s.Readers)];
             storeProblem = null;
