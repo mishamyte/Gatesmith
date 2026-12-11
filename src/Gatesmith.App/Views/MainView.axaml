@@ -51,8 +51,8 @@
         <Style Selector="v|MainView.compact Border#TopBar, v|MainView.compact Border#TabBar">
             <Setter Property="IsVisible" Value="True"/>
         </Style>
-        <Style Selector="v|MainView.compact UniformGrid.pair">
-            <Setter Property="Columns" Value="1"/>
+        <Style Selector="v|MainView.compact c|PairPanel">
+            <Setter Property="Stacked" Value="True"/>
         </Style>
         <Style Selector="v|MainView.compact StackPanel#PageArea">
             <Setter Property="Margin" Value="16,4,16,24"/>

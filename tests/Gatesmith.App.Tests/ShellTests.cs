@@ -15,6 +15,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Gatesmith.App.Controls;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Preferences;
 using Gatesmith.App.Readers;
@@ -66,10 +67,23 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Assert.Same(vm.Preferences, vm.Current);
         Assert.False(Named<RadioButton>(window, "SettingsTab").IsChecked);
 
+        // Stacked cards keep their own heights: the theme card is shorter than the language card.
+        var pair = window.GetVisualDescendants().OfType<PairPanel>().Single(p => p.IsEffectivelyVisible);
+        var (language, theme) = (pair.Children[0].Bounds, pair.Children[1].Bounds);
+        Assert.True(pair.Stacked);
+        Assert.True(theme.Height < language.Height);
+        Assert.True(theme.Top > language.Bottom);
+
         window.Width = 1180;
         Dispatcher.UIThread.RunJobs();
         Assert.True(Named<Border>(window, "Sidebar").IsEffectivelyVisible);
         Assert.False(Named<Border>(window, "TabBar").IsEffectivelyVisible);
+
+        // Side by side, a pair is as tall as its taller card.
+        (language, theme) = (pair.Children[0].Bounds, pair.Children[1].Bounds);
+        Assert.False(pair.Stacked);
+        Assert.Equal(language.Height, theme.Height);
+        Assert.Equal(language.Top, theme.Top);
     });
 
     [Fact]

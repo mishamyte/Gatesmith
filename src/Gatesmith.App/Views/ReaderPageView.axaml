@@ -92,7 +92,7 @@
                 </Grid>
             </Border>
 
-            <UniformGrid Classes="pair">
+            <c:PairPanel>
                 <Button Name="SettingsTask" Classes="task" Command="{Binding SettingsTask.OpenCommand}">
                     <StackPanel Spacing="10">
                         <c:LineIcon Data="{StaticResource Icon.Settings}" Foreground="{DynamicResource Gs.Accent}"
@@ -125,7 +125,7 @@
                         <TextBlock Classes="muted" Text="{Binding HistoryTask.About}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Button>
-            </UniformGrid>
+            </c:PairPanel>
 
             <!-- This run's last changes. -->
             <Border Name="Recent" Classes="card" Padding="0,6" IsVisible="{Binding HasRecent}">

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Gatesmith.App.Controls"
              xmlns:l="using:Gatesmith.App.Localization"
              xmlns:vm="using:Gatesmith.App.ViewModels"
              x:Class="Gatesmith.App.Views.PreferencesView"
@@ -13,7 +14,7 @@
         <TextBlock Name="ReadProblem" Classes="problem" Text="{Binding ReadProblem}"/>
         <TextBlock Name="SaveProblem" Classes="problem" Text="{Binding SaveProblem}"/>
 
-        <UniformGrid Classes="pair">
+        <c:PairPanel>
             <Border Classes="card">
                 <StackPanel>
                     <TextBlock Classes="h2" Text="{l:Tr Prefs_Language}" Margin="0,0,0,8"/>
@@ -42,7 +43,7 @@
                     </ItemsControl>
                 </StackPanel>
             </Border>
-        </UniformGrid>
+        </c:PairPanel>
 
         <Border Classes="card">
             <Grid ColumnDefinitions="*,Auto">
