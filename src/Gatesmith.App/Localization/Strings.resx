@@ -810,6 +810,9 @@
   <data name="History_StepsUnreadable" xml:space="preserve">
     <value>Some steps of the record could not be read, so they are left out here.</value>
   </data>
+  <data name="History_ExportLeftover" xml:space="preserve">
+    <value>The session could not be exported, and the unfinished file it left where you chose could not be removed. Delete it before you send it to anyone.</value>
+  </data>
   <data name="History_ExportNotLocal" xml:space="preserve">
     <value>Gatesmith cannot save to that place. Choose a folder on this device.</value>
   </data>

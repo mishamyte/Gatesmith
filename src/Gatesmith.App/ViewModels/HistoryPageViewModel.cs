@@ -365,60 +365,61 @@ public sealed partial class HistoryPageViewModel : PageViewModel
             return;
         }
 
-        if (choice is { Path: null, OpenWrite: null })
+        (string? Name, Problem? Failed) export = choice switch
         {
-            (exportedTo, problem) = (null, new Problem("History_ExportNotLocal", null));
-            Refresh();
-            return;
-        }
+            SaveChoice.Local local => (local.Path, ExportTo(session.Id, local.Path)),
+            SaveChoice.Document document => (document.Name, await ExportToAsync(session.Id, document)),
+            _ => (null, new Problem("History_ExportNotLocal", null)),
+        };
+        exportedTo = export.Failed is null ? export.Name : null;
+        problem = export.Failed;
+        Refresh();
+    }
 
+    /// <summary>Exports a session to a local path, replacing a file there only once the new one is whole.</summary>
+    /// <returns>Null when it was exported; otherwise why not.</returns>
+    private Problem? ExportTo(string id, string path)
+    {
         try
         {
-            if (choice.Path is { } path)
-            {
-                reader.Store.Export(session.Id, path, replace: true);
-            }
-            else
-            {
-                await ExportToAsync(session.Id, choice);
-            }
-
-            (exportedTo, problem) = (choice.Name, null);
+            reader.Store.Export(id, path, replace: true);
+            return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            (exportedTo, problem) = (null, new Problem("History_ExportFailed", e.Message));
+            return new Problem("History_ExportFailed", e.Message);
         }
-
-        Refresh();
     }
 
     /// <summary>
     /// Exports a session to a place with no local path: the zip is made in the temp folder, then copied in. A failed
-    /// export discards the place, so no empty or cut-off zip is left where the user chose.
+    /// export discards the document (an untouched file the user chose to replace stays); if it cannot, the problem
+    /// says the unfinished file is left where the user chose.
     /// </summary>
-    private async Task ExportToAsync(string id, SaveChoice choice)
+    /// <returns>Null when it was exported; otherwise why not.</returns>
+    private async Task<Problem?> ExportToAsync(string id, SaveChoice.Document document)
     {
         var zip = Path.Combine(Path.GetTempPath(), $"gatesmith-export-{Guid.NewGuid():N}.zip");
-        var written = false;
+        var opened = false;
         try
         {
             reader.Store.Export(id, zip);
-            await using (var input = File.OpenRead(zip))
-            await using (var output = await choice.OpenWrite!())
+            await using var input = File.OpenRead(zip);
+            await using (var output = await document.OpenWrite())
             {
+                opened = true;
                 await input.CopyToAsync(output);
             }
 
-            written = true;
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            var gone = await document.Discard(opened);
+            return new Problem(gone ? "History_ExportFailed" : "History_ExportLeftover", e.Message);
         }
         finally
         {
-            if (!written && choice.Discard is { } discard)
-            {
-                await discard();
-            }
-
             try
             {
                 File.Delete(zip);

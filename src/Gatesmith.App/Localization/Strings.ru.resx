@@ -810,6 +810,9 @@
   <data name="History_StepsUnreadable" xml:space="preserve">
     <value>Некоторые шаги записи не удалось прочитать, поэтому здесь их нет.</value>
   </data>
+  <data name="History_ExportLeftover" xml:space="preserve">
+    <value>Не удалось экспортировать сеанс, а незавершённый файл, оставшийся там, где вы выбрали, не удалось удалить. Удалите его, прежде чем кому-то отправлять.</value>
+  </data>
   <data name="History_ExportNotLocal" xml:space="preserve">
     <value>Gatesmith не может сохранить туда. Выберите папку на этом устройстве.</value>
   </data>

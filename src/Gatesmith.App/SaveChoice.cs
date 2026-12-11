@@ -1,21 +1,33 @@
 namespace Gatesmith.App;
 
-/// <summary>Where the user chose to save a file.</summary>
-/// <param name="Path">Its local path, or null when the place has none (an Android document, a cloud drive).</param>
-/// <param name="Name">What to call it for the user: the path, or the file's name.</param>
-/// <param name="OpenWrite">
-/// Opens a place with no local path for writing, from its start; null when the platform cannot write there either.
-/// Throws <see cref="IOException"/> when it cannot be opened.
-/// </param>
-/// <param name="Discard">
-/// Removes a place with no local path after a failed export (the picker made it when the user chose it); never throws.
-/// </param>
-public sealed record SaveChoice(
-    string? Path, string Name, Func<Task<Stream>>? OpenWrite = null, Func<Task>? Discard = null)
+/// <summary>Where the user chose to save a file: a local path, a document with only a stream, or nowhere.</summary>
+public abstract record SaveChoice
 {
-    /// <summary>A place Gatesmith cannot write to: the platform saves no files.</summary>
-    public static SaveChoice Nowhere { get; } = new(null, string.Empty);
+    private SaveChoice()
+    {
+    }
+
+    /// <summary>Gets a place Gatesmith cannot write to: the platform saves no files.</summary>
+    public static SaveChoice Nowhere { get; } = new None();
 
     /// <summary>A file with a local path.</summary>
-    public static SaveChoice AtPath(string path) => new(path, path);
+    public static SaveChoice AtPath(string path) => new Local(path);
+
+    /// <summary>A file with a local path, which is also what the user is told.</summary>
+    public sealed record Local(string Path) : SaveChoice;
+
+    /// <summary>A place with no local path (an Android document, a cloud drive), written through its stream.</summary>
+    /// <param name="Name">The file's name, for the user.</param>
+    /// <param name="OpenWrite">
+    /// Opens it for writing from its start, emptying it; throws <see cref="IOException"/> when it cannot.
+    /// </param>
+    /// <param name="Discard">
+    /// After a failed export, told whether the export opened the document: removes it when it was opened (so emptied)
+    /// or the picker made it, and keeps a file the user chose to replace that was never opened. False when one it
+    /// should remove is left behind; never throws.
+    /// </param>
+    public sealed record Document(string Name, Func<Task<Stream>> OpenWrite, Func<bool, Task<bool>> Discard)
+        : SaveChoice;
+
+    private sealed record None : SaveChoice;
 }

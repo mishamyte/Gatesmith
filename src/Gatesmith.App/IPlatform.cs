@@ -1,6 +1,9 @@
 namespace Gatesmith.App;
 
-/// <summary>What the shell asks of the platform it runs on. Each head provides it; tests use a fake.</summary>
+/// <summary>
+/// What the shell asks of the platform it runs on: <see cref="TopLevelPlatform"/> on every head (it tells Android apart
+/// itself); tests use a fake.
+/// </summary>
 public interface IPlatform
 {
     /// <summary>Gets a value indicating whether a folder can be shown: not on Android (the app's is private).</summary>
@@ -14,8 +17,8 @@ public interface IPlatform
     /// Asks where to save a zip file, suggesting <paramref name="name"/>; the picker asks before a file is replaced.
     /// </summary>
     /// <returns>
-    /// Null when the user cancelled; otherwise where they chose, which may have no local path and is then written
-    /// through <see cref="SaveChoice.OpenWrite"/>.
+    /// Null when the user cancelled; otherwise where they chose: a local path, a document written through its
+    /// stream (<see cref="SaveChoice.Document"/>), or <see cref="SaveChoice.Nowhere"/> when the platform cannot save.
     /// </returns>
     Task<SaveChoice?> PickZipToSaveAsync(string name);
 

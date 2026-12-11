@@ -14,13 +14,19 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     public bool NotLocal { get; set; }
 
     /// <summary>Gets or sets a document with no local path the save picker answers with, as on Android.</summary>
-    public MemoryStream? Document { get; set; }
+    public Stream? Document { get; set; }
 
     /// <summary>Gets or sets what opening <see cref="Document"/> throws, as a document no one can write.</summary>
     public IOException? DocumentFails { get; set; }
 
-    /// <summary>Gets a value indicating whether a failed export discarded <see cref="Document"/>.</summary>
-    public bool Discarded { get; private set; }
+    /// <summary>Gets or sets a value indicating whether a discarded document stays (it cannot be deleted).</summary>
+    public bool DiscardFails { get; set; }
+
+    /// <summary>
+    /// Gets whether a failed export discarded <see cref="Document"/>, and with it whether it had opened it; null when
+    /// it was not discarded.
+    /// </summary>
+    public bool? DiscardedOpened { get; private set; }
 
     /// <summary>Gets the names the save picker suggested.</summary>
     public List<string> Suggested { get; } = [];
@@ -36,14 +42,13 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
         Suggested.Add(name);
         return Task.FromResult(
             NotLocal ? SaveChoice.Nowhere
-            : Document is { } d ? new SaveChoice(
-                null,
+            : Document is { } d ? new SaveChoice.Document(
                 name,
-                () => DocumentFails is { } e ? Task.FromException<Stream>(e) : Task.FromResult<Stream>(d),
-                () =>
+                () => DocumentFails is { } e ? Task.FromException<Stream>(e) : Task.FromResult(d),
+                opened =>
                 {
-                    Discarded = true;
-                    return Task.CompletedTask;
+                    DiscardedOpened = opened;
+                    return Task.FromResult(!DiscardFails);
                 })
             : SaveTo is { } path ? SaveChoice.AtPath(path)
             : null);

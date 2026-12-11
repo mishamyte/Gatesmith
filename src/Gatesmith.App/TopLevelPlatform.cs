@@ -13,6 +13,11 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
 
     public async Task<bool> OpenFolderAsync(string folder)
     {
+        if (!CanOpenFolders)
+        {
+            return false;
+        }
+
         Directory.CreateDirectory(folder);
         return topLevel() is { } top && await top.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder));
     }
@@ -26,7 +31,8 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
 
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            SuggestedFileName = name,
+            // Android's picker adds the default extension to the name whatever it ends with.
+            SuggestedFileName = OperatingSystem.IsAndroid() ? Path.GetFileNameWithoutExtension(name) : name,
             DefaultExtension = "zip",
             FileTypeChoices = [new FilePickerFileType("Zip") { Patterns = ["*.zip"] }],
             ShowOverwritePrompt = true,
@@ -43,8 +49,11 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
         }
 
         // An Android document, written through its stream. Disposing the item only drops its activity, so the item
-        // goes with the choice.
-        return new SaveChoice(null, file.Name, () => OpenWriteAsync(file), () => DiscardAsync(file));
+        // goes with the choice. The picker may hand back a file the user chose to replace: a failed export must not
+        // delete it unless it was opened, which empties it.
+        var existed = await HoldsBytesAsync(file);
+        return new SaveChoice.Document(
+            file.Name, () => OpenWriteAsync(file), opened => DiscardAsync(file, existed && !opened));
     }
 
     public async Task<PickedFile?> PickFirmwareAsync(int maxBytes)
@@ -85,29 +94,56 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
         return new PickedFile(file.Name, read.ToArray());
     }
 
-    /// <summary>Opens a document for writing; any platform error (Java's, on Android) is an IOException.</summary>
+    /// <summary>
+    /// Opens a document for writing. The ways a provider refuses (Java's exceptions on Android, Avalonia's "no
+    /// stream") are IOExceptions; anything else is a bug and goes on to the crash handler.
+    /// </summary>
     private static async Task<Stream> OpenWriteAsync(IStorageFile file)
     {
         try
         {
             return await file.OpenWriteAsync();
         }
-        catch (Exception e) when (e is not (IOException or OperationCanceledException))
+        catch (Exception e) when (IsRefusal(e))
         {
             throw new IOException($"cannot write {file.Name}: {e.Message}", e);
         }
     }
 
-    /// <summary>Deletes a document an export could not fill, best effort: the export's error is what counts.</summary>
-    private static async Task DiscardAsync(IStorageFile file)
+    /// <summary>Whether the document held something; true when the provider cannot say, so it is kept.</summary>
+    private static async Task<bool> HoldsBytesAsync(IStorageFile file)
     {
         try
         {
-            await file.DeleteAsync();
+            return (await file.GetBasicPropertiesAsync()).Size is not 0;
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (IsRefusal(e) || e is IOException)
         {
-            // Left behind: the user was told the export failed.
+            return true;
         }
     }
+
+    /// <summary>Deletes a document an export did not fill, unless <paramref name="keep"/>; false if it stays.</summary>
+    private static async Task<bool> DiscardAsync(IStorageFile file, bool keep)
+    {
+        if (keep)
+        {
+            return true;
+        }
+
+        try
+        {
+            await file.DeleteAsync();
+            return true;
+        }
+        catch (Exception e) when (IsRefusal(e) || e is IOException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A storage provider's refusal: Java's exceptions on Android, or Avalonia's own.</summary>
+    private static bool IsRefusal(Exception e) =>
+        e is InvalidOperationException or UnauthorizedAccessException or NotSupportedException
+        || e.GetType().FullName?.StartsWith("Java.", StringComparison.Ordinal) == true;
 }
