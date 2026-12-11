@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Logging;
 using Gatesmith.App;
 using Gatesmith.App.Diagnostics;
+using Gatesmith.Device;
 
 internal static class Program
 {
@@ -23,7 +24,7 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp()
     {
         Logger.Sink = new FileLogSink(CrashFile.AppLog);
-        return AppBuilder.Configure(() => new GatesmithApp(new SerialReaderPorts()))
+        return AppBuilder.Configure(() => new GatesmithApp(new SerialReaderPorts(), new OldTypeFlasher()))
             .UsePlatformDetect()
             .WithInterFont();
     }

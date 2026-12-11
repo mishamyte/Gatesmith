@@ -379,6 +379,7 @@ public sealed class ReaderServiceTests : IDisposable
         Assert.Equal(ReaderState.UpdateMode, stillWaits);
         Assert.Equal(FlashEnd.Done, again!.End);
         Assert.Equal(2, flasher.Sent.Count);
+        Assert.Equal([false, true], flasher.Resuming);
         Assert.Equal(ReaderState.Current, service.State);
     }
 

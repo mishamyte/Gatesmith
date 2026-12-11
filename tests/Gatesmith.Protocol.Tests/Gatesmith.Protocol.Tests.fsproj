@@ -12,6 +12,7 @@
     <Compile Include="ParamEditsTests.fs" />
     <Compile Include="FiltersTests.fs" />
     <Compile Include="FirmwareTests.fs" />
+    <Compile Include="BootTests.fs" />
     <Compile Include="Properties.fs" />
     <Compile Include="CaptureTests.fs" />
     <Compile Include="ReferenceSimTests.fs" />

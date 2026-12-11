@@ -223,7 +223,8 @@ public sealed partial class ReaderService(
     /// <summary>
     /// Installs <paramref name="image"/> on the reader last read as <paramref name="device"/>. Refuses (recorded when
     /// connected, nothing sent) as <see cref="WhyNotFlash"/> says; then the flasher runs, reporting through
-    /// <paramref name="progress"/> and stopping on <paramref name="stop"/>. The last read is stale from then on (unless
+    /// <paramref name="progress"/> and stopping on <paramref name="stop"/>, told it resumes when an update of this
+    /// reader did not finish (it may wait in update mode). The last read is stale from then on (unless
     /// the flasher reported no stage, so sent nothing), until a read works: a finished update reads at once. One that
     /// did not finish after a stage leaves <see cref="State"/> in update mode. A lost link closes the connection, as
     /// for any operation.
@@ -255,11 +256,12 @@ public sealed partial class ReaderService(
                 progress.Report(p);
             });
             var wasStale = IsStale;
+            var resuming = updating is not null && updating.Equals(device);
             IsStale = true;
             FlashResult result;
             try
             {
-                result = await f.FlashAsync(c.Reader, device, image, relay, stop);
+                result = await f.FlashAsync(c.Reader, device, image, resuming, relay, stop);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {

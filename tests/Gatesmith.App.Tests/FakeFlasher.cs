@@ -40,6 +40,9 @@ public sealed class FakeFlasher : IFlasher
     /// <summary>Gets the images the flasher was asked to send.</summary>
     public List<RomImage> Sent { get; } = [];
 
+    /// <summary>Gets whether each update was told it resumes an unfinished one.</summary>
+    public List<bool> Resuming { get; } = [];
+
     /// <summary>A firmware file: <paramref name="payload"/> bytes, banner, banner length, size (C §2).</summary>
     public static byte[] File(string banner, int payload)
     {
@@ -59,7 +62,12 @@ public sealed class FakeFlasher : IFlasher
     public void Resume() => resume.TrySetResult();
 
     public async Task<FlashResult> FlashAsync(
-        Reader reader, DeviceInfo device, RomImage image, IProgress<FlashProgress> progress, CancellationToken stop)
+        Reader reader,
+        DeviceInfo device,
+        RomImage image,
+        bool resuming,
+        IProgress<FlashProgress> progress,
+        CancellationToken stop)
     {
         if (Rom.Fit(device, image) is not (RomFit.Fits or RomFit.Unsure))
         {
@@ -67,6 +75,7 @@ public sealed class FakeFlasher : IFlasher
         }
 
         Sent.Add(image);
+        Resuming.Add(resuming);
         var failAt = FailAt ?? image.Records / 2;
         if (Throws is { } early && failAt == 0)
         {

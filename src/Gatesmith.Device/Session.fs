@@ -94,6 +94,22 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                     entry TrafficDirection.Rx lastCommand (loose lastCommand tmp[0 .. n - 1]) "discarded"
         }
 
+    /// Reads for `span` whatever arrives, logging it as discarded: a wait on the session's clock.
+    let listen (span: TimeSpan) : Task =
+        task {
+            let start = time.GetTimestamp()
+            let tmp = Array.zeroCreate<byte> 256
+            let mutable left = span
+
+            while left > TimeSpan.Zero do
+                let! n = link.ReadAsync(tmp.AsMemory(), left, CancellationToken.None)
+
+                if n > 0 then
+                    entry TrafficDirection.Rx lastCommand (loose lastCommand tmp[0 .. n - 1]) "discarded"
+
+                left <- span - time.GetElapsedTime start
+        }
+
     let fail code (message: string) = DeviceException(code, message)
 
     /// A failure of the link that is not a DeviceException, after a write frame went out.
@@ -204,6 +220,102 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     /// Writes a note line into the traffic log.
     member _.Note(text: string) = entry TrafficDirection.Note 0uy "" text
+
+    /// Waits `span`, dropping (and logging) whatever arrives: for a reader to start its bootloader or its firmware.
+    member _.ListenAsync(span: TimeSpan) : Task =
+        if Interlocked.Exchange(&inFlight, 1) = 1 then
+            invalidOp "another exchange is in progress on this session"
+
+        task {
+            try
+                do! listen span
+            finally
+                Volatile.Write(&inFlight, 0)
+        }
+
+    /// Sends one bootloader frame (C §5) and returns what came back: the first 4 bytes, or 10 when they start "ASK1"
+    /// (C §6.1); fewer, or none, when the reader fell silent. Paced as the original configurator does (C §7): 20 ms
+    /// first, and the answer is read no sooner than `settle` after sending, then waited for up to the reply timeout.
+    /// As for a write, nothing goes out once the traffic log has stopped, and once the frame starts out only the
+    /// timeouts end the wait. The log keeps `shown` and `note` for the frame (a record carries firmware, which the
+    /// log does not copy).
+    member _.BootExchangeAsync(frame: byte[], shown: string, note: string, settle: TimeSpan) : Task<byte[]> =
+        if isNull (box frame) || frame.Length = 0 then
+            invalidArg (nameof frame) "no frame"
+
+        if Interlocked.Exchange(&inFlight, 1) = 1 then
+            invalidOp "another exchange is in progress on this session"
+
+        task {
+            try
+                if count > 0 then
+                    entry TrafficDirection.Rx lastCommand (loose lastCommand buffer[0 .. count - 1]) "stale, discarded"
+                    count <- 0
+
+                do! listen (TimeSpan.FromMilliseconds 20.)
+                let cmd = frame[0]
+                lastCommand <- cmd
+                entry TrafficDirection.Tx cmd shown note
+
+                if not (isNull log.Failure) then
+                    invalidOp "the traffic log stopped working, so the frame was not sent"
+
+                try
+                    do! link.WriteAsync(ReadOnlyMemory frame, CancellationToken.None)
+                with e ->
+                    // The link turns port failures into LinkLost (ILink); anything else means the same here.
+                    match e with
+                    | :? DeviceException -> raise e
+                    | e -> raise (lost e)
+
+                let start = time.GetTimestamp()
+
+                let needed () =
+                    if
+                        count >= 4
+                        && buffer[0] = 'A'B
+                        && buffer[1] = 'S'B
+                        && buffer[2] = 'K'B
+                        && buffer[3] = '1'B
+                    then
+                        10
+                    else
+                        4
+
+                let mutable go = true
+
+                while go do
+                    let elapsed = time.GetElapsedTime start
+                    let settling = elapsed < settle
+
+                    if (not settling && count >= needed ()) || count >= buffer.Length then
+                        go <- false
+                    else
+                        let remaining = settle + options.ReplyTimeout - elapsed
+
+                        let wait =
+                            if settling then settle - elapsed
+                            elif count > 0 then min remaining options.InterByteTimeout
+                            else remaining
+
+                        if wait <= TimeSpan.Zero then
+                            go <- false
+                        else
+                            let! n = link.ReadAsync(buffer.AsMemory(count), wait, CancellationToken.None)
+
+                            if n = 0 && not settling && count > 0 then
+                                go <- false
+
+                            count <- count + n
+
+                let take = min count (needed ())
+                let answer = buffer[0 .. take - 1]
+                entry TrafficDirection.Rx cmd (Hex.format answer) (if take = 0 then "no answer" else "")
+                drop take
+                return answer
+            finally
+                Volatile.Write(&inFlight, 0)
+        }
 
     /// Sends one request frame and returns the reply. Cancellation is honoured before sending, and while waiting
     /// for a read's reply; once a write frame goes out, only the timeouts end the wait. One exchange at a time: a second concurrent call throws. Multi-request operations hold

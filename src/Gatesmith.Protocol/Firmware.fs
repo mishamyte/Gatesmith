@@ -265,7 +265,7 @@ module Rom =
 
     /// About how long sending `image` takes, from the original configurator's waits per record (C §7: 20 + 400 ms,
     /// plus the frame at 9600 baud, about 1 ms a byte: 139 bytes an old-type record, at least 263 a SLIP block, C §5).
-    /// Replies are not counted. Spec-only until flashing measures it (M7).
+    /// Replies are not counted. Spec-only until a flash on a reader measures it (TESTPLAN T6).
     [<CompiledName("Estimate")>]
     let estimate (image: RomImage) : TimeSpan =
         let frame =

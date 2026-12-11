@@ -57,22 +57,180 @@ type FlashResult private (ending: FlashEnd, problem: string | null) =
     /// The reader refused or stopped answering, as `why` says.
     static member Failed(why: string) = FlashResult(FlashEnd.Failed, why)
 
-/// Writes a firmware image into a reader. Flashing itself comes with M7 (the 8-bit family, C §4); until then the app
-/// gets no flasher, and tests use a fake one.
+/// Writes a firmware image into a reader: `OldTypeFlasher` for the 8-bit family; tests use a fake one.
 type IFlasher =
     /// Sends `image` to `reader`, last read as `device`; `image` is one `Rom.fit` allows for `device` (Fits, or Unsure
-    /// and the user confirmed it), and a flasher refuses any other before sending. Reports EnterUpdateMode before
-    /// anything goes out (so a run that reported nothing sent nothing), then each record, then Restart, through
-    /// `progress` at once (not posted), and none after it returns. When `stop` is cancelled it ends after the
+    /// and the user confirmed it), and a flasher refuses any other before sending. `resuming`: an update of this reader
+    /// did not finish, so it may wait in update mode and not answer in normal mode. Reports EnterUpdateMode before
+    /// anything but a read goes out (so a run that reported nothing sent no write), then each record, then Restart,
+    /// through `progress` at once (not posted), and none after it returns. When `stop` is cancelled it ends after the
     /// exchange in progress, as Stopped (or OperationCanceledException). A refusal or silence ends as Failed, or as
     /// a DeviceException.
     abstract FlashAsync:
         reader: Reader *
         device: DeviceInfo *
         image: RomImage *
+        resuming: bool *
         progress: IProgress<FlashProgress> *
         stop: CancellationToken ->
             Task<FlashResult>
+
+/// Installs firmware of the 8-bit family (old-type records, C §4–§6) with the original configurator's frames and
+/// waits, its host-side defects fixed (SPEC §4 items 8–10, 13): it holds the session for the whole update, reads 28
+/// first and refuses another reader, sends E0, and every record in turn (`Boot.next` decides), then E1. Stop is
+/// honoured between records; once every record was taken the end goes out, as a reader left in update mode is worse
+/// off. Spec-only until a capture of the original flashing a reader (TESTPLAN T6): the waits below and the replies.
+[<Sealed>]
+type OldTypeFlasher(time: TimeProvider) =
+
+    /// How long after sending a frame its answer is read: the original's Sleep(400) (C §6.1).
+    static member val Settle = TimeSpan.FromMilliseconds 400.
+
+    /// The wait for the bootloader once the reader agreed to enter update mode; the original waits for the user to
+    /// press PGM.
+    static member val StartWait = TimeSpan.FromSeconds 1.
+
+    /// The wait for the new firmware to start after the end of programming, before the reader is read again.
+    static member val RestartWait = TimeSpan.FromSeconds 1.
+
+    new() = OldTypeFlasher(TimeProvider.System)
+
+    /// What the traffic log keeps of a record: its header and sum, not the firmware.
+    static member private Shown(frame: byte[]) =
+        $"{Hex.format frame[0..4]} … {Hex.format frame[frame.Length - 2 ..]}"
+
+    interface IFlasher with
+        member _.FlashAsync(reader, device, image, resuming, progress, stop) =
+            match Rom.fit device image with
+            | RomFit.Fits
+            | RomFit.Unsure -> ()
+            | fit -> invalidArg (nameof image) $"the image is not for this reader ({fit})"
+
+            if not image.Mode.HasValue || image.Mode.Value <> BootMode.Old then
+                invalidArg (nameof image) "only images of the 8-bit family are installed"
+
+            task {
+                let session = reader.Session
+                use! _lock = session.LockAsync stop
+                let start = time.GetTimestamp()
+
+                let report stage sent =
+                    progress.Report
+                        {
+                            Stage = stage
+                            Sent = sent
+                            Total = image.Records
+                            Elapsed = time.GetElapsedTime start
+                        }
+
+                // The same reader, in normal mode? After an unfinished update it may wait in update mode: then 28 is
+                // sent once, and silence or a broken answer starts the update there.
+                let! normal =
+                    task {
+                        try
+                            let! v = session.TransactAsync(Requests.version (), not resuming, stop)
+
+                            if not v.IsOk || v.Data <> device.Raw then
+                                raise (
+                                    DeviceException(
+                                        ErrorCode.ReaderChanged,
+                                        "the reader's model or firmware changed since it was read"
+                                    )
+                                )
+
+                            return true
+                        with :? DeviceException as e when
+                            resuming
+                            && (e.Code = ErrorCode.NoReply
+                                || e.Code = ErrorCode.Incomplete
+                                || e.Code = ErrorCode.BadChecksum) ->
+                            session.Note $"no answer in normal mode ({e.Code}): the update goes on in update mode"
+                            return false
+                    }
+
+                stop.ThrowIfCancellationRequested()
+                report FlashStage.EnterUpdateMode 0
+
+                let! refused =
+                    if not normal then
+                        Task.FromResult None
+                    else
+                        task {
+                            try
+                                let! r = session.TransactAsync(Requests.enterBoot (), CancellationToken.None)
+
+                                return
+                                    if r.IsOk then
+                                        None
+                                    else
+                                        Some $"the reader refused to enter update mode (status {r.Status:X2})"
+                            with :? DeviceException as e when e.Code = ErrorCode.WriteUnconfirmed ->
+                                match e.InnerException with
+                                | :? DeviceException as d when d.Code = ErrorCode.LinkLost -> return raise d
+                                | _ ->
+                                    // The original goes on whatever E0 got (C §4, PGM does not depend on it).
+                                    session.Note $"E0 got no answer ({e.Message}); the reader may be in update mode"
+                                    return None
+                        }
+
+                match refused with
+                | None ->
+                    if normal then
+                        do! session.ListenAsync OldTypeFlasher.StartWait
+
+                    let mutable state = fst Boot.start
+                    let mutable step = snd Boot.start
+                    let mutable result = None
+
+                    while result.IsNone do
+                        match step with
+                        | SendRecord _ when stop.IsCancellationRequested -> result <- Some FlashResult.Stopped
+                        | SendRecord i ->
+                            let frame = Boot.oldRecord image i
+
+                            let! answer =
+                                session.BootExchangeAsync(
+                                    frame,
+                                    OldTypeFlasher.Shown frame,
+                                    $"record {i + 1} of {image.Records}",
+                                    OldTypeFlasher.Settle
+                                )
+
+                            let next, then' = Boot.next image.Records state (Boot.reply answer)
+
+                            if next.Taken > state.Taken then
+                                report FlashStage.Send next.Taken
+
+                            state <- next
+                            step <- then'
+                        | SendEnd ->
+                            report FlashStage.Restart state.Taken
+                            let frame = Boot.endFrame ()
+
+                            let! answer =
+                                session.BootExchangeAsync(
+                                    frame,
+                                    Hex.format frame,
+                                    "end of programming",
+                                    OldTypeFlasher.Settle
+                                )
+
+                            match Boot.reply answer with
+                            | Status code when code = BootStatus.Taken ->
+                                do! session.ListenAsync OldTypeFlasher.RestartWait
+                                result <- Some FlashResult.Done
+                            | Status code ->
+                                result <-
+                                    Some(
+                                        FlashResult.Failed
+                                            $"the reader answered the end of programming with status {code:X2}"
+                                    )
+                            | _ -> result <- Some(FlashResult.Failed "no answer to the end of programming")
+                        | Fail why -> result <- Some(FlashResult.Failed why)
+
+                    return result.Value
+                | Some why -> return FlashResult.Failed why
+            }
 
 [<RequireQualifiedAccess>]
 module FlashProgress =

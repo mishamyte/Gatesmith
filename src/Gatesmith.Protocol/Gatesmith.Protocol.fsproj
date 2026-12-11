@@ -19,6 +19,7 @@
     <Compile Include="Filters.fs" />
     <Compile Include="Keys.fs" />
     <Compile Include="Firmware.fs" />
+    <Compile Include="Boot.fs" />
   </ItemGroup>
 
 </Project>

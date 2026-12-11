@@ -1,10 +1,13 @@
-/// What the app shows of a firmware update in progress.
+/// Firmware updates: what the app shows of one in progress, and the 8-bit family's flasher on a fake bootloader.
 module Gatesmith.Device.Tests.FlasherTests
 
 open System
 open Xunit
 open Swensen.Unquote
+open Microsoft.Extensions.Time.Testing
+open Gatesmith.Protocol
 open Gatesmith.Device
+open Gatesmith.Device.Tests.FakeLink
 
 let private at stage sent seconds =
     {
@@ -42,3 +45,326 @@ let ``only a failed update carries a reason`` () =
     test <@ FlashResult.Done.End = FlashEnd.Done && isNull FlashResult.Done.Problem @>
     test <@ FlashResult.Stopped.End = FlashEnd.Stopped && isNull FlashResult.Stopped.Problem @>
     test <@ failed.End = FlashEnd.Failed && failed.Problem = "no reply to record 112" @>
+
+/// A CP-Z-2 image of three whole records and the trailer in a fourth, synthetic (vendor files stay out of the repo).
+let private image =
+    let banner = "cpz2m(1-65535) /bild 12:51 29.03.23 /code 13:00 29.03.23"B
+    let payload = 3 * Rom.OldRecord
+    let size = payload + banner.Length + 8
+
+    let file =
+        Array.concat
+            [
+                Array.init payload byte
+                banner
+                BitConverter.GetBytes(uint32 banner.Length)
+                BitConverter.GetBytes(uint32 size)
+            ]
+
+    match (Rom.read file).Image with
+    | null -> failwith "not read"
+    | i -> i
+
+/// A 4-byte bootloader answer with its check byte (C §6.3).
+let private status (code: byte) =
+    [| code; 0uy; 0uy; byte ((0x100 - ((0x5A + int code) &&& 0xFF)) &&& 0xFF) |]
+
+let private enter = Hex.format (Requests.enterBoot ())
+let private version = Hex.format (Requests.version ())
+let private record i = Hex.format (Boot.oldRecord image i)
+let private ending = Hex.format (Boot.endFrame ())
+
+/// A CP-Z-2 1.7.28 that enters its bootloader on E0 (unless `inUpdateMode` already), where record `i`'s `n`th try
+/// gets `answer i n`, and E1 gets `finish`. Normal-mode frames get no answer in update mode.
+type private Bootloader(answer: int -> int -> byte[] list, ?inUpdateMode: bool, ?enterStatus: byte, ?finish: byte[]) =
+    let tries = Collections.Generic.Dictionary<int, int>()
+    let mutable booted = defaultArg inUpdateMode false
+
+    member _.Respond(request: byte[]) : byte[] list =
+        match request[0] with
+        | 0x02uy when not booted ->
+            match request[3] with
+            | 0x28uy -> [ Cpz2.version ]
+            | 0xE0uy ->
+                let s = defaultArg enterStatus 0x55uy
+                booted <- s = 0x55uy
+                [ replyFrame 0xE0uy s [||] ]
+            | _ -> []
+        | 0x70uy when booted ->
+            let i = int request[2]
+
+            let n =
+                (match tries.TryGetValue i with
+                 | true, n -> n
+                 | _ -> 0)
+                + 1
+
+            tries[i] <- n
+            answer i n
+        | 0xE1uy when booted -> [ defaultArg finish (status BootStatus.Taken) ]
+        | _ -> []
+
+let private everyRecordTaken _ _ = [ status BootStatus.Taken ]
+
+/// Runs an update of `image` on the CP-Z-2 the bootloader plays; `onReport` sees each report as it comes.
+let private flash
+    (boot: Bootloader)
+    (resuming: bool)
+    (onReport: FlashProgress -> unit)
+    (stop: Threading.CancellationToken)
+    =
+    let time = FakeTimeProvider()
+    let link = FakeLink(time, boot.Respond)
+    let log = MemoryTrafficLog()
+    let session = Session(link, log, time, SessionOptions.Default)
+    let reports = ResizeArray<FlashProgress>()
+
+    let progress =
+        { new IProgress<FlashProgress> with
+            member _.Report p =
+                reports.Add p
+                onReport p
+        }
+
+    let flasher = OldTypeFlasher(time) :> IFlasher
+
+    let run =
+        flasher.FlashAsync(Reader(session), Cpz2.info, image, resuming, progress, stop)
+
+    run, link, log, reports
+
+let private flashed boot =
+    let run, link, log, reports =
+        flash boot false ignore Threading.CancellationToken.None
+
+    let result = run.Result
+    result, link.Written, log, List.ofSeq reports
+
+let private records (written: string list) =
+    written |> List.filter (fun w -> w.StartsWith "70 89")
+
+[<Fact>]
+let ``an update reads 28, sends E0, every record in turn and E1, and reports each record`` () =
+    let result, written, _, reports = flashed (Bootloader everyRecordTaken)
+    let stages = reports |> List.map (fun p -> p.Stage, p.Sent, p.Total)
+
+    test <@ result.End = FlashEnd.Done @>
+    test <@ written = [ version; enter; record 0; record 1; record 2; record 3; ending ] @>
+
+    test
+        <@
+            stages =
+                [
+                    FlashStage.EnterUpdateMode, 0, 4
+                    FlashStage.Send, 1, 4
+                    FlashStage.Send, 2, 4
+                    FlashStage.Send, 3, 4
+                    FlashStage.Send, 4, 4
+                    FlashStage.Restart, 4, 4
+                ]
+        @>
+
+[<Fact>]
+let ``each answer is read 400 ms after its record, 20 ms after the one before, and the bootloader gets 1 s first`` () =
+    let _, _, _, reports = flashed (Bootloader everyRecordTaken)
+
+    let sent =
+        reports
+        |> List.filter (fun p -> p.Stage = FlashStage.Send)
+        |> List.map (fun p -> p.Elapsed.TotalMilliseconds)
+
+    test <@ sent = [ 1420.; 1840.; 2260.; 2680. ] @>
+
+[<Fact>]
+let ``the log keeps each record's header and sum, not the firmware in it`` () =
+    let _, _, log, _ = flashed (Bootloader everyRecordTaken)
+
+    let sentRecords =
+        log.Entries
+        |> Array.filter (fun e -> e.Direction = TrafficDirection.Tx && e.Command = 0x70uy)
+        |> Array.map (fun e -> e.Hex, e.Note)
+
+    let first = Boot.oldRecord image 0
+    test <@ sentRecords.Length = 4 @>
+    test <@ sentRecords[0] = ($"70 89 00 00 84 … {Hex.format first[137..]}", "record 1 of 4") @>
+
+[<Fact>]
+let ``AC asks for one more record: the update ends after it`` () =
+    let answer i _ =
+        [ status (if i = 1 then BootStatus.TakenEnding else BootStatus.Taken) ]
+
+    let result, written, _, reports = flashed (Bootloader answer)
+    test <@ result.End = FlashEnd.Done @>
+    test <@ written = [ version; enter; record 0; record 1; record 2; ending ] @>
+    test <@ (List.last reports).Stage = FlashStage.Restart && (List.last reports).Sent = 3 @>
+
+[<Fact>]
+let ``a refused record is sent again`` () =
+    let answer i n =
+        [
+            status (
+                if i = 2 && n = 1 then
+                    BootStatus.Refused
+                else
+                    BootStatus.Taken
+            )
+        ]
+
+    let result, written, _, _ = flashed (Bootloader answer)
+    test <@ result.End = FlashEnd.Done @>
+    test <@ records written = [ record 0; record 1; record 2; record 2; record 3 ] @>
+
+[<Fact>]
+let ``a bootloader that starts late gets the first record again until it answers`` () =
+    let answer i n =
+        if i = 0 && n <= 2 then [] else [ status BootStatus.Taken ]
+
+    let result, written, _, _ = flashed (Bootloader answer)
+    test <@ result.End = FlashEnd.Done @>
+    test <@ records written |> List.take 3 = List.replicate 3 (record 0) @>
+
+[<Fact>]
+let ``a record that never gets an answer stops the update after seven tries, without the end`` () =
+    let result, written, _, _ =
+        flashed (Bootloader(fun i _ -> if i = 1 then [] else [ status BootStatus.Taken ]))
+
+    test
+        <@
+            result.End = FlashEnd.Failed
+            && result.Problem = "no answer to record 1 after 7 tries"
+        @>
+
+    test <@ records written = record 0 :: List.replicate 7 (record 1) @>
+    test <@ not (List.contains ending written) @>
+
+[<Fact>]
+let ``a reader asking for the 32-bit family's blocks gets nothing more`` () =
+    let answer i _ =
+        [ status (if i = 1 then BootStatus.TakenBlocks else BootStatus.Taken) ]
+
+    let result, written, _, _ = flashed (Bootloader answer)
+    test <@ result.End = FlashEnd.Failed @>
+    test <@ written = [ version; enter; record 0; record 1 ] @>
+
+[<Fact>]
+let ``stop ends between records, without the end`` () =
+    use stop = new Threading.CancellationTokenSource()
+
+    let onReport (p: FlashProgress) =
+        if p.Stage = FlashStage.Send && p.Sent = 2 then
+            stop.Cancel()
+
+    let run, link, _, _ = flash (Bootloader everyRecordTaken) false onReport stop.Token
+    test <@ run.Result.End = FlashEnd.Stopped @>
+    test <@ link.Written = [ version; enter; record 0; record 1 ] @>
+
+[<Fact>]
+let ``another reader is refused before anything but 28 goes out`` () =
+    let other = Bootloader everyRecordTaken
+    let time = FakeTimeProvider()
+
+    let link =
+        FakeLink(
+            time,
+            fun r ->
+                if r[3] = 0x28uy then
+                    [ replyFrame 0x28uy 0x55uy (hex "1D 07 01 04") ]
+                else
+                    other.Respond r
+        )
+
+    let session = Session(link, MemoryTrafficLog(), time, SessionOptions.Default)
+    let reports = ResizeArray<FlashProgress>()
+    let progress = Progress<FlashProgress>(Action<FlashProgress> reports.Add)
+
+    let e =
+        Assert.ThrowsAny<DeviceException>(fun () ->
+            (OldTypeFlasher(time) :> IFlasher)
+                .FlashAsync(Reader(session), Cpz2.info, image, false, progress, Threading.CancellationToken.None)
+                .GetAwaiter()
+                .GetResult()
+            |> ignore)
+
+    test <@ e.Code = ErrorCode.ReaderChanged @>
+    test <@ link.Written = [ version ] && reports.Count = 0 @>
+
+[<Fact>]
+let ``a reader that refuses to enter update mode gets no record`` () =
+    let result, written, _, reports =
+        flashed (Bootloader(everyRecordTaken, enterStatus = 0x02uy))
+
+    test
+        <@
+            result.End = FlashEnd.Failed
+            && result.Problem = "the reader refused to enter update mode (status 02)"
+        @>
+
+    test <@ written = [ version; enter ] @>
+    test <@ reports |> List.map _.Stage = [ FlashStage.EnterUpdateMode ] @>
+
+[<Fact>]
+let ``a refused end of programming fails the update`` () =
+    let result, written, _, _ =
+        flashed (Bootloader(everyRecordTaken, finish = status BootStatus.Refused))
+
+    test <@ result.End = FlashEnd.Failed @>
+    test <@ result.Problem = "the reader answered the end of programming with status 02" @>
+    test <@ List.last written = ending @>
+
+[<Fact>]
+let ``resuming, a reader silent in normal mode gets 28 once, then the records without E0`` () =
+    let run, link, _, _ =
+        flash (Bootloader(everyRecordTaken, inUpdateMode = true)) true ignore Threading.CancellationToken.None
+
+    test <@ run.Result.End = FlashEnd.Done @>
+    test <@ link.Written = [ version; record 0; record 1; record 2; record 3; ending ] @>
+
+[<Fact>]
+let ``not resuming, a reader silent in normal mode is not sent a write`` () =
+    let run, link, _, reports =
+        flash (Bootloader(everyRecordTaken, inUpdateMode = true)) false ignore Threading.CancellationToken.None
+
+    let e =
+        Assert.ThrowsAny<DeviceException>(fun () -> run.GetAwaiter().GetResult() |> ignore)
+
+    test <@ e.Code = ErrorCode.NoReply @>
+    test <@ link.Written = [ version; version ] && reports.Count = 0 @>
+
+[<Fact>]
+let ``an image for another product is refused before anything is sent`` () =
+    let banner = "MIIimfi(1-65535) /bild 15:06 15.08.23 /code 15:10 15.08.23"B
+    let payload = Rom.OldRecord
+    let size = payload + banner.Length + 8
+
+    let file =
+        Array.concat
+            [
+                Array.zeroCreate payload
+                banner
+                BitConverter.GetBytes(uint32 banner.Length)
+                BitConverter.GetBytes(uint32 size)
+            ]
+
+    let other =
+        match (Rom.read file).Image with
+        | null -> failwith "not read"
+        | i -> i
+
+    let time = FakeTimeProvider()
+    let link = FakeLink(time, (Bootloader everyRecordTaken).Respond)
+    let session = Session(link, MemoryTrafficLog(), time, SessionOptions.Default)
+
+    raises<ArgumentException>
+        <@
+            (OldTypeFlasher(time) :> IFlasher)
+                .FlashAsync(
+                    Reader(session),
+                    Cpz2.info,
+                    other,
+                    false,
+                    Progress<FlashProgress>(),
+                    Threading.CancellationToken.None
+                )
+        @>
+
+    test <@ link.Written.IsEmpty @>
