@@ -4,6 +4,7 @@
                     xmlns:c="using:Gatesmith.App.Controls"
                     xmlns:l="using:Gatesmith.App.Localization">
     <ControlTheme x:Key="{x:Type c:ReviewCard}" TargetType="c:ReviewCard">
+        <Setter Property="Help" Value="{l:Tr Settings_ReviewHelp}"/>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Classes="card">

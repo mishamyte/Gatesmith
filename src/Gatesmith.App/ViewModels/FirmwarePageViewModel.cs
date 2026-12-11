@@ -211,8 +211,11 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     public string? ResultProblem => IsFinished ? run?.Problem?.Text(Technical) : null;
 
-    /// <summary>The update finished: a green tick.</summary>
-    public bool ResultOk => IsDone;
+    /// <summary>
+    /// The update finished and the reader was read after it: a green tick. Finished but not read after is yellow, as a
+    /// change not read back is.
+    /// </summary>
+    public bool ResultOk => IsDone && run is { After: not null };
 
     /// <summary>The update failed: a red mark. A stopped one is yellow: the reader may wait in update mode.</summary>
     public bool ResultBad => IsFinished && run is { End: not (FlashEnd.Done or FlashEnd.Stopped) };

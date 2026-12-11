@@ -1,5 +1,6 @@
-<!-- Gatesmith's colours and fonts ("Faceplate": steel ground, white cards, graphite ink; signal yellow only for what
-     is not sent yet). Views use them through DynamicResource, so they follow the theme when it changes. -->
+<!-- Gatesmith's colours and fonts: in light, a steel ground, white cards and graphite ink; in either theme, signal
+     yellow for what is not sent yet or is running, and the reader's faceplate dark. Views use them through
+     DynamicResource, so they follow the theme when it changes. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ResourceDictionary.ThemeDictionaries>
@@ -10,6 +11,7 @@
             <SolidColorBrush x:Key="Gs.Hover" Color="#222B33"/>
             <SolidColorBrush x:Key="Gs.Surface" Color="#1A2128"/>
             <SolidColorBrush x:Key="Gs.Surface2" Color="#222B33"/>
+            <SolidColorBrush x:Key="Gs.Surface3" Color="#2B3540"/>
             <SolidColorBrush x:Key="Gs.Border" Color="#2A343E"/>
             <SolidColorBrush x:Key="Gs.Text" Color="#E6EBEF"/>
             <SolidColorBrush x:Key="Gs.Muted" Color="#9AA8B5"/>
@@ -44,9 +46,10 @@
             <SolidColorBrush x:Key="Gs.Hover" Color="#F2F5F7"/>
             <SolidColorBrush x:Key="Gs.Surface" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="Gs.Surface2" Color="#F2F5F7"/>
+            <SolidColorBrush x:Key="Gs.Surface3" Color="#E4E9ED"/>
             <SolidColorBrush x:Key="Gs.Border" Color="#D5DCE2"/>
             <SolidColorBrush x:Key="Gs.Text" Color="#1C242C"/>
-            <!-- 5.9:1 on Gs.Bg, 6.6:1 on Gs.Surface (WCAG AA). -->
+            <!-- 5.4:1 on Gs.Bg, 6.4:1 on Gs.Surface (WCAG AA). -->
             <SolidColorBrush x:Key="Gs.Muted" Color="#51606E"/>
             <SolidColorBrush x:Key="Gs.Accent" Color="#1C242C"/>
             <SolidColorBrush x:Key="Gs.AccentHover" Color="#34414E"/>
@@ -64,7 +67,7 @@
             <SolidColorBrush x:Key="Gs.OkText" Color="#176B43"/>
             <SolidColorBrush x:Key="Gs.OkSoft" Color="#E3F4EA"/>
             <SolidColorBrush x:Key="Gs.Danger" Color="#9B1C13"/>
-            <!-- 7.4:1 on Gs.DangerSoft (WCAG AA). -->
+            <!-- 7.1:1 on Gs.DangerSoft (WCAG AA). -->
             <SolidColorBrush x:Key="Gs.DangerText" Color="#9B1C13"/>
             <SolidColorBrush x:Key="Gs.DangerSoft" Color="#FDECEA"/>
             <SolidColorBrush x:Key="Gs.Off" Color="#7D8B99"/>
@@ -74,6 +77,10 @@
             <SolidColorBrush x:Key="Gs.PlateTile" Color="#2A3540"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
+
+    <!-- A card's shape, shared by the card class and the controls drawn as cards (NoticeCard, Faceplate). -->
+    <CornerRadius x:Key="Gs.CardRadius">14</CornerRadius>
+    <Thickness x:Key="Gs.CardPadding">22,18</Thickness>
 
     <!-- On the faceplate, in both themes: its lines, text and status light (green on, yellow waiting). -->
     <SolidColorBrush x:Key="Gs.PlateLine" Color="#4A5764"/>
@@ -94,7 +101,7 @@
          monospace. -->
     <FontFamily x:Key="Gs.MonoFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, $Default</FontFamily>
 
-    <!-- Logo H: a signal-yellow badge with a graphite key spanner, on a 48-unit grid (assets/logo.svg; the Windows
+    <!-- The logo: a signal-yellow badge with a graphite key spanner, on a 48-unit grid (assets/logo.svg; the Windows
          icon and the Android launcher icon draw the same). The head has its jaw open to the top right; the handle
          ends in a key's bit. -->
     <StreamGeometry x:Key="Logo.Head">

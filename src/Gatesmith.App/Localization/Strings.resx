@@ -867,6 +867,9 @@
   <data name="Reader_StatusUpdateMode" xml:space="preserve">
     <value>Waiting in update mode</value>
   </data>
+  <data name="Reader_StatusNotRead" xml:space="preserve">
+    <value>Not read</value>
+  </data>
   <data name="Reader_StatusUpdating" xml:space="preserve">
     <value>Updating firmware</value>
   </data>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Gs.Bg of Themes/Tokens.axaml, light, and logo H's signal yellow. -->
+    <!-- Gs.Bg of Themes/Tokens.axaml, light, and the logo's signal yellow. -->
     <color name="gatesmith_background">#E9EDF0</color>
     <color name="gatesmith_icon_background">#F5C518</color>
 </resources>

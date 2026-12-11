@@ -55,8 +55,7 @@
                                         Problem="{Binding Problem}" IsChanged="{Binding IsChanged}"
                                         ControlBelow="{Binding !IsSwitch}">
                                 <Panel>
-                                    <ToggleSwitch OnContent="" OffContent="" MinWidth="0"
-                                                  IsVisible="{Binding IsSwitch}" IsChecked="{Binding IsOn}"
+                                    <ToggleSwitch IsVisible="{Binding IsSwitch}" IsChecked="{Binding IsOn}"
                                                   AutomationProperties.Name="{Binding Caption}"/>
                                     <ComboBox MinWidth="220" HorizontalAlignment="Stretch"
                                               IsVisible="{Binding IsChoice}"
@@ -79,18 +78,13 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Border>
-            <c:PendingBar Name="Pending" Text="{Binding PendingText}" IsPending="{Binding HasChanges}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
-                            Command="{Binding DiscardCommand}" IsEnabled="{Binding HasChanges}"/>
-                    <Button Name="Review" Classes="accent signal" Content="{l:Tr Settings_Review}"
-                            Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}"/>
-                </StackPanel>
-            </c:PendingBar>
+            <c:PendingBar Name="Pending" Text="{Binding PendingText}" IsPending="{Binding HasChanges}"
+                          CanReview="{Binding CanReview}" ReviewCommand="{Binding ReviewCommand}"
+                          DiscardCommand="{Binding DiscardCommand}"/>
         </StackPanel>
 
         <!-- Review -->
-        <c:ReviewCard Name="ReviewCard" Title="{Binding ReviewTitle}" Help="{l:Tr Settings_ReviewHelp}"
+        <c:ReviewCard Name="ReviewCard" Title="{Binding ReviewTitle}"
                       ApplyCommand="{Binding ApplyCommand}" BackCommand="{Binding BackCommand}"
                       IsBusy="{Binding IsBusy}" IsVisible="{Binding IsReviewing}">
             <StackPanel Spacing="14">

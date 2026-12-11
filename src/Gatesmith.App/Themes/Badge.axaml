@@ -1,4 +1,4 @@
-<!-- How something ended, as a small rounded label (Controls/Badge.cs). -->
+<!-- A small rounded label (Controls/Badge.cs). -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:Gatesmith.App.Controls">
@@ -22,15 +22,20 @@
             </ControlTemplate>
         </Setter>
 
-        <Style Selector="^[IsOk=True]">
-            <Setter Property="Background" Value="{DynamicResource Gs.OkSoft}"/>
+        <Style Selector="^.ok, ^.warn, ^.bad">
             <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="^.ok">
+            <Setter Property="Background" Value="{DynamicResource Gs.OkSoft}"/>
             <Setter Property="Foreground" Value="{DynamicResource Gs.OkText}"/>
         </Style>
-        <Style Selector="^[IsWarn=True]">
+        <Style Selector="^.warn">
             <Setter Property="Background" Value="{DynamicResource Gs.WarnSoft}"/>
-            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Foreground" Value="{DynamicResource Gs.WarnText}"/>
+        </Style>
+        <Style Selector="^.bad">
+            <Setter Property="Background" Value="{DynamicResource Gs.DangerSoft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.DangerText}"/>
         </Style>
     </ControlTheme>
 </ResourceDictionary>

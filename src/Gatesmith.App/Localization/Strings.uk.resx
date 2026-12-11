@@ -867,6 +867,9 @@
   <data name="Reader_StatusUpdateMode" xml:space="preserve">
     <value>Чекає в режимі оновлення</value>
   </data>
+  <data name="Reader_StatusNotRead" xml:space="preserve">
+    <value>Не прочитано</value>
+  </data>
   <data name="Reader_StatusUpdating" xml:space="preserve">
     <value>Оновлюється прошивка</value>
   </data>

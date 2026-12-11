@@ -6,8 +6,8 @@
         <Setter Property="Background" Value="{DynamicResource Gs.Plate}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.PlateBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="14"/>
-        <Setter Property="Padding" Value="22,18"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Gs.CardRadius}"/>
+        <Setter Property="Padding" Value="{DynamicResource Gs.CardPadding}"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.PlateText}"/>
         <Setter Property="Template">
             <ControlTemplate>
@@ -44,7 +44,7 @@
             </ControlTemplate>
         </Setter>
 
-        <!-- Set by styles, not in the template, so Stacked can change them. -->
+        <!-- Set by styles, not in the template, so Stacked and IsWaiting can change them. -->
         <Style Selector="^ /template/ ContentPresenter#PART_Header">
             <Setter Property="FontSize" Value="20"/>
         </Style>

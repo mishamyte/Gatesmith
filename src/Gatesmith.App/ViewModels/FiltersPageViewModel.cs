@@ -160,10 +160,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     public bool HasChanges => edited is not null;
 
     /// <summary>The switches changed and not sent yet, or that nothing is sent before a review.</summary>
-    public string PendingText => HasChanges
-        ? Localizer.Instance.Format(
-            "Settings_NotSent", string.Join(", ", FilterFields.All.Where(IsChanged).Select(FilterTexts.Caption)))
-        : Localizer.Instance["Settings_Intro"];
+    public string PendingText => NotSentText(FilterFields.All.Where(IsChanged).Select(FilterTexts.Caption));
 
     /// <summary>Why no change can be made now: the session record or its log stopped.</summary>
     public string? RecordProblem => reader.RecordProblem is { } why
@@ -250,10 +247,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     private FilterBlock? ReadBlock =>
         Last is { FiltersReadByDefault: true, Filters: { HasValidHeader: true } f } ? f : null;
 
-    /// <summary>The filters as last read, when they read as switches.</summary>
-    private FilterSet? NowSet => Last is { Filters: { HasValidHeader: true } f } r
-        ? f.Decode(r.Capabilities.ZeroInverted)
-        : null;
+    private FilterSet? NowSet => FilterTexts.AsRead(Last);
 
     /// <summary>
     /// How the filter read went when it was asked for and gave no filters, where no note already says why; null

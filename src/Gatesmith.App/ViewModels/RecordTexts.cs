@@ -91,8 +91,16 @@ internal static class RecordTexts
     /// </summary>
     public static bool IsOk(WriteOutcome? outcome) => outcome is WriteOutcome.Verified or WriteOutcome.Applied;
 
-    /// <summary>What the reader holds after the write is not known, or not as sent.</summary>
-    public static bool IsWarn(WriteOutcome? outcome) => !IsOk(outcome) && outcome is not WriteOutcome.Refused;
+    /// <summary>
+    /// The reader holds something other than what was asked: it refused yet changed, or the read-back differs. A write
+    /// not read back is a warning instead: reading the reader again tells.
+    /// </summary>
+    public static bool IsBad(WriteOutcome? outcome, bool readBack) =>
+        outcome is WriteOutcome.RefusedButChanged || (outcome is WriteOutcome.NotVerified && readBack);
+
+    /// <summary>What the reader holds after the write is not known: neither as sent nor refused, and not bad.</summary>
+    public static bool IsWarn(WriteOutcome? outcome, bool readBack) =>
+        !IsOk(outcome) && !IsBad(outcome, readBack) && outcome is not WriteOutcome.Refused;
 
     /// <summary>
     /// The bytes after <paramref name="label"/> in a step's technical text: "28 …; 2A …" for a ReaderRead step, "reply

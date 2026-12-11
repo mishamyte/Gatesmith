@@ -34,8 +34,15 @@ public sealed partial class ArchiveRow(SessionSummary summary, Action<ArchiveRow
     public bool IsOk => summary is { Problem.Length: 0, WriteInFlight: false, Writes: > 0 } s
         && RecordTexts.IsOk(s.Outcome);
 
+    /// <summary>
+    /// Its last write left the reader holding something other than what was asked. The summary does not say whether
+    /// that write was read back, so one not confirmed is a warning.
+    /// </summary>
+    public bool IsBad => summary is { Problem.Length: 0, WriteInFlight: false, Writes: > 0 } s
+        && RecordTexts.IsBad(s.Outcome, readBack: false);
+
     public bool IsWarn => summary.Problem.Length > 0 || summary.WriteInFlight
-        || (summary.Writes > 0 && RecordTexts.IsWarn(summary.Outcome));
+        || (summary.Writes > 0 && RecordTexts.IsWarn(summary.Outcome, readBack: false));
 
     internal SessionSummary Summary => summary;
 

@@ -17,7 +17,7 @@ public sealed partial class MainViewModel : LocalizedObject
     private readonly ReaderService reader;
     private bool noticeDismissed;
 
-    /// <summary>The page Preferences was opened from, for the phone's close button.</summary>
+    /// <summary>The page shown before Preferences, however it was opened, for the phone's close button.</summary>
     private NavItem? openedFrom;
 
     public MainViewModel(PreferencesViewModel preferences, ReaderService reader, IPlatform platform)
@@ -158,6 +158,11 @@ public sealed partial class MainViewModel : LocalizedObject
         }
 
         newValue.IsShown = true;
+        if (newValue == PreferencesNav.Page && oldValue is not null)
+        {
+            openedFrom = Items.FirstOrDefault(i => i.Page == oldValue);
+        }
+
         OnPropertyChanged(nameof(Notice));
         OnPropertyChanged(nameof(ShowsPreferences));
     }
@@ -188,7 +193,6 @@ public sealed partial class MainViewModel : LocalizedObject
     {
         if (!ShowsPreferences)
         {
-            openedFrom = Items.First(i => i.Page == Current);
             Show(PreferencesNav);
         }
 

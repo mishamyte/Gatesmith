@@ -1,22 +1,23 @@
-<!-- The round mark before how something ended (Controls/OutcomeMark.cs). -->
+<!-- How something ended: a round mark, then the heading (Controls/OutcomeMark.cs). -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:Gatesmith.App.Controls">
     <ControlTheme x:Key="{x:Type c:OutcomeMark}" TargetType="c:OutcomeMark">
-        <Setter Property="Width" Value="32"/>
-        <Setter Property="Height" Value="32"/>
-        <Setter Property="VerticalAlignment" Value="Top"/>
         <Setter Property="Background" Value="{DynamicResource Gs.WarnSoft}"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.WarnText}"/>
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Background="{TemplateBinding Background}" CornerRadius="999">
-                    <c:LineIcon Name="PART_Icon" Width="24" Height="24" StrokeThickness="2.2"
-                                Foreground="{TemplateBinding Foreground}"/>
-                </Border>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <Border Width="32" Height="32" VerticalAlignment="Top" CornerRadius="999"
+                            Background="{TemplateBinding Background}">
+                        <c:LineIcon Name="PART_Icon" Width="24" Height="24" StrokeThickness="2.2"
+                                    Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{TemplateBinding Text}" FontSize="15" FontWeight="SemiBold"
+                               TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Gs.Text}"/>
+                </Grid>
             </ControlTemplate>
         </Setter>
-
         <Style Selector="^ /template/ c|LineIcon#PART_Icon">
             <Setter Property="Data" Value="{DynamicResource Icon.Question}"/>
         </Style>

@@ -33,33 +33,13 @@
     <Style Selector=":is(TextBlock).optional">
         <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static ObjectConverters.IsNotNull}}"/>
     </Style>
-    <Style Selector="Border.chip">
-        <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="999"/>
-        <Setter Property="Padding" Value="10,3"/>
+    <!-- A switch takes only its own width and says no On or Off beside it: its row's caption names what it does. -->
+    <Style Selector="ToggleSwitch">
+        <Setter Property="OnContent" Value=""/>
+        <Setter Property="OffContent" Value=""/>
+        <Setter Property="MinWidth" Value="0"/>
     </Style>
-    <Style Selector="Border.chip > TextBlock">
-        <Setter Property="FontSize" Value="13"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-    </Style>
-    <Style Selector="Border.chip.warn">
-        <Setter Property="Background" Value="{DynamicResource Gs.WarnSoft}"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.WarnText}"/>
-    </Style>
-    <Style Selector="Border.chip.ok">
-        <Setter Property="Background" Value="{DynamicResource Gs.OkSoft}"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.OkText}"/>
-    </Style>
-    <Style Selector="Border.chip.bad">
-        <Setter Property="Background" Value="{DynamicResource Gs.DangerSoft}"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.DangerText}"/>
-    </Style>
-    <!-- A list of chips that wraps. -->
+    <!-- A list of badges that wraps. -->
     <Style Selector="ItemsControl.chips">
         <Setter Property="ItemsPanel">
             <ItemsPanelTemplate>
@@ -71,8 +51,8 @@
         <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="14"/>
-        <Setter Property="Padding" Value="22,18"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Gs.CardRadius}"/>
+        <Setter Property="Padding" Value="{DynamicResource Gs.CardPadding}"/>
     </Style>
     <!-- A plain button on a card: Gs.Surface2 with a border, darker under the pointer. -->
     <Style Selector="Button.quiet">
@@ -86,7 +66,7 @@
         <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
     </Style>
     <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Gs.Hover}"/>
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface3}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
     </Style>
@@ -114,14 +94,14 @@
         <Setter Property="StrokeThickness" Value="2.4"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.Accent}"/>
     </Style>
-    <!-- A quiet button that shows only an icon (Read again in a page's header); its tooltip and
+    <!-- A quiet button that shows only an icon (Read again in a page's header, the top bar's gear); its tooltip and
          AutomationProperties.Name say what it does. -->
     <Style Selector="Button.quiet.icon">
         <Setter Property="Width" Value="44"/>
         <Setter Property="Padding" Value="0"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
     </Style>
-    <!-- The one action a card leads to: graphite (Gs.Accent) with Gs.OnAccent text. -->
+    <!-- The one action a card leads to: the ink colour (Gs.Accent) with Gs.OnAccent text. -->
     <Style Selector="Button.accent">
         <Setter Property="MinHeight" Value="44"/>
         <Setter Property="Padding" Value="18,0"/>
@@ -144,24 +124,6 @@
     <Style Selector="Button.accent.signal:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Gs.SignalHover}"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.OnSignal}"/>
-    </Style>
-    <!-- A card that opens a page. -->
-    <Style Selector="Button.task">
-        <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <Setter Property="VerticalAlignment" Value="Stretch"/>
-        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        <Setter Property="VerticalContentAlignment" Value="Top"/>
-        <Setter Property="Padding" Value="20"/>
-        <Setter Property="CornerRadius" Value="14"/>
-        <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
-    </Style>
-    <Style Selector="Button.task:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Gs.Hover}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
     </Style>
     <!-- Change rows: the fields asked for stand out; those the write sets besides are muted. -->
     <Style Selector="ItemsControl.changes Grid.change">

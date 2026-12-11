@@ -6,7 +6,7 @@ using Avalonia.Metadata;
 
 /// <summary>
 /// A message on a page: its <see cref="Text"/> and the way forward under it (<see cref="Action"/>, a button or two).
-/// Hidden while the text is null. A card by default; the <c>warn</c> class makes it signal yellow, <c>bad</c> red, and
+/// Hidden while the text is null. A card by default; the <c>warn</c> class makes it yellow, <c>bad</c> red, and
 /// <c>muted</c> greys a plain card's text. Themes/NoticeCard.axaml draws it.
 /// </summary>
 public sealed class NoticeCard : TemplatedControl

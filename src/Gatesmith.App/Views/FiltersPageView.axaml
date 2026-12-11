@@ -66,9 +66,7 @@
                         <ItemsControl Name="On" Classes="chips" ItemsSource="{Binding On}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
-                                    <Border Classes="chip ok">
-                                        <TextBlock Text="{Binding}"/>
-                                    </Border>
+                                    <c:Badge Classes="ok" Text="{Binding}"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -80,9 +78,7 @@
                     <ItemsControl Grid.Row="1" Grid.Column="1" Name="Off" Classes="chips" ItemsSource="{Binding Off}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                                <Border Classes="chip bad">
-                                    <TextBlock Text="{Binding}"/>
-                                </Border>
+                                <c:Badge Classes="bad" Text="{Binding}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -104,7 +100,7 @@
                               ItemTemplate="{StaticResource HelpStepTemplate}"/>
                 <TextBlock Name="AutoRecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
                 <Button Name="Start" Classes="accent" IsDefault="True" MinHeight="64" HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Center" FontSize="18" FontWeight="Bold"
+                        HorizontalContentAlignment="Center" FontSize="18" FontWeight="SemiBold"
                         Content="{l:Tr Filters_Start}" Command="{Binding StartCommand}"
                         IsEnabled="{Binding CanStart}"/>
                 <TextBlock Name="AutoWarning" Classes="muted" Text="{Binding AutoWarning}" TextWrapping="Wrap"/>
@@ -123,9 +119,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:FilterRow">
                                 <c:FieldRow Caption="{Binding Caption}" Was="{Binding Was}"
-                                            IsChanged="{Binding IsChanged}" Classes.dimmed="{Binding !IsEnabled}">
-                                    <ToggleSwitch OnContent="" OffContent="" MinWidth="0"
-                                                  IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}"
+                                            IsChanged="{Binding IsChanged}" IsEnabled="{Binding IsEnabled}">
+                                    <ToggleSwitch IsChecked="{Binding IsOn}"
                                                   AutomationProperties.Name="{Binding Caption}"/>
                                 </c:FieldRow>
                             </DataTemplate>
@@ -133,18 +128,13 @@
                     </ItemsControl>
                 </StackPanel>
             </Border>
-            <c:PendingBar Name="Pending" Text="{Binding PendingText}" IsPending="{Binding HasChanges}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
-                            Command="{Binding DiscardCommand}" IsEnabled="{Binding HasChanges}"/>
-                    <Button Name="Review" Classes="accent signal" Content="{l:Tr Settings_Review}"
-                            Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}"/>
-                </StackPanel>
-            </c:PendingBar>
+            <c:PendingBar Name="Pending" Text="{Binding PendingText}" IsPending="{Binding HasChanges}"
+                          CanReview="{Binding CanReview}" ReviewCommand="{Binding ReviewCommand}"
+                          DiscardCommand="{Binding DiscardCommand}"/>
         </StackPanel>
 
         <!-- Review -->
-        <c:ReviewCard Name="ReviewCard" Title="{l:Tr Filters_ReviewTitle}" Help="{l:Tr Settings_ReviewHelp}"
+        <c:ReviewCard Name="ReviewCard" Title="{l:Tr Filters_ReviewTitle}"
                       ApplyCommand="{Binding ApplyCommand}" BackCommand="{Binding BackCommand}"
                       IsBusy="{Binding IsBusy}" IsVisible="{Binding IsReviewing}">
             <ItemsControl Name="Changes" Classes="changes asked" ItemsSource="{Binding Changes}"

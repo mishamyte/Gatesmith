@@ -92,7 +92,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new filters.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new filters.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Single(ports.Reader.Commands, c => c == 0x2C);
         Assert.Equal(0x31, Hex.Parse(ports.Reader.Filters!)[0x10]);
         Click(window, Named<Button>(window, "Done"));
@@ -105,20 +105,20 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, _, _) = Connect(temp, SimReader.NfcWithFilters());
         ShowFilters(window);
-        Assert.False(Toggle(window, "Filter 2 exception").IsEnabled);
-        Assert.False(Toggle(window, "Counter: create").IsEnabled);
+        Assert.False(Toggle(window, "Filter 2 exception").IsEffectivelyEnabled);
+        Assert.False(Toggle(window, "Counter: create").IsEffectivelyEnabled);
 
         Click(window, Radio(window, "Filter 2"));
 
-        Assert.True(Toggle(window, "Filter 2 exception").IsEnabled);
-        Assert.False(Toggle(window, "Zero").IsEnabled);
-        Assert.False(Toggle(window, "OTP 2 Plus").IsEnabled);
-        Assert.True(Toggle(window, "SMK").IsEnabled);
+        Assert.True(Toggle(window, "Filter 2 exception").IsEffectivelyEnabled);
+        Assert.False(Toggle(window, "Zero").IsEffectivelyEnabled);
+        Assert.False(Toggle(window, "OTP 2 Plus").IsEffectivelyEnabled);
+        Assert.True(Toggle(window, "SMK").IsEffectivelyEnabled);
         Assert.True(Named<Button>(window, "Review").IsEnabled);
 
         Click(window, Radio(window, "Filter 1"));
 
-        Assert.True(Toggle(window, "Zero").IsEnabled);
+        Assert.True(Toggle(window, "Zero").IsEffectivelyEnabled);
         Assert.False(Named<Button>(window, "Review").IsEnabled);
     });
 
@@ -263,7 +263,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.Equal("Done: the reader accepted automatic setup.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("Done: the reader accepted automatic setup.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Equal(["Counter", "Off", "On"], Texts(Named<ItemsControl>(window, "AutoChanges")));
         Assert.Contains(
             "On this reader model, Gatesmith cannot yet confirm what every filter means.",
@@ -290,7 +290,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.Equal("The reader did not confirm the change.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("The reader did not confirm the change.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.False(Named<ItemsControl>(window, "AutoChanges").IsEffectivelyVisible);
         Assert.Null(((FiltersPageViewModel)vm.FiltersNav.Page).AutoEffect);
         Press(window, Key.Enter, PhysicalKey.Enter);
@@ -310,7 +310,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader did not confirm the change.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("The reader did not confirm the change.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Single(reader.Commands, c => c == 0x2C);
         Click(window, Named<Button>(window, "Done"));
         Assert.False(Named<Button>(window, "Review").IsEnabled);
@@ -336,7 +336,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Assert.Single(reader.Commands, c => c == 0x2C);
-        Assert.Equal("Done: the reader accepted automatic setup.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("Done: the reader accepted automatic setup.", Named<OutcomeMark>(window, "Headline").Text);
     });
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.StartsWith("The reader did not accept it", Named<TextBlock>(window, "Headline").Text);
+        Assert.StartsWith("The reader did not accept it", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Single(reader.Commands, c => c == 0x2C);
         Assert.Equal(SimReader.DefaultFilters, reader.Filters);
         Click(window, Named<Button>(window, "Done"));

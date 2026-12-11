@@ -7,8 +7,8 @@
         <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="14"/>
-        <Setter Property="Padding" Value="22,18"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Gs.CardRadius}"/>
+        <Setter Property="Padding" Value="{DynamicResource Gs.CardPadding}"/>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"

@@ -7,13 +7,12 @@ using Avalonia.Controls;
 /// Cards in pairs: side by side, each pair as tall as its taller card, in two equal columns or with the second
 /// <see cref="SideWidth"/> wide; or, when <see cref="Stacked"/> (a phone) or the first card would be narrower than
 /// <see cref="MainMinWidth"/>, one under another at their own heights, as a squeezed column or equal heights would
-/// leave a card unreadable or half empty. Hidden cards take no place: a card
-/// left alone in its row has the whole row.
+/// leave a card unreadable or half empty. Hidden cards take no place: a card left alone in its row has the whole row.
 /// </summary>
 public sealed class PairPanel : Panel
 {
     public static readonly StyledProperty<bool> StackedProperty =
-        AvaloniaProperty.Register<PairPanel, bool>(nameof(Stacked));
+        NarrowLayout.StackedProperty.AddOwner<PairPanel>();
 
     public static readonly StyledProperty<double> SpacingProperty =
         AvaloniaProperty.Register<PairPanel, double>(nameof(Spacing), 16, validate: v => v >= 0 && double.IsFinite(v));
@@ -85,9 +84,11 @@ public sealed class PairPanel : Panel
             height += RowHeight(row);
         }
 
+        // Paired, the first column asks for MainMinWidth at least: arranged at this width, the cards stay paired.
+        var main = Math.Max(widest[0], MainMinWidth);
         var pairs = !rows.Any(r => r.Length == 2) ? 0
-            : double.IsNaN(SideWidth) ? (2 * widest.Max()) + Spacing
-            : widest[0] + Spacing + SideWidth;
+            : double.IsNaN(SideWidth) ? (2 * Math.Max(main, widest[1])) + Spacing
+            : main + Spacing + SideWidth;
         return new Size(Math.Max(lone, pairs), height + (Spacing * Math.Max(0, rows.Length - 1)));
     }
 

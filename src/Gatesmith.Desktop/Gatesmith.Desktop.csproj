@@ -5,7 +5,7 @@
         <RootNamespace>Gatesmith.Desktop</RootNamespace>
         <AssemblyName>Gatesmith</AssemblyName>
         <ApplicationManifest>app.manifest</ApplicationManifest>
-        <!-- Logo H, as the window shows it (Views/MainWindow.axaml). -->
+        <!-- The logo, as the window shows it (Views/MainWindow.axaml). -->
         <ApplicationIcon>..\Gatesmith.App\Assets\gatesmith.ico</ApplicationIcon>
     </PropertyGroup>
 

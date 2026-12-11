@@ -34,9 +34,9 @@ public sealed class SettingRow : LocalizedObject
 
     public bool IsTime => Field == ParamField.OpenTime;
 
-    public bool IsChoice => Field is ParamField.Protocol or ParamField.Interface or ParamField.CodeType;
+    public bool IsChoice => ParamTexts.IsChoice(Field);
 
-    public bool IsSwitch => !IsTime && !IsChoice;
+    public bool IsSwitch => ParamTexts.IsSwitch(Field);
 
     public IReadOnlyList<Choice> Options { get; }
 

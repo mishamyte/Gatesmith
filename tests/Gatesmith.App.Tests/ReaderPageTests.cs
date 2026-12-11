@@ -250,6 +250,29 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task A_reader_that_does_not_answer_shows_no_light_or_holdings_until_a_read_works() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397);
+        ports.Reader.GarbleReads = true;
+        var (window, _) = Open(temp, ports: ports);
+
+        Click(window, Named<Button>(window, "Connect"));
+
+        var plate = Named<Faceplate>(window, "Faceplate");
+        Assert.Equal("Not read", plate.Status);
+        Assert.True(plate.IsWaiting);
+        Assert.False(Named<Border>(window, "Holds").IsEffectivelyVisible);
+        Assert.NotNull(Named<TextBlock>(window, "Problem").Text);
+
+        ports.Reader.GarbleReads = false;
+        Click(window, Named<Button>(window, "ReadAgain"));
+
+        Assert.Equal("Connected", plate.Status);
+        Assert.False(plate.IsWaiting);
+        Assert.True(Named<Border>(window, "Holds").IsEffectivelyVisible);
+    });
+
+    [Fact]
     public Task Change_beside_what_the_reader_holds_opens_its_page() => Run(temp =>
     {
         var (window, vm, _) = Connect(temp);

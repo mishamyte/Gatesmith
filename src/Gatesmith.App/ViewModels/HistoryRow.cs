@@ -55,6 +55,9 @@ public sealed partial class HistoryRow : LocalizedObject
 
     public bool IsOk { get; private init; }
 
+    /// <summary>The reader holds something other than what was asked: red, as on a change's result card.</summary>
+    public bool IsBad { get; private init; }
+
     public bool IsWarn { get; private init; }
 
     public string? Technical => showTechnical() && technical.Length > 0 ? technical : null;
@@ -214,6 +217,7 @@ public sealed partial class HistoryRow : LocalizedObject
         var any = (sent ?? result)!;
         var kind = any.Write;
         var outcome = result?.Outcome;
+        var readBack = result is { } r && RecordTexts.Data("read back", r.Technical) is not null;
         var changes = sent?.Changes ?? [];
         var noParity = RecordTexts.NoParity(reader);
         var parity = changes.FirstOrDefault(c => c.Field == ParamFields.Caption(ParamField.WiegandNoParity));
@@ -245,7 +249,8 @@ public sealed partial class HistoryRow : LocalizedObject
             technical)
         {
             IsOk = RecordTexts.IsOk(outcome),
-            IsWarn = RecordTexts.IsWarn(outcome),
+            IsBad = RecordTexts.IsBad(outcome, readBack),
+            IsWarn = RecordTexts.IsWarn(outcome, readBack),
             ReaderStep = reader,
             Sent = sent,
             Result = result,

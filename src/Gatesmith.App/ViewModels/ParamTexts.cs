@@ -33,10 +33,17 @@ internal static class ParamTexts
         _ => "Field_Length",
     }];
 
-    /// <summary>
-    /// A field's value as the user knows it. <paramref name="noParity"/> picks the Wiegand names without parity bits,
-    /// as the reader's own Wiegand-without-parity switch does.
-    /// </summary>
+    /// <summary>A setting picked from a list (the others are switches, but the open time, a number).</summary>
+    public static bool IsChoice(ParamField field) =>
+        field is ParamField.Protocol or ParamField.Interface or ParamField.CodeType;
+
+    /// <summary>A setting that is on or off.</summary>
+    public static bool IsSwitch(ParamField field) => field != ParamField.OpenTime && !IsChoice(field);
+
+    /// <summary>What <paramref name="p"/> holds for <paramref name="field"/>, as the user knows it.</summary>
+    public static string Held(ParamBlock p, ParamField field) =>
+        Value(field, ParamFields.Value(p, field), p.WiegandNoParity);
+
     /// <summary>What a setting does, in a line; null where no capture or document says it plainly.</summary>
     public static string? Help(ParamField field) => field switch
     {
@@ -48,6 +55,10 @@ internal static class ParamTexts
         _ => null,
     };
 
+    /// <summary>
+    /// A field's value as the user knows it. <paramref name="noParity"/> picks the Wiegand names without parity bits,
+    /// as the reader's own Wiegand-without-parity switch does.
+    /// </summary>
     public static string Value(ParamField field, int? value, bool noParity) => value switch
     {
         null => L["Value_Absent"],

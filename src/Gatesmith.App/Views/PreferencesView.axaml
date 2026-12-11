@@ -33,14 +33,14 @@
 
         <Border Classes="card">
             <c:FieldRow Classes="heading" Caption="{l:Tr Prefs_Technical}" Help="{l:Tr Prefs_TechnicalNote}">
-                <ToggleSwitch Name="Technical" OnContent="" OffContent="" IsChecked="{Binding ShowTechnical}"
+                <ToggleSwitch Name="Technical" IsChecked="{Binding ShowTechnical}"
                               AutomationProperties.Name="{l:Tr Prefs_Technical}"/>
             </c:FieldRow>
         </Border>
 
         <Border Classes="card">
             <c:FieldRow Classes="heading" Caption="{l:Tr Prefs_AutoConnect}" Help="{l:Tr Prefs_AutoConnectNote}">
-                <ToggleSwitch Name="AutoConnect" OnContent="" OffContent="" IsChecked="{Binding AutoConnect}"
+                <ToggleSwitch Name="AutoConnect" IsChecked="{Binding AutoConnect}"
                               AutomationProperties.Name="{l:Tr Prefs_AutoConnect}"/>
             </c:FieldRow>
         </Border>

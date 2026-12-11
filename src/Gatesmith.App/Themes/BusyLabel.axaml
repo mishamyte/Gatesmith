@@ -8,23 +8,12 @@
             <ControlTemplate>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <c:LineIcon Name="PART_Spinner" Classes="spinner" Width="16" Height="16"
-                                VerticalAlignment="Center" IsVisible="{TemplateBinding IsBusy}"/>
+                                VerticalAlignment="Center" IsVisible="{TemplateBinding IsBusy}"
+                                Classes.spin="{Binding IsBusy, RelativeSource={RelativeSource TemplatedParent}}"/>
                     <TextBlock Text="{TemplateBinding Shown}" VerticalAlignment="Center"/>
                 </StackPanel>
             </ControlTemplate>
         </Setter>
 
-        <Style Selector="^[IsBusy=True] /template/ c|LineIcon#PART_Spinner">
-            <Style.Animations>
-                <Animation Duration="0:0:0.9" IterationCount="Infinite">
-                    <KeyFrame Cue="0%">
-                        <Setter Property="RotateTransform.Angle" Value="0"/>
-                    </KeyFrame>
-                    <KeyFrame Cue="100%">
-                        <Setter Property="RotateTransform.Angle" Value="360"/>
-                    </KeyFrame>
-                </Animation>
-            </Style.Animations>
-        </Style>
     </ControlTheme>
 </ResourceDictionary>

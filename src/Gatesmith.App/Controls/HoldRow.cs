@@ -25,7 +25,7 @@ public sealed class HoldRow : TemplatedControl
         AvaloniaProperty.Register<HoldRow, object?>(nameof(Action));
 
     public static readonly StyledProperty<bool> StackedProperty =
-        AvaloniaProperty.Register<HoldRow, bool>(nameof(Stacked));
+        NarrowLayout.StackedProperty.AddOwner<HoldRow>();
 
     public string? Caption
     {

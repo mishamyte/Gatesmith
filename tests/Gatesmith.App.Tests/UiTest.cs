@@ -15,6 +15,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Gatesmith.App.Controls;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Preferences;
 using Gatesmith.App.Readers;
@@ -33,7 +34,7 @@ public abstract class UiTest(UiSession ui)
     protected static PreferencesStore Store(TempFolder temp) => new(temp.File(PreferencesStore.FileName));
 
     /// <summary>
-    /// Every text shown is a Ukrainian string, a name, a language's own name, the log folder, or a step's number.
+    /// Every text shown is a Ukrainian string, a name, a language's own name, the log folder, or a number.
     /// </summary>
     protected static void AssertAllUkrainian(Window window, MainViewModel vm, string where)
     {
@@ -125,6 +126,10 @@ public abstract class UiTest(UiSession ui)
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
 
     protected static ToggleSwitch Technical(Visual root) => Named<ToggleSwitch>(root, "Technical");
+
+    /// <summary>The tone of the outcome mark named <paramref name="name"/>: ok, bad, or none (yellow).</summary>
+    protected static string[] Marks(Visual root, string name) =>
+        [.. Named<OutcomeMark>(root, name).Classes.Where(c => c is "ok" or "bad")];
 
     protected static T Named<T>(Visual root, string name)
         where T : Control =>

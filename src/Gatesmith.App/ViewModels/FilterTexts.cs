@@ -1,12 +1,18 @@
 namespace Gatesmith.App.ViewModels;
 
 using Gatesmith.App.Localization;
+using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>Filter switches in the current language; card families (Zero, OTP, MF3, SMK) keep their names.</summary>
 internal static class FilterTexts
 {
     private static Localizer L => Localizer.Instance;
+
+    /// <summary>The filters as <paramref name="read"/> holds them, when they read as switches.</summary>
+    public static FilterSet? AsRead(ReadResult? read) => read is { Filters: { HasValidHeader: true } f } r
+        ? f.Decode(r.Capabilities.ZeroInverted)
+        : null;
 
     public static string Caption(FilterField field) => field switch
     {

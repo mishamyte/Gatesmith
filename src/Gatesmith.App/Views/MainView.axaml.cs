@@ -1,6 +1,7 @@
 namespace Gatesmith.App.Views;
 
 using Avalonia.Controls;
+using Gatesmith.App.Controls;
 
 /// <summary>The shell: a sidebar when wide, a top bar and tabs (class <c>compact</c>) when narrow.</summary>
 public partial class MainView : UserControl
@@ -19,6 +20,8 @@ public partial class MainView : UserControl
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        Classes.Set("compact", e.NewSize.Width < CompactWidth);
+        var compact = e.NewSize.Width < CompactWidth;
+        Classes.Set("compact", compact);
+        NarrowLayout.SetStacked(this, compact);
     }
 }

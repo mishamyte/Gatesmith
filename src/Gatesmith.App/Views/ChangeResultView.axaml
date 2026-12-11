@@ -6,11 +6,8 @@
              x:DataType="vm:ChangeResult">
     <!-- How a change went: its mark and one sentence, then each step of applying it, then why it stopped. -->
     <StackPanel Spacing="14">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <c:OutcomeMark Name="Mark" Classes.ok="{Binding IsOk}" Classes.bad="{Binding IsBad}"/>
-            <TextBlock Name="Headline" Grid.Column="1" Classes="h2" Text="{Binding Headline}" TextWrapping="Wrap"
-                       VerticalAlignment="Center"/>
-        </Grid>
+        <c:OutcomeMark Name="Headline" Text="{Binding Headline}" Classes.ok="{Binding IsOk}"
+                       Classes.bad="{Binding IsBad}"/>
         <ItemsControl Name="Steps" ItemsSource="{Binding Steps}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:StepRow">

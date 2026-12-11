@@ -1,7 +1,8 @@
 <!-- What is not sent yet, and the buttons that review or drop it (Controls/PendingBar.cs). -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:c="using:Gatesmith.App.Controls">
+                    xmlns:c="using:Gatesmith.App.Controls"
+                    xmlns:l="using:Gatesmith.App.Localization">
     <ControlTheme x:Key="{x:Type c:PendingBar}" TargetType="c:PendingBar">
         <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
@@ -18,15 +19,21 @@
                                  Fill="{DynamicResource Gs.Signal}" IsVisible="{TemplateBinding IsPending}"/>
                         <TextBlock Name="PART_Text" Grid.Column="1" Text="{TemplateBinding Text}" TextWrapping="Wrap"
                                    VerticalAlignment="Center"/>
-                        <ContentPresenter Name="PART_Actions" Content="{TemplateBinding Actions}"
-                                          VerticalAlignment="Center"/>
+                        <!-- Named for screen readers and tests; one bar a page. -->
+                        <StackPanel Name="PART_Actions" Orientation="Horizontal" Spacing="10"
+                                    VerticalAlignment="Center">
+                            <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
+                                    Command="{TemplateBinding DiscardCommand}" IsEnabled="{TemplateBinding IsPending}"/>
+                            <Button Name="Review" Classes="accent signal" Content="{l:Tr Settings_Review}"
+                                    Command="{TemplateBinding ReviewCommand}" IsEnabled="{TemplateBinding CanReview}"/>
+                        </StackPanel>
                     </Grid>
                 </Border>
             </ControlTemplate>
         </Setter>
 
-        <!-- Set by styles, not in the template, so Stacked can change them. -->
-        <Style Selector="^ /template/ ContentPresenter#PART_Actions">
+        <!-- Set by styles, not in the template, so Stacked and IsPending can change them. -->
+        <Style Selector="^ /template/ StackPanel#PART_Actions">
             <Setter Property="Grid.Column" Value="2"/>
             <Setter Property="Margin" Value="16,0,0,0"/>
         </Style>
@@ -41,7 +48,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
             <Setter Property="FontWeight" Value="Medium"/>
         </Style>
-        <Style Selector="^[Stacked=True] /template/ ContentPresenter#PART_Actions">
+        <Style Selector="^[Stacked=True] /template/ StackPanel#PART_Actions">
             <Setter Property="Grid.Row" Value="1"/>
             <Setter Property="Grid.Column" Value="1"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>

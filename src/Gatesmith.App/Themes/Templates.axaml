@@ -3,6 +3,13 @@
                     xmlns:c="using:Gatesmith.App.Controls"
                     xmlns:l="using:Gatesmith.App.Localization"
                     xmlns:vm="using:Gatesmith.App.ViewModels">
+    <!-- The app's mark: the logo and the name, in the sidebar and in the phone's top bar. -->
+    <ControlTemplate x:Key="BrandTemplate">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+            <Image Source="{DynamicResource Gs.Logo}" Width="28" Height="28"/>
+            <TextBlock Text="Gatesmith" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+    </ControlTemplate>
     <!-- A field a change sets: its name, then its value before → after. The list's classes style it (Styles.axaml). -->
     <DataTemplate x:Key="ChangeRowTemplate" x:DataType="vm:ChangeRow">
         <Grid Classes="change" ColumnDefinitions="*,*">
@@ -26,15 +33,16 @@
         </Grid>
     </DataTemplate>
 
-    <!-- A change as a small card, its words first and how it ended beside them: History's lists on a phone, and the
-     Reader page's last changes. -->
+    <!-- A change as a small card, its words first and how it ended beside them: History's change lists on a phone, and
+         the Reader page's last changes. -->
     <DataTemplate x:Key="HistoryCardTemplate" x:DataType="vm:HistoryRow">
         <Border Classes="row">
             <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap"/>
                     <c:Badge Grid.Column="1" Text="{Binding Badge}"
-                             IsOk="{Binding IsOk}" IsWarn="{Binding IsWarn}" IsVisible="{Binding IsWrite}"/>
+                             Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}"
+                             Classes.bad="{Binding IsBad}" IsVisible="{Binding IsWrite}"/>
                 </Grid>
                 <WrapPanel ItemSpacing="12">
                     <TextBlock Classes="muted small" Text="{Binding When}"/>

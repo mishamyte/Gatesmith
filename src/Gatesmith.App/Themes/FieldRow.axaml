@@ -13,9 +13,9 @@
                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                         <StackPanel VerticalAlignment="Center" Spacing="2">
                             <TextBlock Name="PART_Caption" Text="{TemplateBinding Caption}" TextWrapping="Wrap"/>
-                            <TextBlock Classes="optional muted small" Text="{TemplateBinding Help}"
+                            <TextBlock Name="PART_Help" Classes="optional muted" Text="{TemplateBinding Help}"
                                        TextWrapping="Wrap"/>
-                            <TextBlock Classes="optional muted small" Text="{TemplateBinding Was}"
+                            <TextBlock Name="PART_Was" Classes="optional muted" Text="{TemplateBinding Was}"
                                        TextWrapping="Wrap"/>
                             <TextBlock Classes="problem small" Text="{TemplateBinding Problem}"/>
                         </StackPanel>
@@ -26,7 +26,11 @@
             </ControlTemplate>
         </Setter>
 
-        <!-- Set by styles, not in the template, so Stacked can change them. -->
+        <!-- Set by styles, not in the template, so Stacked and the heading class can change them. The help's size is
+             not the global small class's: an application style would win over this theme's heading. -->
+        <Style Selector="^ /template/ TextBlock#PART_Help, ^ /template/ TextBlock#PART_Was">
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
         <Style Selector="^ /template/ ContentPresenter#PART_Control">
             <Setter Property="Grid.Column" Value="1"/>
             <Setter Property="Margin" Value="16,0,0,0"/>
@@ -44,10 +48,10 @@
             <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
-        <Style Selector="^.heading /template/ TextBlock.small">
+        <Style Selector="^.heading /template/ TextBlock#PART_Help">
             <Setter Property="FontSize" Value="14"/>
         </Style>
-        <Style Selector="^.dimmed /template/ TextBlock#PART_Caption">
+        <Style Selector="^:disabled /template/ TextBlock#PART_Caption">
             <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
         </Style>
         <Style Selector="^[Stacked=True][ControlBelow=True] /template/ ContentPresenter#PART_Control">

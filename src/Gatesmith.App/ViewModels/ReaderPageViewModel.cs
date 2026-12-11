@@ -9,7 +9,8 @@ using Gatesmith.Protocol;
 /// <summary>
 /// The reader page. Before a connection: the converter to connect on (one is named, several are offered as a choice)
 /// and why Gatesmith waits for a click. Once connected: the reader's faceplate (model, status, firmware, mode, port,
-/// when it was read, read again, disconnect), what it holds with the way to change each part, and this run's changes.
+/// when it was read, read again, disconnect), what it holds with the page that shows or changes each part, and this
+/// run's changes.
 /// Connecting only reads.
 /// </summary>
 public sealed partial class ReaderPageViewModel : PageViewModel
@@ -106,11 +107,10 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public string? PortWhere => OnePort ? L.Format("Reader_PortWhere", reader.Ports[0].Name) : null;
 
     /// <summary>
-    /// What Connect says: that it is reading, to try a port in use now (it connects by itself once free), to connect
-    /// again after a problem, or to connect.
+    /// What Connect says when it is not reading: to try a port in use now (it connects by itself once free), to
+    /// connect again after a problem, or to connect.
     /// </summary>
-    public string ConnectText => L[IsConnecting ? "Reader_Connecting"
-        : reader.BusyPort is not null ? "Reader_TryNow"
+    public string ConnectText => L[reader.BusyPort is not null ? "Reader_TryNow"
         : reader.Problem is not null ? "Reader_ConnectAgain"
         : "Reader_Connect"];
 
@@ -141,13 +141,23 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// <summary>The firmware version alone, for the list of what the reader holds.</summary>
     public string? FirmwareVersion => Device?.Firmware.ToString();
 
-    /// <summary>The reader's status light: on, unless it waits in update mode or an update runs.</summary>
-    public bool StatusOk => reader.State is ReaderState.Current or ReaderState.Stale && !reader.IsFlashing;
+    /// <summary>
+    /// The reader's status light: on once read, unless it waits in update mode or an update runs. A port that opened
+    /// on a reader that did not answer keeps it off.
+    /// </summary>
+    public bool StatusOk => HasRead && reader.State is ReaderState.Current or ReaderState.Stale && !reader.IsFlashing;
 
     /// <summary>What the status light says.</summary>
     public string Status => L[reader.IsFlashing ? "Reader_StatusUpdating"
+        : !HasRead ? "Reader_StatusNotRead"
         : StatusOk ? "Reader_StatusConnected"
         : "Reader_StatusUpdateMode"];
+
+    /// <summary>The reader answered a read on this connection.</summary>
+    public bool HasRead => reader.Last is not null;
+
+    /// <summary>What the reader holds, and this run's last changes: once a connection read the reader.</summary>
+    public bool ShowsHolds => ShowsReader && HasRead;
 
     /// <summary>The port the reader is on, as the user knows it.</summary>
     public string? Port => reader.Port is { } p ? Label(p) : null;
@@ -162,9 +172,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public string? ModeHelp => reader.Last?.Params is { } p ? ParamTexts.ModeHelp(p.Mode) : null;
 
     /// <summary>The output to the controller: its protocol, or null when the settings were not read.</summary>
-    public string? Output => reader.Last?.Params is { } p
-        ? ParamTexts.Value(ParamField.Protocol, ParamFields.Value(p, ParamField.Protocol), p.WiegandNoParity)
-        : null;
+    public string? Output => reader.Last?.Params is { } p ? ParamTexts.Held(p, ParamField.Protocol) : null;
 
     /// <summary>
     /// The rest of the settings the Settings page offers, in one line: the lists with their values, then the switches
@@ -216,8 +224,11 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         Note is not null && (reader.State == ReaderState.Stale || (reader.State == ReaderState.Current
             && reader.Last is { Params: null, ParamsRead: BlockRead.Refused or BlockRead.TooShort }));
 
-    /// <summary>An update did not finish: the note leads to the Firmware page.</summary>
-    public bool NoteOffersUpdate => reader.State is ReaderState.UpdateMode or ReaderState.UpdateModeStuck;
+    /// <summary>
+    /// An update did not finish and may start again here: the note leads to the Firmware page. Not when it cannot
+    /// start here (<see cref="ReaderState.UpdateModeStuck"/>), which the note says.
+    /// </summary>
+    public bool NoteOffersUpdate => reader.State == ReaderState.UpdateMode;
 
     /// <summary>The raw identity and replies, with technical details on.</summary>
     public string? Technical => preferences.Current.ShowTechnical && reader.Last is { } r
@@ -237,12 +248,9 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
     private DeviceInfo? Device => reader.Last?.Device;
 
-    /// <summary>The filters as last read, when they read as switches.</summary>
-    private FilterSet? FilterSet => reader.Last is { Filters: { HasValidHeader: true } f } r
-        ? f.Decode(r.Capabilities.ZeroInverted)
-        : null;
+    private FilterSet? FilterSet => FilterTexts.AsRead(reader.Last);
 
-    /// <summary>Neither connected nor connecting: the page offers the ports.</summary>
+    /// <summary>Neither connected nor connecting.</summary>
     private bool Idle => !IsConnected && !IsConnecting;
 
     /// <summary>The reader's product name and firmware: "Matrix-II MF-I · Firmware 0.0.15".</summary>
@@ -280,11 +288,10 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     private static string Summary(ParamBlock p, ParamField[] offered)
     {
         var lists = offered
-            .Where(f => f is ParamField.Interface or ParamField.CodeType or ParamField.OpenTime)
-            .Select(f => $"{ParamTexts.Caption(f)}: {ParamTexts.Value(f, ParamFields.Value(p, f), p.WiegandNoParity)}");
+            .Where(f => f != ParamField.Protocol && !ParamTexts.IsSwitch(f))
+            .Select(f => $"{ParamTexts.Caption(f)}: {ParamTexts.Held(p, f)}");
         var on = offered
-            .Where(f => f is not (ParamField.Protocol or ParamField.Interface or ParamField.CodeType
-                or ParamField.OpenTime) && ParamFields.Value(p, f) == 1)
+            .Where(f => ParamTexts.IsSwitch(f) && ParamFields.Value(p, f) == 1)
             .Select(ParamTexts.Caption)
             .ToList();
         var switches = on.Count > 0 ? L.Format("Reader_SwitchesOn", string.Join(", ", on)) : L["Reader_SwitchesOff"];
@@ -364,7 +371,10 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     [RelayCommand]
     private Task DisconnectAsync() => reader.DisconnectAsync();
 
-    /// <summary>Turns automatic connection on; the next watch connects to the only Z-397.</summary>
+    /// <summary>
+    /// Turns automatic connection on. The next watch connects only if one Z-397 is plugged in and was not connected or
+    /// tried since it was plugged in.
+    /// </summary>
     [RelayCommand]
     private Task ConnectByItselfAsync()
     {

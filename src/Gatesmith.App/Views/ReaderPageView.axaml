@@ -57,8 +57,9 @@
             </c:NoticeCard>
         </StackPanel>
 
-        <!-- Connected: what the reader holds, each part with the page that changes it; this run's changes beside. -->
-        <c:PairPanel Spacing="20" SideWidth="300" MainMinWidth="460" IsVisible="{Binding ShowsReader}">
+        <!-- Once read: what the reader holds, each part with the page that shows or changes it; this run's changes
+             beside. The first column is wide enough for a row's caption (HoldRow's 130), its value and its button. -->
+        <c:PairPanel Spacing="20" SideWidth="300" MainMinWidth="460" IsVisible="{Binding ShowsHolds}">
             <Border Name="Holds" Classes="card" Padding="0">
                 <StackPanel>
                     <c:HoldRow Name="OutputRow" Classes="top" Caption="{l:Tr Reader_Output}" Value="{Binding Output}"
@@ -132,7 +133,8 @@
                                   Classes.warn="{Binding ProblemIsWait}" Classes.bad="{Binding !ProblemIsWait}"/>
                     <Button Name="Connect" Classes="accent" Command="{Binding ConnectCommand}"
                             IsEnabled="{Binding !IsBusy}">
-                        <c:BusyLabel Name="ConnectText" Text="{Binding ConnectText}" IsBusy="{Binding IsConnecting}"/>
+                        <c:BusyLabel Name="ConnectText" Text="{Binding ConnectText}"
+                                     BusyText="{l:Tr Reader_Connecting}" IsBusy="{Binding IsConnecting}"/>
                     </Button>
                 </StackPanel>
             </Border>

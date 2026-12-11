@@ -72,9 +72,10 @@ dotnet tool restore && dotnet fantomas src tests                                
    `IPlatform` is `TopLevelPlatform` on both heads, which tells Android apart itself. `Gatesmith.Android` is the Android
    head (`AndroidReaderPorts` over `UsbConverters`; plugging in a converter in `Resources/xml/device_filter.xml` offers
    to open the app). `MainView` turns `compact` below `MainView.CompactWidth` (1000 px: a phone either way up, or a
-   narrowed desktop window): a top bar (its gear opens Preferences, whose cross goes back to the page it was opened
-   from) and five tabs (`TabStrip`) instead of the sidebar, `PairPanel` cards stack, and History's lists turn into
-   cards; `ShellTests` checks every page on both sides of it in every language for squeezed cards and cut-off text.
+   narrowed desktop window): a top bar (its gear opens Preferences; there a cross in its place goes back to the page
+   shown before) and five tabs (`TabStrip`) instead of the sidebar, the controls laid out for it stack (the inherited
+   `NarrowLayout.Stacked`: `PairPanel` cards, the faceplate, setting rows), and History's lists turn into cards;
+   `ShellTests` checks every page on both sides of it in every language for squeezed cards and cut-off text.
    `GatesmithApp.CreateMain` loads and applies the preferences
    (`preferences.json` next to `sessions`). `AutoConnect` connects to the only Z-397 plugged in, once per plug-in
    (`PortWatch` looks every 2 s, the listing off the UI thread, and stops while the Android app is in the background; a

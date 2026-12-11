@@ -60,14 +60,14 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Equal(
             ["Save the current settings", "Done", "Check the reader still holds them", "Done",
                 "Send the change, once", "Done", "Read it back", "Done"],
             Texts(Named<ItemsControl>(window, "Steps")));
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
         Assert.True(Named<Button>(window, "Undo").IsEffectivelyVisible);
-        Assert.Equal(["ok"], Named<OutcomeMark>(window, "Mark").Classes.Where(c => !c.StartsWith(':')));
+        Assert.Equal(["ok"], Marks(window, "Headline"));
     });
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Equal(2, ports.Reader.Commands.Count(c => c == Command.WriteParams));
         Click(window, Named<Button>(window, "Done"));
         Assert.Equal("Factory settings", Selected(window, "Protocol"));
@@ -153,12 +153,39 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader did not confirm the change.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("The reader did not confirm the change.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Contains("No answer", Texts(Named<ItemsControl>(window, "Steps")));
-        Assert.DoesNotContain(Named<OutcomeMark>(window, "Mark").Classes, c => c is "ok" or "bad");
+        Assert.Empty(Marks(window, "Headline"));
+        var noAnswer = window.GetVisualDescendants().OfType<StepLine>().Single(s => s.Detail == "No answer");
+        Assert.Contains("unknown", noAnswer.Classes);
+        Assert.DoesNotContain("failed", noAnswer.Classes);
         Assert.StartsWith("The reader did not confirm the change, so", Named<TextBlock>(window, "ResultProblem").Text);
+        Assert.Contains("warn", Named<TextBlock>(window, "ResultProblem").Classes);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
         Assert.True(Named<Button>(window, "Undo").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Applying_locks_the_review_until_the_write_ends() => Run(temp =>
+    {
+        var (window, ports) = Connected(temp);
+        Pick(window, "Protocol", "Wiegand 26");
+        Click(window, Named<Button>(window, "Review"));
+        var gate = new TaskCompletionSource();
+        ports.Reader.Gate = gate.Task;
+
+        Click(window, Named<Button>(window, "Apply"));
+        Dispatch();
+
+        Assert.False(Named<Button>(window, "Apply").IsEffectivelyEnabled);
+        Assert.False(Named<Button>(window, "Back").IsEffectivelyEnabled);
+        var apply = Named<ReviewCard>(window, "ReviewCard").GetVisualDescendants().OfType<BusyLabel>().Single();
+        Assert.Equal("Applying…", apply.Shown);
+        gate.SetResult();
+        Dispatch();
+
+        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });
 
     [Fact]
@@ -171,7 +198,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("Nothing was sent.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("Nothing was sent.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Equal(
             "The reader's settings changed since they were read. Review the change again.",
             Named<TextBlock>(window, "ResultProblem").Text);
@@ -237,7 +264,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.All(also, t => Assert.Equal(FontWeight.Normal, t.FontWeight));
         Assert.NotEqual(asked[0].Foreground, also[0].Foreground);
         Click(window, Named<Button>(window, "Apply"));
-        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
     });
 
     [Fact]
@@ -307,7 +334,8 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal(
             "The reader accepted the change, but reading it back failed, so it is not confirmed.",
-            Named<TextBlock>(window, "Headline").Text);
+            Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Empty(Marks(window, "Headline"));
         Assert.True(Named<NoticeCard>(window, "Stale").IsEffectivelyVisible);
         Assert.False(Named<Button>(window, "Undo").IsEffectivelyVisible);
 
@@ -329,7 +357,8 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.StartsWith("The reader took the change, but", Named<TextBlock>(window, "Headline").Text);
+        Assert.StartsWith("The reader took the change, but", Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal(["bad"], Marks(window, "Headline"));
         var differs = Texts(Named<ItemsControl>(window, "Differs"));
         Assert.Equal(["Protocol", "Wiegand 26", "Wiegand 34"], differs.Take(3));
         Assert.Contains("Interface", differs);
@@ -361,7 +390,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         ports.Reader.Gate = null;
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Null(Named<TextBlock>(window, "SettingsNotice").Text);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });
@@ -404,7 +433,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new settings.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("The reader holds the new settings.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.Null(Named<TextBlock>(window, "SettingsNotice").Text);
         Assert.Equal(2, ports.Reader.Commands.Count(c => c == Command.WriteParams));
         Click(window, Named<Button>(window, "Done"));
@@ -437,7 +466,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("Nothing was sent.", Named<TextBlock>(window, "Headline").Text);
+        Assert.Equal("Nothing was sent.", Named<OutcomeMark>(window, "Headline").Text);
         Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
         Click(window, Named<Button>(window, "Done"));
         Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
@@ -445,11 +474,11 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Theory]
-    [InlineData(0, "The reader refused the change and holds what it held before.", false)]
-    [InlineData(1, "The reader refused the change, yet its settings changed. Check them.", true)]
-    [InlineData(2, "The reader refused the change, and reading it back failed.", false)]
+    [InlineData(0, "The reader refused the change and holds what it held before.", false, false)]
+    [InlineData(1, "The reader refused the change, yet its settings changed. Check them.", true, true)]
+    [InlineData(2, "The reader refused the change, and reading it back failed.", false, false)]
     public Task A_refused_change_says_how_and_offers_undo_only_when_something_changed(
-        int how, string headline, bool undo) => Run(temp =>
+        int how, string headline, bool undo, bool bad) => Run(temp =>
     {
         var (window, ports) = Connected(temp);
         ports.Reader.WriteStatus = 0x02;
@@ -463,7 +492,8 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Review"));
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.StartsWith(headline, Named<TextBlock>(window, "Headline").Text);
+        Assert.StartsWith(headline, Named<OutcomeMark>(window, "Headline").Text);
+        Assert.Equal(bad ? ["bad"] : [], Marks(window, "Headline"));
         Assert.Equal(undo, Named<Button>(window, "Undo").IsEffectivelyVisible);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });

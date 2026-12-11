@@ -22,19 +22,18 @@
         </DataTemplate>
         <DataTemplate x:Key="ChangeRow" x:DataType="vm:HistoryRow">
             <Border Classes="row">
-                <Grid ColumnDefinitions="70,170,*,130">
+                <Grid ColumnDefinitions="70,170,*,130" ColumnSpacing="12">
                     <TextBlock Classes="muted" Text="{Binding When}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Reader}" TextWrapping="Wrap"
-                               Margin="0,0,12,0"/>
-                    <ContentControl Grid.Column="2" Margin="0,0,12,0" Content="{Binding}"
-                                    ContentTemplate="{StaticResource ChangeWords}"/>
-                    <c:Badge Grid.Column="3" Text="{Binding Badge}" IsOk="{Binding IsOk}" IsWarn="{Binding IsWarn}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Reader}" TextWrapping="Wrap"/>
+                    <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource ChangeWords}"/>
+                    <c:Badge Grid.Column="3" Text="{Binding Badge}"
+                             Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"/>
                 </Grid>
             </Border>
         </DataTemplate>
         <DataTemplate x:Key="SessionRow" x:DataType="vm:ArchiveRow">
             <Border Classes="row">
-                <Grid>
+                <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="190"/>
                         <ColumnDefinition Width="*"/>
@@ -42,15 +41,14 @@
                         <ColumnDefinition Width="140"/>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="open"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="2" Margin="0,0,12,0">
+                    <StackPanel Spacing="2">
                         <TextBlock FontWeight="SemiBold" Text="{Binding Date}"/>
                         <TextBlock Classes="muted small" Text="{Binding Span}" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="{Binding Readers}" TextWrapping="Wrap"
-                               Margin="0,0,12,0"/>
-                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding What}"
-                               TextWrapping="Wrap" Margin="0,0,12,0"/>
-                    <c:Badge Grid.Column="3" Text="{Binding Outcome}" IsOk="{Binding IsOk}" IsWarn="{Binding IsWarn}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Readers}" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding What}" TextWrapping="Wrap"/>
+                    <c:Badge Grid.Column="3" Text="{Binding Outcome}"
+                             Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"/>
                     <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Center"
                             Content="{l:Tr History_Open}" Command="{Binding OpenCommand}"/>
                 </Grid>
@@ -61,11 +59,12 @@
                 <Grid ColumnDefinitions="60,Auto,*,Auto" ColumnSpacing="14">
                     <TextBlock Classes="muted" Text="{Binding When}"/>
                     <Ellipse Grid.Column="1" Classes="dot" Classes.ok="{Binding IsOk}"
-                             Classes.warn="{Binding IsWarn}"/>
+                             Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"/>
                     <ContentControl Grid.Column="2" Content="{Binding}"
                                     ContentTemplate="{StaticResource ChangeWords}"/>
                     <c:Badge Grid.Column="3" Text="{Binding Badge}"
-                             IsOk="{Binding IsOk}" IsWarn="{Binding IsWarn}" IsVisible="{Binding IsWrite}"/>
+                             Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}"
+                             Classes.bad="{Binding IsBad}" IsVisible="{Binding IsWrite}"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -80,7 +79,8 @@
                     </StackPanel>
                     <StackPanel Grid.Column="1" Spacing="8">
                         <c:Badge Text="{Binding Outcome}"
-                                 IsOk="{Binding IsOk}" IsWarn="{Binding IsWarn}" HorizontalAlignment="Right"/>
+                                 Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}"
+                                 Classes.bad="{Binding IsBad}" HorizontalAlignment="Right"/>
                         <Button Classes="quiet" HorizontalAlignment="Right" Content="{l:Tr History_Open}"
                                 Command="{Binding OpenCommand}"/>
                     </StackPanel>
@@ -137,6 +137,9 @@
         <Style Selector="Ellipse.dot.warn">
             <Setter Property="Fill" Value="{DynamicResource Gs.Warn}"/>
         </Style>
+        <Style Selector="Ellipse.dot.bad">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Danger}"/>
+        </Style>
     </UserControl.Styles>
 
     <StackPanel Spacing="20">
@@ -172,7 +175,7 @@
             </WrapPanel>
             <Border Classes="card" Padding="0">
                 <StackPanel>
-                    <Grid Classes="head" ColumnDefinitions="70,170,*,130" Margin="20,14">
+                    <Grid Classes="head" ColumnDefinitions="70,170,*,130" ColumnSpacing="12" Margin="20,14">
                         <TextBlock Text="{l:Tr History_When}"/>
                         <TextBlock Grid.Column="1" Text="{l:Tr History_Reader}"/>
                         <TextBlock Grid.Column="2" Text="{l:Tr History_Change}"/>
@@ -213,7 +216,7 @@
             <!-- The head's last column is as wide as the rows' Open button, so each title sits over its values. -->
             <Border Classes="card" Padding="0">
                 <StackPanel Grid.IsSharedSizeScope="True">
-                    <Grid Classes="head" Margin="20,14">
+                    <Grid Classes="head" ColumnSpacing="12" Margin="20,14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="190"/>
                             <ColumnDefinition Width="*"/>

@@ -38,8 +38,8 @@
             <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
         </Style>
 
-        <!-- Wide: the sidebar. Compact (a phone, a narrowed window): a top bar whose menu has Preferences, and tabs
-             below for the pages. -->
+        <!-- Wide: the sidebar. Compact (a phone, a narrowed window): a top bar whose gear opens Preferences, and tabs
+             below for the pages. Compact also stacks the controls laid out for it (NarrowLayout, in code). -->
         <Style Selector="Border#TopBar, Border#TabBar">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
@@ -51,21 +51,6 @@
         </Style>
         <Style Selector="v|MainView.compact Border#TopBar, v|MainView.compact Border#TabBar">
             <Setter Property="IsVisible" Value="True"/>
-        </Style>
-        <Style Selector="v|MainView.compact c|PairPanel">
-            <Setter Property="Stacked" Value="True"/>
-        </Style>
-        <Style Selector="v|MainView.compact c|Faceplate">
-            <Setter Property="Stacked" Value="True"/>
-        </Style>
-        <Style Selector="v|MainView.compact c|HoldRow">
-            <Setter Property="Stacked" Value="True"/>
-        </Style>
-        <Style Selector="v|MainView.compact c|PendingBar">
-            <Setter Property="Stacked" Value="True"/>
-        </Style>
-        <Style Selector="v|MainView.compact c|FieldRow">
-            <Setter Property="Stacked" Value="True"/>
         </Style>
         <!-- A page's title beside its buttons on a phone: one long word ("Считыватель") must still fit. -->
         <Style Selector="v|MainView.compact TextBlock.h1">
@@ -81,10 +66,7 @@
                 BorderBrush="{DynamicResource Gs.SideLine}" BorderThickness="0,0,1,0" Padding="14,20">
             <!-- In screen order, so Tab goes from top to bottom. -->
             <Grid RowDefinitions="Auto,*,Auto">
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="10,4,10,18">
-                    <Image Source="{StaticResource Gs.Logo}" Width="28" Height="28"/>
-                    <TextBlock Text="Gatesmith" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                </StackPanel>
+                <TemplatedControl Grid.Row="0" Template="{StaticResource BrandTemplate}" Margin="10,4,10,18"/>
 
                 <StackPanel Grid.Row="1" Spacing="4">
                     <RadioButton Name="ReaderButton" Theme="{StaticResource NavButton}" GroupName="nav"
@@ -149,9 +131,7 @@
 
         <Border Name="TopBar" Grid.Column="1" Padding="20,12,12,4">
             <Grid ColumnDefinitions="Auto,*,Auto">
-                <Image Source="{StaticResource Gs.Logo}" Width="28" Height="28"/>
-                <TextBlock Grid.Column="1" Text="Gatesmith" FontSize="17" FontWeight="SemiBold" Margin="10,0"
-                           VerticalAlignment="Center"/>
+                <TemplatedControl Template="{StaticResource BrandTemplate}" VerticalAlignment="Center"/>
                 <!-- Preferences: the gear opens it, and on it the cross goes back to the page it was opened from. -->
                 <Button Name="PreferencesGear" Grid.Column="2" Classes="quiet icon"
                         Command="{Binding OpenPreferencesCommand}" IsVisible="{Binding !ShowsPreferences}"
@@ -187,7 +167,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- Every page but Preferences, which the top bar's menu opens. -->
+        <!-- Every page but Preferences, which the top bar's gear opens. -->
         <Border Name="TabBar" Grid.Column="1" Grid.Row="2" Background="{DynamicResource Gs.Side}"
                 BorderBrush="{DynamicResource Gs.SideLine}" BorderThickness="0,1,0,0" Padding="4,6,4,8">
             <c:TabStrip>

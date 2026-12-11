@@ -27,7 +27,7 @@ public sealed class Faceplate : TemplatedControl
         AvaloniaProperty.Register<Faceplate, object?>(nameof(Actions));
 
     public static readonly StyledProperty<bool> StackedProperty =
-        AvaloniaProperty.Register<Faceplate, bool>(nameof(Stacked));
+        NarrowLayout.StackedProperty.AddOwner<Faceplate>();
 
     /// <summary>Gets or sets what the plate is: the reader's model.</summary>
     public object? Header

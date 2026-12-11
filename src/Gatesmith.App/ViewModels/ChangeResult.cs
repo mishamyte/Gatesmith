@@ -46,15 +46,14 @@ public sealed class ChangeResult : LocalizedObject
     /// <summary>What the change did, in one sentence.</summary>
     public string Headline => Localizer.Instance[headline];
 
-    /// <summary>The reader holds the change, as read back (or as it said, for a write it does not read back).</summary>
-    public bool IsOk => outcome is WriteOutcome.Verified or WriteOutcome.Applied;
-
     /// <summary>
-    /// The reader holds something other than what was asked: the read-back differs, or it refused yet changed. Any
-    /// other end (nothing sent, refused, no answer, no read-back) is a warning: the reader holds what it held, or
-    /// reading it again tells.
+    /// The reader holds the change: the read-back matches, or automatic setup was accepted and read back. As History
+    /// marks it.
     /// </summary>
-    public bool IsBad => outcome is WriteOutcome.RefusedButChanged || (outcome is WriteOutcome.NotVerified && readBack);
+    public bool IsOk => RecordTexts.IsOk(outcome);
+
+    /// <summary>The reader holds something other than what was asked (<see cref="RecordTexts.IsBad"/>).</summary>
+    public bool IsBad => RecordTexts.IsBad(outcome, readBack);
 
     /// <summary>Neither: nothing sent, refused, no answer or no read-back.</summary>
     public bool IsWarn => !IsOk && !IsBad;

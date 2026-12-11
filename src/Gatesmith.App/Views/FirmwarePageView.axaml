@@ -27,10 +27,6 @@
         <Style Selector="Border.verdict.bad">
             <Setter Property="BorderBrush" Value="{DynamicResource Gs.Danger}"/>
         </Style>
-        <Style Selector="TextBlock.verdict">
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-        </Style>
         <Style Selector="ProgressBar">
             <Setter Property="Height" Value="12"/>
             <Setter Property="CornerRadius" Value="999"/>
@@ -96,12 +92,8 @@
                 <Border Name="FileCard" Classes="verdict" Classes.bad="{Binding DoesNotFit}"
                         IsVisible="{Binding HasFile}">
                     <StackPanel Spacing="12">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <c:OutcomeMark Name="VerdictMark" Classes.ok="{Binding FitsReader}"
-                                           Classes.bad="{Binding DoesNotFit}"/>
-                            <TextBlock Name="Verdict" Grid.Column="1" Classes="verdict" Text="{Binding Verdict}"
-                                       VerticalAlignment="Center"/>
-                        </Grid>
+                        <c:OutcomeMark Name="Verdict" Text="{Binding Verdict}" Classes.ok="{Binding FitsReader}"
+                                       Classes.bad="{Binding DoesNotFit}"/>
                         <TextBlock Name="VerdictHelp" Classes="optional" Text="{Binding VerdictHelp}"
                                    TextWrapping="Wrap"/>
                         <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
@@ -154,8 +146,7 @@
             <StackPanel Spacing="14">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Name="StageText" Classes="h2" Text="{Binding StageText}" TextWrapping="Wrap"/>
-                    <TextBlock Name="PercentText" Grid.Column="1" Classes="h2" Text="{Binding PercentText}"
-                               Foreground="{DynamicResource Gs.Text}"/>
+                    <TextBlock Name="PercentText" Grid.Column="1" Classes="h2" Text="{Binding PercentText}"/>
                 </Grid>
                 <ProgressBar Name="Bar" Minimum="0" Maximum="100" Value="{Binding Percent}"/>
                 <StackPanel Orientation="Horizontal" Spacing="28">
@@ -171,11 +162,8 @@
         <!-- Step 3: how it ended. -->
         <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsFinished}">
             <StackPanel Spacing="12">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                    <c:OutcomeMark Name="ResultMark" Classes.ok="{Binding ResultOk}" Classes.bad="{Binding ResultBad}"/>
-                    <TextBlock Name="ResultTitle" Grid.Column="1" Classes="h2" Text="{Binding ResultTitle}"
-                               TextWrapping="Wrap" VerticalAlignment="Center"/>
-                </Grid>
+                <c:OutcomeMark Name="ResultTitle" Text="{Binding ResultTitle}" Classes.ok="{Binding ResultOk}"
+                               Classes.bad="{Binding ResultBad}"/>
                 <TextBlock Name="ResultText" Text="{Binding ResultText}" TextWrapping="Wrap"/>
                 <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">

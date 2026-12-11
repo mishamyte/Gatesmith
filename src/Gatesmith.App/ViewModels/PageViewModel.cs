@@ -20,4 +20,12 @@ public abstract class PageViewModel(string titleKey) : LocalizedObject
     internal virtual void OnShown()
     {
     }
+
+    /// <summary>
+    /// The bar under a page's edits: what is not sent yet (<paramref name="changed"/>, by caption), or, with nothing
+    /// changed, that nothing is sent until reviewed.
+    /// </summary>
+    protected static string NotSentText(IEnumerable<string> changed) => changed.ToList() is { Count: > 0 } list
+        ? Localizer.Instance.Format("Settings_NotSent", string.Join(", ", list))
+        : Localizer.Instance["Settings_Intro"];
 }

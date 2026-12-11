@@ -7,8 +7,9 @@ using Avalonia.Metadata;
 /// <summary>
 /// One setting the user can change: its <see cref="Caption"/>, what it does (<see cref="Help"/>), what the reader holds
 /// while it differs (<see cref="Was"/>), why a value was not taken (<see cref="Problem"/>), and its
-/// <see cref="Control"/> on the right. Signal yellow while <see cref="IsChanged"/>; the <c>dimmed</c> class greys the
-/// caption of a setting that cannot change now. When <see cref="Stacked"/> (a phone) a control that needs width
+/// <see cref="Control"/> on the right. Tinted yellow while <see cref="IsChanged"/>; disabled, it greys the caption
+/// and its control is disabled with it. The <c>heading</c> class makes a card-sized setting (Preferences): the
+/// caption a heading, the help full size. When <see cref="Stacked"/> (a phone) a control that needs width
 /// (<see cref="ControlBelow"/>: a list, a number) goes under the text. Themes/FieldRow.axaml draws it.
 /// </summary>
 public sealed class FieldRow : TemplatedControl
@@ -35,7 +36,7 @@ public sealed class FieldRow : TemplatedControl
         AvaloniaProperty.Register<FieldRow, bool>(nameof(ControlBelow));
 
     public static readonly StyledProperty<bool> StackedProperty =
-        AvaloniaProperty.Register<FieldRow, bool>(nameof(Stacked));
+        NarrowLayout.StackedProperty.AddOwner<FieldRow>();
 
     public string? Caption
     {

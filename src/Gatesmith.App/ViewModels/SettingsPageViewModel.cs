@@ -89,10 +89,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     public bool HasChanges => edits.Count > 0;
 
     /// <summary>The settings changed and not sent yet, or that nothing is sent before a review.</summary>
-    public string PendingText => HasChanges
-        ? Localizer.Instance.Format(
-            "Settings_NotSent", string.Join(", ", Rows.Where(r => r.IsChanged).Select(r => r.Caption)))
-        : Localizer.Instance["Settings_Intro"];
+    public string PendingText => NotSentText(Rows.Where(r => r.IsChanged).Select(r => r.Caption));
 
     /// <summary>Why no change can be made now: the session record or its log stopped.</summary>
     public string? RecordProblem => reader.RecordProblem is { } why
@@ -163,9 +160,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     internal bool IsChanged(ParamField field) => edits.ContainsKey(field);
 
     /// <summary>What the reader holds for <paramref name="field"/>, as text.</summary>
-    internal string ReadText(ParamField field) => Last?.Params is { } p
-        ? ParamTexts.Value(field, ParamFields.Value(p, field), p.WiegandNoParity)
-        : string.Empty;
+    internal string ReadText(ParamField field) => Last?.Params is { } p ? ParamTexts.Held(p, field) : string.Empty;
 
     /// <summary><paramref name="value"/> as text, with the Wiegand names the edited settings call for.</summary>
     internal string ValueText(ParamField field, int value) =>

@@ -5,9 +5,9 @@ using Avalonia;
 using Avalonia.Controls;
 
 /// <summary>
-/// The last step before a write: its <see cref="Title"/>, what it sets (the content), a line of <see cref="Help"/>,
-/// then Apply (with a spinner while <see cref="IsBusy"/>) and Back, both off while busy. The buttons are named Apply
-/// and Back. Themes/ReviewCard.axaml draws it.
+/// The last step before a write: its <see cref="Title"/>, what it sets (the content), a line of <see cref="Help"/>
+/// (by default, what Gatesmith does on Apply), then Apply (with a spinner while <see cref="IsBusy"/>) and Back, both
+/// off while busy. The buttons are named Apply and Back. Themes/ReviewCard.axaml draws it.
 /// </summary>
 public sealed class ReviewCard : ContentControl
 {

@@ -44,6 +44,21 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task The_cross_goes_back_to_the_page_before_Preferences_however_Preferences_opened() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+
+        // Opened from the wide sidebar, then the window narrows: the cross still knows the page before.
+        Click(window, Named<RadioButton>(window, "FiltersButton"));
+        Click(window, Named<RadioButton>(window, "PreferencesButton"));
+        Resize(window, 400);
+        Click(window, Named<Button>(window, "ClosePreferences"));
+
+        Assert.Same(vm.FiltersNav.Page, vm.Current);
+        Assert.True(Named<Button>(window, "PreferencesGear").IsEffectivelyVisible);
+    });
+
+    [Fact]
     public Task A_narrow_window_trades_the_sidebar_for_tabs_and_a_preferences_button() => Run(temp =>
     {
         var (window, vm) = Open(temp);
@@ -140,9 +155,11 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
                 var page = nav.Page.GetType().Name.Replace("ViewModel", string.Empty);
                 Snapshot(window, $"Light-{language}-{width}-{page}");
 
-                var squeezed = window.GetVisualDescendants().OfType<Border>()
-                    .Where(b => b.IsEffectivelyVisible && b.Classes.Contains("card") && b.Bounds.Width < 200)
-                    .Select(b => $"{b.Name ?? "a card"} {b.Bounds.Width:0} wide");
+                // A card: the card class, or anything a PairPanel lays out (notices, the faceplate, the file card).
+                var cards = window.GetVisualDescendants().OfType<Control>()
+                    .Where(c => c.Classes.Contains("card") || c.Parent is PairPanel);
+                var squeezed = cards.Where(c => c.IsEffectivelyVisible && c.Bounds.Width < 200)
+                    .Select(c => $"{c.Name ?? "a card"} {c.Bounds.Width:0} wide");
                 wrong.AddRange(squeezed.Concat(Clipped(window)).Select(t => $"{language} {page}: {t}"));
             }
         }
