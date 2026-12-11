@@ -55,12 +55,12 @@ dotnet tool restore && dotnet fantomas src tests                                
    Links share `ReceiveQueue` (Device), which keeps a read's timeout whatever the platform's read does.
    `Gatesmith.Transport.Android` (net11.0-android): `UsbConverters` lists FTDI devices on the USB host and opens one
    (Android's permission dialog first; a refusal is `PortDenied`) as an `FtdiLink`.
-4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`, `filters`, `archive`. Each run that opens a
-   port is one session (`Run.Steps`, also `Commands.Journal`): reads, refusals (`Commands.Refuse`, or
-   `Journal.Refused` where the report prints apart), writes and the exit are recorded as its steps; no write starts
-   once the record or the traffic log has stopped. Refuses non-FTDI ports unless `--any-port`. `ParamOptions` turns
-   the `write` options into `ParamEdits`; `FilterPlan.decide` is the original's Set filter decision table (checked
-   against every harness run).
+4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`, `filters`, `flash`, `archive`. Each run that opens
+   a port is one session (`Run.Steps`, also `Commands.Journal`): reads, refusals (`Commands.Refuse`, or
+   `Journal.Refused` where the report prints apart), writes and the exit are recorded as its steps; no write starts once
+   the record or the traffic log has stopped. Refuses non-FTDI ports unless `--any-port`. `ParamOptions` turns the
+   `write` options into `ParamEdits`; `FilterPlan.decide` is the original's Set filter decision table (checked against
+   every harness run).
 5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences, Reader, Settings,
    Filters, Firmware, History), shared by the heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes
    `crash-*.txt` next to `sessions`, or in a `Gatesmith` folder in the temp folder (`CrashFile`); Avalonia's warnings go
