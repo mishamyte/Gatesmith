@@ -79,7 +79,7 @@
     <value>Журнал діагностики</value>
   </data>
   <data name="Prefs_LogNote" xml:space="preserve">
-    <value>Gatesmith записує, що надіслав зчитувачу і що отримав у відповідь, лише на цьому комп’ютері. Якщо щось пішло не так, додайте цей запис до звіту про проблему. Ключі карток туди ніколи не потрапляють.</value>
+    <value>Gatesmith записує, що надіслав зчитувачу і що отримав у відповідь, лише на цьому пристрої. Якщо щось пішло не так, додайте цей запис до звіту про проблему. Ключі карток туди ніколи не потрапляють.</value>
   </data>
   <data name="Prefs_OpenFolder" xml:space="preserve">
     <value>Відкрити папку</value>
@@ -112,7 +112,7 @@
     <value>Конвертер не знайдено</value>
   </data>
   <data name="Reader_NoPortsHelp" xml:space="preserve">
-    <value>Підключіть конвертер Z-397 до цього комп'ютера, а зчитувач — до конвертера, і пошукайте знову.</value>
+    <value>Підключіть конвертер Z-397 до цього пристрою, а зчитувач — до конвертера, і пошукайте знову.</value>
   </data>
   <data name="Reader_LookAgain" xml:space="preserve">
     <value>Пошукати знову</value>
@@ -625,7 +625,7 @@
     <value>Попередніх сеансів немає.</value>
   </data>
   <data name="History_Kept" xml:space="preserve">
-    <value>Сеансів збережено на цьому комп'ютері: {0}. Нічого не видаляється автоматично.</value>
+    <value>Сеансів збережено на цьому пристрої: {0}. Нічого не видаляється автоматично.</value>
   </data>
   <data name="History_Span" xml:space="preserve">
     <value>{0}–{1} · {2} хв</value>
@@ -805,7 +805,7 @@
     <value>Деякі кроки запису не вдалося прочитати, тож тут їх немає.</value>
   </data>
   <data name="History_ExportNotLocal" xml:space="preserve">
-    <value>Gatesmith не може зберегти туди. Виберіть теку на цьому комп'ютері.</value>
+    <value>Gatesmith не може зберегти туди. Виберіть теку на цьому пристрої.</value>
   </data>
   <data name="Write_Unfinished" xml:space="preserve">
     <value>Зміна, яка могла не завершитися</value>

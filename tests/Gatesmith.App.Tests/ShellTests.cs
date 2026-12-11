@@ -43,6 +43,53 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task A_narrow_window_trades_the_sidebar_for_tabs_and_a_preferences_button() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+
+        // A phone's size: the desktop window itself never gets this narrow.
+        window.MinWidth = 0;
+        window.Width = 400;
+        window.Height = 840;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(Named<Border>(window, "Sidebar").IsEffectivelyVisible);
+        Assert.True(Named<Border>(window, "TabBar").IsEffectivelyVisible);
+        Assert.True(Named<RadioButton>(window, "ReaderTab").IsChecked);
+        Snapshot(window, "Light-English-compact-reader");
+
+        Click(window, Named<RadioButton>(window, "SettingsTab"));
+        Assert.Same(vm.SettingsNav.Page, vm.Current);
+        Assert.Equal(["SettingsButton"], Checked(window));
+
+        Click(window, Named<Button>(window, "PreferencesTab"));
+        Assert.Same(vm.Preferences, vm.Current);
+        Assert.False(Named<RadioButton>(window, "SettingsTab").IsChecked);
+
+        window.Width = 1180;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Named<Border>(window, "Sidebar").IsEffectivelyVisible);
+        Assert.False(Named<Border>(window, "TabBar").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Every_page_renders_at_a_phone_width_with_a_reader_connected() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp);
+        window.MinWidth = 0;
+        window.Width = 400;
+        window.Height = 840;
+
+        foreach (var nav in vm.Items)
+        {
+            vm.Show(nav);
+            Snapshot(window, "Light-English-compact-" + nav.Page.GetType().Name.Replace("ViewModel", string.Empty));
+        }
+
+        Assert.True(Named<Border>(window, "TabBar").IsEffectivelyVisible);
+    });
+
+    [Fact]
     public Task Each_item_opens_the_page_it_names_and_back() => Run(temp =>
     {
         var (window, vm) = Open(temp);

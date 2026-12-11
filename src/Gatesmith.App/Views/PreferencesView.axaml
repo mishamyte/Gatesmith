@@ -13,8 +13,8 @@
         <TextBlock Name="ReadProblem" Classes="problem" Text="{Binding ReadProblem}"/>
         <TextBlock Name="SaveProblem" Classes="problem" Text="{Binding SaveProblem}"/>
 
-        <Grid ColumnDefinitions="*,16,*">
-            <Border Grid.Column="0" Classes="card">
+        <UniformGrid Classes="pair">
+            <Border Classes="card">
                 <StackPanel>
                     <TextBlock Classes="h2" Text="{l:Tr Prefs_Language}" Margin="0,0,0,8"/>
                     <ItemsControl ItemsSource="{Binding LanguageChoices}">
@@ -29,7 +29,7 @@
                                TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="2" Classes="card">
+            <Border Classes="card">
                 <StackPanel>
                     <TextBlock Classes="h2" Text="{l:Tr Prefs_Theme}" Margin="0,0,0,8"/>
                     <ItemsControl ItemsSource="{Binding ThemeChoices}">
@@ -42,7 +42,7 @@
                     </ItemsControl>
                 </StackPanel>
             </Border>
-        </Grid>
+        </UniformGrid>
 
         <Border Classes="card">
             <Grid ColumnDefinitions="*,Auto">

@@ -79,7 +79,7 @@
     <value>Diagnostic log</value>
   </data>
   <data name="Prefs_LogNote" xml:space="preserve">
-    <value>Gatesmith keeps a record of what it sent to the reader and what came back, on this computer only. If something goes wrong, attach it to your problem report. Card keys never go into it.</value>
+    <value>Gatesmith keeps a record of what it sent to the reader and what came back, on this device only. If something goes wrong, attach it to your problem report. Card keys never go into it.</value>
   </data>
   <data name="Prefs_OpenFolder" xml:space="preserve">
     <value>Open folder</value>
@@ -112,7 +112,7 @@
     <value>No converter found</value>
   </data>
   <data name="Reader_NoPortsHelp" xml:space="preserve">
-    <value>Plug the Z-397 converter into this computer and the reader into the converter, then look again.</value>
+    <value>Plug the Z-397 converter into this device and the reader into the converter, then look again.</value>
   </data>
   <data name="Reader_LookAgain" xml:space="preserve">
     <value>Look again</value>
@@ -625,7 +625,7 @@
     <value>No earlier sessions.</value>
   </data>
   <data name="History_Kept" xml:space="preserve">
-    <value>Sessions kept on this computer: {0}. Nothing is deleted automatically.</value>
+    <value>Sessions kept on this device: {0}. Nothing is deleted automatically.</value>
   </data>
   <data name="History_Span" xml:space="preserve">
     <value>{0}–{1} · {2} min</value>
@@ -805,7 +805,7 @@
     <value>Some steps of the record could not be read, so they are left out here.</value>
   </data>
   <data name="History_ExportNotLocal" xml:space="preserve">
-    <value>Gatesmith cannot save to that place. Choose a folder on this computer.</value>
+    <value>Gatesmith cannot save to that place. Choose a folder on this device.</value>
   </data>
   <data name="Write_Unfinished" xml:space="preserve">
     <value>A change that may not have finished</value>

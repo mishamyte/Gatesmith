@@ -37,11 +37,43 @@
         <Style Selector="Ellipse#StatusDot.connected">
             <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
         </Style>
+
+        <!-- Wide: the sidebar. Compact (a phone, a narrow window): a top bar with Preferences, and tabs below. -->
+        <Style Selector="Border#TopBar, Border#TabBar">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="StackPanel#PageArea">
+            <Setter Property="Margin" Value="36,28,36,40"/>
+        </Style>
+        <Style Selector="v|MainView.compact Border#Sidebar">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="v|MainView.compact Border#TopBar, v|MainView.compact Border#TabBar">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="v|MainView.compact UniformGrid.pair">
+            <Setter Property="Columns" Value="1"/>
+        </Style>
+        <Style Selector="v|MainView.compact StackPanel#PageArea">
+            <Setter Property="Margin" Value="16,4,16,24"/>
+        </Style>
+        <Style Selector="RadioButton.tab Border.pill">
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="18,4"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="RadioButton.tab:checked">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.AccentText}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="RadioButton.tab:checked Border.pill">
+            <Setter Property="Background" Value="{DynamicResource Gs.AccentSoft}"/>
+        </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="240,*">
-        <Border Background="{DynamicResource Gs.Side}" BorderBrush="{DynamicResource Gs.Border}"
-                BorderThickness="0,0,1,0" Padding="14,20">
+    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*,Auto">
+        <Border Name="Sidebar" Grid.RowSpan="3" Width="240" Background="{DynamicResource Gs.Side}"
+                BorderBrush="{DynamicResource Gs.Border}" BorderThickness="0,0,1,0" Padding="14,20">
             <!-- In screen order, so Tab goes from top to bottom. -->
             <Grid RowDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="10,4,10,18">
@@ -111,8 +143,22 @@
             </Grid>
         </Border>
 
-        <ScrollViewer Grid.Column="1">
-            <StackPanel Margin="36,28,36,40" MaxWidth="900" Spacing="20" HorizontalAlignment="Stretch">
+        <Border Name="TopBar" Grid.Column="1" Padding="20,12,12,4">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <c:LineIcon Data="{StaticResource Icon.Gate}" Width="26" Height="26" StrokeThickness="2"
+                            Foreground="{DynamicResource Gs.Accent}"/>
+                <TextBlock Grid.Column="1" Text="Gatesmith" FontSize="18" FontWeight="Bold" Margin="10,0"
+                           VerticalAlignment="Center"/>
+                <Button Name="PreferencesTab" Grid.Column="2" Classes="quiet icon"
+                        Command="{Binding OpenPreferencesCommand}"
+                        ToolTip.Tip="{l:Tr Nav_Preferences}" AutomationProperties.Name="{l:Tr Nav_Preferences}">
+                    <c:LineIcon Data="{StaticResource Icon.Preferences}" Width="20" Height="20"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Column="1" Grid.Row="1">
+            <StackPanel Name="PageArea" MaxWidth="900" Spacing="20" HorizontalAlignment="Stretch">
                 <Border Name="NoticeBar" Classes="card" Padding="16,12" Background="{DynamicResource Gs.AccentSoft}"
                         BorderThickness="0"
                         IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -130,5 +176,48 @@
                 <ContentControl Name="Page" Content="{Binding Current}" HorizontalAlignment="Stretch"/>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- Filters opens from its card on the Reader page, Preferences from the top bar. -->
+        <Border Name="TabBar" Grid.Column="1" Grid.Row="2" Background="{DynamicResource Gs.Surface}"
+                BorderBrush="{DynamicResource Gs.Border}" BorderThickness="0,1,0,0" Padding="4,6,4,8">
+            <UniformGrid Columns="4">
+                <RadioButton Name="ReaderTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
+                             IsChecked="{Binding ReaderNav.IsSelected}">
+                    <StackPanel Spacing="4">
+                        <Border Classes="pill">
+                            <c:LineIcon Data="{StaticResource Icon.Reader}" Width="20" Height="20"/>
+                        </Border>
+                        <TextBlock Text="{l:Tr Nav_Reader}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Name="SettingsTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
+                             IsChecked="{Binding SettingsNav.IsSelected}">
+                    <StackPanel Spacing="4">
+                        <Border Classes="pill">
+                            <c:LineIcon Data="{StaticResource Icon.Settings}" Width="20" Height="20"/>
+                        </Border>
+                        <TextBlock Text="{l:Tr Nav_Settings}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Name="FirmwareTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
+                             IsChecked="{Binding FirmwareNav.IsSelected}">
+                    <StackPanel Spacing="4">
+                        <Border Classes="pill">
+                            <c:LineIcon Data="{StaticResource Icon.Firmware}" Width="20" Height="20"/>
+                        </Border>
+                        <TextBlock Text="{l:Tr Nav_Firmware}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Name="HistoryTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
+                             IsChecked="{Binding HistoryNav.IsSelected}">
+                    <StackPanel Spacing="4">
+                        <Border Classes="pill">
+                            <c:LineIcon Data="{StaticResource Icon.History}" Width="20" Height="20"/>
+                        </Border>
+                        <TextBlock Text="{l:Tr Nav_History}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+            </UniformGrid>
+        </Border>
     </Grid>
 </UserControl>

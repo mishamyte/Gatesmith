@@ -83,7 +83,8 @@
                         </WrapPanel>
                         <TextBlock Name="ModeHelp" Classes="optional muted small" Text="{Binding ModeHelp}"
                                    TextWrapping="Wrap"/>
-                        <TextBlock Name="Connection" Classes="muted small" Text="{Binding Connection}"/>
+                        <TextBlock Name="Connection" Classes="muted small" Text="{Binding Connection}"
+                                   TextWrapping="Wrap"/>
                         <TextBlock Name="Note" Classes="optional small" Text="{Binding Note}" TextWrapping="Wrap"/>
                         <SelectableTextBlock Name="Technical" Classes="optional muted small" Text="{Binding Technical}"
                                              TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
@@ -91,7 +92,7 @@
                 </Grid>
             </Border>
 
-            <UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="16">
+            <UniformGrid Classes="pair">
                 <Button Name="SettingsTask" Classes="task" Command="{Binding SettingsTask.OpenCommand}">
                     <StackPanel Spacing="10">
                         <c:LineIcon Data="{StaticResource Icon.Settings}" Foreground="{DynamicResource Gs.Accent}"
