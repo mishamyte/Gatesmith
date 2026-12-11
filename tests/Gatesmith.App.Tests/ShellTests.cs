@@ -478,6 +478,18 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task Where_no_folder_can_be_shown_Preferences_point_to_the_export() => Run(temp =>
+    {
+        var platform = new FakePlatform { CanOpenFolders = false };
+        var (window, _) = Open(temp, platform: platform);
+        ShowPreferences(window);
+
+        Assert.False(Named<Button>(window, "OpenFolder").IsEffectivelyVisible);
+        Assert.False(Named<SelectableTextBlock>(window, "LogFolder").IsEffectivelyVisible);
+        Assert.StartsWith("To send it, open a session", Named<TextBlock>(window, "LogExport").Text);
+    });
+
+    [Fact]
     public Task Opening_the_log_folder_says_when_it_fails_and_why_with_technical_details() => Run(temp =>
     {
         var answers = new Queue<Func<Task<bool>>>(

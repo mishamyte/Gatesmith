@@ -78,6 +78,9 @@
   <data name="Prefs_Log" xml:space="preserve">
     <value>Diagnostic log</value>
   </data>
+  <data name="Prefs_LogExport" xml:space="preserve">
+    <value>To send it, open a session under History, Archive, and export it.</value>
+  </data>
   <data name="Prefs_LogNote" xml:space="preserve">
     <value>Gatesmith keeps a record of what it sent to the reader and what came back, on this device only. If something goes wrong, attach it to your problem report. Card keys never go into it.</value>
   </data>

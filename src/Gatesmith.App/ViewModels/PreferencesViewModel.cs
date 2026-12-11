@@ -48,6 +48,9 @@ public sealed partial class PreferencesViewModel : PageViewModel
     /// <summary>Where each session's diagnostic log is kept.</summary>
     public string LogFolder { get; }
 
+    /// <summary>Gets a value indicating whether the log folder can be shown; if not, History exports it.</summary>
+    public bool CanOpenFolder => platform.CanOpenFolders;
+
     public IReadOnlyList<Choice> LanguageChoices { get; }
 
     public IReadOnlyList<Choice> ThemeChoices { get; }

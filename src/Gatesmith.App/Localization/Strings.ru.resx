@@ -78,6 +78,9 @@
   <data name="Prefs_Log" xml:space="preserve">
     <value>Журнал диагностики</value>
   </data>
+  <data name="Prefs_LogExport" xml:space="preserve">
+    <value>Чтобы отправить его, откройте сеанс в Истории, раздел «Архив», и экспортируйте его.</value>
+  </data>
   <data name="Prefs_LogNote" xml:space="preserve">
     <value>Gatesmith записывает, что отправил считывателю и что получил в ответ, только на этом устройстве. Если что-то пошло не так, приложите эту запись к сообщению о проблеме. Ключи карт туда никогда не попадают.</value>
   </data>

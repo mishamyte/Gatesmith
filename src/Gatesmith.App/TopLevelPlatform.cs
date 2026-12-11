@@ -9,6 +9,8 @@ using Gatesmith.App.Localization;
 /// </summary>
 internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
 {
+    public bool CanOpenFolders => !OperatingSystem.IsAndroid();
+
     public async Task<bool> OpenFolderAsync(string folder)
     {
         Directory.CreateDirectory(folder);

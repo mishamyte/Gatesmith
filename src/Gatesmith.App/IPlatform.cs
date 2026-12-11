@@ -3,6 +3,9 @@ namespace Gatesmith.App;
 /// <summary>What the shell asks of the platform it runs on. Each head provides it; tests use a fake.</summary>
 public interface IPlatform
 {
+    /// <summary>Gets a value indicating whether a folder can be shown: not on Android (the app's is private).</summary>
+    bool CanOpenFolders { get; }
+
     /// <summary>Shows <paramref name="folder"/> in the platform's file manager, creating it first.</summary>
     /// <returns>False when the platform could not show it.</returns>
     Task<bool> OpenFolderAsync(string folder);

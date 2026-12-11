@@ -5,6 +5,8 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
 {
     public List<string> Opened { get; } = [];
 
+    public bool CanOpenFolders { get; set; } = true;
+
     /// <summary>Gets or sets the path the save picker answers with; null cancels.</summary>
     public string? SaveTo { get; set; }
 
