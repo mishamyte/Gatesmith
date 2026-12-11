@@ -56,7 +56,7 @@ public sealed partial class MainViewModel : LocalizedObject
 
     public bool IsConnected => reader.Port is not null;
 
-    /// <summary>A connection is opening and reading the reader for the first time: the status shows a spinner.</summary>
+    /// <summary>A connection is opening and reading the reader for the first time (the status spins).</summary>
     public bool IsConnecting => reader.Connecting is not null;
 
     /// <summary>
