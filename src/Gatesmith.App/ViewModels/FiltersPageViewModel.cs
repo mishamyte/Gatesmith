@@ -90,7 +90,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel
 
     /// <summary>
     /// Why no filters show though the read asked for them, where no note already says why: a refusal, which a CP-Z-2
-    /// on older firmware (1.6.5) gives every time, or no usable reply, which reading again may mend. Null otherwise.
+    /// on older firmware (1.6.5) gives every time, or no usable reply (none, a broken one, or a block that cannot be
+    /// decoded), which reading again may mend. Null otherwise.
     /// </summary>
     public string? FiltersMissing =>
         Last is { FiltersRead: not BlockRead.NotSent and var read } && NowSet is null && Note is null && !IsStale

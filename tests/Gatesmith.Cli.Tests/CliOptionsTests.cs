@@ -76,9 +76,9 @@ public class CliOptionsTests
         Assert.Throws<ArgumentException>(() => CliOptions.Parse(["flash"]));
         Assert.Throws<ArgumentException>(() => CliOptions.Parse(["flash", "a.rom", "b.rom"]));
         Assert.Throws<ArgumentException>(() => CliOptions.Parse(["read", "--for-this-reader"]));
-        Assert.Equal(("a.rom", false, null), (plain.RomFile, plain.ForThisReader, plain.BackupFile));
-        Assert.Equal(
-            ("a.rom", true, "b.json", true), (resumed.RomFile, resumed.ForThisReader, resumed.BackupFile, resumed.Yes));
+        Assert.Equal(("a.rom", false, null), (plain.RomFile, plain.ForThisReader, plain.ResumeFrom));
+        Assert.Equal(("a.rom", true, "b.json"), (resumed.RomFile, resumed.ForThisReader, resumed.ResumeFrom));
+        Assert.Null(resumed.BackupFile);
     }
 
     [Fact]

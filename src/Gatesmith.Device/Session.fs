@@ -221,6 +221,10 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     /// Writes a note line into the traffic log.
     member _.Note(text: string) = entry TrafficDirection.Note 0uy "" text
 
+    /// Why no write goes out: the traffic log stopped (null while it works). An operation that must not start what
+    /// it cannot finish checks it before its first write.
+    member _.LogFailure: exn | null = log.Failure
+
     /// Waits `span`, dropping (and logging) whatever arrives: for a reader to start its bootloader or its firmware.
     member _.ListenAsync(span: TimeSpan) : Task =
         if Interlocked.Exchange(&inFlight, 1) = 1 then
@@ -236,12 +240,15 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     /// Sends one bootloader frame (C §5) and returns what came back: the first 4 bytes, or 10 when they start "ASK1"
     /// (C §6.1); fewer, or none, when the reader fell silent. Paced as the original configurator does (C §7): 20 ms
     /// first, and the answer is read no sooner than `settle` after sending, then waited for up to the reply timeout.
-    /// As for a write, nothing goes out once the traffic log has stopped, and once the frame starts out only the
-    /// timeouts end the wait. The log keeps `shown` and `note` for the frame (a record carries firmware, which the
-    /// log does not copy).
+    /// As for a write, nothing goes out once the traffic log has stopped. It takes no cancellation: only the
+    /// timeouts end it. The log keeps `shown` and `note` for the frame (a record carries firmware, which the log does
+    /// not copy). A request frame (02 …) goes through TransactAsync, which knows the commands never sent.
     member _.BootExchangeAsync(frame: byte[], shown: string, note: string, settle: TimeSpan) : Task<byte[]> =
         if isNull (box frame) || frame.Length = 0 then
             invalidArg (nameof frame) "no frame"
+
+        if frame[0] = Frame.Start then
+            invalidArg (nameof frame) "a request frame goes through TransactAsync"
 
         if Interlocked.Exchange(&inFlight, 1) = 1 then
             invalidOp "another exchange is in progress on this session"
@@ -323,8 +330,8 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     member this.TransactAsync(request: byte[], ct: CancellationToken) : Task<Reply> =
         this.TransactAsync(request, true, ct)
 
-    /// As above; `retryReads = false` sends a read once: for a read beyond the original's, whose silence is an answer
-    /// (2B on a CP-Z-2 MF-I, a probe) and must not cost another timeout.
+    /// As above; `retryReads = false` sends a read once: for a read whose silence is an answer and must not cost
+    /// another timeout (2B on a CP-Z-2 MF-I, a probe, 28 to a reader that may wait in update mode).
     member this.TransactAsync(request: byte[], retryReads: bool, ct: CancellationToken) : Task<Reply> =
         if isNull (box request) || request.Length < 6 || request[0] <> Frame.Start then
             invalidArg (nameof request) "not a request frame"

@@ -24,13 +24,14 @@ let private steps (records: int) (answers: BootReply list) =
         match answers with
         | [] -> List.rev acc
         | a :: rest ->
-            match Boot.next records state a with
-            | s, (SendRecord _ as step) -> go s rest (step :: acc)
+            match Boot.next state a with
+            | s, (OldBootStep.SendRecord _ as step) -> go s rest (step :: acc)
             | _, step -> List.rev (step :: acc)
 
-    go (fst Boot.start) answers [ snd Boot.start ]
+    let state, first = Boot.start records
+    go state answers [ first ]
 
-let private taken = Status BootStatus.Taken
+let private taken = BootReply.Status BootStatus.Taken
 
 [<Fact>]
 let ``the end of programming is E1 02 and the sum seeded with 0x55AA`` () =
@@ -61,44 +62,91 @@ let ``an answer is four bytes with a matching check byte, or ASK1 and a block nu
     let broken = Array.append ab[0..2] [| 0uy |]
     let short = ab[0..2]
     let longer = Array.append (status BootStatus.Refused) [| 0xFFuy |]
-    test <@ Boot.reply ab = Status 0xABuy && Boot.reply longer = Status 0x02uy @>
-    test <@ Boot.reply ask = Ask 42 && Boot.reply odd = Ask -1 @>
-    test <@ [ broken; short; [||]; "ASK1"B ] |> List.map Boot.reply = List.replicate 4 NoStatus @>
+
+    test
+        <@
+            Boot.reply ab = BootReply.Status 0xABuy
+            && Boot.reply longer = BootReply.Status 0x02uy
+        @>
+
+    test <@ Boot.reply ask = BootReply.Ask(Some 42) && Boot.reply odd = BootReply.Ask None @>
+    test <@ [ broken; short; [||]; "ASK1"B ] |> List.map Boot.reply = List.replicate 4 BootReply.NoStatus @>
 
 [<Fact>]
 let ``every record taken: each goes once, then the end`` () =
-    test <@ steps 4 (List.replicate 4 taken) = [ SendRecord 0; SendRecord 1; SendRecord 2; SendRecord 3; SendEnd ] @>
+    test
+        <@
+            steps 4 (List.replicate 4 taken) =
+                [
+                    OldBootStep.SendRecord 0
+                    OldBootStep.SendRecord 1
+                    OldBootStep.SendRecord 2
+                    OldBootStep.SendRecord 3
+                    OldBootStep.SendEnd
+                ]
+        @>
 
 [<Fact>]
 let ``AC asks for one more record, and the answer to it ends the update`` () =
-    let ac = Status BootStatus.TakenEnding
-    test <@ steps 6 [ taken; ac; taken; taken ] = [ SendRecord 0; SendRecord 1; SendRecord 2; SendEnd ] @>
-    test <@ steps 6 [ ac; ac; taken; taken ] = [ SendRecord 0; SendRecord 1; SendRecord 2; SendEnd ] @>
-    test <@ steps 2 [ taken; ac ] = [ SendRecord 0; SendRecord 1; SendEnd ] @>
+    let ac = BootReply.Status BootStatus.TakenEnding
+
+    test
+        <@
+            steps 6 [ taken; ac; taken; taken ] =
+                [
+                    OldBootStep.SendRecord 0
+                    OldBootStep.SendRecord 1
+                    OldBootStep.SendRecord 2
+                    OldBootStep.SendEnd
+                ]
+        @>
+
+    test
+        <@
+            steps 6 [ ac; ac; taken; taken ] =
+                [
+                    OldBootStep.SendRecord 0
+                    OldBootStep.SendRecord 1
+                    OldBootStep.SendRecord 2
+                    OldBootStep.SendEnd
+                ]
+        @>
+
+    test <@ steps 2 [ taken; ac ] = [ OldBootStep.SendRecord 0; OldBootStep.SendRecord 1; OldBootStep.SendEnd ] @>
 
 [<Fact>]
-let ``a refused record goes again, the last one too, and ten refusals in a row stop`` () =
-    let refused = Status BootStatus.Refused
+let ``a refused record goes again, the last one too, and ten refusals of one record stop`` () =
+    let refused = BootReply.Status BootStatus.Refused
     let tooMany = steps 4 (List.replicate Boot.MaxRefusals refused)
 
-    test <@ steps 2 [ taken; refused; taken ] = [ SendRecord 0; SendRecord 1; SendRecord 1; SendEnd ] @>
-    test <@ List.last tooMany = Fail "the reader refused record 0 10 times" @>
+    test
+        <@
+            steps 2 [ taken; refused; taken ] =
+                [
+                    OldBootStep.SendRecord 0
+                    OldBootStep.SendRecord 1
+                    OldBootStep.SendRecord 1
+                    OldBootStep.SendEnd
+                ]
+        @>
+
+    test <@ List.last tooMany = OldBootStep.Fail "the reader refused record 0 10 times" @>
     test <@ tooMany.Length = Boot.MaxRefusals + 1 @>
 
 [<Fact>]
 let ``a record without an answer goes again, up to seven tries, and any answer starts the count again`` () =
-    let silent = List.replicate (Boot.Tries - 1) NoStatus
+    let silent = List.replicate (Boot.Tries - 1) BootReply.NoStatus
 
     let recovered =
-        steps 2 (silent @ [ Status BootStatus.Refused ] @ silent @ [ taken; taken ])
+        steps 2 (silent @ [ BootReply.Status BootStatus.Refused ] @ silent @ [ taken; taken ])
 
-    let lost = steps 2 (List.replicate Boot.Tries NoStatus)
+    let lost = steps 2 (List.replicate Boot.Tries BootReply.NoStatus)
 
-    test <@ List.last recovered = SendEnd @>
+    test <@ List.last recovered = OldBootStep.SendEnd @>
 
     test
         <@
-            List.last lost = Fail "no answer to record 0 after 7 tries"
+            List.last lost = OldBootStep.Fail "no answer to record 0 after 7 tries"
             && lost.Length = Boot.Tries + 1
         @>
 
@@ -106,7 +154,26 @@ let ``a record without an answer goes again, up to seven tries, and any answer s
 let ``a reader asking for the 32-bit family's blocks, or an unknown status, stops the update`` () =
     let ends answer =
         match List.last (steps 4 [ taken; answer ]) with
-        | Fail _ -> true
+        | OldBootStep.Fail _ -> true
         | _ -> false
 
-    test <@ [ Status BootStatus.TakenBlocks; Ask 1; Status 0x55uy ] |> List.forall ends @>
+    test
+        <@
+            [
+                BootReply.Status BootStatus.TakenBlocks
+                BootReply.Ask(Some 1)
+                BootReply.Status 0x55uy
+            ]
+            |> List.forall ends
+        @>
+
+[<Fact>]
+let ``an update has one record at least and no more than an old-type image holds`` () =
+    raises<System.ArgumentException> <@ Boot.start 0 @>
+    raises<System.ArgumentException> <@ Boot.start (Rom.MaxOldRecords + 1) @>
+
+    test
+        <@
+            fst (Boot.start Rom.MaxOldRecords)
+            |> fun s -> s.Records = Rom.MaxOldRecords && s.Taken = 0
+        @>

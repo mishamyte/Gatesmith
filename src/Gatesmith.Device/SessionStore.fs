@@ -601,30 +601,33 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     member _.Refused(why: string) =
         record (SessionStep.Of(now (), StepKind.Refused, why))
 
-    /// Records that a firmware update of `device` with `image` started: its first stage was reported, so the reader may
-    /// have been sent a write.
-    member _.FlashStarted(device: DeviceInfo, image: RomImage) =
+    /// Records that a firmware update of `device` with `image` started (`resuming` an unfinished one): its first stage
+    /// was reported, so the reader may have been sent a write.
+    member _.FlashStarted(device: DeviceInfo, image: RomImage, resuming: bool) =
+        let resumed = if resuming then "; resumed" else ""
+
         record
             { SessionStep.Of(now (), StepKind.Sent, "") with
                 Reader = StepJson.readerName device
                 Write = Nullable WriteKind.Firmware
-                Technical = $"{image.Records} records; banner {image.Banner}"
+                Technical = $"{image.Records} records; banner {image.Banner}{resumed}"
             }
 
     /// Records how a firmware update that started ended: Applied when the reader confirmed the end, else Unconfirmed
-    /// (it may wait in update mode), with why.
-    member _.FlashEnded(ending: FlashEnd, why: string | null) =
+    /// (it may wait in update mode), with why it failed, or "stopped".
+    member _.FlashEnded(result: FlashResult) =
         let text =
-            match why with
-            | null -> if ending = FlashEnd.Stopped then "stopped" else ""
-            | w -> w
+            match result.End, result.Problem with
+            | FlashEnd.Stopped, _ -> "stopped"
+            | _, null -> ""
+            | _, why -> why
 
         record
             { SessionStep.Of(now (), StepKind.Result, text) with
                 Write = Nullable WriteKind.Firmware
                 Outcome =
                     Nullable(
-                        if ending = FlashEnd.Done then
+                        if result.End = FlashEnd.Done then
                             WriteOutcome.Applied
                         else
                             WriteOutcome.Unconfirmed
@@ -636,6 +639,18 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             { SessionStep.Of(now (), StepKind.Closed, string error) with
                 ExitCode = Nullable exitCode
             }
+
+/// The traffic log a session is given: `traffic`, which also stops writes once the session record stopped, so no
+/// write goes out that the record would miss.
+[<Sealed>]
+type RecordedTrafficLog(traffic: ITrafficLog, steps: SessionRecorder) =
+    interface ITrafficLog with
+        member _.Write entry = traffic.Write entry
+
+        member _.Failure =
+            match traffic.Failure with
+            | null -> steps.Failure
+            | f -> f
 
 /// Copies what an older Gatesmith kept in `logs` and `backups` into session folders. A log file is one run, or
 /// several when they started in the same second (the earliest names had no milliseconds, and the log appends).

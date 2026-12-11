@@ -16,7 +16,7 @@ public sealed class Run : IAsyncDisposable
         this.log = log;
         this.traffic = traffic;
         Steps = steps;
-        Session = new Session(link, traffic);
+        Session = new Session(link, new RecordedTrafficLog(traffic, steps));
     }
 
     public Session Session { get; }

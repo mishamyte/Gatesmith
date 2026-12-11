@@ -4,7 +4,7 @@ using Gatesmith.Device;
 
 /// <summary>
 /// One opened port: the protocol session over it, the session record and the record's traffic log. Reads go on when
-/// the record or its log could not start or stopped; writes are then refused (the session refuses them once its log
+/// the record or its log could not start or stopped; writes are then refused (the session refuses them once either
 /// failed, and a backup cannot be saved in a record that stopped).
 /// </summary>
 internal sealed class ReaderConnection
@@ -20,7 +20,7 @@ internal sealed class ReaderConnection
         this.log = log;
         this.traffic = traffic;
         Steps = steps;
-        Reader = new Reader(new Session(link, traffic));
+        Reader = new Reader(new Session(link, new RecordedTrafficLog(traffic, steps)));
     }
 
     public Reader Reader { get; }

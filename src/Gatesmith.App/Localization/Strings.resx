@@ -532,7 +532,7 @@
     <value>The reader did not give its filters this time, so they are not shown. Read it again to see them; automatic setup works without them.</value>
   </data>
   <data name="Filters_Refused" xml:space="preserve">
-    <value>This reader's firmware does not give its filters, so they cannot be shown; firmware 1.7.28 gives them. Automatic setup works without them.</value>
+    <value>This reader's firmware does not give its filters, so they cannot be shown; firmware 1.6.13 and newer gives them. Automatic setup works without them.</value>
   </data>
   <data name="Filters_ParamsCard" xml:space="preserve">
     <value>To switch these filters one by one, Iron Logic uses a parameters card: write it with Iron Logic's own software on a Z-2 USB MF desktop reader (Gatesmith cannot), then show this reader its Object card and then the parameters card.</value>

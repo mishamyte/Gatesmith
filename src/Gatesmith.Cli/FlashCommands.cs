@@ -5,10 +5,10 @@ using Gatesmith.Protocol;
 using static Gatesmith.Cli.Commands;
 
 /// <summary>
-/// The <c>flash</c> command: installs a firmware file of the 8-bit family (CP-Z-2, Matrix-II MF-I) as the app does:
-/// the file checked against the reader, a backup, a confirmation, then the update and a fresh read. With
-/// <c>--resume &lt;backup&gt;</c> it starts again on a reader an unfinished update left in update mode, which answers
-/// no read: the backup saved before that update names the reader.
+/// The <c>flash</c> command: installs a firmware file of the 8-bit family (CP-Z-2, Matrix-II MF-I): the file checked
+/// against the reader, a backup, a confirmation, then the update and a fresh read. With <c>--resume &lt;backup&gt;</c>
+/// it starts again on a reader an unfinished update left in update mode, which may answer no read: the backup saved
+/// before that update names the reader, so this run reads nothing first and saves no backup.
 /// </summary>
 public static class FlashCommands
 {
@@ -17,7 +17,7 @@ public static class FlashCommands
         var path = options.RomFile ?? throw new ArgumentException("flash needs a firmware file");
         var read = Rom.Read(await File.ReadAllBytesAsync(path, ct));
         var image = read.Image ?? throw new ArgumentException($"{path} is not a firmware file ({read.Problem})");
-        var resumed = options.BackupFile is { } file ? Backup.OfJson(await File.ReadAllTextAsync(file, ct)) : null;
+        var resumed = options.ResumeFrom is { } file ? Backup.OfJson(await File.ReadAllTextAsync(file, ct)) : null;
         await using var run = Run.Start(options, ct);
         var madeFor = Rom.MadeFor(image);
         Row("File", path);
@@ -95,7 +95,7 @@ public static class FlashCommands
             if (!started)
             {
                 started = true;
-                run.Steps.FlashStarted(device, image);
+                run.Steps.FlashStarted(device, image, resumed is not null);
             }
 
             shown = Show(p, shown);
@@ -105,7 +105,8 @@ public static class FlashCommands
         try
         {
             IFlasher flasher = new OldTypeFlasher();
-            result = await flasher.FlashAsync(new Reader(run.Session), device, image, resumed is not null, reports, ct);
+            result = await flasher.FlashAsync(
+                new Reader(run.Session), device, image, resuming: resumed is not null, reports, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested && !started)
         {
@@ -116,30 +117,40 @@ public static class FlashCommands
         {
             result = FlashResult.Stopped;
         }
-        catch (DeviceException e) when (started)
+        catch (Exception e) when (started
+            && (e is DeviceException || (e is InvalidOperationException && run.Session.LogFailure is not null)))
         {
-            run.Steps.FlashEnded(FlashEnd.Failed, e.Message);
-            throw;
+            // A lost link, or a log that stopped between records: the reader may wait in update mode.
+            result = FlashResult.Failed(e.Message);
         }
 
         if (started)
         {
-            run.Steps.FlashEnded(result.End, result.Problem);
+            run.Steps.FlashEnded(result);
         }
 
         if (result.End != FlashEnd.Done)
         {
             var why = result.End == FlashEnd.Stopped ? "stopped" : $"failed: {result.Problem}";
-            const string again = "run this command again with --resume and the backup printed above";
-            Row("Result", $"{why}. The reader may wait in update mode: {again}");
+            var backup = options.ResumeFrom ?? "the backup printed above";
+            Row("Result", $"{why}. The reader may wait in update mode: run this command again with --resume {backup}");
             return 3;
         }
 
         Row("Result", "installed; reading the reader again");
-        var after = await new Reader(run.Session).ReadAllAsync(false, ct);
-        run.Steps.ReaderRead(after);
-        PrintReader(after.Device);
-        return 0;
+        try
+        {
+            // Not cancellable: the update is done, and a Ctrl+C during its last records did not stop it.
+            var after = await new Reader(run.Session).ReadAllAsync(false, CancellationToken.None);
+            run.Steps.ReaderRead(after);
+            PrintReader(after.Device);
+            return 0;
+        }
+        catch (DeviceException e)
+        {
+            Row("Read", $"failed ({e.Message}): run 'gatesmith read' once the reader has started");
+            return 3;
+        }
     }
 
     /// <summary>Prints a stage once, and sending at every tenth of the records; returns the tenth shown.</summary>
@@ -151,7 +162,7 @@ public static class FlashCommands
                 Row("Stage", "entering update mode");
                 return shown;
             case FlashStage.Restart:
-                Row("Stage", $"all {p.Sent} records taken; ending the update");
+                Row("Stage", $"{p.Sent} of {p.Total} records taken; ending the update");
                 return shown;
             case FlashStage.Send when p.Total > 0 && p.Sent * 10 / p.Total > shown:
                 var left = FlashProgressModule.TimeLeft(p) is { } t

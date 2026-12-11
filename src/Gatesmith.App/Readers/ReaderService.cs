@@ -222,12 +222,13 @@ public sealed partial class ReaderService(
 
     /// <summary>
     /// Installs <paramref name="image"/> on the reader last read as <paramref name="device"/>. Refuses (recorded when
-    /// connected, nothing sent) as <see cref="WhyNotFlash"/> says; then the flasher runs, reporting through
+    /// connected, nothing sent) as <see cref="WhyNotFlash"/> says, or when the backup of the last read's settings
+    /// cannot be saved (the update may set them back); then the flasher runs, reporting through
     /// <paramref name="progress"/> and stopping on <paramref name="stop"/>, told it resumes when an update of this
-    /// reader did not finish (it may wait in update mode). The last read is stale from then on (unless
-    /// the flasher reported no stage, so sent nothing), until a read works: a finished update reads at once. One that
-    /// did not finish after a stage leaves <see cref="State"/> in update mode. A lost link closes the connection, as
-    /// for any operation.
+    /// reader did not finish (it may wait in update mode), and the record gets the update's start and how it ended.
+    /// The last read is stale from then on (unless the flasher reported no stage, so sent no write, and found the
+    /// same reader), until a read works: a finished update reads at once. One that did not finish after a stage leaves
+    /// <see cref="State"/> in update mode. A lost link closes the connection, as for any operation.
     /// </summary>
     /// <returns>How it went, or null when another operation was running and nothing started.</returns>
     public async Task<FlashRun?> FlashAsync(
@@ -247,39 +248,37 @@ public sealed partial class ReaderService(
                 return;
             }
 
-            // WhyNotFlash found all three.
-            var (c, f, read) = (connection!, flasher!, Last!);
-            if (read.Params is { } settings)
+            // WhyNotFlash found all four.
+            var (c, f, read, settings) = (connection!, flasher!, Last!, Last!.Params!);
+
+            // The update may set the reader's settings back: the backup keeps them.
+            try
             {
-                // The update may set the reader's settings back: the backup keeps them.
-                try
-                {
-                    c.Steps.SaveBackup(read.Filters is { } filters
-                        ? Backup.Create(device, settings, filters, tool, DateTimeOffset.Now)
-                        : Backup.Create(device, settings, tool, DateTimeOffset.Now));
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    c.Steps.Refused($"firmware not installed: {e.Message}");
-                    run = FlashRun.Refused(
-                        device, new Problem(c.Steps.Failure is null ? "Apply_NoBackup" : "Apply_NoRecord", e.Message));
-                    return;
-                }
+                c.Steps.SaveBackup(read.Filters is { } filters
+                    ? Backup.Create(device, settings, filters, tool, DateTimeOffset.Now)
+                    : Backup.Create(device, settings, tool, DateTimeOffset.Now));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                c.Steps.Refused($"firmware not installed: {e.Message}");
+                run = FlashRun.Refused(
+                    device, new Problem(c.Steps.Failure is null ? "Apply_NoBackup" : "Apply_NoRecord", e.Message));
+                return;
             }
 
             FlashProgress? last = null;
+            var resuming = updating is not null && updating.Equals(device);
             var relay = new Relay(p =>
             {
                 if (last is null)
                 {
-                    c.Steps.FlashStarted(device, image);
+                    c.Steps.FlashStarted(device, image, resuming);
                 }
 
                 last = p;
                 progress.Report(p);
             });
             var wasStale = IsStale;
-            var resuming = updating is not null && updating.Equals(device);
             IsStale = true;
             FlashResult result;
             try
@@ -292,15 +291,23 @@ public sealed partial class ReaderService(
             }
             catch (InvalidOperationException) when (c.WriteBlocker is { } stopped)
             {
-                // The traffic log stopped: the session sent nothing more.
-                run = Unfinished(FlashEnd.Failed, new Problem("Apply_NoRecord", stopped), stopped);
+                // The record or the traffic log stopped: the session sent nothing more.
+                run = Unfinished(FlashResult.Failed(stopped), new Problem("Apply_NoRecord", stopped));
                 return;
             }
             catch (DeviceException e)
             {
+                // Before the first stage nothing was sent but a read: the error says what that read found.
                 var lost = e.Code == ErrorCode.LinkLost;
                 run = Unfinished(
-                    FlashEnd.Failed, lost ? Describe(e) : new Problem("Firmware_FailedWhy", e.Message), e.Message);
+                    FlashResult.Failed(e.Message),
+                    lost || last is null ? Describe(e) : new Problem("Firmware_FailedWhy", e.Message));
+                if (e.Code == ErrorCode.ReaderChanged)
+                {
+                    // The reader answered as another one: the last read is not what it holds.
+                    IsStale = true;
+                }
+
                 if (lost)
                 {
                     await CloseAsync(1, e.Message);
@@ -311,12 +318,11 @@ public sealed partial class ReaderService(
 
             if (result.End != FlashEnd.Done)
             {
-                run = Unfinished(
-                    result.End, result.Problem is { } p ? new Problem("Firmware_FailedWhy", p) : null, result.Problem);
+                run = Unfinished(result, result.Problem is { } p ? new Problem("Firmware_FailedWhy", p) : null);
                 return;
             }
 
-            c.Steps.FlashEnded(FlashEnd.Done, null);
+            c.Steps.FlashEnded(result);
             updating = null;
             run = FlashRun.Done(device, null);
             var at = last ?? new FlashProgress(FlashStage.Restart, image.Records, image.Records, TimeSpan.Zero);
@@ -324,22 +330,22 @@ public sealed partial class ReaderService(
             await ReadCoreAsync();
             run = FlashRun.Done(device, Last?.Device);
 
-            // A run that reported no stage sent nothing: the reader and its read are as they were (in update mode, and
-            // stale, if it waited there already), and the record says why nothing was installed.
-            FlashRun Unfinished(FlashEnd end, Problem? problem, string? why)
+            // A run that reported no stage sent no write: the reader and its read are as they were (in update mode,
+            // and stale, if it waited there already), and the record says why nothing was installed.
+            FlashRun Unfinished(FlashResult result, Problem? problem)
             {
                 if (last is null)
                 {
                     IsStale = wasStale;
-                    c.Steps.Refused($"firmware not installed: {why ?? end.ToString()}");
+                    c.Steps.Refused($"firmware not installed: {result.Problem ?? result.End.ToString()}");
                 }
                 else
                 {
                     updating = device;
-                    c.Steps.FlashEnded(end, why);
+                    c.Steps.FlashEnded(result);
                 }
 
-                return FlashRun.Unfinished(device, end, problem);
+                return FlashRun.Unfinished(device, result.End, problem);
             }
         });
         return run;
@@ -349,7 +355,8 @@ public sealed partial class ReaderService(
     /// Why <see cref="FlashAsync"/> would refuse <paramref name="image"/> for <paramref name="device"/> now, or null
     /// when it would start: no flasher, no reader read, another reader read since, a stale read (unless the reader may
     /// wait in update mode), a file not for the reader (<see cref="Rom.Fit"/>: Fits, or Unsure and
-    /// <paramref name="confirmed"/>, the user said it is for this reader), or a stopped session record.
+    /// <paramref name="confirmed"/>, the user said it is for this reader), no settings read to back up, or a stopped
+    /// session record.
     /// </summary>
     public Problem? WhyNotFlash(DeviceInfo device, RomImage image, bool confirmed)
     {
@@ -364,6 +371,7 @@ public sealed partial class ReaderService(
                 ? ("Firmware_NotForReader", $"the file is not for this reader ({fit})")
             : fit == RomFit.Unsure && !confirmed
                 ? ("Firmware_Unsure", "the user did not say the file is for this reader")
+            : Last.Params is null ? ("Apply_NoBackup", "the last read has no settings to back up")
             : connection.WriteBlocker is { } blocker ? ("Apply_NoRecord", blocker)
             : (null, null);
         return key is null ? null : new Problem(key, why);

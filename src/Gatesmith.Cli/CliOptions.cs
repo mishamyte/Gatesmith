@@ -39,8 +39,8 @@ public sealed class CliOptions
 
         flash:
           --for-this-reader    the file's banner is shared by images for other readers: install it anyway
-          --resume <backup>    start again on a reader an unfinished update left in update mode (it answers no
-                               read): the backup saved before that update names the reader
+          --resume <backup>    start again on a reader an unfinished update left in update mode (it may answer
+                               no read): the backup saved before that update names the reader
 
         options:
           --port <name>        COM11, /dev/ttyUSB0 (default: the only FTDI converter)
@@ -55,8 +55,8 @@ public sealed class CliOptions
           --yes                write, restore, filters, flash: do not ask for confirmation
 
         exit codes: 0 done (writes: verified), 1 reader error or refusal (nothing written), 2 usage, a bad file
-        or no converter, 3 written but not verified, maybe written (read the reader again), or a restore that
-        could not set every field, 130 cancelled before sending
+        or no converter, 3 written but not verified, maybe written (read the reader again), a restore that
+        could not set every field, or an update that did not finish, 130 cancelled before sending
         """;
 
     public string Command { get; private init; } = "help";
@@ -93,8 +93,13 @@ public sealed class CliOptions
     /// <summary>Gets a value indicating whether <c>flash</c> installs a file other readers' banners share.</summary>
     public bool ForThisReader { get; private init; }
 
-    /// <summary>Gets the backup file for <c>restore</c>, <c>filters --from</c> and <c>flash --resume</c>.</summary>
+    /// <summary>Gets the backup file whose data <c>restore</c> and <c>filters --from</c> write.</summary>
     public string? BackupFile { get; private init; }
+
+    /// <summary>
+    /// Gets the backup <c>flash --resume</c> takes the reader from: the one saved before an unfinished update.
+    /// </summary>
+    public string? ResumeFrom { get; private init; }
 
     /// <summary>Gets the session <c>archive</c> shows.</summary>
     public string? Session { get; private init; }
@@ -115,7 +120,7 @@ public sealed class CliOptions
             throw new ArgumentException($"unknown command '{command}'");
         }
 
-        string? port = null, log = null, backup = null, session = null, export = null, rom = null;
+        string? port = null, log = null, backup = null, session = null, export = null, rom = null, resume = null;
         var forThisReader = false;
         bool anyPort = false, probe = false, probeParams = false, reveal = false, technical = false, noLog = false, dryRun = false, yes = false, auto = false;
         var edits = new List<OptionEdit>();
@@ -149,7 +154,7 @@ public sealed class CliOptions
                     forThisReader = true;
                     break;
                 case "--resume" when command == "flash":
-                    backup = Value(args, ref i);
+                    resume = Value(args, ref i);
                     break;
                 case var file when command == "restore" && backup is null && !file.StartsWith('-'):
                     backup = file;
@@ -245,6 +250,7 @@ public sealed class CliOptions
             Auto = auto,
             Edits = edits,
             BackupFile = backup,
+            ResumeFrom = resume,
             RomFile = rom,
             ForThisReader = forThisReader,
             Session = session,

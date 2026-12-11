@@ -45,7 +45,8 @@ dotnet tool restore && dotnet fantomas src tests                                
    gets it, Android not yet; App tests use a fake), `Backup` (versioned JSON restore point, no
    reflection), `SessionStore` (one folder per session: `steps.jsonl`, `traffic.jsonl`, backups; the archive reads it;
    `ImportLegacy` copies the old `logs`/`backups` folders in, once every old file could be read).
-   `SessionRecorder.RecordWriteAsync` records a write as sent only once it went out.
+   `SessionRecorder.RecordWriteAsync` records a write as sent only once it went out. A session's log is a
+   `RecordedTrafficLog`, so the session sends no write once the record or the traffic log stopped.
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a `ReceiveQueue`, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
    `Gatesmith.Usb.Ftdi` (C#, no platform code): `FtdiLink` drives a single-port FTDI chip over an `IUsbConnection`
@@ -115,9 +116,12 @@ dotnet tool restore && dotnet fantomas src tests                                
 - **Key bytes (5E replies) never reach a log**: `Redaction.forLog` and `Session` mask them, including in
   partial or broken frames. `--reveal` shows keys on screen only.
 - **Never retry a write.** Only `Risk.Read` requests are retried on NoReply. No reply to a write is
-  `WriteUnconfirmed`: read again, never resend.
+  `WriteUnconfirmed`: read again, never resend. Bootloader records are the exception the protocol makes: `Boot.next`
+  sends again a record the reader refused or did not answer (C §4.3), within `Boot.MaxRefusals` and `Boot.Tries`.
 - **Every write: re-read and refuse if the reader changed, backup, diff, confirmation, read-back.** `ParamWrite`
-  computes the diff and the checks; `WriteParamsAsync` holds one lock from the re-read to the read-back.
+  computes the diff and the checks; `WriteParamsAsync` holds one lock from the re-read to the read-back. A firmware
+  update has no diff and reads again instead of a read-back; resumed after an unfinished one (`flash --resume`), it
+  relies on the backup saved before that one.
 - **Hardware write tests run behind the TX allowlist** (`frida_v15.py --allow` for the original) and only with
   the user's OK for that test.
 - Z-2 desktop readers (models 10–12) are read-only in v1. `2C 00` after a flash and filter writes on

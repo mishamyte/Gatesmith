@@ -414,6 +414,53 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Firmware_is_refused_when_the_backup_before_it_cannot_be_recorded()
+    {
+        var flasher = new FakeFlasher();
+        var service = await Connected(flasher);
+        await service.ReadAsync();
+        using var steps = new ReadOnlyFile(temp.StepsFile());
+
+        var run = await Flash(service, Image(MatrixRom, 132));
+
+        Assert.Equal("Apply_NoRecord", run!.Problem!.Key);
+        Assert.Empty(flasher.Sent);
+        Assert.Equal(ReaderState.Current, service.State);
+    }
+
+    [Fact]
+    public async Task Firmware_is_refused_for_a_read_without_settings_to_back_up()
+    {
+        var flasher = new FakeFlasher();
+        var service = await Connected(flasher);
+        ports.Reader.ReadStatus = 0x02;
+        await service.ReadAsync();
+
+        var run = await Flash(service, Image(MatrixRom, 132));
+
+        Assert.Equal("Apply_NoBackup", run!.Problem!.Key);
+        Assert.Equal("Apply_NoBackup", service.WhyNotFlash(service.Last!.Device, Image(MatrixRom, 132), false)!.Key);
+        Assert.Empty(flasher.Sent);
+    }
+
+    [Fact]
+    public async Task An_update_that_finds_another_reader_says_so_and_leaves_the_read_stale()
+    {
+        var service = await Connected(new FakeFlasher
+        {
+            Throws = new DeviceException(ErrorCode.ReaderChanged, "the reader's model or firmware changed"),
+            FailAt = 0,
+        });
+        await service.ReadAsync();
+
+        var run = await Flash(service, Image(MatrixRom, 132));
+
+        Assert.Equal("Error_ReaderChanged", run!.Problem!.Key);
+        Assert.Equal(ReaderState.Stale, service.State);
+        Assert.Equal(1, Refusals());
+    }
+
+    [Fact]
     public async Task An_update_that_fails_before_reporting_anything_sent_nothing()
     {
         var service = await Connected(

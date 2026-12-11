@@ -172,9 +172,9 @@ type Capabilities =
         /// Filters (2B) are read, and only in protected mode (models 1, 2, 15, 16).
         ReadsFilters: bool
         /// Gatesmith also reads 2B in protected mode where the original does not, as the reader answers it: the CP-Z-2
-        /// MF-I (model 4; fw 1.7.28 on hardware, SPEC §8 rows 6, 19; 1.6.5 refuses it, row 23), whose filters are
-        /// otherwise set only automatically. Bits as in B §2.1 with Zero not inverted; neither is confirmed on this
-        /// model.
+        /// MF-I (model 4; fw 1.7.28 and 1.6.13 on hardware, SPEC §8 rows 6, 19, 24; 1.6.5 refuses it, row 23), whose
+        /// filters are otherwise set only automatically. Bits as in B §2.1: OTP1 and OTP2 confirmed on this model, the
+        /// other bits and Zero not inverted are not.
         AlsoReadsFilters: bool
         /// The Zero filter bit means "off" (models 1, 2).
         ZeroInverted: bool

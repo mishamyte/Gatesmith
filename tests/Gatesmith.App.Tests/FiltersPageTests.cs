@@ -169,7 +169,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
                 ShowFilters(window);
                 Snapshot(window, $"Filters-refused-{language}-{size}");
 
-                Assert.Contains("1.7.28", Named<TextBlock>(window, "FiltersMissing").Text);
+                Assert.Contains("1.6.13", Named<TextBlock>(window, "FiltersMissing").Text);
                 Assert.True(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
             }
         }

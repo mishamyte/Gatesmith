@@ -4,15 +4,17 @@ using Avalonia.Threading;
 using Gatesmith.App.ViewModels;
 
 /// <summary>
-/// Looks at the ports for <see cref="AutoConnect"/> now and every 2 s, on the UI thread, while the app is in front.
-/// <see cref="Leave"/> stops it (a phone's app left for another: every look wakes the phone, and nothing can be shown);
-/// <see cref="Return"/> looks at once and goes on, so a converter plugged in or out meanwhile is seen. An error in a
-/// watch reaches the crash handler, as one in a command does.
+/// Looks at the ports for <see cref="AutoConnect"/> now and every 2 s (the timer on the UI thread, the listing off
+/// it), until <see cref="Leave"/>: the Android head calls it when the app goes to the background, where looking costs
+/// battery and nothing can be shown. <see cref="Return"/> looks at once and goes on, so a converter plugged in or out
+/// meanwhile is seen. Once disposed it stays stopped. An error in a watch reaches the crash handler, as one in a
+/// command does.
 /// </summary>
 internal sealed class PortWatch : IDisposable
 {
     private readonly MainViewModel main;
     private IDisposable? timer;
+    private bool disposed;
 
     public PortWatch(MainViewModel main)
     {
@@ -27,10 +29,10 @@ internal sealed class PortWatch : IDisposable
         timer = null;
     }
 
-    /// <summary>Looks now, then every 2 s; nothing more when it is looking already.</summary>
+    /// <summary>Looks now, then every 2 s; nothing more when it is looking already or disposed.</summary>
     public void Return()
     {
-        if (timer is not null)
+        if (timer is not null || disposed)
         {
             return;
         }
@@ -45,7 +47,11 @@ internal sealed class PortWatch : IDisposable
             TimeSpan.FromSeconds(2));
     }
 
-    public void Dispose() => Leave();
+    public void Dispose()
+    {
+        disposed = true;
+        Leave();
+    }
 
     private async void Look() => await main.AutoConnect.WatchAsync();
 }
