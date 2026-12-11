@@ -557,7 +557,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     /// <summary>The one Restore button shown in the list named <paramref name="list"/>.</summary>
     private static Button RestoreButton(Window window, string list) =>
         Named<ItemsControl>(window, list).GetVisualDescendants().OfType<Button>()
-            .Single(b => b.IsEffectivelyVisible && b.Content as string == "Restore settings before this");
+            .Single(b => b.IsEffectivelyVisible && b.Content is TextBlock { Text: "Restore settings before this" });
 
     /// <summary>Makes <paramref name="window"/> a phone's size, which the desktop window never gets.</summary>
     private static void Phone(Window window)

@@ -147,6 +147,15 @@ public abstract class UiTest(UiSession ui)
     /// <summary>The shown page's title.</summary>
     protected static string? Title(Visual root) => Named<TextBlock>(root, "Title").Text;
 
+    /// <summary>
+    /// The texts shown cut off: a line wider than its block, which happens when its column or button is narrower
+    /// than a word, or than a text that does not wrap.
+    /// </summary>
+    protected static IEnumerable<string> Clipped(Visual root) =>
+        root.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible && t.TextLayout.TextLines.Any(l => l.Width > t.Bounds.Width + 0.5))
+            .Select(t => $"\"{t.Text}\" in {t.Bounds.Width:0}");
+
     protected static List<string?> Texts(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
 

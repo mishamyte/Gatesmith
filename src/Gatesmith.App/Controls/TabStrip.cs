@@ -6,29 +6,33 @@ using Avalonia.Controls;
 /// <summary>
 /// Tabs in one row, as equal as their labels allow: a tab wider than an equal share keeps its own width, and the
 /// others share the rest equally, so a long word ("Налаштування") fits a small phone without shrinking every label.
+/// Hidden tabs take no place.
 /// </summary>
 public sealed class TabStrip : Panel
 {
+    /// <summary>The tabs shown at the last measure, and their widths unconstrained: arrange shares those.</summary>
+    private List<Control> tabs = [];
     private double[] natural = [];
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        natural = [.. Children.Select(c =>
+        tabs = [.. Children.Where(c => c.IsVisible)];
+        natural = [.. tabs.Select(c =>
         {
             c.Measure(new Size(double.PositiveInfinity, availableSize.Height));
             return c.DesiredSize.Width;
         })];
         if (double.IsInfinity(availableSize.Width))
         {
-            return new Size(natural.Sum(), Children.Max(c => c.DesiredSize.Height));
+            return new Size(natural.Sum(), tabs.Count == 0 ? 0 : tabs.Max(c => c.DesiredSize.Height));
         }
 
         var widths = Share(availableSize.Width, natural);
         double height = 0;
-        for (var i = 0; i < Children.Count; i++)
+        for (var i = 0; i < tabs.Count; i++)
         {
-            Children[i].Measure(new Size(widths[i], availableSize.Height));
-            height = Math.Max(height, Children[i].DesiredSize.Height);
+            tabs[i].Measure(new Size(widths[i], availableSize.Height));
+            height = Math.Max(height, tabs[i].DesiredSize.Height);
         }
 
         return new Size(availableSize.Width, height);
@@ -38,9 +42,9 @@ public sealed class TabStrip : Panel
     {
         var widths = Share(finalSize.Width, natural);
         double x = 0;
-        for (var i = 0; i < Children.Count; i++)
+        for (var i = 0; i < tabs.Count; i++)
         {
-            Children[i].Arrange(new Rect(x, 0, widths[i], finalSize.Height));
+            tabs[i].Arrange(new Rect(x, 0, widths[i], finalSize.Height));
             x += widths[i];
         }
 

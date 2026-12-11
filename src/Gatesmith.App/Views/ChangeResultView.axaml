@@ -26,7 +26,7 @@
                 <DataTemplate x:DataType="vm:StepRow">
                     <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,5">
                         <Ellipse Classes="step" Classes.done="{Binding IsDone}" Classes.failed="{Binding IsFailed}"/>
-                        <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding Label}"
+                        <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding Label}" TextWrapping="Wrap"
                                    Classes.muted="{Binding IsNotReached}"/>
                         <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding StateText}"/>
                     </Grid>

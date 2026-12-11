@@ -10,31 +10,32 @@
     <UserControl.Resources>
         <DataTemplate x:Key="ChangeRow" x:DataType="vm:HistoryRow">
             <Border Classes="row">
-                <Grid ColumnDefinitions="70,170,*,130,Auto">
+                <Grid ColumnDefinitions="70,170,*,130">
                     <TextBlock Classes="muted" Text="{Binding When}"/>
                     <TextBlock Grid.Column="1" Text="{Binding Reader}" TextWrapping="Wrap"
                                Margin="0,0,12,0"/>
                     <StackPanel Grid.Column="2" Spacing="2" Margin="0,0,12,0">
-                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}"/>
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap"/>
                         <TextBlock Classes="optional muted small" Text="{Binding Detail}"
                                    TextWrapping="Wrap"/>
                         <SelectableTextBlock Classes="optional muted small"
                                              Text="{Binding Technical}" TextWrapping="Wrap"
                                              FontFamily="{DynamicResource Gs.MonoFont}"/>
+                        <Button Classes="quiet restore" Command="{Binding RestoreCommand}"
+                                IsVisible="{Binding CanRestore}">
+                            <TextBlock Text="{l:Tr History_Restore}" TextWrapping="Wrap"/>
+                        </Button>
                     </StackPanel>
                     <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
                             Classes.warn="{Binding IsWarn}">
                         <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
                     </Border>
-                    <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Top"
-                            Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
-                            IsVisible="{Binding CanRestore}"/>
                 </Grid>
             </Border>
         </DataTemplate>
         <DataTemplate x:Key="SessionRow" x:DataType="vm:ArchiveRow">
             <Border Classes="row">
-                <Grid ColumnDefinitions="190,*,140,170,Auto">
+                <Grid ColumnDefinitions="160,*,120,140,Auto">
                     <StackPanel Spacing="2">
                         <TextBlock FontWeight="SemiBold" Text="{Binding Date}"/>
                         <TextBlock Classes="muted small" Text="{Binding Span}"/>
@@ -54,25 +55,26 @@
         </DataTemplate>
         <DataTemplate x:Key="TimelineRow" x:DataType="vm:HistoryRow">
             <Border Classes="row">
-                <Grid ColumnDefinitions="60,Auto,*,Auto,Auto" ColumnSpacing="14">
+                <Grid ColumnDefinitions="60,Auto,*,Auto" ColumnSpacing="14">
                     <TextBlock Classes="muted" Text="{Binding When}"/>
                     <Ellipse Grid.Column="1" Classes="dot" Classes.ok="{Binding IsOk}"
                              Classes.warn="{Binding IsWarn}"/>
                     <StackPanel Grid.Column="2" Spacing="2">
-                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}"/>
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap"/>
                         <TextBlock Classes="optional muted small" Text="{Binding Detail}"
                                    TextWrapping="Wrap"/>
                         <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}"
                                              TextWrapping="Wrap"
                                              FontFamily="{DynamicResource Gs.MonoFont}"/>
+                        <Button Classes="quiet restore" Command="{Binding RestoreCommand}"
+                                IsVisible="{Binding CanRestore}">
+                            <TextBlock Text="{l:Tr History_Restore}" TextWrapping="Wrap"/>
+                        </Button>
                     </StackPanel>
                     <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
                             Classes.warn="{Binding IsWarn}" IsVisible="{Binding IsWrite}">
                         <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
                     </Border>
-                    <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Top"
-                            Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
-                            IsVisible="{Binding CanRestore}"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -94,8 +96,10 @@
                     <TextBlock Classes="optional muted small" Text="{Binding Detail}" TextWrapping="Wrap"/>
                     <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}" TextWrapping="Wrap"
                                          FontFamily="{DynamicResource Gs.MonoFont}"/>
-                    <Button Classes="quiet" Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
-                            IsVisible="{Binding CanRestore}"/>
+                    <Button Classes="quiet restore" Command="{Binding RestoreCommand}"
+                            IsVisible="{Binding CanRestore}">
+                        <TextBlock Text="{l:Tr History_Restore}" TextWrapping="Wrap"/>
+                    </Button>
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -150,6 +154,12 @@
         </Style>
         <Style Selector="v|MainView.compact ItemsControl#Sessions">
             <Setter Property="ItemTemplate" Value="{StaticResource SessionCompact}"/>
+        </Style>
+        <!-- Under a change's words, as long as its language makes it: it wraps rather than pushing the row wide. -->
+        <Style Selector="Button.restore">
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="16,6"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
         </Style>
         <Style Selector="Grid.head TextBlock">
             <Setter Property="FontSize" Value="12"/>
@@ -216,7 +226,7 @@
             </WrapPanel>
             <Border Classes="card" Padding="0">
                 <StackPanel>
-                    <Grid Classes="head" ColumnDefinitions="70,170,*,130,Auto" Margin="20,14">
+                    <Grid Classes="head" ColumnDefinitions="70,170,*,130" Margin="20,14">
                         <TextBlock Text="{l:Tr History_When}"/>
                         <TextBlock Grid.Column="1" Text="{l:Tr History_Reader}"/>
                         <TextBlock Grid.Column="2" Text="{l:Tr History_Change}"/>
@@ -256,7 +266,7 @@
             </StackPanel>
             <Border Classes="card" Padding="0">
                 <StackPanel>
-                    <Grid Classes="head" ColumnDefinitions="190,*,140,170,Auto" Margin="20,14">
+                    <Grid Classes="head" ColumnDefinitions="160,*,120,140,Auto" Margin="20,14">
                         <TextBlock Text="{l:Tr History_Session}"/>
                         <TextBlock Grid.Column="1" Text="{l:Tr History_Reader}"/>
                         <TextBlock Grid.Column="2" Text="{l:Tr History_WhatHappened}"/>

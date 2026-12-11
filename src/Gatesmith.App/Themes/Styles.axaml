@@ -2,14 +2,17 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:Gatesmith.App.Controls">
+    <!-- Headings wrap: a translation may be twice as long as the English beside a button. -->
     <Style Selector="TextBlock.h1">
         <Setter Property="FontSize" Value="26"/>
         <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="LetterSpacing" Value="-0.5"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="TextBlock.h2">
         <Setter Property="FontSize" Value="15"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="TextBlock.muted">
         <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
@@ -43,7 +46,6 @@
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.OkText}"/>
     </Style>
-    <!-- Two cards side by side; one above the other in the compact shell (MainView). -->
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>

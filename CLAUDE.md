@@ -61,11 +61,13 @@ dotnet tool restore && dotnet fantomas src tests                                
 5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences, Reader, Settings,
    Filters, Firmware, History), shared by the heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes
    `crash-*.txt` next to `sessions`, or in a `Gatesmith` folder in the temp folder (`CrashFile`); Avalonia's warnings go
-   to `sessions/app.log`). A head gives the shell an `IPlatform` and an `IReaderPorts` (the desktop lists FTDI ports
-   only); `Gatesmith.Android` is the Android head (`AndroidReaderPorts` over `UsbConverters`; plugging in a converter in
-   `Resources/xml/device_filter.xml` offers to open the app). `MainView` turns `compact` below 700 px (a phone; the
-   desktop window never gets that narrow): a top bar (its ⋮ menu opens Preferences) and five tabs (`TabStrip`) instead
-   of the sidebar, `PairPanel` cards stack, and History's lists turn into cards. `GatesmithApp.CreateMain` loads and
+   to `sessions/app.log`). A head gives the shell an `IReaderPorts` (the desktop lists FTDI ports only); the shell's
+   `IPlatform` is `TopLevelPlatform` on both heads, which tells Android apart itself. `Gatesmith.Android` is the Android
+   head (`AndroidReaderPorts` over `UsbConverters`; plugging in a converter in `Resources/xml/device_filter.xml` offers
+   to open the app). `MainView` turns `compact` below `MainView.CompactWidth` (1000 px: a phone either way up, or a
+   narrowed desktop window): a top bar (its ⋮ menu opens Preferences) and five tabs (`TabStrip`) instead of the
+   sidebar, `PairPanel` cards stack, and History's lists turn into cards; `ShellTests` checks every page on both sides
+   of it in every language for squeezed cards and cut-off text. `GatesmithApp.CreateMain` loads and
    applies the preferences (`preferences.json` next to `sessions`). `AutoConnect` connects to the only Z-397 plugged in,
    once per plug-in (`GatesmithApp` watches the ports every 2 s, off the UI thread; a Preferences switch turns it off).
    `ReaderService` holds the connection (one session per connection, as a CLI run) and the last read, runs one operation

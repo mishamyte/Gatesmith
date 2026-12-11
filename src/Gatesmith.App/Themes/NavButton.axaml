@@ -40,7 +40,7 @@
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <!-- Room beside the label, so it never touches the next tab's, bold or not. -->
+        <!-- Room beside the label, so it never touches the next tab's. -->
         <Setter Property="Padding" Value="2,0"/>
         <Setter Property="Template">
             <ControlTemplate>

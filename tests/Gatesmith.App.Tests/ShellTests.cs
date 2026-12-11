@@ -122,28 +122,44 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         }
     });
 
-    [Fact]
-    public Task Every_page_renders_at_a_phone_width_with_a_reader_connected() => Run(temp =>
+    /// <summary>
+    /// Every page, with a reader connected and a change made, at a small phone's width, the widest compact one and
+    /// the narrowest wide one, in every language: no card squeezed into a column too narrow to read, no text cut off.
+    /// </summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(MainView.CompactWidth - 1)]
+    [InlineData(MainView.CompactWidth)]
+    public Task Every_page_fits_its_width_in_every_language(double width) => Run(temp =>
     {
         var (window, vm, _) = Connect(temp);
+        ChangeProtocol(window);
         window.MinWidth = 0;
-        window.Width = 400;
+        window.Width = width;
         window.Height = 840;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(width < MainView.CompactWidth, Named<Border>(window, "TabBar").IsEffectivelyVisible);
 
-        foreach (var nav in vm.Items)
+        var wrong = new List<string>();
+        foreach (var language in new[] { "English", "Українська", "Русский" })
         {
-            vm.Show(nav);
-            var page = nav.Page.GetType().Name.Replace("ViewModel", string.Empty);
-            Snapshot(window, "Light-English-compact-" + page);
+            vm.Show(vm.PreferencesNav);
+            Dispatcher.UIThread.RunJobs();
+            Click(window, Radio(window, language));
+            foreach (var nav in vm.Items)
+            {
+                vm.Show(nav);
+                var page = nav.Page.GetType().Name.Replace("ViewModel", string.Empty);
+                Snapshot(window, $"Light-{language}-{width}-{page}");
 
-            // No card is squeezed into a column too narrow to read.
-            var squeezed = window.GetVisualDescendants().OfType<Border>()
-                .Where(b => b.IsEffectivelyVisible && b.Classes.Contains("card") && b.Bounds.Width < 200)
-                .Select(b => $"{page}: {b.Name ?? "a card"} {b.Bounds.Width:0} wide");
-            Assert.Empty(squeezed);
+                var squeezed = window.GetVisualDescendants().OfType<Border>()
+                    .Where(b => b.IsEffectivelyVisible && b.Classes.Contains("card") && b.Bounds.Width < 200)
+                    .Select(b => $"{b.Name ?? "a card"} {b.Bounds.Width:0} wide");
+                wrong.AddRange(squeezed.Concat(Clipped(window)).Select(t => $"{language} {page}: {t}"));
+            }
         }
 
-        Assert.True(Named<Border>(window, "TabBar").IsEffectivelyVisible);
+        Assert.True(wrong.Count == 0, $"{width} wide:\n" + string.Join("\n", wrong));
     });
 
     [Fact]

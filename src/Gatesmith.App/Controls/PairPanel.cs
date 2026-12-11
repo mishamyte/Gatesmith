@@ -6,7 +6,8 @@ using Avalonia.Controls;
 /// <summary>
 /// Cards in pairs: side by side, each pair as tall as its taller card, in two equal columns or with the second
 /// <see cref="SideWidth"/> wide; or, when <see cref="Stacked"/> (a phone), one under another at their own heights, as
-/// a squeezed column or equal heights would leave a card unreadable or half empty. Hidden cards take no place.
+/// a squeezed column or equal heights would leave a card unreadable or half empty. Hidden cards take no place: a card
+/// left alone in its row has the whole row.
 /// </summary>
 public sealed class PairPanel : Panel
 {
@@ -14,10 +15,11 @@ public sealed class PairPanel : Panel
         AvaloniaProperty.Register<PairPanel, bool>(nameof(Stacked));
 
     public static readonly StyledProperty<double> SpacingProperty =
-        AvaloniaProperty.Register<PairPanel, double>(nameof(Spacing), 16);
+        AvaloniaProperty.Register<PairPanel, double>(nameof(Spacing), 16, validate: v => v >= 0 && double.IsFinite(v));
 
     public static readonly StyledProperty<double> SideWidthProperty =
-        AvaloniaProperty.Register<PairPanel, double>(nameof(SideWidth), double.NaN);
+        AvaloniaProperty.Register<PairPanel, double>(
+            nameof(SideWidth), double.NaN, validate: v => double.IsNaN(v) || (v >= 0 && double.IsFinite(v)));
 
     static PairPanel()
     {
@@ -48,24 +50,33 @@ public sealed class PairPanel : Panel
     protected override Size MeasureOverride(Size availableSize)
     {
         var widths = ColumnWidths(availableSize.Width);
-        var widest = new double[widths.Length];
+        var widest = new double[2];
+        double lone = 0;
         var rows = Rows(widths.Length);
         double height = 0;
         foreach (var row in rows)
         {
-            for (var i = 0; i < row.Length; i++)
+            if (row.Length == 1)
             {
-                row[i].Measure(new Size(widths[i], double.PositiveInfinity));
-                widest[i] = Math.Max(widest[i], row[i].DesiredSize.Width);
+                row[0].Measure(new Size(availableSize.Width, double.PositiveInfinity));
+                lone = Math.Max(lone, row[0].DesiredSize.Width);
+            }
+            else
+            {
+                for (var i = 0; i < row.Length; i++)
+                {
+                    row[i].Measure(new Size(widths[i], double.PositiveInfinity));
+                    widest[i] = Math.Max(widest[i], row[i].DesiredSize.Width);
+                }
             }
 
             height += RowHeight(row);
         }
 
-        var width = widths.Length == 1 ? widest[0]
+        var pairs = !rows.Any(r => r.Length == 2) ? 0
             : double.IsNaN(SideWidth) ? (2 * widest.Max()) + Spacing
             : widest[0] + Spacing + SideWidth;
-        return new Size(width, height + (Spacing * Math.Max(0, rows.Length - 1)));
+        return new Size(Math.Max(lone, pairs), height + (Spacing * Math.Max(0, rows.Length - 1)));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -78,7 +89,7 @@ public sealed class PairPanel : Panel
             for (var i = 0; i < row.Length; i++)
             {
                 var x = i == 0 ? 0 : widths[0] + Spacing;
-                row[i].Arrange(new Rect(x, y, widths[i], height));
+                row[i].Arrange(new Rect(x, y, row.Length == 1 ? finalSize.Width : widths[i], height));
             }
 
             y += height + Spacing;

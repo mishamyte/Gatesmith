@@ -38,7 +38,7 @@
             <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
         </Style>
 
-        <!-- Wide: the sidebar. Compact (a phone, a narrow window): a top bar whose menu has Preferences, and tabs
+        <!-- Wide: the sidebar. Compact (a phone, a narrowed window): a top bar whose menu has Preferences, and tabs
              below for the pages. -->
         <Style Selector="Border#TopBar, Border#TabBar">
             <Setter Property="IsVisible" Value="False"/>
@@ -54,6 +54,10 @@
         </Style>
         <Style Selector="v|MainView.compact c|PairPanel">
             <Setter Property="Stacked" Value="True"/>
+        </Style>
+        <!-- A page's title beside its buttons on a phone: one long word ("Считыватель") must still fit. -->
+        <Style Selector="v|MainView.compact TextBlock.h1">
+            <Setter Property="FontSize" Value="22"/>
         </Style>
         <Style Selector="v|MainView.compact StackPanel#PageArea">
             <Setter Property="Margin" Value="16,4,16,24"/>
