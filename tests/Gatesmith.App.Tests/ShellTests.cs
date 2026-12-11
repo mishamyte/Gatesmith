@@ -148,6 +148,45 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Assert.True(wrong.Count == 0, $"{width} wide:\n" + string.Join("\n", wrong));
     });
 
+    /// <summary>
+    /// In the background the app stops looking at the ports (a converter plugged in then is not connected, however
+    /// long it waits), and when it comes back it looks at once. Waits past one 2 s watch.
+    /// </summary>
+    [Fact]
+    public Task In_the_background_the_ports_are_not_watched_and_coming_back_looks_at_once() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts();
+        var (_, vm) = Open(temp, ports: ports);
+        using var watch = new PortWatch(vm);
+        Pump(TimeSpan.FromMilliseconds(200));
+
+        watch.Leave();
+        ports.Ports.Add(FakeReaderPorts.Z397);
+        Pump(TimeSpan.FromSeconds(2.5));
+        var whileAway = ports.Opened.ToList();
+        watch.Return();
+        watch.Return();
+        Pump(TimeSpan.FromSeconds(1), () => vm.Reader.Port is not null);
+
+        Assert.Empty(whileAway);
+        Assert.Equal(["COM11"], ports.Opened);
+    });
+
+    /// <summary>The control for the test above: in front, a converter plugged in is connected by the next watch.</summary>
+    [Fact]
+    public Task In_front_a_converter_plugged_in_is_connected_by_the_next_watch() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts();
+        var (_, vm) = Open(temp, ports: ports);
+        using var watch = new PortWatch(vm);
+        Pump(TimeSpan.FromMilliseconds(200));
+
+        ports.Ports.Add(FakeReaderPorts.Z397);
+        Pump(TimeSpan.FromSeconds(3), () => vm.Reader.Port is not null);
+
+        Assert.Equal(["COM11"], ports.Opened);
+    });
+
     [Fact]
     public Task Each_item_opens_the_page_it_names_and_back() => Run(temp =>
     {
@@ -659,4 +698,22 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             }
         }
     });
+
+    /// <summary>Runs the UI thread's loop, timers too, for up to <paramref name="span"/>, or until done.</summary>
+    private static void Pump(TimeSpan span, Func<bool>? done = null)
+    {
+        using var stop = new CancellationTokenSource(span);
+        using var check = DispatcherTimer.Run(
+            () =>
+            {
+                if (done?.Invoke() == true)
+                {
+                    stop.Cancel();
+                }
+
+                return true;
+            },
+            TimeSpan.FromMilliseconds(20));
+        Dispatcher.UIThread.MainLoop(stop.Token);
+    }
 }

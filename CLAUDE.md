@@ -70,7 +70,8 @@ dotnet tool restore && dotnet fantomas src tests                                
    sidebar, `PairPanel` cards stack, and History's lists turn into cards; `ShellTests` checks every page on both sides
    of it in every language for squeezed cards and cut-off text. `GatesmithApp.CreateMain` loads and
    applies the preferences (`preferences.json` next to `sessions`). `AutoConnect` connects to the only Z-397 plugged in,
-   once per plug-in (`GatesmithApp` watches the ports every 2 s, off the UI thread; a Preferences switch turns it off).
+   once per plug-in (`PortWatch` looks every 2 s, the listing off the UI thread, and stops while the Android app is
+   in the background; a Preferences switch turns it off).
    `ReaderService` holds the connection (one session per connection, as a CLI run) and the last read, runs one operation
    at a time and turns `DeviceException` into a `Problem`. Its writes (`ApplyParamsAsync`, `ApplyFiltersAsync`,
    `AutoSetFiltersAsync`) share one path: each takes the reviewed reader and what it holds, refuses unless the last read

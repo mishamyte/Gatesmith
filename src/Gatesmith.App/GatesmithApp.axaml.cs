@@ -41,10 +41,10 @@ public sealed class GatesmithApp(IReaderPorts ports) : Application
                 var main = CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => window), ports);
                 window.DataContext = main;
                 desktop.MainWindow = window;
-                IDisposable? watch = null;
+                PortWatch? watch = null;
 
                 // Watching starts with the window shown, so a failing watch cannot keep the app from opening.
-                window.Opened += (_, _) => watch ??= Watch(main);
+                window.Opened += (_, _) => watch ??= new PortWatch(main);
                 desktop.Exit += (_, _) =>
                 {
                     // No connection may start once the session is ended.
@@ -58,7 +58,27 @@ public sealed class GatesmithApp(IReaderPorts ports) : Application
                     CreateMain(SessionStore.DefaultRoot, new TopLevelPlatform(() => TopLevel.GetTopLevel(view)), ports);
                 view.DataContext = shell;
                 single.MainView = view;
-                Watch(shell);
+                var looking = new PortWatch(shell);
+
+                // Android's OnStop and OnStart: the app left for another, and back.
+                if (this.TryGetFeature<IActivatableLifetime>() is { } activity)
+                {
+                    activity.Deactivated += (_, e) =>
+                    {
+                        if (e.Kind == ActivationKind.Background)
+                        {
+                            looking.Leave();
+                        }
+                    };
+                    activity.Activated += (_, e) =>
+                    {
+                        if (e.Kind == ActivationKind.Background)
+                        {
+                            looking.Return();
+                        }
+                    };
+                }
+
                 break;
         }
 
@@ -81,23 +101,5 @@ public sealed class GatesmithApp(IReaderPorts ports) : Application
             new PreferencesViewModel(store, loaded, sessions.Folder, platform),
             new ReaderService(sessions, ports, Tool, flasher),
             platform);
-    }
-
-    /// <summary>
-    /// Looks at the ports for <see cref="AutoConnect"/> now and every 2 s, on the UI thread, until disposed. An error
-    /// in a watch reaches the crash handler, as one in a command does.
-    /// </summary>
-    private static IDisposable Watch(MainViewModel main)
-    {
-        Dispatcher.UIThread.Post(Look);
-        return DispatcherTimer.Run(
-            () =>
-            {
-                Look();
-                return true;
-            },
-            TimeSpan.FromSeconds(2));
-
-        async void Look() => await main.AutoConnect.WatchAsync();
     }
 }
