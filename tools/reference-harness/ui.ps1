@@ -1,5 +1,6 @@
 # Drives one Matrix_config_v15.exe process (by PID) through a list of UI steps, then dumps every control, the
-# log memo and any dialog that appeared, and closes the original. Run by harness.py; the original talks to the simulated reader.
+# log memo and any dialog that appeared, and closes the original (not with -KeepOpen). Run by harness.py; the
+# original talks to the simulated reader.
 #
 # Steps (joined with '|'):
 #   click:<button caption>          e.g. click:Read param
@@ -15,7 +16,9 @@ param(
   [Parameter(Mandatory)][string]$Port,
   [Parameter(Mandatory)][string]$OutPrefix,
   # Steps joined with '|': powershell -File cannot bind several arguments to one array parameter.
-  [string]$Steps = ''
+  [string]$Steps = '',
+  # Leaves the original open (a hardware run: the user closes it, or the caller does, once the reader is done).
+  [switch]$KeepOpen
 )
 $ErrorActionPreference = 'Stop'
 
@@ -207,5 +210,5 @@ $out = [ordered]@{ port = $Port; steps = $log; dialogs = $dialogs; controls = @(
 $utf8 = [System.Text.UTF8Encoding]::new($false)     # no BOM
 [System.IO.File]::WriteAllText("$OutPrefix-ui.json", ($out | ConvertTo-Json -Depth 5) + "`n", $utf8)
 [System.IO.File]::WriteAllText("$OutPrefix-log.txt", ($memo -replace "`r`n", "`n") + "`n", $utf8)
-[void][W]::PostMessage($main, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+if (-not $KeepOpen) { [void][W]::PostMessage($main, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
 Write-Output "OK: $($log.Count) steps, $($dialogs.Count) dialogs"
