@@ -687,6 +687,9 @@
   <data name="Write_FilterAutoSet" xml:space="preserve">
     <value>Автоматическая настройка фильтров</value>
   </data>
+  <data name="Write_Firmware" xml:space="preserve">
+    <value>Обновление прошивки</value>
+  </data>
   <data name="Write_Other" xml:space="preserve">
     <value>Другое изменение</value>
   </data>

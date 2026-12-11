@@ -247,11 +247,34 @@ public sealed partial class ReaderService(
                 return;
             }
 
-            // WhyNotFlash found both.
-            var (c, f) = (connection!, flasher!);
+            // WhyNotFlash found all three.
+            var (c, f, read) = (connection!, flasher!, Last!);
+            if (read.Params is { } settings)
+            {
+                // The update may set the reader's settings back: the backup keeps them.
+                try
+                {
+                    c.Steps.SaveBackup(read.Filters is { } filters
+                        ? Backup.Create(device, settings, filters, tool, DateTimeOffset.Now)
+                        : Backup.Create(device, settings, tool, DateTimeOffset.Now));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    c.Steps.Refused($"firmware not installed: {e.Message}");
+                    run = FlashRun.Refused(
+                        device, new Problem(c.Steps.Failure is null ? "Apply_NoBackup" : "Apply_NoRecord", e.Message));
+                    return;
+                }
+            }
+
             FlashProgress? last = null;
             var relay = new Relay(p =>
             {
+                if (last is null)
+                {
+                    c.Steps.FlashStarted(device, image);
+                }
+
                 last = p;
                 progress.Report(p);
             });
@@ -270,13 +293,14 @@ public sealed partial class ReaderService(
             catch (InvalidOperationException) when (c.WriteBlocker is { } stopped)
             {
                 // The traffic log stopped: the session sent nothing more.
-                run = Unfinished(FlashEnd.Failed, new Problem("Apply_NoRecord", stopped));
+                run = Unfinished(FlashEnd.Failed, new Problem("Apply_NoRecord", stopped), stopped);
                 return;
             }
             catch (DeviceException e)
             {
                 var lost = e.Code == ErrorCode.LinkLost;
-                run = Unfinished(FlashEnd.Failed, lost ? Describe(e) : new Problem("Firmware_FailedWhy", e.Message));
+                run = Unfinished(
+                    FlashEnd.Failed, lost ? Describe(e) : new Problem("Firmware_FailedWhy", e.Message), e.Message);
                 if (lost)
                 {
                     await CloseAsync(1, e.Message);
@@ -287,10 +311,12 @@ public sealed partial class ReaderService(
 
             if (result.End != FlashEnd.Done)
             {
-                run = Unfinished(result.End, result.Problem is { } p ? new Problem("Firmware_FailedWhy", p) : null);
+                run = Unfinished(
+                    result.End, result.Problem is { } p ? new Problem("Firmware_FailedWhy", p) : null, result.Problem);
                 return;
             }
 
+            c.Steps.FlashEnded(FlashEnd.Done, null);
             updating = null;
             run = FlashRun.Done(device, null);
             var at = last ?? new FlashProgress(FlashStage.Restart, image.Records, image.Records, TimeSpan.Zero);
@@ -299,16 +325,18 @@ public sealed partial class ReaderService(
             run = FlashRun.Done(device, Last?.Device);
 
             // A run that reported no stage sent nothing: the reader and its read are as they were (in update mode, and
-            // stale, if it waited there already).
-            FlashRun Unfinished(FlashEnd end, Problem? problem)
+            // stale, if it waited there already), and the record says why nothing was installed.
+            FlashRun Unfinished(FlashEnd end, Problem? problem, string? why)
             {
                 if (last is null)
                 {
                     IsStale = wasStale;
+                    c.Steps.Refused($"firmware not installed: {why ?? end.ToString()}");
                 }
                 else
                 {
                     updating = device;
+                    c.Steps.FlashEnded(end, why);
                 }
 
                 return FlashRun.Unfinished(device, end, problem);

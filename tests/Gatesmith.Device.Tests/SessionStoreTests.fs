@@ -626,6 +626,7 @@ let ``the words on disk never change`` () =
                     "filters-restore"
                     "filter-auto-set"
                     "other"
+                    "firmware"
                 ]
         @>
 

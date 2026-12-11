@@ -306,6 +306,36 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task An_update_is_recorded_after_a_backup_with_how_it_ended_and_one_that_sent_nothing_as_refused()
+    {
+        var flasher = new FakeFlasher();
+        var service = await Connected(flasher);
+
+        await Flash(service, Image(MatrixRom, 9 * 132));
+        (flasher.Fails, flasher.FailAt) = (true, 3);
+        await Flash(service, Image(MatrixRom, 9 * 132));
+        (flasher.Fails, flasher.FailAt) = (false, 0);
+        flasher.Throws = new DeviceException(ErrorCode.ReaderChanged, "another reader answered");
+        await Flash(service, Image(MatrixRom, 9 * 132));
+
+        var store = new SessionStore(temp.Path);
+        var steps = store.Load(Assert.Single(store.List()).Id).Steps;
+        var writes = steps.Where(s => s.Write == WriteKind.Firmware).Select(s => (s.Kind, s.Outcome)).ToList();
+        var kinds = steps.Select(s => s.Kind).ToList();
+        Assert.Equal(
+            [
+                (StepKind.Sent, null), (StepKind.Result, WriteOutcome.Applied),
+                (StepKind.Sent, null), (StepKind.Result, WriteOutcome.Unconfirmed),
+            ],
+            writes);
+        Assert.Equal(3, kinds.Count(k => k == StepKind.BackupSaved));
+        Assert.InRange(kinds.IndexOf(StepKind.BackupSaved), 0, kinds.IndexOf(StepKind.Sent) - 1);
+        Assert.Equal("no reply to record 3", steps.Last(s => s.Kind == StepKind.Result).Text);
+        Assert.Equal(
+            "firmware not installed: another reader answered", steps.Last(s => s.Kind == StepKind.Refused).Text);
+    }
+
+    [Fact]
     public async Task A_finished_update_whose_read_fails_stays_stale_and_refuses_the_next_update()
     {
         var flasher = new FakeFlasher();

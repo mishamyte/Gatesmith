@@ -70,6 +70,7 @@ internal static class RecordTexts
         WriteKind.Filters => "Write_Filters",
         WriteKind.FiltersRestore => "Write_FiltersRestore",
         WriteKind.FilterAutoSet => "Write_FilterAutoSet",
+        WriteKind.Firmware => "Write_Firmware",
         _ => "Write_Other",
     }];
 

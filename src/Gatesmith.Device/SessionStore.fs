@@ -50,6 +50,8 @@ type WriteKind =
     | FilterAutoSet = 4
     /// A write frame Gatesmith has no name for (only in copied-in logs).
     | Other = 5
+    /// A firmware update (E0, records, E1).
+    | Firmware = 6
 
 /// One field a write changes, or did not set as sent, as the session record keeps it: English text, so records of
 /// every kind of write, and copied-in ones, read the same.
@@ -206,6 +208,7 @@ module internal StepJson =
             "filters-restore"
             "filter-auto-set"
             "other"
+            "firmware"
         |]
 
     let private outcomes =
@@ -597,6 +600,36 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
 
     member _.Refused(why: string) =
         record (SessionStep.Of(now (), StepKind.Refused, why))
+
+    /// Records that a firmware update of `device` with `image` started: its first stage was reported, so the reader may
+    /// have been sent a write.
+    member _.FlashStarted(device: DeviceInfo, image: RomImage) =
+        record
+            { SessionStep.Of(now (), StepKind.Sent, "") with
+                Reader = StepJson.readerName device
+                Write = Nullable WriteKind.Firmware
+                Technical = $"{image.Records} records; banner {image.Banner}"
+            }
+
+    /// Records how a firmware update that started ended: Applied when the reader confirmed the end, else Unconfirmed
+    /// (it may wait in update mode), with why.
+    member _.FlashEnded(ending: FlashEnd, why: string | null) =
+        let text =
+            match why with
+            | null -> if ending = FlashEnd.Stopped then "stopped" else ""
+            | w -> w
+
+        record
+            { SessionStep.Of(now (), StepKind.Result, text) with
+                Write = Nullable WriteKind.Firmware
+                Outcome =
+                    Nullable(
+                        if ending = FlashEnd.Done then
+                            WriteOutcome.Applied
+                        else
+                            WriteOutcome.Unconfirmed
+                    )
+            }
 
     member _.Closed(exitCode: int, error: string | null) =
         record
