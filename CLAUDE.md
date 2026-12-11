@@ -88,16 +88,17 @@ dotnet tool restore && dotnet fantomas src tests                                
    and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date and the file
    is for the reader, an `Unsure` one with the user's word for that reader; after an unfinished update the same reader
    may start again, as it may wait in update mode (`ReaderService.State`, which the Reader and Firmware pages show); a
-   lost link closes the connection; `FlashRun` is the result; closing the window during an update asks first, and Stop
-   and close stops it, waits for its end, then closes: `MainViewModel.MayClose`). History copies in the folders an older
-   Gatesmith kept (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown; the Reader page
-   lists this run's last changes (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`),
-   and the archive, a session opened as a timeline and exported as a zip; the record keeps English text, which
-   `RecordTexts` reads back into the app's words. Its restore stages the change back to a backup on the Settings page
-   (`StageRestore`), only for a reader of the backup's model and firmware, checked again on Go on, and asks first unless
-   the change's recorded read-back matches what the reader holds now. A change refuses while the last read is stale.
-   Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark, always `DynamicResource`); the Fluent palettes in
-   `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is `{l:Tr Key}` in views and
+   lost link closes the connection; `FlashRun` is the result). Closing the window during an update asks first
+   (`MainViewModel.MayClose`, on `ReaderService.IsFlashing`); its Stop and close stops the update
+   (`ReaderService.StopFlashAsync`), waits for its end, at most `MainViewModel.StopLimit`, then closes. History copies
+   in the folders an older Gatesmith kept (`ImportLegacy`, as the CLI does) and reads the session store each time it is
+   shown; the Reader page lists this run's last changes (`HistoryRow.ThisRun`). History shows: this run's writes
+   (`ReaderService.Sessions`), and the archive, a session opened as a timeline and exported as a zip; the record keeps
+   English text, which `RecordTexts` reads back into the app's words. Its restore stages the change back to a backup on
+   the Settings page (`StageRestore`), only for a reader of the backup's model and firmware, checked again on Go on, and
+   asks first unless the change's recorded read-back matches what the reader holds now. A change refuses while the last
+   read is stale. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark, always `DynamicResource`); the
+   Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is `{l:Tr Key}` in views and
    `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its properties when the language changes), from
    `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live, on the UI thread, so no string but the name
    "Gatesmith" goes into a view as a literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their

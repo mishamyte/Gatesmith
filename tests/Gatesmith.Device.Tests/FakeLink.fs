@@ -37,6 +37,9 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
 
     member _.Written = written |> Seq.map Hex.format |> List.ofSeq
 
+    /// The clock the link's silence advances.
+    member _.Time = time
+
     /// Bytes that arrive before the next request (stale data).
     member _.Push(chunk: byte[]) = incoming.Enqueue chunk
 

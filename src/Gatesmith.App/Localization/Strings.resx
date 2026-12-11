@@ -1033,7 +1033,7 @@
     <value>An update is running</value>
   </data>
   <data name="Close_Help" xml:space="preserve">
-    <value>Closing stops it first. The reader may then wait in update mode and won't read cards until an update finishes.</value>
+    <value>Closing stops it after the part being sent, or lets it finish if every part is sent.</value>
   </data>
   <data name="Close_Keep" xml:space="preserve">
     <value>Keep updating</value>
@@ -1042,6 +1042,6 @@
     <value>Stop and close</value>
   </data>
   <data name="Close_Stopping" xml:space="preserve">
-    <value>Stopping the update…</value>
+    <value>Waiting for the update to end…</value>
   </data>
 </root>

@@ -161,3 +161,10 @@ let ``the time estimate counts old-type records as a reader took them`` () =
     let seconds = (Rom.estimate i).TotalSeconds
     // 224 records at 0.51 s, as a CP-Z-2 MF-I took them (TESTPLAN L7).
     test <@ abs (seconds - 224.0 * 0.51) < 0.001 @>
+
+[<Fact>]
+let ``the time estimate counts SLIP blocks from the waits and the frame`` () =
+    let i = image (rom "cpz2nfc_2(1-65535) /build 10:00 01.02.24" (3 * Rom.NewRecord))
+    let seconds = (Rom.estimate i).TotalSeconds
+    // 3 blocks of 20 + 400 ms plus a 264-byte frame at 960 bytes a second (C §5, §7).
+    test <@ abs (seconds - 3.0 * (0.42 + 264.0 / 960.0)) < 0.001 @>

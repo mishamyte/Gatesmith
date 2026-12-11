@@ -17,6 +17,13 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
+    /// <summary>Closes without asking the shell, as once it said the app may close.</summary>
+    internal void CloseWithoutAsking()
+    {
+        mayClose = true;
+        Close();
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -42,9 +49,5 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
-    private void CloseNow(object? sender, EventArgs e)
-    {
-        mayClose = true;
-        Close();
-    }
+    private void CloseNow(object? sender, EventArgs e) => CloseWithoutAsking();
 }

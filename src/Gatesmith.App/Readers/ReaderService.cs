@@ -24,6 +24,10 @@ public sealed partial class ReaderService(
     /// </summary>
     private DeviceInfo? updating;
 
+    /// <summary>The update <see cref="FlashAsync"/> runs and the Stop it links in, while it runs.</summary>
+    private Task<FlashRun?>? flashing;
+    private CancellationTokenSource? flashStop;
+
     /// <summary>The ports a converter may be on, as last listed.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<ReaderPort> Ports { get; private set; } = [];
@@ -65,6 +69,9 @@ public sealed partial class ReaderService(
 
     [ObservableProperty]
     public partial bool IsBusy { get; private set; }
+
+    /// <summary>A firmware update runs (<see cref="FlashAsync"/>): closing the app now would cut it off mid-record.</summary>
+    public bool IsFlashing => flashStop is not null;
 
     /// <summary>
     /// Gets the sessions this service started (one per connect, failed ones too, but not one whose folder could not be
@@ -231,101 +238,43 @@ public sealed partial class ReaderService(
     /// <see cref="State"/> in update mode. A lost link closes the connection, as for any operation.
     /// </summary>
     /// <returns>How it went, or null when another operation was running and nothing started.</returns>
-    public async Task<FlashRun?> FlashAsync(
+    public Task<FlashRun?> FlashAsync(
         DeviceInfo device,
         RomImage image,
         bool confirmed,
         IProgress<FlashProgress> progress,
         CancellationToken stop)
     {
-        FlashRun? run = null;
-        await Run(async () =>
+        var running = FlashCoreAsync(device, image, confirmed, progress, stop);
+        if (IsFlashing)
         {
-            // WhyNotFlash finds the connection, the flasher and the settings; the update may set them back, so the
-            // backup keeps them.
-            if ((WhyNotFlash(device, image, confirmed)
-                    ?? SaveBackup(connection!, device, Last!.Params!, Last.Filters)) is { } no)
-            {
-                connection?.Steps.Refused($"firmware not installed: {no.Cause}");
-                run = FlashRun.Refused(device, no);
-                return;
-            }
+            // It started and waits: StopFlashAsync waits for this task, which ends once the next operation may run.
+            flashing = running;
+        }
 
-            var (c, f) = (connection!, flasher!);
-            var resuming = updating is not null && updating.Equals(device);
-            var record = new RecordedFlash(c.Steps, device, image, resuming, progress.Report);
-            var wasStale = IsStale;
-            IsStale = true;
-            FlashResult result;
-            try
-            {
-                result = await f.FlashAsync(c.Reader, device, image, resuming, record, stop);
-            }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested)
-            {
-                result = FlashResult.Stopped;
-            }
-            catch (WriteNotRecordedException e)
-            {
-                // The record or the traffic log stopped: the session sent nothing more.
-                var stopped = c.WriteBlocker ?? e.Message;
-                run = Unfinished(FlashResult.Failed(stopped), new Problem("Apply_NoRecord", stopped));
-                return;
-            }
-            catch (DeviceException e)
-            {
-                // Before the first stage nothing was sent but a read: the error says what that read found.
-                var lost = e.Code == ErrorCode.LinkLost;
-                run = Unfinished(
-                    FlashResult.Failed(e.Message),
-                    lost || record.Last is null ? Describe(e) : new Problem("Firmware_FailedWhy", e.Message));
-                if (e.Code == ErrorCode.ReaderChanged)
-                {
-                    // The reader answered as another one: the last read is not what it holds.
-                    IsStale = true;
-                }
+        return running;
+    }
 
-                if (lost)
-                {
-                    await CloseAsync(1, e.Message);
-                }
+    /// <summary>
+    /// Stops the update that runs, if one does, and waits for its end, at most <paramref name="limit"/>: it stops
+    /// before its next record, or finishes once every record went out (<see cref="IFlasher"/>), its read after
+    /// included. True when it ended or none ran. An error it ended in is a bug and is thrown here too.
+    /// </summary>
+    public async Task<bool> StopFlashAsync(TimeSpan limit)
+    {
+        if (flashing is not { } running)
+        {
+            return true;
+        }
 
-                return;
-            }
+        flashStop?.Cancel();
+        if (await Task.WhenAny(running, Task.Delay(limit)) != running)
+        {
+            return false;
+        }
 
-            if (result.End != FlashEnd.Done)
-            {
-                run = Unfinished(result, result.Problem is { } p ? new Problem("Firmware_FailedWhy", p) : null);
-                return;
-            }
-
-            record.Ended(result);
-            updating = null;
-            run = FlashRun.Done(device, null);
-            var at = record.Last ?? new FlashProgress(FlashStage.Restart, image.Records, image.Records, TimeSpan.Zero);
-            progress.Report(new FlashProgress(FlashStage.ReadAgain, at.Sent, at.Total, at.Elapsed));
-            await ReadCoreAsync();
-            run = FlashRun.Done(device, Last?.Device);
-
-            // A run that reported no stage sent no write: the reader and its read are as they were (in update mode,
-            // and stale, if it waited there already), and the record says why nothing was installed.
-            FlashRun Unfinished(FlashResult result, Problem? problem)
-            {
-                if (record.Last is null)
-                {
-                    IsStale = wasStale;
-                    c.Steps.Refused($"firmware not installed: {result.Problem ?? result.End.ToString()}");
-                }
-                else
-                {
-                    updating = device;
-                    record.Ended(result);
-                }
-
-                return FlashRun.Unfinished(device, result.End, problem);
-            }
-        });
-        return run;
+        await running;
+        return true;
     }
 
     /// <summary>
@@ -566,6 +515,119 @@ public sealed partial class ReaderService(
             Last = null;
             Port = null;
             await c.CloseAsync(exitCode, error);
+        }
+    }
+
+    private async Task<FlashRun?> FlashCoreAsync(
+        DeviceInfo device,
+        RomImage image,
+        bool confirmed,
+        IProgress<FlashProgress> progress,
+        CancellationToken stop)
+    {
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        FlashRun? run = null;
+        await Run(async () =>
+        {
+            flashStop = stopping;
+            OnPropertyChanged(nameof(IsFlashing));
+            try
+            {
+                await UpdateAsync();
+            }
+            finally
+            {
+                (flashStop, flashing) = (null, null);
+                OnPropertyChanged(nameof(IsFlashing));
+            }
+        });
+        return run;
+
+        async Task UpdateAsync()
+        {
+            // WhyNotFlash finds the connection, the flasher and the settings; the update may set them back, so the
+            // backup keeps them.
+            if ((WhyNotFlash(device, image, confirmed)
+                    ?? SaveBackup(connection!, device, Last!.Params!, Last.Filters)) is { } no)
+            {
+                connection?.Steps.Refused($"firmware not installed: {no.Cause}");
+                run = FlashRun.Refused(device, no);
+                return;
+            }
+
+            var (c, f) = (connection!, flasher!);
+            var resuming = updating is not null && updating.Equals(device);
+            var record = new RecordedFlash(c.Steps, device, image, resuming, progress.Report);
+            var wasStale = IsStale;
+            IsStale = true;
+            FlashResult result;
+            try
+            {
+                result = await f.FlashAsync(c.Reader, device, image, resuming, record, stopping.Token);
+            }
+            catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+            {
+                result = FlashResult.Stopped;
+            }
+            catch (WriteNotRecordedException e)
+            {
+                // The record or the traffic log stopped: the session sent nothing more.
+                var stopped = c.WriteBlocker ?? e.Message;
+                run = Unfinished(FlashResult.Failed(stopped), new Problem("Apply_NoRecord", stopped));
+                return;
+            }
+            catch (DeviceException e)
+            {
+                // Before the first stage nothing was sent but a read: the error says what that read found.
+                var lost = e.Code == ErrorCode.LinkLost;
+                run = Unfinished(
+                    FlashResult.Failed(e.Message),
+                    lost || record.Last is null ? Describe(e) : new Problem("Firmware_FailedWhy", e.Message));
+                if (e.Code == ErrorCode.ReaderChanged)
+                {
+                    // The reader answered as another one: the last read is not what it holds.
+                    IsStale = true;
+                }
+
+                if (lost)
+                {
+                    await CloseAsync(1, e.Message);
+                }
+
+                return;
+            }
+
+            if (result.End != FlashEnd.Done)
+            {
+                run = Unfinished(result, result.Problem is { } p ? new Problem("Firmware_FailedWhy", p) : null);
+                return;
+            }
+
+            record.Ended(result);
+            updating = null;
+            run = FlashRun.Done(device, null);
+            var at = record.Last ?? new FlashProgress(FlashStage.Restart, image.Records, image.Records, TimeSpan.Zero);
+            progress.Report(new FlashProgress(FlashStage.ReadAgain, at.Sent, at.Total, at.Elapsed));
+            await ReadCoreAsync();
+            run = FlashRun.Done(device, Last?.Device);
+
+            // A run that reported no stage sent no write: the reader and its read are as they were (in update mode,
+            // and stale, if it waited there already), and the record says why nothing was installed.
+            FlashRun Unfinished(FlashResult result, Problem? problem)
+            {
+                if (record.Last is null)
+                {
+                    IsStale = wasStale;
+                    c.Steps.Refused($"firmware not installed: {result.Problem ?? result.End.ToString()}");
+                }
+                else
+                {
+                    updating = device;
+                    record.Ended(result);
+                }
+
+                return FlashRun.Unfinished(device, result.End, problem);
+            }
         }
     }
 

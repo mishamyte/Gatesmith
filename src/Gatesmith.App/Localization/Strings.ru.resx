@@ -1033,7 +1033,7 @@
     <value>Идёт обновление</value>
   </data>
   <data name="Close_Help" xml:space="preserve">
-    <value>Закрытие сначала остановит его. Считыватель тогда может остаться в режиме обновления и не читать карты, пока обновление не завершится.</value>
+    <value>Закрытие остановит его после отправляемой части или даст ему завершиться, если все части уже отправлены.</value>
   </data>
   <data name="Close_Keep" xml:space="preserve">
     <value>Продолжить обновление</value>
@@ -1042,6 +1042,6 @@
     <value>Остановить и закрыть</value>
   </data>
   <data name="Close_Stopping" xml:space="preserve">
-    <value>Останавливаем обновление…</value>
+    <value>Ждём, пока обновление закончится…</value>
   </data>
 </root>

@@ -204,6 +204,7 @@
                 <StackPanel Spacing="12">
                     <TextBlock Classes="h2" Text="{l:Tr Close_Title}" TextWrapping="Wrap"/>
                     <TextBlock Text="{l:Tr Close_Help}" TextWrapping="Wrap"/>
+                    <TextBlock Classes="muted small" Text="{l:Tr Firmware_StopHelp}" TextWrapping="Wrap"/>
                     <TextBlock Name="Stopping" Classes="muted" Text="{l:Tr Close_Stopping}" TextWrapping="Wrap"
                                IsVisible="{Binding IsClosing}"/>
                     <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8"

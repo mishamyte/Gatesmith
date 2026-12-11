@@ -260,9 +260,15 @@ public abstract class UiTest(UiSession ui)
                 {
                     foreach (var w in windows)
                     {
-                        // Without its shell the window does not ask to stop an update a test left running.
-                        w.DataContext = null;
-                        w.Close();
+                        // An update a failed test left running does not keep its window open.
+                        if (w is MainWindow main)
+                        {
+                            main.CloseWithoutAsking();
+                        }
+                        else
+                        {
+                            w.Close();
+                        }
                     }
 
                     Localizer.Instance.Use(LanguageChoice.English);

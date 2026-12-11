@@ -6,11 +6,11 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// A flasher that sends nothing: it reports entering update mode, then each record (the first 1 s later, the rest
+/// A flasher that sends nothing: it reports entering update mode, then each record (the first 1.55 s in, the rest
 /// 0.55 s apart on its own clock), then Restart, at once. It ends Done, or at <see cref="FailAt"/> as
 /// <see cref="Fails"/> or <see cref="Throws"/> say. With <see cref="PauseAt"/> set it waits after that record until
-/// <see cref="Resume"/> or Stop; Stop is noticed only then. It refuses, as a test failure, an image the service should
-/// have refused.
+/// <see cref="Resume"/> or Stop; Stop is noticed only then. Past sending, Stop has no effect (as <see cref="IFlasher"/>
+/// says). It refuses, as a test failure, an image the service should have refused.
 /// </summary>
 public sealed class FakeFlasher : IFlasher
 {
@@ -28,8 +28,11 @@ public sealed class FakeFlasher : IFlasher
     /// <summary>Gets or sets the record after which the update waits.</summary>
     public int? PauseAt { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether the update waits after reporting Restart.</summary>
+    /// <summary>Gets or sets a value indicating whether the update waits after reporting Restart, for Resume only.</summary>
     public bool PauseAtRestart { get; set; }
+
+    /// <summary>Gets or sets what it throws once resumed after Restart: a bug in an update's last steps.</summary>
+    public Exception? ThrowsAfterRestart { get; set; }
 
     /// <summary>Gets or sets a value indicating whether Stop throws, as a flasher passing the token on would.</summary>
     public bool StopThrows { get; set; }
@@ -100,9 +103,14 @@ public sealed class FakeFlasher : IFlasher
         }
 
         progress.Report(new FlashProgress(FlashStage.Restart, image.Records, image.Records, elapsed));
-        if (PauseAtRestart && !await Paused(stop))
+        if (PauseAtRestart)
         {
-            return FlashResult.Stopped;
+            await resume.Task;
+        }
+
+        if (ThrowsAfterRestart is { } bug)
+        {
+            throw bug;
         }
 
         if (Becomes is var (sim, identity))

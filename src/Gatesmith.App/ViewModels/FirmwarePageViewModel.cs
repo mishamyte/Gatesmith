@@ -29,7 +29,6 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     /// <summary>The reader the user said the file is for, when it may be for another one.</summary>
     private DeviceInfo? confirmedFor;
     private CancellationTokenSource? stop;
-    private Task<FlashRun?>? flashing;
     private FlashProgress? progress;
     private FlashRun? run;
 
@@ -255,20 +254,6 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
             : StepState.Failed;
     }
 
-    /// <summary>
-    /// Stops the update, if one runs, and waits until it ended: stopped between records, or finished when it was past
-    /// sending them. Its own command reports how it ended (and any error).
-    /// </summary>
-    internal async Task StopAndWaitAsync()
-    {
-        stop?.Cancel();
-        if (flashing is { } running)
-        {
-            await ((Task)running).ConfigureAwait(
-                ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
-        }
-    }
-
     private static string Clock(TimeSpan t) =>
         string.Create(CultureInfo.InvariantCulture, $"{(int)t.TotalMinutes}:{t.Seconds:00}");
 
@@ -358,15 +343,13 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
         Refresh();
         try
         {
-            flashing = reader.FlashAsync(d, i, Confirmed, new Progress<FlashProgress>(Report), stop.Token);
-            run = await flashing;
+            run = await reader.FlashAsync(d, i, Confirmed, new Progress<FlashProgress>(Report), stop.Token);
             readsAtEnd = reader.Reads;
         }
         finally
         {
             stop.Dispose();
             stop = null;
-            flashing = null;
         }
 
         notice = run is null ? "Settings_Busy" : null;

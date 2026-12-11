@@ -63,13 +63,24 @@ let private romImage (banner: byte[]) (payload: int) =
     | null -> failwith "not read"
     | i -> i
 
-/// A CP-Z-2 image of three whole records and the trailer in a fourth.
-let private image =
-    romImage "cpz2m(1-65535) /bild 12:51 29.03.23 /code 13:00 29.03.23"B (3 * Rom.OldRecord)
+/// A CP-Z-2 image of `records` whole records and the trailer in one more.
+let private cpz2Image records =
+    romImage "cpz2m(1-65535) /bild 12:51 29.03.23 /code 13:00 29.03.23"B (records * Rom.OldRecord)
 
-/// A 4-byte bootloader answer with its check byte (C §6.3).
-let private status (code: byte) =
-    [| code; 0uy; 0uy; byte ((0x100 - ((0x5A + int code) &&& 0xFF)) &&& 0xFF) |]
+/// A CP-Z-2 image of three whole records and the trailer in a fourth.
+let private image = cpz2Image 3
+
+/// A 4-byte bootloader answer with its check byte (C §6.3): `index` is the record the reader expects next, which
+/// stays at the last one once that was taken (C §9 items 2–3, TESTPLAN L7).
+let private statusFor (code: byte) (index: int) =
+    [|
+        code
+        byte index
+        0uy
+        byte ((0x100 - ((0x5A + int code + index) &&& 0xFF)) &&& 0xFF)
+    |]
+
+let private status code = statusFor code 0
 
 let private enter = Hex.format (Requests.enterBoot ())
 let private version = Hex.format (Requests.version ())
@@ -120,18 +131,10 @@ type private Bootloader
 
 let private everyRecordTaken _ _ = [ status BootStatus.Taken ]
 
-/// A 4-byte answer as a reader sends it, with the index of the record it expects next (C §6.3).
-let private statusFor (code: byte) (index: int) =
-    [|
-        code
-        byte index
-        0uy
-        byte ((0x100 - ((0x5A + int code + index) &&& 0xFF)) &&& 0xFF)
-    |]
-
-/// Runs an update of `image` on the CP-Z-2 the bootloader plays, logging to `log`; `onReport` sees the link and each
+/// Runs an update of `img` on the CP-Z-2 the bootloader plays, logging to `log`; `onReport` sees the link and each
 /// report as it comes.
-let private flashOn
+let private flashImageOn
+    (img: RomImage)
     (log: #ITrafficLog)
     (boot: Bootloader)
     (resuming: bool)
@@ -153,9 +156,13 @@ let private flashOn
     let flasher = OldTypeFlasher(time) :> IFlasher
 
     let run =
-        flasher.FlashAsync(Reader(session), Cpz2.info, image, resuming, progress, stop)
+        flasher.FlashAsync(Reader(session), Cpz2.info, img, resuming, progress, stop)
 
     run, link, log, reports
+
+/// As `flashImageOn`, for `image`.
+let private flashOn log boot resuming onReport stop =
+    flashImageOn image log boot resuming onReport stop
 
 /// As `flashOn`, logging to memory.
 let private flash boot resuming (onReport: FlashProgress -> unit) stop =
@@ -204,43 +211,33 @@ let ``an update reads 28, sends E0, every record in turn and E1, and reports eac
 let ``a CP-Z-2 MF-I's answers to a whole update, as captured, end it`` () =
     // TESTPLAN L7: 225 records; the reader says after the last but one that one more ends it, and answers E1 as it
     // answered the last record.
-    let whole =
-        romImage "cpz2m(1-65535) /bild 12:51 29.03.23 /code 13:00 29.03.23"B (224 * Rom.OldRecord)
+    let whole = cpz2Image 224
 
     let answer i _ =
         [
-            if i = 223 then
-                statusFor BootStatus.TakenEnding 224
-            else
-                statusFor BootStatus.Taken (min (i + 1) 224)
+            statusFor (if i = 223 then BootStatus.TakenEnding else BootStatus.Taken) (min (i + 1) 224)
         ]
 
     let boot = Bootloader(answer, finish = [ statusFor BootStatus.Taken 224 ])
-    let time = FakeTimeProvider()
-    let link = FakeLink(time, boot.Respond)
-    let session = Session(link, MemoryTrafficLog(), time, SessionOptions.Default)
 
-    let silent =
-        { new IProgress<FlashProgress> with
-            member _.Report _ = ()
-        }
-
-    let result =
-        (OldTypeFlasher(time) :> IFlasher)
-            .FlashAsync(Reader(session), Cpz2.info, whole, false, silent, Threading.CancellationToken.None)
-            .Result
+    let run, link, _, _ =
+        flashImageOn whole (MemoryTrafficLog()) boot false (fun _ _ -> ()) Threading.CancellationToken.None
 
     let written = link.Written
-    let sent = records written
+    let wanted = List.init 225 (fun i -> Hex.format (Boot.oldRecord whole i))
 
     let captured =
-        [ statusFor 0xABuy 1; statusFor 0xACuy 224; statusFor 0xABuy 224 ]
+        [
+            statusFor BootStatus.Taken 1
+            statusFor BootStatus.TakenEnding 224
+            statusFor BootStatus.Taken 224
+        ]
         |> List.map Hex.format
 
-    test <@ Hex.format (replyFrame 0xE0uy 0x55uy [||]) = "02 07 07 E0 55 45 01" @>
+    test <@ Hex.format (replyFrame Command.EnterBoot Status.Ok [||]) = "02 07 07 E0 55 45 01" @>
     test <@ captured = [ "AB 01 00 FA"; "AC E0 00 1A"; "AB E0 00 1B" ] @>
-    test <@ result.End = FlashEnd.Done @>
-    test <@ sent.Length = 225 && List.last written = ending @>
+    test <@ run.Result.End = FlashEnd.Done @>
+    test <@ records written = wanted && List.last written = ending @>
 
 [<Fact>]
 let ``each answer is read 400 ms after its record, 20 ms after the one before, and the bootloader gets 1 s first`` () =
@@ -560,6 +557,28 @@ let ``an end of programming without an answer fails, and E1 is not sent again`` 
     let result, written, _, _ = flashed (Bootloader(everyRecordTaken, finish = []))
     test <@ result.Problem = "no answer to the end of programming" @>
     test <@ written |> List.filter ((=) ending) |> List.length = 1 @>
+
+[<Fact>]
+let ``after the end the new firmware gets 4 s before the reader is read, and stop does not cut it short`` () =
+    // TESTPLAN L7: a read 3.9 s after E1's answer was answered. E1 is read 420 ms after Restart (20 + 400 ms).
+    for stopAtRestart in [ false; true ] do
+        use stop = new Threading.CancellationTokenSource()
+        let restartAt = ref DateTimeOffset.MinValue
+
+        let onReport (link: FakeLink) (p: FlashProgress) =
+            if p.Stage = FlashStage.Restart then
+                restartAt.Value <- link.Time.GetUtcNow()
+
+                if stopAtRestart then
+                    stop.Cancel()
+
+        let run, link, _, _ =
+            flashOn (MemoryTrafficLog()) (Bootloader everyRecordTaken) false onReport stop.Token
+
+        let result = run.Result
+        let waited = (link.Time.GetUtcNow() - restartAt.Value).TotalMilliseconds
+        test <@ result.End = FlashEnd.Done && List.last link.Written = ending @>
+        test <@ waited = 4420. @>
 
 [<Fact>]
 let ``stop once every record was taken still sends the end`` () =

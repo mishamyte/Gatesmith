@@ -414,6 +414,43 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Stopping_an_update_waits_for_its_end_within_a_limit()
+    {
+        var flasher = new FakeFlasher { PauseAtRestart = true };
+        var service = await Connected(flasher);
+        var running = Flash(service, Image(MatrixRom, 9 * 132));
+        var flashing = service.IsFlashing;
+
+        // Past sending, Stop has no effect: the update goes on until resumed.
+        var cutShort = await service.StopFlashAsync(TimeSpan.FromMilliseconds(50));
+        var stopping = service.StopFlashAsync(TimeSpan.FromSeconds(30));
+        flasher.Resume();
+
+        Assert.True(flashing);
+        Assert.False(cutShort);
+        Assert.True(await stopping);
+        Assert.Equal(FlashEnd.Done, (await running)!.End);
+        Assert.False(service.IsFlashing);
+        Assert.True(await service.StopFlashAsync(TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task Stopping_an_update_that_ends_in_a_bug_passes_the_bug_on()
+    {
+        var flasher = new FakeFlasher
+        {
+            PauseAtRestart = true, ThrowsAfterRestart = new InvalidOperationException("a bug"),
+        };
+        var service = await Connected(flasher);
+        var running = Flash(service, Image(MatrixRom, 9 * 132));
+        var stopping = service.StopFlashAsync(TimeSpan.FromSeconds(30));
+        flasher.Resume();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => stopping);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => running);
+    }
+
+    [Fact]
     public async Task Firmware_is_refused_when_the_backup_before_it_cannot_be_recorded()
     {
         var flasher = new FakeFlasher();

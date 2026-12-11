@@ -8,8 +8,13 @@ using Gatesmith.App.Readers;
 /// <summary>The shell: the navigation, the page shown and the connection status. It opens on the reader page.</summary>
 public sealed partial class MainViewModel : LocalizedObject
 {
+    /// <summary>
+    /// How long Stop and close waits for the update to end before closing anyway (it ends within seconds; closing the
+    /// port can hang on an unplugged converter).
+    /// </summary>
+    public static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(30);
+
     private readonly ReaderService reader;
-    private readonly FirmwarePageViewModel firmwarePage;
     private bool noticeDismissed;
 
     public MainViewModel(PreferencesViewModel preferences, ReaderService reader, IPlatform platform)
@@ -20,8 +25,7 @@ public sealed partial class MainViewModel : LocalizedObject
         var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage);
         SettingsNav = Nav(settingsPage);
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage));
-        firmwarePage = new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage);
-        FirmwareNav = Nav(firmwarePage);
+        FirmwareNav = Nav(new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage));
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
         PreferencesNav = Nav(preferences);
         var settings = SettingsNav;
@@ -44,6 +48,12 @@ public sealed partial class MainViewModel : LocalizedObject
                 OnPropertyChanged(nameof(IsConnected));
                 OnPropertyChanged(nameof(IsConnecting));
                 OnPropertyChanged(nameof(Status));
+            }
+
+            // An update that ended while the question showed leaves nothing to stop: its result shows instead.
+            if (e.PropertyName is nameof(ReaderService.IsFlashing) && !reader.IsFlashing && !IsClosing)
+            {
+                AsksToClose = false;
             }
         };
 
@@ -104,12 +114,12 @@ public sealed partial class MainViewModel : LocalizedObject
     internal ReaderService Reader => reader;
 
     /// <summary>
-    /// Whether the app may close now: yes unless an update runs, which closing would cut short (the reader would wait
-    /// in update mode); then the shell asks first (<see cref="AsksToClose"/>) and the answer is no.
+    /// Whether the app may close now: yes unless an update runs, which closing would cut off mid-record and leave
+    /// unfinished in the record; then the shell asks first (<see cref="AsksToClose"/>) and the answer is no.
     /// </summary>
     public bool MayClose()
     {
-        if (!firmwarePage.IsUpdating)
+        if (!reader.IsFlashing)
         {
             return true;
         }
@@ -143,7 +153,7 @@ public sealed partial class MainViewModel : LocalizedObject
         OnPropertyChanged(nameof(Notice));
     }
 
-    /// <summary>Closing is called off: the update goes on.</summary>
+    /// <summary>Closing is called off: an update still running goes on.</summary>
     [RelayCommand]
     private Task KeepUpdatingAsync()
     {
@@ -151,17 +161,16 @@ public sealed partial class MainViewModel : LocalizedObject
         return Task.CompletedTask;
     }
 
-    /// <summary>Stops the update, waits until it ended, then lets the app close (<see cref="ReadyToClose"/>).</summary>
+    /// <summary>
+    /// Stops the update, waits for its end, then lets the app close (<see cref="ReadyToClose"/>): after
+    /// <see cref="StopLimit"/> it closes anyway, and the record keeps the update unfinished. An update that ended in an
+    /// error (a bug) does not close the app: the error reaches the crash handler.
+    /// </summary>
     [RelayCommand]
     private async Task StopAndCloseAsync()
     {
-        if (IsClosing)
-        {
-            return;
-        }
-
         IsClosing = true;
-        await firmwarePage.StopAndWaitAsync();
+        await reader.StopFlashAsync(StopLimit);
         ReadyToClose?.Invoke(this, EventArgs.Empty);
     }
 

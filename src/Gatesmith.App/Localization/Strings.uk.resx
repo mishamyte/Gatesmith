@@ -1033,7 +1033,7 @@
     <value>Триває оновлення</value>
   </data>
   <data name="Close_Help" xml:space="preserve">
-    <value>Закриття спершу зупинить його. Зчитувач тоді може залишитися в режимі оновлення й не читати карток, доки оновлення не завершиться.</value>
+    <value>Закриття зупинить його після частини, що надсилається, або дасть йому завершитися, якщо всі частини вже надіслано.</value>
   </data>
   <data name="Close_Keep" xml:space="preserve">
     <value>Продовжити оновлення</value>
@@ -1042,6 +1042,6 @@
     <value>Зупинити й закрити</value>
   </data>
   <data name="Close_Stopping" xml:space="preserve">
-    <value>Зупиняємо оновлення…</value>
+    <value>Чекаємо, доки оновлення закінчиться…</value>
   </data>
 </root>

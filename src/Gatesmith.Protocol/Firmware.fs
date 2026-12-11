@@ -263,9 +263,10 @@ module Rom =
             |]
         | Option.None -> [||]
 
-    /// About how long sending `image` takes. Old-type records as measured (TESTPLAN L7: a CP-Z-2 MF-I took 225 in
-    /// 114.7 s, 0.51 s each, its answer included); SLIP blocks from the original configurator's waits (C §7: 20 +
-    /// 400 ms, plus the frame at 9600 baud, about 1 ms a byte, at least 263 bytes a block, C §5), replies not counted.
+    /// About how long sending `image` takes. Old-type records at the pace measured in TESTPLAN L7 (a CP-Z-2 MF-I took
+    /// 225 in 114.7 s, 0.51 s each, its answer included; Gatesmith keeps that pacing, L8 measures its own). SLIP
+    /// blocks from the waits per block (C §7: 20 + 400 ms) plus the frame at 9600 baud, about 1 ms a byte, 264 bytes
+    /// a block (at least 263, C §5); replies are not counted.
     [<CompiledName("Estimate")>]
     let estimate (image: RomImage) : TimeSpan =
         let each =

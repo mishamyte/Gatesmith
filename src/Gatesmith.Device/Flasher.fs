@@ -12,7 +12,8 @@ type FlashStage =
     /// The records go out, each answered (C §4.3).
     | Send = 1
     /// The end of programming: E1 for the 8-bit family (C §4.4); the 32-bit family ends when the reader asks for
-    /// block 999 (C §4.3). The reader is then expected to start the new firmware; no capture has shown this yet.
+    /// block 999 (C §4.3). The reader then starts the new firmware: in TESTPLAN L7 a CP-Z-2 MF-I answered 28 with its
+    /// new version 3.9 s after E1's answer. No capture shows this for the 32-bit family yet.
     | Restart = 2
     /// The reader is read again, to show the firmware it runs now.
     | ReadAgain = 3
@@ -83,7 +84,9 @@ type IFlasher =
 /// first and refuses another reader, sends E0 (unless, resuming, the reader is silent in normal mode), and every
 /// record in turn (`Boot.next` decides), then E1. Stop is honoured between records; once every record was taken the
 /// end goes out, as a reader left in update mode is worse off. The original flashing a CP-Z-2 MF-I (TESTPLAN L7)
-/// sent these frames byte for byte and got these replies; the two waits are Gatesmith's, set from what it showed.
+/// sent these frames byte for byte, and `Boot.next` on its captured answers sends them in the same order.
+/// `StartWait` and `RestartWait` are Gatesmith's (the original waits for the user): L7 shows the first is enough and
+/// set the second.
 [<Sealed>]
 type OldTypeFlasher(time: TimeProvider) =
 
@@ -91,8 +94,8 @@ type OldTypeFlasher(time: TimeProvider) =
     /// answer was there when the original read it, about 465 ms after sending began.
     static member val Settle = TimeSpan.FromMilliseconds 400.
 
-    /// The wait for the bootloader after E0, answered or not; the original waits for the user to press PGM (in L7 the
-    /// bootloader took the first record 0.64 s after E0).
+    /// The wait for the bootloader after E0's answer (or its silence); the original waits for the user to press PGM.
+    /// In L7 the bootloader took the first record 0.64 s after E0 went out, so 1 s leaves room.
     static member val StartWait = TimeSpan.FromSeconds 1.
 
     /// The wait for the new firmware to start after the end of programming, before the reader is read again: in L7 a

@@ -356,13 +356,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Closing_during_an_update_asks_first_and_stops_it_before_closing() => Run(temp =>
     {
-        var flasher = new FakeFlasher { PauseAt = 10 };
-        var (window, vm) = Chosen(temp, flasher);
+        var (window, vm, _) = Started(temp);
         var question = Named<Border>(window, "CloseQuestion");
-        var closed = false;
-        window.Closed += (_, _) => closed = true;
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
+        var (closed, busyAtClose) = (false, true);
+        window.Closed += (_, _) => (closed, busyAtClose) = (true, vm.Reader.IsBusy);
 
         window.Close();
         Dispatch();
@@ -372,7 +369,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "KeepUpdating"));
         Assert.False(question.IsEffectivelyVisible);
-        Assert.False(closed);
+        Assert.True(vm.Reader.IsFlashing);
 
         window.Close();
         Dispatch();
@@ -381,13 +378,68 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Assert.True(closed);
+        Assert.False(busyAtClose);
         Assert.Equal(ReaderState.UpdateMode, vm.Reader.State);
+        Assert.Equal("stopped", LastFirmwareStep(temp).Text);
     });
 
     [Fact]
-    public Task Closing_without_an_update_closes_at_once() => Run(temp =>
+    public Task Stop_and_close_once_every_record_went_out_waits_for_the_update_to_finish() => Run(temp =>
     {
-        var (window, _) = Chosen(temp, new FakeFlasher());
+        var flasher = new FakeFlasher { PauseAtRestart = true };
+        var (window, vm, _) = Started(temp, flasher);
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+
+        window.Close();
+        Dispatch();
+        Click(window, Named<Button>(window, "StopAndClose"));
+        Dispatch();
+        var waiting = Named<TextBlock>(window, "Stopping").IsEffectivelyVisible;
+        var buttons = Named<Button>(window, "KeepUpdating").IsEffectivelyVisible;
+        window.Close();
+        Dispatch();
+        var openWhileFinishing = !closed;
+        flasher.Resume();
+        Dispatch();
+        Dispatch();
+
+        Assert.True(waiting);
+        Assert.False(buttons);
+        Assert.True(openWhileFinishing);
+        Assert.True(closed);
+        Assert.Equal(ReaderState.Current, vm.Reader.State);
+        Assert.Equal(WriteOutcome.Applied, LastFirmwareStep(temp).Outcome);
+    });
+
+    [Fact]
+    public Task The_question_goes_once_the_update_ends_on_its_own() => Run(temp =>
+    {
+        var (window, _, flasher) = Started(temp);
+        var question = Named<Border>(window, "CloseQuestion");
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+
+        window.Close();
+        Dispatch();
+        var asked = question.IsEffectivelyVisible;
+        flasher.Resume();
+        Dispatch();
+        var stillAsked = question.IsEffectivelyVisible;
+        window.Close();
+        Dispatch();
+
+        Assert.True(asked);
+        Assert.False(stillAsked);
+        Assert.True(closed);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Closing_when_no_update_runs_closes_at_once(bool afterStopped) => Run(temp =>
+    {
+        var window = afterStopped ? Stopped(temp).Window : Chosen(temp, new FakeFlasher()).Window;
         var closed = false;
         window.Closed += (_, _) => closed = true;
 
@@ -399,6 +451,13 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     });
 
     private static FirmwarePageViewModel Page(MainViewModel vm) => (FirmwarePageViewModel)vm.FirmwareNav.Page;
+
+    /// <summary>The last firmware step of the only session: how the update ended, as recorded.</summary>
+    private static SessionStep LastFirmwareStep(TempFolder temp)
+    {
+        var store = new SessionStore(temp.Path);
+        return store.Load(Assert.Single(store.List()).Id).Steps.Last(s => s.Write == WriteKind.Firmware);
+    }
 
     private static void ShowFirmware(Window window) => Click(window, Named<RadioButton>(window, "FirmwareButton"));
 
@@ -415,13 +474,21 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         return (window, vm);
     }
 
-    /// <summary>An update of a file for the reader, stopped at record 10: the reader may wait in update mode.</summary>
-    private (Window Window, MainViewModel Vm, FakeFlasher Flasher) Stopped(TempFolder temp, SimReader? sim = null)
+    /// <summary>An update of a file for the reader, running: by default paused after record 10.</summary>
+    private (Window Window, MainViewModel Vm, FakeFlasher Flasher) Started(
+        TempFolder temp, FakeFlasher? flasher = null, SimReader? sim = null)
     {
-        var flasher = new FakeFlasher { PauseAt = 10 };
+        flasher ??= new FakeFlasher { PauseAt = 10 };
         var (window, vm) = Chosen(temp, flasher, sim);
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
+        return (window, vm, flasher);
+    }
+
+    /// <summary>An update of a file for the reader, stopped at record 10: the reader may wait in update mode.</summary>
+    private (Window Window, MainViewModel Vm, FakeFlasher Flasher) Stopped(TempFolder temp, SimReader? sim = null)
+    {
+        var (window, vm, flasher) = Started(temp, sim: sim);
         Click(window, Named<Button>(window, "Stop"));
         Dispatch();
         return (window, vm, flasher);
