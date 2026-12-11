@@ -66,7 +66,7 @@
         <StackPanel Spacing="24" IsVisible="{Binding ShowsReader}">
             <Border Classes="card" Padding="24">
                 <Grid ColumnDefinitions="Auto,*">
-                    <Border Width="72" Height="72" CornerRadius="16" Background="{DynamicResource Gs.AccentSoft}"
+                    <Border Width="72" Height="72" CornerRadius="16" Background="{DynamicResource Gs.Surface2}"
                             VerticalAlignment="Top">
                         <c:LineIcon Data="{StaticResource Icon.Reader}" Width="38" Height="38" StrokeThickness="1.6"
                                     Foreground="{DynamicResource Gs.Accent}"/>

@@ -13,8 +13,8 @@
             <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.Muted}"/>
         </Style>
         <Style Selector="Border.pill.active">
-            <Setter Property="Background" Value="{DynamicResource Gs.AccentSoft}"/>
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.AccentText}"/>
+            <Setter Property="Background" Value="{DynamicResource Gs.Accent}"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.OnAccent}"/>
             <Setter Property="TextElement.FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="Border.verdict">
@@ -35,7 +35,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Gs.OkText}"/>
         </Style>
         <Style Selector="TextBlock.verdict.warn">
-            <Setter Property="Foreground" Value="{DynamicResource Gs.AccentText}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.WarnText}"/>
         </Style>
         <Style Selector="TextBlock.verdict.bad">
             <Setter Property="Foreground" Value="{DynamicResource Gs.Danger}"/>
@@ -185,7 +185,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Name="StageText" Classes="h2" Text="{Binding StageText}" TextWrapping="Wrap"/>
                     <TextBlock Name="PercentText" Grid.Column="1" Classes="h2" Text="{Binding PercentText}"
-                               Foreground="{DynamicResource Gs.AccentText}"/>
+                               Foreground="{DynamicResource Gs.Text}"/>
                 </Grid>
                 <ProgressBar Name="Bar" Minimum="0" Maximum="100" Value="{Binding Percent}"/>
                 <StackPanel Orientation="Horizontal" Spacing="28">

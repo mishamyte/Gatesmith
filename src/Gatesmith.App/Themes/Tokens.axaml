@@ -1,60 +1,99 @@
-<!-- Gatesmith's colours (from the M5 design canvas) and fonts. Views use them through DynamicResource, so they
-     follow the theme when it changes. -->
+<!-- Gatesmith's colours and fonts ("Faceplate": steel ground, white cards, graphite ink; signal yellow only for what
+     is not sent yet). Views use them through DynamicResource, so they follow the theme when it changes. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="Gs.Bg" Color="#111317"/>
-            <SolidColorBrush x:Key="Gs.Side" Color="#16191E"/>
-            <SolidColorBrush x:Key="Gs.Hover" Color="#1F232A"/>
-            <SolidColorBrush x:Key="Gs.Surface" Color="#1B1F25"/>
-            <SolidColorBrush x:Key="Gs.Surface2" Color="#232831"/>
-            <SolidColorBrush x:Key="Gs.Border" Color="#2C323C"/>
-            <SolidColorBrush x:Key="Gs.Text" Color="#E9EBEE"/>
-            <SolidColorBrush x:Key="Gs.Muted" Color="#A1A9B4"/>
-            <SolidColorBrush x:Key="Gs.Accent" Color="#F08A3C"/>
-            <SolidColorBrush x:Key="Gs.AccentText" Color="#F5A162"/>
-            <SolidColorBrush x:Key="Gs.OnAccent" Color="#1A1205"/>
-            <SolidColorBrush x:Key="Gs.AccentSoft" Color="#24F08A3C"/>
-            <SolidColorBrush x:Key="Gs.Ok" Color="#46C08A"/>
-            <SolidColorBrush x:Key="Gs.OkText" Color="#6FD3A6"/>
-            <SolidColorBrush x:Key="Gs.OkSoft" Color="#2446C08A"/>
-            <SolidColorBrush x:Key="Gs.Danger" Color="#F2766B"/>
+            <SolidColorBrush x:Key="Gs.Bg" Color="#0F1418"/>
+            <SolidColorBrush x:Key="Gs.Side" Color="#141A1F"/>
+            <SolidColorBrush x:Key="Gs.SideLine" Color="#26303A"/>
+            <SolidColorBrush x:Key="Gs.Hover" Color="#222B33"/>
+            <SolidColorBrush x:Key="Gs.Surface" Color="#1A2128"/>
+            <SolidColorBrush x:Key="Gs.Surface2" Color="#222B33"/>
+            <SolidColorBrush x:Key="Gs.Border" Color="#2A343E"/>
+            <SolidColorBrush x:Key="Gs.Text" Color="#E6EBEF"/>
+            <SolidColorBrush x:Key="Gs.Muted" Color="#9AA8B5"/>
+            <SolidColorBrush x:Key="Gs.Accent" Color="#E6EBEF"/>
+            <SolidColorBrush x:Key="Gs.AccentHover" Color="#C9D2DA"/>
+            <SolidColorBrush x:Key="Gs.OnAccent" Color="#1A2128"/>
+            <SolidColorBrush x:Key="Gs.Signal" Color="#F5C518"/>
+            <SolidColorBrush x:Key="Gs.SignalHover" Color="#FFD43B"/>
+            <SolidColorBrush x:Key="Gs.OnSignal" Color="#1C242C"/>
+            <SolidColorBrush x:Key="Gs.Warn" Color="#F5C518"/>
+            <SolidColorBrush x:Key="Gs.WarnText" Color="#F5D36B"/>
+            <SolidColorBrush x:Key="Gs.WarnSoft" Color="#3A3113"/>
+            <SolidColorBrush x:Key="Gs.Changed" Color="#241F10"/>
+            <SolidColorBrush x:Key="Gs.ChangedLine" Color="#6B5A1C"/>
+            <SolidColorBrush x:Key="Gs.Ok" Color="#3DDC84"/>
+            <SolidColorBrush x:Key="Gs.OkText" Color="#6FD3A0"/>
+            <SolidColorBrush x:Key="Gs.OkSoft" Color="#163626"/>
+            <SolidColorBrush x:Key="Gs.Danger" Color="#F59088"/>
             <SolidColorBrush x:Key="Gs.DangerText" Color="#F59088"/>
-            <SolidColorBrush x:Key="Gs.DangerSoft" Color="#24F2766B"/>
-            <SolidColorBrush x:Key="Gs.Off" Color="#3A414C"/>
+            <SolidColorBrush x:Key="Gs.DangerSoft" Color="#3A1D1B"/>
+            <SolidColorBrush x:Key="Gs.Off" Color="#4F5B66"/>
             <SolidColorBrush x:Key="Gs.Scrim" Color="#B3000000"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="Gs.Bg" Color="#F4F3F0"/>
-            <SolidColorBrush x:Key="Gs.Side" Color="#ECEAE5"/>
-            <SolidColorBrush x:Key="Gs.Hover" Color="#E3E0D9"/>
+            <SolidColorBrush x:Key="Gs.Bg" Color="#E9EDF0"/>
+            <SolidColorBrush x:Key="Gs.Side" Color="#DEE4E9"/>
+            <SolidColorBrush x:Key="Gs.SideLine" Color="#CDD5DC"/>
+            <SolidColorBrush x:Key="Gs.Hover" Color="#F2F5F7"/>
             <SolidColorBrush x:Key="Gs.Surface" Color="#FFFFFF"/>
-            <SolidColorBrush x:Key="Gs.Surface2" Color="#F7F6F3"/>
-            <SolidColorBrush x:Key="Gs.Border" Color="#E0DDD6"/>
-            <SolidColorBrush x:Key="Gs.Text" Color="#191B1F"/>
-            <SolidColorBrush x:Key="Gs.Muted" Color="#5A616B"/>
-            <SolidColorBrush x:Key="Gs.Accent" Color="#B5561A"/>
-            <!-- 4.6:1 on Gs.AccentSoft over Gs.Side, the selected navigation item (WCAG AA). -->
-            <SolidColorBrush x:Key="Gs.AccentText" Color="#9A4914"/>
+            <SolidColorBrush x:Key="Gs.Surface2" Color="#F2F5F7"/>
+            <SolidColorBrush x:Key="Gs.Border" Color="#D5DCE2"/>
+            <SolidColorBrush x:Key="Gs.Text" Color="#1C242C"/>
+            <!-- 5.9:1 on Gs.Bg, 6.6:1 on Gs.Surface (WCAG AA). -->
+            <SolidColorBrush x:Key="Gs.Muted" Color="#51606E"/>
+            <SolidColorBrush x:Key="Gs.Accent" Color="#1C242C"/>
+            <SolidColorBrush x:Key="Gs.AccentHover" Color="#34414E"/>
             <SolidColorBrush x:Key="Gs.OnAccent" Color="#FFFFFF"/>
-            <SolidColorBrush x:Key="Gs.AccentSoft" Color="#1AB5561A"/>
-            <SolidColorBrush x:Key="Gs.Ok" Color="#1A7A50"/>
-            <SolidColorBrush x:Key="Gs.OkText" Color="#1A7A50"/>
-            <SolidColorBrush x:Key="Gs.OkSoft" Color="#1A1A7A50"/>
-            <SolidColorBrush x:Key="Gs.Danger" Color="#B42318"/>
-            <!-- 5.5:1 on Gs.DangerSoft over Gs.Surface (WCAG AA). -->
-            <SolidColorBrush x:Key="Gs.DangerText" Color="#B42318"/>
-            <SolidColorBrush x:Key="Gs.DangerSoft" Color="#1AB42318"/>
-            <SolidColorBrush x:Key="Gs.Off" Color="#B9B5AC"/>
-            <SolidColorBrush x:Key="Gs.Scrim" Color="#80191B1F"/>
+            <SolidColorBrush x:Key="Gs.Signal" Color="#F5C518"/>
+            <SolidColorBrush x:Key="Gs.SignalHover" Color="#E5B60F"/>
+            <SolidColorBrush x:Key="Gs.OnSignal" Color="#1C242C"/>
+            <SolidColorBrush x:Key="Gs.Warn" Color="#D9A400"/>
+            <!-- 6.6:1 on Gs.WarnSoft (WCAG AA). -->
+            <SolidColorBrush x:Key="Gs.WarnText" Color="#6B5200"/>
+            <SolidColorBrush x:Key="Gs.WarnSoft" Color="#FFF3C4"/>
+            <SolidColorBrush x:Key="Gs.Changed" Color="#FFFBEA"/>
+            <SolidColorBrush x:Key="Gs.ChangedLine" Color="#E8C547"/>
+            <SolidColorBrush x:Key="Gs.Ok" Color="#1F9D57"/>
+            <SolidColorBrush x:Key="Gs.OkText" Color="#176B43"/>
+            <SolidColorBrush x:Key="Gs.OkSoft" Color="#E3F4EA"/>
+            <SolidColorBrush x:Key="Gs.Danger" Color="#9B1C13"/>
+            <!-- 7.4:1 on Gs.DangerSoft (WCAG AA). -->
+            <SolidColorBrush x:Key="Gs.DangerText" Color="#9B1C13"/>
+            <SolidColorBrush x:Key="Gs.DangerSoft" Color="#FDECEA"/>
+            <SolidColorBrush x:Key="Gs.Off" Color="#7D8B99"/>
+            <SolidColorBrush x:Key="Gs.Scrim" Color="#801C242C"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <!-- Inter has Latin and Cyrillic. Fluent's default too, kept here on purpose: a head must call WithInterFont(),
-         or text falls back to $Default. -->
-    <FontFamily x:Key="ContentControlThemeFontFamily">fonts:Inter#Inter, $Default</FontFamily>
+    <!-- IBM Plex Sans (SIL Open Font License, Assets/Fonts/OFL.txt) has Latin and Cyrillic. It is in the app itself,
+         so no head has to register a font. -->
+    <FontFamily x:Key="ContentControlThemeFontFamily">
+        avares://Gatesmith.App/Assets/Fonts#IBM Plex Sans, $Default
+    </FontFamily>
     <!-- Paths and technical details: a monospace font of Windows, macOS or Linux; elsewhere $Default, which is not
          monospace. -->
     <FontFamily x:Key="Gs.MonoFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, $Default</FontFamily>
+
+    <!-- Logo H: a signal-yellow badge with a graphite key spanner, on a 48-unit grid (assets/logo.svg; the Windows
+         icon and the Android launcher icon draw the same). The head has its jaw open to the top right; the handle
+         ends in a key's bit. -->
+    <StreamGeometry x:Key="Logo.Head">
+        M36.38 16.13L31.18 21.33L26.67 16.82L31.87 11.62A8.35 8.35 0 1 0 36.38 16.13Z
+    </StreamGeometry>
+    <StreamGeometry x:Key="Logo.Handle">
+        M22.87 21.23L26.77 25.13L19.33 32.58L21.48 34.73L19.63 36.58L17.48 34.42L16.66 35.24
+        L18.2 36.78L16.35 38.63L14.81 37.09L14.71 37.2A2.76 2.76 0 0 1 10.8 33.29Z
+    </StreamGeometry>
+    <DrawingImage x:Key="Gs.Logo">
+        <DrawingGroup>
+            <GeometryDrawing Brush="#F5C518">
+                <EllipseGeometry Center="24,24" RadiusX="23" RadiusY="23"/>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#1C242C" Geometry="{StaticResource Logo.Head}"/>
+            <GeometryDrawing Brush="#1C242C" Geometry="{StaticResource Logo.Handle}"/>
+        </DrawingGroup>
+    </DrawingImage>
 </ResourceDictionary>

@@ -18,8 +18,8 @@
         <FluentTheme>
             <!-- Fluent's own controls take these: keep them equal to Gs.Accent, Gs.Bg and Gs.Text in Tokens.axaml. -->
             <FluentTheme.Palettes>
-                <ColorPaletteResources x:Key="Light" Accent="#B5561A" RegionColor="#F4F3F0" BaseHigh="#191B1F"/>
-                <ColorPaletteResources x:Key="Dark" Accent="#F08A3C" RegionColor="#111317" BaseHigh="#E9EBEE"/>
+                <ColorPaletteResources x:Key="Light" Accent="#1C242C" RegionColor="#E9EDF0" BaseHigh="#1C242C"/>
+                <ColorPaletteResources x:Key="Dark" Accent="#E6EBEF" RegionColor="#0F1418" BaseHigh="#E6EBEF"/>
             </FluentTheme.Palettes>
         </FluentTheme>
         <StyleInclude Source="avares://Gatesmith.App/Themes/Styles.axaml"/>

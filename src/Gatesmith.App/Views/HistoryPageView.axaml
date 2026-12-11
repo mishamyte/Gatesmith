@@ -169,7 +169,7 @@
             <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
         </Style>
         <Style Selector="Ellipse.dot.warn">
-            <Setter Property="Fill" Value="{DynamicResource Gs.Accent}"/>
+            <Setter Property="Fill" Value="{DynamicResource Gs.Warn}"/>
         </Style>
     </UserControl.Styles>
 

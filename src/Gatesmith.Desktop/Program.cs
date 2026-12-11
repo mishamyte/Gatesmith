@@ -25,7 +25,6 @@ internal static class Program
     {
         Logger.Sink = new FileLogSink(CrashFile.AppLog);
         return AppBuilder.Configure(() => new GatesmithApp(new SerialReaderPorts(), new OldTypeFlasher()))
-            .UsePlatformDetect()
-            .WithInterFont();
+            .UsePlatformDetect();
     }
 }

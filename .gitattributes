@@ -4,6 +4,7 @@
 # Binary assets: never convert line endings.
 *.png  binary
 *.ico  binary
+*.ttf  binary
 *.dll  binary
 *.exe  binary
 *.rom  binary

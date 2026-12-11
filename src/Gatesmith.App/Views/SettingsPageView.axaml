@@ -92,7 +92,7 @@
                 </ItemsControl>
             </Border>
             <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Name="Review" Classes="accent" Content="{l:Tr Settings_Review}"
+                <Button Name="Review" Classes="accent signal" Content="{l:Tr Settings_Review}"
                         Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}"/>
                 <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
                         Command="{Binding DiscardCommand}" IsEnabled="{Binding HasChanges}"/>

@@ -1,4 +1,4 @@
-<!-- A tab: a radio button without its circle, underlined in the accent colour while its tab is shown. -->
+<!-- A tab: a radio button without its circle, underlined in the ink colour while its tab is shown. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ControlTheme x:Key="TabButton" TargetType="RadioButton">

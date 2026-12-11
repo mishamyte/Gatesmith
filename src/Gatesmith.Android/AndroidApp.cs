@@ -25,6 +25,6 @@ public sealed class AndroidApp(IntPtr javaReference, JniHandleOwnership transfer
         AppDomain.CurrentDomain.UnhandledException += CrashFile.OnUnhandled;
         AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => CrashFile.Write(e.Exception);
         Logger.Sink = new FileLogSink(CrashFile.AppLog);
-        return base.CustomizeAppBuilder(builder).WithInterFont();
+        return base.CustomizeAppBuilder(builder);
     }
 }

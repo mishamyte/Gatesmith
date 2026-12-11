@@ -4,6 +4,7 @@
                     xmlns:c="using:Gatesmith.App.Controls">
     <ControlTheme x:Key="NavButton" TargetType="RadioButton">
         <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
         <Setter Property="Padding" Value="12,10"/>
         <Setter Property="CornerRadius" Value="8"/>
@@ -13,6 +14,8 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="1"
                         CornerRadius="{TemplateBinding CornerRadius}"
                         Padding="{TemplateBinding Padding}">
                     <ContentPresenter Name="PART_ContentPresenter"
@@ -26,9 +29,10 @@
         <Style Selector="^:pointerover">
             <Setter Property="Background" Value="{DynamicResource Gs.Hover}"/>
         </Style>
+        <!-- The page shown: a card raised out of the sidebar. -->
         <Style Selector="^:checked">
-            <Setter Property="Background" Value="{DynamicResource Gs.AccentSoft}"/>
-            <Setter Property="Foreground" Value="{DynamicResource Gs.AccentText}"/>
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.SideLine}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
     </ControlTheme>
@@ -47,7 +51,8 @@
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                     <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border Name="PART_Pill" CornerRadius="14" Padding="16,4" HorizontalAlignment="Center">
+                        <Border Name="PART_Pill" CornerRadius="14" Padding="15,3" BorderThickness="1"
+                                BorderBrush="Transparent" HorizontalAlignment="Center">
                             <c:LineIcon Data="{TemplateBinding Tag}" Width="20" Height="20"/>
                         </Border>
                         <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
@@ -58,10 +63,11 @@
         </Setter>
         <!-- Colour and the pill mark the page shown; bold would widen the label and move the tabs. -->
         <Style Selector="^:checked">
-            <Setter Property="Foreground" Value="{DynamicResource Gs.AccentText}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
         </Style>
         <Style Selector="^:checked /template/ Border#PART_Pill">
-            <Setter Property="Background" Value="{DynamicResource Gs.AccentSoft}"/>
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.SideLine}"/>
         </Style>
     </ControlTheme>
 </ResourceDictionary>

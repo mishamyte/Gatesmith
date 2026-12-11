@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icon.Gate of Themes/Icons.axaml (24 units) drawn 2.5 times larger in the middle of the 108 dp adaptive icon. -->
+<!-- Logo H's key spanner (Themes/Tokens.axaml, Gs.Logo) on the 108 dp adaptive icon: the badge's 46 units drawn as
+     72 dp around the middle, so the spanner stays inside the 66 dp a launcher may show. The badge's yellow is the
+     background layer. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
         android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="24" android:translateY="24" android:scaleX="2.5" android:scaleY="2.5">
-        <path android:pathData="M5 21V9a7 7 0 0 1 14 0v12M9 21v-8M15 21v-8M5 13h14"
-              android:strokeColor="#FFFFFF" android:strokeWidth="2"
-              android:strokeLineCap="round" android:strokeLineJoin="round"/>
-    </group>
+    <path android:fillColor="#1C242C"
+          android:pathData="M73.38 41.69L65.25 49.83L58.17 42.75L66.31 34.62A13.07 13.07 0 1 0 73.38 41.69Z"/>
+    <path android:fillColor="#1C242C"
+          android:pathData="M52.23 49.66L58.34 55.77L46.68 67.42L50.06 70.8L47.17 73.69L43.79 70.31L42.51 71.6
+                            L44.92 74.01L42.02 76.9L39.61 74.49L39.45 74.65A4.32 4.32 0 0 1 33.35 68.55Z"/>
 </vector>

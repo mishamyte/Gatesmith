@@ -1,4 +1,4 @@
-# Gatesmith
+# <img src="assets/logo.svg" width="36" alt=""> Gatesmith
 
 Open-source configurator for Iron Logic readers (Matrix-II, CP-Z-2 and related models). It replaces the
 abandoned Matrix Configurator (v15), "the original" below, which was the source of the initial protocol
@@ -65,7 +65,7 @@ partly known, so `--auto` reads the filter block before and after it.
 | `tests/fixtures/captures/reference-sim` | the original against a simulated reader, for every model (`tools/reference-harness`) |
 | `tests/fixtures/expected/<reader>.json` | expected decoded values; each one says where it was confirmed |
 | `tools/reference-harness` | runs the original under Frida against a simulated reader and records its frames |
-| `assets/` | icons and other non-code files |
+| `assets/` | the logo (`logo.svg`) and other non-code files |
 
 ## Develop
 
@@ -75,6 +75,8 @@ dotnet tool restore && dotnet fantomas src tests    # format F#
 ```
 
 A Husky pre-commit hook formats staged F# files. It installs itself on restore; `HUSKY=0` turns it off.
+
+The app carries IBM Plex Sans, under the SIL Open Font License 1.1 (`src/Gatesmith.App/Assets/Fonts/OFL.txt`).
 
 Design and protocol notes live in the reverse-engineering workspace for now
 (`ARCHITECTURE.md`, `SPEC.md`, `spec/`, `TESTPLAN.md`).

@@ -3,6 +3,7 @@
         xmlns:v="using:Gatesmith.App.Views"
         x:Class="Gatesmith.App.Views.MainWindow"
         Title="Gatesmith"
+        Icon="avares://Gatesmith.App/Assets/gatesmith.ico"
         Width="1180" Height="780" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Gs.Bg}">

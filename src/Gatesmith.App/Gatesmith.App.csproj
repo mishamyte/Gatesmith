@@ -9,13 +9,17 @@
 
     <ItemGroup>
         <PackageReference Include="Avalonia"/>
-        <PackageReference Include="Avalonia.Fonts.Inter"/>
         <PackageReference Include="Avalonia.Themes.Fluent"/>
         <PackageReference Include="CommunityToolkit.Mvvm"/>
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Gatesmith.Device\Gatesmith.Device.fsproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- IBM Plex Sans with its licence (Themes/Tokens.axaml), and the window icon. -->
+        <AvaloniaResource Include="Assets\**"/>
     </ItemGroup>
 
     <ItemGroup>

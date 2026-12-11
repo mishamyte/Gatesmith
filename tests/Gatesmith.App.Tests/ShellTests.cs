@@ -295,14 +295,14 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Click(window, Radio(window, "Dark"));
 
         Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
-        Assert.Equal(Color.Parse("#111317"), Token(window, "Gs.Bg", window.ActualThemeVariant));
+        Assert.Equal(Color.Parse("#0F1418"), Token(window, "Gs.Bg", window.ActualThemeVariant));
         Assert.Equal(ThemeChoice.Dark, Store(temp).Load().Preferences.Theme);
         Assert.Equal(["Dark"], CheckedRadios(window, "theme"));
 
         Click(window, Radio(window, "Light"));
 
         Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
-        Assert.Equal(Color.Parse("#F4F3F0"), Token(window, "Gs.Bg", window.ActualThemeVariant));
+        Assert.Equal(Color.Parse("#E9EDF0"), Token(window, "Gs.Bg", window.ActualThemeVariant));
         Assert.Equal(ThemeChoice.Light, Store(temp).Load().Preferences.Theme);
         Assert.Equal(["Light"], CheckedRadios(window, "theme"));
 
