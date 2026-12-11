@@ -19,10 +19,18 @@ let private status (code: byte) =
     [| code; 0uy; 0uy; byte ((0x100 - ((0x5A + int code) &&& 0xFF)) &&& 0xFF) |]
 
 [<Fact>]
-let ``a CP-Z-2 MF-I's answers read as their status, whatever record they name`` () =
-    // TESTPLAN L7: r1 names the record the reader expects next and counts only in the check byte (C §6.3, §9 item 2).
+let ``the 8-bit readers' answers read as their status, whatever record they name`` () =
+    // TESTPLAN L7 (CP-Z-2 MF-I) and L9 (Matrix-II MF-I): r1 names the record the reader expects next and counts only
+    // in the check byte (C §6.3, §9 item 2).
     let captured =
-        [ "AB 01 00 FA"; "AC E0 00 1A"; "AB E0 00 1B"; "AB 07 00 F4" ]
+        [
+            "AB 01 00 FA"
+            "AC E0 00 1A"
+            "AB E0 00 1B"
+            "AB 07 00 F4"
+            "AC 70 00 8A"
+            "AB 70 00 8B"
+        ]
         |> List.map (hex >> Boot.reply)
 
     let statuses =
@@ -30,6 +38,8 @@ let ``a CP-Z-2 MF-I's answers read as their status, whatever record they name`` 
             BootReply.Status BootStatus.Taken
             BootReply.Status BootStatus.TakenEnding
             BootReply.Status BootStatus.Taken
+            BootReply.Status BootStatus.Taken
+            BootReply.Status BootStatus.TakenEnding
             BootReply.Status BootStatus.Taken
         ]
 

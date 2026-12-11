@@ -84,9 +84,9 @@ type IFlasher =
 /// first and refuses another reader, sends E0 (unless, resuming, the reader is silent in normal mode), and every
 /// record in turn (`Boot.next` decides), then E1. Stop is honoured between records; once every record was taken the
 /// end goes out, as a reader left in update mode is worse off. The original flashing a CP-Z-2 MF-I (TESTPLAN L7)
-/// sent these frames byte for byte, and `Boot.next` on its captured answers sends them in the same order.
-/// `StartWait` and `RestartWait` are Gatesmith's (the original waits for the user): L7 shows the first is enough and
-/// set the second.
+/// sent these frames byte for byte, and `Boot.next` on its captured answers sends them in the same order; a
+/// Matrix-II MF-I (L9) took them at the same pace and answered the same way. `StartWait` and `RestartWait` are
+/// Gatesmith's (the original waits for the user): L7 shows the first is enough and set the second.
 [<Sealed>]
 type OldTypeFlasher(time: TimeProvider) =
 
