@@ -22,13 +22,7 @@ public sealed class AndroidApp(IntPtr javaReference, JniHandleOwnership transfer
 
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
     {
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-        {
-            if (e.ExceptionObject is Exception crash)
-            {
-                CrashFile.Write(crash);
-            }
-        };
+        AppDomain.CurrentDomain.UnhandledException += CrashFile.OnUnhandled;
         AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => CrashFile.Write(e.Exception);
         Logger.Sink = new FileLogSink(CrashFile.AppLog);
         return base.CustomizeAppBuilder(builder).WithInterFont();

@@ -15,6 +15,15 @@ public static class CrashFile
     /// </summary>
     public static string AppLog => Path.Combine(new SessionStore(SessionStore.DefaultRoot).Folder, "app.log");
 
+    /// <summary>Writes the crash a head's AppDomain.UnhandledException reports.</summary>
+    public static void OnUnhandled(object? sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception crash)
+        {
+            Write(crash);
+        }
+    }
+
     /// <summary>
     /// Writes crash-&lt;time&gt;.txt into Gatesmith's data folder, or into a Gatesmith folder in the temp folder when
     /// the data folder is what failed. The crash goes on either way.

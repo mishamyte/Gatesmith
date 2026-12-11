@@ -86,11 +86,6 @@ public sealed class FtdiLink : ILink
     public async Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (Disposed)
-        {
-            throw new DeviceException(ErrorCode.LinkLost, $"{Name} is closed");
-        }
-
         received.ThrowIfLost();
         var bytes = data.ToArray();
         await Task.Run(
@@ -124,6 +119,7 @@ public sealed class FtdiLink : ILink
             return;
         }
 
+        received.Complete();
         await Task.Run(() =>
         {
             readerThread.Join(TimeSpan.FromSeconds(1));
@@ -156,11 +152,12 @@ public sealed class FtdiLink : ILink
     {
         var transfer = new byte[packetSize * 16];
         var data = new byte[transfer.Length];
+        var bulkIn = () => usb.BulkIn(transfer, ReadTimeoutMs);
         try
         {
             while (!Disposed)
             {
-                var n = Transfer(Name, () => usb.BulkIn(transfer, ReadTimeoutMs));
+                var n = Transfer(Name, bulkIn);
                 if (n > transfer.Length)
                 {
                     throw new DeviceException(ErrorCode.LinkLost, $"{Name} read {n} bytes into {transfer.Length}");
@@ -180,16 +177,10 @@ public sealed class FtdiLink : ILink
         }
         catch (Exception e)
         {
-            // Any failure ends the link: an exception escaping this thread would kill the process.
-            if (Disposed)
-            {
-                received.Complete();
-            }
-            else
-            {
-                received.Fail(e as DeviceException
-                    ?? new DeviceException(ErrorCode.LinkLost, $"{Name} failed: {e.GetType().Name}: {e.Message}", e));
-            }
+            // Any failure ends the link (unless it was closing): an exception escaping this thread would kill the
+            // process.
+            received.Fail(e as DeviceException
+                ?? new DeviceException(ErrorCode.LinkLost, $"{Name} failed: {e.GetType().Name}: {e.Message}", e));
         }
     }
 }

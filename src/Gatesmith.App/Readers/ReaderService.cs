@@ -72,8 +72,8 @@ public sealed partial class ReaderService(
     /// </summary>
     public IReadOnlyList<string> Sessions => sessions;
 
-    /// <summary>Gets the session of the connection open now (the last one started), or null if none is.</summary>
-    public string? OpenSession => connection is null ? null : sessions.LastOrDefault();
+    /// <summary>Gets the session of the connection open now, or null if none is.</summary>
+    public string? OpenSession => connection?.Steps.Id;
 
     /// <summary>Gets where the sessions are kept.</summary>
     public SessionStore Store => store;
@@ -406,7 +406,7 @@ public sealed partial class ReaderService(
         // Unplugged while nothing ran: the link failed unseen, so it closes now, as a link lost in an operation does.
         if (Port is { } port && !now.Contains(port))
         {
-            await Run(() => Task.FromException(new DeviceException(ErrorCode.LinkLost, $"{port.Name} was unplugged")));
+            await Run(() => throw new DeviceException(ErrorCode.LinkLost, $"{port.Name} was unplugged"));
         }
 
         return true;

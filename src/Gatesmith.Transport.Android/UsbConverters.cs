@@ -39,11 +39,9 @@ public sealed class UsbConverters(Context context)
         try
         {
             var device = Find(name) ?? throw new DeviceException(ErrorCode.LinkLost, $"{name} is not plugged in");
-            if (!Usb.HasPermission(device) && await AskAsync(device, ct) is not true and var answer)
+            if (!Usb.HasPermission(device))
             {
-                throw new DeviceException(
-                    ErrorCode.PortDenied,
-                    answer is null ? $"{name}: no answer to the USB permission request" : $"{name}: USB access denied");
+                await AskAsync(device, name, ct);
             }
 
             // Opening sets the chip up, which blocks for a moment.
@@ -132,11 +130,14 @@ public sealed class UsbConverters(Context context)
     }
 
     /// <summary>
-    /// Shows Android's permission dialog for <paramref name="device"/> and waits for the answer: true, false, or null
-    /// when none came in <see cref="PermissionWait"/>. Access granted another way (the "converter plugged in" prompt)
-    /// counts as soon as Android has it, as the dialog may then stay unanswered behind the app.
+    /// Shows Android's permission dialog for <paramref name="device"/> and waits for the answer. Access granted another
+    /// way (the "converter plugged in" prompt) counts as soon as Android has it, as the dialog may then stay unanswered
+    /// behind the app.
     /// </summary>
-    private async Task<bool?> AskAsync(UsbDevice device, CancellationToken ct)
+    /// <exception cref="DeviceException">
+    /// PortDenied: the user refused, or gave no answer in <see cref="PermissionWait"/>.
+    /// </exception>
+    private async Task AskAsync(UsbDevice device, string name, CancellationToken ct)
     {
         // One action per device: an answer about another converter (a dialog left open) is not this one's.
         var action = $"{context.PackageName}.USB_PERMISSION.{device.DeviceId}";
@@ -169,19 +170,22 @@ public sealed class UsbConverters(Context context)
             {
                 if (Usb.HasPermission(device))
                 {
-                    return true;
+                    return;
                 }
 
                 if (waited.Elapsed > PermissionWait)
                 {
-                    return null;
+                    throw new DeviceException(ErrorCode.PortDenied, $"{name}: no answer to the USB permission request");
                 }
 
                 await Task.WhenAny(answer.Task, Task.Delay(500, ct)).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
             }
 
-            return await answer.Task.ConfigureAwait(false);
+            if (!await answer.Task.ConfigureAwait(false))
+            {
+                throw new DeviceException(ErrorCode.PortDenied, $"{name}: USB access denied");
+            }
         }
         finally
         {

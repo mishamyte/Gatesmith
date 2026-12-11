@@ -13,8 +13,11 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     /// <summary>Gets or sets a value indicating whether the platform cannot save where the user chose.</summary>
     public bool NotLocal { get; set; }
 
-    /// <summary>Gets or sets a document with no local path the save picker answers with, as on Android.</summary>
-    public Stream? Document { get; set; }
+    /// <summary>
+    /// Gets or sets how a document with no local path, which the save picker answers with as on Android, opens: anew
+    /// each time, as a platform's does.
+    /// </summary>
+    public Func<Stream>? Document { get; set; }
 
     /// <summary>Gets or sets what opening <see cref="Document"/> throws, as a document no one can write.</summary>
     public IOException? DocumentFails { get; set; }
@@ -22,11 +25,11 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     /// <summary>Gets or sets a value indicating whether a discarded document stays (it cannot be deleted).</summary>
     public bool DiscardFails { get; set; }
 
-    /// <summary>
-    /// Gets whether a failed export discarded <see cref="Document"/>, and with it whether it had opened it; null when
-    /// it was not discarded.
-    /// </summary>
-    public bool? DiscardedOpened { get; private set; }
+    /// <summary>Gets how many times <see cref="Document"/> was opened.</summary>
+    public int Opens { get; private set; }
+
+    /// <summary>Gets a value indicating whether a failed export discarded <see cref="Document"/>.</summary>
+    public bool Discarded { get; private set; }
 
     /// <summary>Gets the names the save picker suggested.</summary>
     public List<string> Suggested { get; } = [];
@@ -42,15 +45,24 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
         Suggested.Add(name);
         return Task.FromResult(
             NotLocal ? SaveChoice.Nowhere
-            : Document is { } d ? new SaveChoice.Document(
+            : Document is { } open ? new SaveChoice.Document(
                 name,
-                () => DocumentFails is { } e ? Task.FromException<Stream>(e) : Task.FromResult(d),
-                opened =>
+                () =>
                 {
-                    DiscardedOpened = opened;
+                    if (DocumentFails is { } e)
+                    {
+                        return Task.FromException<Stream>(e);
+                    }
+
+                    Opens++;
+                    return Task.FromResult(open());
+                },
+                () =>
+                {
+                    Discarded = true;
                     return Task.FromResult(!DiscardFails);
                 })
-            : SaveTo is { } path ? SaveChoice.AtPath(path)
+            : SaveTo is { } path ? new SaveChoice.Local(path)
             : null);
     }
 

@@ -108,6 +108,7 @@ public sealed class SerialLink : ILink
             return;
         }
 
+        received.Complete();
         await Task.Run(() =>
         {
             TryClose(port);
@@ -145,16 +146,9 @@ public sealed class SerialLink : ILink
             }
             catch (Exception ex)
             {
-                // Any failure of the port ends the link; an exception escaping this thread would kill the process.
-                if (Disposed)
-                {
-                    received.Complete();
-                }
-                else
-                {
-                    received.Fail(new DeviceException(ErrorCode.LinkLost, $"{port.PortName} was disconnected", ex));
-                }
-
+                // Any failure of the port ends the link (unless it was closing); an exception escaping this thread
+                // would kill the process.
+                received.Fail(new DeviceException(ErrorCode.LinkLost, $"{port.PortName} was disconnected", ex));
                 return;
             }
 

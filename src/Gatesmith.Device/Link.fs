@@ -21,8 +21,9 @@ type ILink =
     abstract ReadAsync: buffer: Memory<byte> * timeout: TimeSpan * ct: CancellationToken -> Task<int>
 
 /// What a link's reader thread received, for ReadAsync to hand out: one thread posts, one caller reads, and a read
-/// keeps its timeout whatever the platform's own read does. The thread ends it with Complete (the link was closed)
-/// or Fail (the device went away); bytes posted before still come out first.
+/// keeps its timeout whatever the platform's own read does. It ends once, by the first of Complete (the link is
+/// closing) and Fail (the device went away): a link completes it as it starts to close, so its reader thread may fail
+/// it however it stops. Bytes posted before still come out first.
 [<Sealed>]
 type ReceiveQueue(name: string) =
     let received =
@@ -32,6 +33,21 @@ type ReceiveQueue(name: string) =
 
     let mutable pending: byte[] = Array.empty
     let mutable offset = 0
+    let gate = obj ()
+    let mutable ending: DeviceException | null = null
+
+    let endWith (error: DeviceException) =
+        let first =
+            lock gate (fun () ->
+                let first = isNull ending
+
+                if first then
+                    ending <- error
+
+                first)
+
+        if first then
+            received.Writer.TryComplete error |> ignore
 
     let copyAvailable (target: Memory<byte>) =
         let mutable copied = 0
@@ -53,16 +69,12 @@ type ReceiveQueue(name: string) =
 
         copied
 
-    let throwIfLost () =
-        let completion = received.Reader.Completion
-
-        if completion.IsCompleted then
-            match completion.Exception with
-            | null -> raise (DeviceException(ErrorCode.LinkLost, $"{name} is closed"))
-            | e ->
-                match e.InnerException with
-                | :? DeviceException as d -> raise d
-                | _ -> raise (DeviceException(ErrorCode.LinkLost, $"{name} was disconnected", e))
+    /// What ended the queue, once a read has taken its last chunk.
+    let throwIfDrained () =
+        if received.Reader.Completion.IsCompleted then
+            match lock gate (fun () -> ending) with
+            | null -> ()
+            | e -> raise e
 
     /// Hands bytes the reader thread received to the next read.
     member _.Post(data: ReadOnlySpan<byte>) =
@@ -70,15 +82,17 @@ type ReceiveQueue(name: string) =
             received.Writer.TryWrite(data.ToArray()) |> ignore
 
     /// Ends the queue as the link closes: reads after the last bytes throw LinkLost "closed".
-    member _.Complete() = received.Writer.TryComplete() |> ignore
+    member _.Complete() =
+        endWith (DeviceException(ErrorCode.LinkLost, $"{name} is closed"))
 
-    /// Ends the queue as the device went away: reads after the last bytes throw `error`.
-    member _.Fail(error: DeviceException) =
-        received.Writer.TryComplete error |> ignore
+    /// Ends the queue as the device went away, unless it ended already: reads after the last bytes throw `error`.
+    member _.Fail(error: DeviceException) = endWith error
 
-    /// Throws what ended the queue, once a read has taken its last chunk; for a write, which cannot reach a lost
-    /// device.
-    member _.ThrowIfLost() = throwIfLost ()
+    /// Throws what ended the queue, at once: for a write, which cannot reach a closed or lost device.
+    member _.ThrowIfLost() =
+        match lock gate (fun () -> ending) with
+        | null -> ()
+        | e -> raise e
 
     /// ILink.ReadAsync: copies what arrived, waiting up to `timeout` for the first byte; 0 when nothing came.
     member _.ReadAsync(buffer: Memory<byte>, timeout: TimeSpan, ct: CancellationToken) : Task<int> =
@@ -91,7 +105,7 @@ type ReceiveQueue(name: string) =
                 if copied > 0 then
                     return copied
                 elif timeout <= TimeSpan.Zero then
-                    throwIfLost ()
+                    throwIfDrained ()
                     return 0
                 else
                     use timer = CancellationTokenSource.CreateLinkedTokenSource ct
@@ -110,6 +124,6 @@ type ReceiveQueue(name: string) =
                     elif timer.IsCancellationRequested then
                         return 0
                     else
-                        throwIfLost ()
+                        throwIfDrained ()
                         return 0
         }

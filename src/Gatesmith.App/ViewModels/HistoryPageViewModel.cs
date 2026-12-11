@@ -395,42 +395,26 @@ public sealed partial class HistoryPageViewModel : PageViewModel
     }
 
     /// <summary>
-    /// Exports a session to a place with no local path: the zip is made in the temp folder, then copied in. A failed
-    /// export discards the document (an untouched file the user chose to replace stays); if it cannot, the problem
-    /// says the unfinished file is left where the user chose.
+    /// Exports a session to a place with no local path. The zip is made whole before the document is opened, which
+    /// empties it, so a session that cannot be read leaves a file the user chose to replace as it was. A failed export
+    /// discards the document; if it cannot, the problem says the unfinished file is left where the user chose.
     /// </summary>
     /// <returns>Null when it was exported; otherwise why not.</returns>
     private async Task<Problem?> ExportToAsync(string id, SaveChoice.Document document)
     {
-        var zip = Path.Combine(Path.GetTempPath(), $"gatesmith-export-{Guid.NewGuid():N}.zip");
-        var opened = false;
         try
         {
+            using var zip = new MemoryStream();
             reader.Store.Export(id, zip);
-            await using var input = File.OpenRead(zip);
-            await using (var output = await document.OpenWrite())
-            {
-                opened = true;
-                await input.CopyToAsync(output);
-            }
-
+            zip.Position = 0;
+            await using var output = await document.OpenWrite();
+            await zip.CopyToAsync(output);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            var gone = await document.Discard(opened);
+            var gone = await document.Discard();
             return new Problem(gone ? "History_ExportFailed" : "History_ExportLeftover", e.Message);
-        }
-        finally
-        {
-            try
-            {
-                File.Delete(zip);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // A leftover in the temp folder: the system clears it.
-            }
         }
     }
 }

@@ -1084,7 +1084,6 @@ type SessionStore(root: string, time: TimeProvider) =
     /// As Export, but with `replace` a file at `zipPath` is replaced (the user agreed to that), only once the new zip
     /// is complete: it stays as it was when the export fails.
     member this.Export(id: string, zipPath: string, replace: bool) =
-        let source = (this.Load id).Summary.Folder
         let target = Path.GetFullPath zipPath
 
         if not replace && File.Exists target then
@@ -1100,20 +1099,26 @@ type SessionStore(root: string, time: TimeProvider) =
 
         try
             do
-                use zip = ZipFile.Open(partial, ZipArchiveMode.Create)
-
-                for file in Directory.GetFiles source |> Array.sort do
-                    // Shared, so a session that is still running (its traffic log open) can be exported.
-                    use input =
-                        new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite ||| FileShare.Delete)
-
-                    use output = zip.CreateEntry(Path.GetFileName file).Open()
-                    input.CopyTo output
+                use stream = new FileStream(partial, FileMode.CreateNew)
+                this.Export(id, stream)
 
             File.Move(partial, target, replace)
         with _ ->
             tryDelete partial
             reraise ()
+
+    /// The session folder as a zip written into `target`, which stays open, also while the session runs.
+    member this.Export(id: string, target: Stream) =
+        let source = (this.Load id).Summary.Folder
+        use zip = new ZipArchive(target, ZipArchiveMode.Create, true)
+
+        for file in Directory.GetFiles source |> Array.sort do
+            // Shared, so a session that is still running (its traffic log open) can be exported.
+            use input =
+                new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite ||| FileShare.Delete)
+
+            use output = zip.CreateEntry(Path.GetFileName file).Open()
+            input.CopyTo output
 
     /// Imports the `logs` and `backups` folders an older Gatesmith kept next to `sessions`, once every old file can be
     /// opened (a marker file then says it is done): one session per run, each backup in the run that names or saved

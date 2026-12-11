@@ -438,9 +438,8 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     public Task Export_to_a_document_with_no_local_path_writes_the_zip_into_it() => Run(temp =>
     {
         using var document = new MemoryStream();
-        var platform = new FakePlatform { Document = document };
+        var platform = new FakePlatform { Document = () => document };
         var window = OpenArchivedSession(temp, platform);
-        var temps = ExportTemps();
 
         Click(window, Named<Button>(window, "Export"));
 
@@ -450,13 +449,13 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
             Assert.Contains(zip.Entries, e => e.Name == SessionFiles.Steps);
         }
 
-        Assert.Null(platform.DiscardedOpened);
-        Assert.Equal(temps, ExportTemps());
+        Assert.False(platform.Discarded);
     });
 
     /// <summary>
-    /// A failed export into a document says so and discards the document, telling the platform whether it opened it
-    /// (an untouched file the user chose to replace then stays); a document that cannot be removed is named as left.
+    /// A failed export into a document says so and discards the document, opened only once the zip is whole (so a
+    /// session that cannot be read leaves a file the user chose to replace as it was); a document that cannot be
+    /// removed is named as left.
     /// </summary>
     [Theory]
     [InlineData("open", false)]
@@ -464,10 +463,9 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     [InlineData("copy", true)]
     public Task Export_into_a_document_that_fails_says_so_and_discards_it(string fails, bool opened) => Run(temp =>
     {
-        using var document = fails == "copy" ? new BrokenStream() : new MemoryStream();
         var platform = new FakePlatform
         {
-            Document = document,
+            Document = () => fails == "copy" ? new BrokenStream() : new MemoryStream(),
             DocumentFails = fails == "open" ? new IOException("grant lost") : null,
         };
         var window = OpenArchivedSession(temp, platform);
@@ -476,14 +474,12 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
             Directory.Delete(Directory.GetDirectories(Path.Combine(temp.Path, "sessions")).Single(), recursive: true);
         }
 
-        var temps = ExportTemps();
-
         Click(window, Named<Button>(window, "Export"));
 
         Assert.Equal("The session could not be exported.", Named<TextBlock>(window, "Problem").Text);
         Assert.False(Named<TextBlock>(window, "Exported").IsVisible);
-        Assert.Equal(opened, platform.DiscardedOpened);
-        Assert.Equal(temps, ExportTemps());
+        Assert.True(platform.Discarded);
+        Assert.Equal(opened ? 1 : 0, platform.Opens);
 
         platform.DiscardFails = true;
         Click(window, Named<Button>(window, "Export"));
@@ -549,10 +545,6 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.True(title.Bounds.Width > 300, $"the date is {title.Bounds.Width} wide");
         Snapshot(window, "Light-English-compact-history-opened");
     });
-
-    /// <summary>The export zips in the temp folder now: other runs may have left some, so tests compare.</summary>
-    private static string[] ExportTemps() =>
-        [.. Directory.GetFiles(Path.GetTempPath(), "gatesmith-export-*.zip").Order(StringComparer.Ordinal)];
 
     /// <summary>The one Restore button shown in the list named <paramref name="list"/>.</summary>
     private static Button RestoreButton(Window window, string list) =>

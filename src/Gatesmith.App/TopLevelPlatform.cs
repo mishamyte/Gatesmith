@@ -45,15 +45,22 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
         if (file.TryGetLocalPath() is { } path)
         {
             file.Dispose();
-            return SaveChoice.AtPath(path);
+            return new SaveChoice.Local(path);
         }
 
         // An Android document, written through its stream. Disposing the item only drops its activity, so the item
         // goes with the choice. The picker may hand back a file the user chose to replace: a failed export must not
         // delete it unless it was opened, which empties it.
-        var existed = await HoldsBytesAsync(file);
+        var opened = false;
         return new SaveChoice.Document(
-            file.Name, () => OpenWriteAsync(file), opened => DiscardAsync(file, existed && !opened));
+            file.Name,
+            async () =>
+            {
+                var stream = await OpenWriteAsync(file);
+                opened = true;
+                return stream;
+            },
+            async () => (!opened && await HoldsBytesAsync(file)) || await DeleteAsync(file));
     }
 
     public async Task<PickedFile?> PickFirmwareAsync(int maxBytes)
@@ -110,7 +117,7 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
         }
     }
 
-    /// <summary>Whether the document held something; true when the provider cannot say, so it is kept.</summary>
+    /// <summary>Whether an unopened document holds something; true when the provider cannot say (it is kept).</summary>
     private static async Task<bool> HoldsBytesAsync(IStorageFile file)
     {
         try
@@ -123,14 +130,9 @@ internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
         }
     }
 
-    /// <summary>Deletes a document an export did not fill, unless <paramref name="keep"/>; false if it stays.</summary>
-    private static async Task<bool> DiscardAsync(IStorageFile file, bool keep)
+    /// <summary>Deletes a document an export did not fill; false if it stays.</summary>
+    private static async Task<bool> DeleteAsync(IStorageFile file)
     {
-        if (keep)
-        {
-            return true;
-        }
-
         try
         {
             await file.DeleteAsync();
