@@ -287,6 +287,81 @@
         "click:Read param",
         "click:Set filter"
       ]
+    },
+    {
+      "name": "m10-1.0.1-setfilter-otp1-off",
+      "version": "01 00 01 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "uncheck:OTP 1",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-1.0.1-setfilter-otp2-off",
+      "version": "01 00 01 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "uncheck:OTP 2",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-1.0.1-setfilter-ilogic-on",
+      "version": "01 00 01 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "check:Only ILogic",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-1.0.1-setfilter-mplus-on",
+      "version": "01 00 01 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "check:Only MPlus",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-1.0.1-setfilter-allowall-on",
+      "version": "01 00 01 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "check:Allow all local filers to work independently",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-1.0.1-setfilter-local-on",
+      "version": "01 00 01 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "check:Local filter EN",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-1.0.1-setfilter-all-flipped",
+      "version": "01 00 01 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "uncheck:OTP 1",
+        "uncheck:OTP 2",
+        "check:Only ILogic",
+        "check:Only MPlus",
+        "check:Allow all local filers to work independently",
+        "check:Local filter EN",
+        "click:Set filter"
+      ]
     }
   ]
 }

@@ -68,6 +68,18 @@ let names () : obj[] seq =
 /// without reading them first. Gatesmith keeps Z-2 readers read-only.
 let private notModelled = set [ "m10-1.0.1-write" ]
 
+/// The Z-2 filter boxes the original shows after Read param, by its own captions (B §4).
+let private z2Boxes =
+    dict
+        [
+            "OTP 1", FilterField.Otp1
+            "OTP 2", FilterField.Otp2
+            "Only ILogic", FilterField.ILogic
+            "Only MPlus", FilterField.MPlus
+            "Allow all local filers to work independently", FilterField.AllowAllLocalFilterWork
+            "Local filter EN", FilterField.LocalFilterEn
+        ]
+
 /// The frames Gatesmith's core says the original sends for this run, or None where it does not model it.
 let predict (r: SimRun) : string list option =
     let info = (DeviceInfo.tryDecode r.Version).Value
@@ -89,6 +101,7 @@ let predict (r: SimRun) : string list option =
             None
 
     let mutable auto = false
+    let mutable z2 = FilterSet.Default
     let mutable modelled = true
 
     let sent = ResizeArray<byte[]>()
@@ -111,10 +124,13 @@ let predict (r: SimRun) : string list option =
             // The original divides the typed milliseconds by 100.
             block <- block |> Option.map (fun b -> b.WithOpenTime100ms(int s[5..] / 100))
         | "check:Avto set filter" -> auto <- true // the original's own caption
+        | "tabs" -> () // opens the original's tabs: nothing is sent
+        | s when s.Contains ':' && z2Boxes.ContainsKey(s[s.IndexOf ':' + 1 ..]) ->
+            z2 <- z2.With(z2Boxes[s[s.IndexOf ':' + 1 ..]], s.StartsWith "check:")
         | "click:Set filter" ->
             match caps.FilterWrite with
             // The original sends inferred 1F codes; Gatesmith refuses Z-2 writes, so the codes are modelled here only.
-            | FilterWriteKind.OpCodes -> sent.AddRange(FilterWrite.z2Frames FilterSet.Default)
+            | FilterWriteKind.OpCodes -> sent.AddRange(FilterWrite.z2Frames z2)
             | _ ->
                 let filtersRead = filters |> Option.exists _.HasValidHeader
 

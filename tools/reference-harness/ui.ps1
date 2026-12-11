@@ -7,6 +7,8 @@
 #   select:<item text>              picks the item in the one combo box that has it (not the port combo)
 #   text:<value>                    sets the only TEdit (open time)
 #   wait:<ms>
+#   tabs                            opens every tab again: the original creates a control shown since then only
+#                                   when its tab is shown (the Z-2 filter boxes after Read param)
 #   snap                            saves a PNG of every tab as <OutPrefix>-tab<n>.png
 param(
   [Parameter(Mandatory)][int]$ProcessId,
@@ -179,6 +181,7 @@ foreach ($step in @($Steps -split '\|' | Where-Object { $_ })) {
       if ($ed.Count -ne 1) { Fail "expected one TEdit, found $($ed.Count)" }
       [W]::SetText($ed[0], $arg)
     }
+    'tabs' { Visit-Tabs }                                                # controls shown since the port was picked
     'wait' { Start-Sleep -Milliseconds ([int]$arg) }
     'snap' {
       $pc = @([W]::Kids($main) | Where-Object { [W]::Cls($_) -eq 'TPageControl' })

@@ -12,7 +12,7 @@ It gives the original's exact frames for every model without owning the readers,
    simulated port, and answers the original's frames from the scenario. It only attaches to calls, never replaces them:
    Frida's own messaging also calls `WriteFile`.
 3. `ui.ps1` selects the port, runs the scenario's steps (`click:`, `check:`, `uncheck:`, `select:`, `text:`,
-   `wait:`, `snap`), opens every tab, dumps every control and the original's log memo, and closes the original.
+   `wait:`, `tabs`, `snap`), opens every tab, dumps every control and the original's log memo, and closes the original.
 
 The simulator was checked against hardware: with the CP-Z-2 1.7.28 replies, the original's traffic, log memo and all
 23 controls matched the real run (scenario `m4-1.7.28-twin-read`).
