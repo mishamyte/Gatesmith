@@ -24,13 +24,13 @@ public sealed partial class MainViewModel : LocalizedObject
         AutoConnect = new AutoConnect(reader, () => preferences.Current.AutoConnect);
         var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage);
         SettingsNav = Nav(settingsPage);
-        FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage));
         FirmwareNav = Nav(new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage));
+        var firmware = FirmwareNav;
+        FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage, () => Show(firmware)));
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
         PreferencesNav = Nav(preferences);
         var settings = SettingsNav;
         var filters = FiltersNav;
-        var firmware = FirmwareNav;
         var history = HistoryNav;
         ReaderNav = Nav(new ReaderPageViewModel(
             reader,
@@ -43,7 +43,8 @@ public sealed partial class MainViewModel : LocalizedObject
         Current = ReaderNav.Page;
         reader.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(ReaderService.Port) or nameof(ReaderService.Connecting))
+            if (e.PropertyName is nameof(ReaderService.Port) or nameof(ReaderService.Connecting)
+                or nameof(ReaderService.BusyPort))
             {
                 OnPropertyChanged(nameof(IsConnected));
                 OnPropertyChanged(nameof(IsConnecting));
@@ -80,9 +81,10 @@ public sealed partial class MainViewModel : LocalizedObject
     /// </summary>
     public string? Notice => noticeDismissed || Current == PreferencesNav.Page ? null : Preferences.ReadProblem;
 
-    /// <summary>The connection, as the sidebar shows it.</summary>
+    /// <summary>The connection, as the sidebar shows it: a port another program holds is named too.</summary>
     public string Status => IsConnecting ? Localizer.Instance["Status_Connecting"]
         : reader.Port is { } p ? ReaderPageViewModel.Label(p)
+        : reader.BusyPort is { } busy ? Localizer.Instance.Format("Status_PortBusy", ReaderPageViewModel.Label(busy))
         : Localizer.Instance["Status_NoReader"];
 
     public NavItem ReaderNav { get; }

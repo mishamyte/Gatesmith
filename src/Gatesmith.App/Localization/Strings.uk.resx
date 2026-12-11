@@ -36,6 +36,9 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>Зчитувач не підключено</value>
   </data>
+  <data name="Status_PortBusy" xml:space="preserve">
+    <value>{0}: порт зайнятий</value>
+  </data>
   <data name="Status_Connecting" xml:space="preserve">
     <value>Підключення…</value>
   </data>
@@ -205,7 +208,7 @@
     <value>Конвертер від'єднано або порт закрито.</value>
   </data>
   <data name="Error_PortBusy" xml:space="preserve">
-    <value>Цей порт використовує інша програма. Закрийте її й спробуйте знову.</value>
+    <value>Цей порт використовує інша програма, наприклад конфігуратор Iron Logic або термінал. Закрийте її: Gatesmith підключиться, щойно порт звільниться.</value>
   </data>
   <data name="Error_PortDenied" xml:space="preserve">
     <value>Gatesmith не отримав дозволу на конвертер. Підключіться ще раз і дозвольте доступ.</value>
@@ -474,14 +477,20 @@
   <data name="Filters_Now" xml:space="preserve">
     <value>Фільтри зараз</value>
   </data>
-  <data name="Filters_Off" xml:space="preserve">
-    <value>Вимкнено: {0}.</value>
+  <data name="Filters_OnLabel" xml:space="preserve">
+    <value>Увімкнено</value>
+  </data>
+  <data name="Filters_OffLabel" xml:space="preserve">
+    <value>Вимкнено</value>
   </data>
   <data name="Filters_NoneOn" xml:space="preserve">
     <value>Жоден фільтр не ввімкнено.</value>
   </data>
   <data name="Filters_AutoIntro" xml:space="preserve">
     <value>Gatesmith не може вмикати фільтри цього зчитувача поодинці. Автоматичне налаштування дає зчитувачу встановити їх самому; що змінилося, видно після нього.</value>
+  </data>
+  <data name="Filters_AutoIntroBlind" xml:space="preserve">
+    <value>Gatesmith не може вмикати фільтри цього зчитувача поодинці. Автоматичне налаштування дає зчитувачу встановити їх самому; його фільтри не прочитано, тож що зміниться, може бути не видно.</value>
   </data>
   <data name="Filters_AutoTitle" xml:space="preserve">
     <value>Автоматичне налаштування</value>
@@ -497,6 +506,9 @@
   </data>
   <data name="Filters_AutoWarning" xml:space="preserve">
     <value>На цьому зчитувачі це не можна скасувати. Що змінилося, буде видно тут і в історії.</value>
+  </data>
+  <data name="Filters_AutoWarningBlind" xml:space="preserve">
+    <value>На цьому зчитувачі це не можна скасувати. В історії буде записано, що налаштування надіслано.</value>
   </data>
   <data name="Filters_AutoDone" xml:space="preserve">
     <value>Готово: зчитувач прийняв автоматичне налаштування.</value>
@@ -533,6 +545,9 @@
   </data>
   <data name="Filters_Refused" xml:space="preserve">
     <value>Прошивка цього зчитувача не віддає його фільтри, тож їх не можна показати; прошивка 1.6.13 і новіша їх віддає. Автоматичне налаштування працює й без них.</value>
+  </data>
+  <data name="Filters_NotShown" xml:space="preserve">
+    <value>Фільтри не показано</value>
   </data>
   <data name="Filters_ParamsCard" xml:space="preserve">
     <value>Щоб вмикати ці фільтри поодинці, Iron Logic використовує картку з параметрами: запишіть її програмою Iron Logic на настільному зчитувачі Z-2 USB MF (Gatesmith цього не вміє), потім піднесіть до цього зчитувача його картку об'єкта, а тоді картку з параметрами.</value>

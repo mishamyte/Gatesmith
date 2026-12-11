@@ -36,6 +36,9 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>No reader connected</value>
   </data>
+  <data name="Status_PortBusy" xml:space="preserve">
+    <value>{0}: port in use</value>
+  </data>
   <data name="Status_Connecting" xml:space="preserve">
     <value>Connecting…</value>
   </data>
@@ -205,7 +208,7 @@
     <value>The converter was unplugged or the port closed.</value>
   </data>
   <data name="Error_PortBusy" xml:space="preserve">
-    <value>Another program is using this port. Close it and try again.</value>
+    <value>Another program is using this port, such as Iron Logic's configurator or a terminal. Close it: Gatesmith connects as soon as the port is free.</value>
   </data>
   <data name="Error_PortDenied" xml:space="preserve">
     <value>Gatesmith was not allowed to use the converter. Connect again and allow it.</value>
@@ -474,14 +477,20 @@
   <data name="Filters_Now" xml:space="preserve">
     <value>Filters now</value>
   </data>
-  <data name="Filters_Off" xml:space="preserve">
-    <value>Off: {0}.</value>
+  <data name="Filters_OnLabel" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Filters_OffLabel" xml:space="preserve">
+    <value>Off</value>
   </data>
   <data name="Filters_NoneOn" xml:space="preserve">
     <value>No filter is on.</value>
   </data>
   <data name="Filters_AutoIntro" xml:space="preserve">
     <value>Gatesmith cannot switch this reader's filters one by one. Automatic setup lets the reader set them itself; what changed shows afterwards.</value>
+  </data>
+  <data name="Filters_AutoIntroBlind" xml:space="preserve">
+    <value>Gatesmith cannot switch this reader's filters one by one. Automatic setup lets the reader set them itself; its filters were not read, so what it changes may not show.</value>
   </data>
   <data name="Filters_AutoTitle" xml:space="preserve">
     <value>Automatic setup</value>
@@ -497,6 +506,9 @@
   </data>
   <data name="Filters_AutoWarning" xml:space="preserve">
     <value>This cannot be undone on this reader. What it changes shows here and in History.</value>
+  </data>
+  <data name="Filters_AutoWarningBlind" xml:space="preserve">
+    <value>This cannot be undone on this reader. History records that it was sent.</value>
   </data>
   <data name="Filters_AutoDone" xml:space="preserve">
     <value>Done: the reader accepted automatic setup.</value>
@@ -533,6 +545,9 @@
   </data>
   <data name="Filters_Refused" xml:space="preserve">
     <value>This reader's firmware does not give its filters, so they cannot be shown; firmware 1.6.13 and newer gives them. Automatic setup works without them.</value>
+  </data>
+  <data name="Filters_NotShown" xml:space="preserve">
+    <value>Filters not shown</value>
   </data>
   <data name="Filters_ParamsCard" xml:space="preserve">
     <value>To switch these filters one by one, Iron Logic uses a parameters card: write it with Iron Logic's own software on a Z-2 USB MF desktop reader (Gatesmith cannot), then show this reader its Object card and then the parameters card.</value>

@@ -50,6 +50,12 @@
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.OkText}"/>
     </Style>
+    <!-- Something that is off where on protects, such as a filter. -->
+    <Style Selector="Border.chip.off">
+        <Setter Property="Background" Value="{DynamicResource Gs.DangerSoft}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Gs.DangerText}"/>
+    </Style>
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>

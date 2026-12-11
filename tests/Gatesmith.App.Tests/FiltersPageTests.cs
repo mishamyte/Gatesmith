@@ -39,7 +39,10 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("Filter 1", on);
         Assert.Contains("MF3", on);
         Assert.DoesNotContain("Zero", on);
-        Assert.Contains("Zero", Named<TextBlock>(window, "Off").Text);
+        var off = Texts(Named<ItemsControl>(window, "Off"));
+        Assert.Contains("Zero", off);
+        Assert.DoesNotContain("MF3", off);
+        Assert.Equal(FilterFields.All.Length, on.Count + off.Count);
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
         Assert.False(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
     });
@@ -135,22 +138,58 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
-    /// A CP-Z-2 whose firmware refuses its filters (1.6.5 does, every time) is not told to read again; one whose reply
-    /// cannot be used is. Automatic setup is offered either way.
+    /// A CP-Z-2 whose firmware refuses its filters (1.6.5 does, every time) is pointed at newer firmware, not told to
+    /// read again; one whose reply cannot be used is told to read again. Automatic setup is offered either way, and
+    /// says that what it changes may not show.
     /// </summary>
     [Theory]
-    [InlineData(null, "This reader's firmware does not give its filters")]
-    [InlineData("AA 55 01", "The reader did not give its filters this time")]
+    [InlineData(null, "This reader's firmware does not give its filters", "ToFirmware")]
+    [InlineData("AA 55 01", "The reader did not give its filters this time", "MissingReadAgain")]
     public Task A_CP_Z_2_that_gives_no_filters_says_why_and_still_offers_automatic_setup(
-        string? filters, string says) => Run(temp =>
+        string? filters, string says, string next) => Run(temp =>
     {
-        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Cpz2) { Filters = filters });
+        var (window, vm, ports) =
+            Connect(temp, new SimReader(SimReader.Cpz2) { Filters = filters }, flasher: new FakeFlasher());
         ShowFilters(window);
 
+        Assert.True(Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible);
         Assert.StartsWith(says, Named<TextBlock>(window, "FiltersMissing").Text);
+        Assert.True(Named<Button>(window, next).IsEffectivelyVisible);
+        var other = next == "ToFirmware" ? "MissingReadAgain" : "ToFirmware";
+        Assert.False(Named<Button>(window, other).IsEffectivelyVisible);
         Assert.False(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
         Assert.True(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
+        Assert.Contains("may not show", Named<TextBlock>(window, "AutoIntro").Text);
+        Assert.Equal(
+            "This cannot be undone on this reader. History records that it was sent.",
+            Named<TextBlock>(window, "AutoWarning").Text);
         Assert.Single(ports.Reader!.Commands, c => c == 0x2B);
+
+        Click(window, Named<Button>(window, next));
+
+        if (next == "ToFirmware")
+        {
+            Assert.Same(vm.FirmwareNav.Page, vm.Current);
+        }
+        else
+        {
+            Assert.Equal(2, ports.Reader.Commands.Count(c => c == 0x2B));
+        }
+    });
+
+    /// <summary>
+    /// An app that cannot install firmware (Android, for now) offers neither newer firmware nor reading again.
+    /// </summary>
+    [Fact]
+    public Task Without_a_flasher_a_refusal_offers_no_way_forward_but_automatic_setup() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, new SimReader(SimReader.Cpz2) { Filters = null });
+        ShowFilters(window);
+
+        Assert.True(Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible);
+        Assert.False(Named<Button>(window, "ToFirmware").IsEffectivelyVisible);
+        Assert.False(Named<Button>(window, "MissingReadAgain").IsEffectivelyVisible);
+        Assert.True(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
     });
 
     /// <summary>

@@ -36,6 +36,9 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>Считыватель не подключён</value>
   </data>
+  <data name="Status_PortBusy" xml:space="preserve">
+    <value>{0}: порт занят</value>
+  </data>
   <data name="Status_Connecting" xml:space="preserve">
     <value>Подключение…</value>
   </data>
@@ -205,7 +208,7 @@
     <value>Конвертер отключён или порт закрыт.</value>
   </data>
   <data name="Error_PortBusy" xml:space="preserve">
-    <value>Этот порт использует другая программа. Закройте её и попробуйте снова.</value>
+    <value>Этот порт использует другая программа, например конфигуратор Iron Logic или терминал. Закройте её: Gatesmith подключится, как только порт освободится.</value>
   </data>
   <data name="Error_PortDenied" xml:space="preserve">
     <value>Gatesmith не получил разрешения на конвертер. Подключитесь ещё раз и разрешите доступ.</value>
@@ -474,14 +477,20 @@
   <data name="Filters_Now" xml:space="preserve">
     <value>Фильтры сейчас</value>
   </data>
-  <data name="Filters_Off" xml:space="preserve">
-    <value>Выключено: {0}.</value>
+  <data name="Filters_OnLabel" xml:space="preserve">
+    <value>Включено</value>
+  </data>
+  <data name="Filters_OffLabel" xml:space="preserve">
+    <value>Выключено</value>
   </data>
   <data name="Filters_NoneOn" xml:space="preserve">
     <value>Ни один фильтр не включён.</value>
   </data>
   <data name="Filters_AutoIntro" xml:space="preserve">
     <value>Gatesmith не может включать фильтры этого считывателя по одному. Автоматическая настройка позволяет считывателю установить их самому; что изменилось, видно после неё.</value>
+  </data>
+  <data name="Filters_AutoIntroBlind" xml:space="preserve">
+    <value>Gatesmith не может включать фильтры этого считывателя по одному. Автоматическая настройка позволяет считывателю установить их самому; его фильтры не прочитаны, поэтому что изменится, может быть не видно.</value>
   </data>
   <data name="Filters_AutoTitle" xml:space="preserve">
     <value>Автоматическая настройка</value>
@@ -497,6 +506,9 @@
   </data>
   <data name="Filters_AutoWarning" xml:space="preserve">
     <value>На этом считывателе это нельзя отменить. Что изменилось, будет видно здесь и в истории.</value>
+  </data>
+  <data name="Filters_AutoWarningBlind" xml:space="preserve">
+    <value>На этом считывателе это нельзя отменить. В истории будет записано, что настройка отправлена.</value>
   </data>
   <data name="Filters_AutoDone" xml:space="preserve">
     <value>Готово: считыватель принял автоматическую настройку.</value>
@@ -533,6 +545,9 @@
   </data>
   <data name="Filters_Refused" xml:space="preserve">
     <value>Прошивка этого считывателя не отдаёт его фильтры, поэтому их нельзя показать; прошивка 1.6.13 и новее их отдаёт. Автоматическая настройка работает и без них.</value>
+  </data>
+  <data name="Filters_NotShown" xml:space="preserve">
+    <value>Фильтры не показаны</value>
   </data>
   <data name="Filters_ParamsCard" xml:space="preserve">
     <value>Чтобы включать эти фильтры по одному, Iron Logic использует карту с параметрами: запишите её программой Iron Logic на настольном считывателе Z-2 USB MF (Gatesmith этого не умеет), затем поднесите к этому считывателю его карту объекта, а потом карту с параметрами.</value>

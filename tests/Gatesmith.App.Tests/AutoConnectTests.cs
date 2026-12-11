@@ -5,7 +5,7 @@ using Gatesmith.Device;
 
 /// <summary>
 /// Connecting on its own: to the only Z-397 plugged in, once per plug-in, never back after Disconnect or a failure
-/// until the converter is plugged in again.
+/// until the converter is plugged in again, except to a port another program held, once it is free.
 /// </summary>
 public sealed class AutoConnectTests : IDisposable
 {
@@ -66,7 +66,7 @@ public sealed class AutoConnectTests : IDisposable
     public async Task A_failed_connection_is_not_tried_again_until_the_converter_is_plugged_in_again()
     {
         var (service, auto) = Watching();
-        ports.OpenFailure = new DeviceException(ErrorCode.PortBusy, "COM11 is in use");
+        ports.OpenFailure = new DeviceException(ErrorCode.PortDenied, "the user said no");
 
         await auto.WatchAsync();
         var problem = service.Problem;
@@ -74,6 +74,50 @@ public sealed class AutoConnectTests : IDisposable
 
         Assert.NotNull(problem);
         Assert.Same(problem, service.Problem);
+        Assert.Single(ports.Opened);
+        Assert.Null(service.BusyPort);
+    }
+
+    /// <summary>
+    /// A port another program holds is looked at on each watch, opened and closed without a session, and connected
+    /// once it is free: closing the other program is enough. Automatic connection off does not stop it.
+    /// </summary>
+    [Fact]
+    public async Task A_port_in_use_connects_once_free_without_a_session_for_each_look()
+    {
+        enabled = false;
+        var (service, auto) = Watching();
+        ports.OpenFailure = new DeviceException(ErrorCode.PortBusy, "COM11 is in use");
+        await service.ConnectAsync(FakeReaderPorts.Z397);
+        var problem = service.Problem;
+
+        await auto.WatchAsync();
+        await auto.WatchAsync();
+        var whileBusy = (service.Port, service.Sessions.Count, service.Problem);
+        ports.OpenFailure = null;
+        await auto.WatchAsync();
+
+        Assert.Equal((null, 1, problem), whileBusy);
+        Assert.Equal(["COM11", "COM11", "COM11", "COM11", "COM11"], ports.Opened);
+        Assert.Equal(FakeReaderPorts.Z397, service.Port);
+        Assert.Equal(2, service.Sessions.Count);
+        Assert.Null(service.BusyPort);
+        Assert.Null(service.Problem);
+    }
+
+    [Fact]
+    public async Task A_port_in_use_that_is_unplugged_is_no_longer_waited_for()
+    {
+        var (service, auto) = Watching();
+        ports.OpenFailure = new DeviceException(ErrorCode.PortBusy, "COM11 is in use");
+        await auto.WatchAsync();
+        var busy = service.BusyPort;
+
+        ports.Ports.Clear();
+        await auto.WatchAsync();
+
+        Assert.Equal(FakeReaderPorts.Z397, busy);
+        Assert.Null(service.BusyPort);
         Assert.Single(ports.Opened);
     }
 

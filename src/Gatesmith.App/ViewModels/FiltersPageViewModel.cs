@@ -22,6 +22,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     private readonly ReaderService reader;
     private readonly PreferencesViewModel preferences;
     private readonly Action showReader;
+    private readonly Action showFirmware;
     private FilterSet? edited;
     private DeviceInfo? editsFor;
     private FilterReview? review;
@@ -30,12 +31,14 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     private bool applying;
     private string? notice;
 
-    public FiltersPageViewModel(ReaderService reader, PreferencesViewModel preferences, Action showReader)
+    public FiltersPageViewModel(
+        ReaderService reader, PreferencesViewModel preferences, Action showReader, Action showFirmware)
         : base("Nav_Filters")
     {
         this.reader = reader;
         this.preferences = preferences;
         this.showReader = showReader;
+        this.showFirmware = showFirmware;
         Modes =
         [
             new Choice(
@@ -98,14 +101,24 @@ public sealed partial class FiltersPageViewModel : PageViewModel
             ? L[read == BlockRead.Refused ? "Filters_Refused" : "Filters_NoAnswer"]
             : null;
 
+    /// <summary>
+    /// The reader's firmware refuses to give its filters, and this app can install another: the page offers the
+    /// Firmware page, as reading again would be refused too.
+    /// </summary>
+    public bool OffersFirmware => FiltersMissing is not null && RefusesFilters && reader.CanFlash;
+
+    /// <summary>The filters did not come this time but may next time: the page offers to read again.</summary>
+    public bool OffersReadAgain => FiltersMissing is not null && !RefusesFilters;
+
     /// <summary>The filters that are on, as read.</summary>
     public IReadOnlyList<string> On =>
         NowSet is { } s ? [.. FilterFields.All.Where(s.Get).Select(FilterTexts.Caption)] : [];
 
-    /// <summary>The filters that are off, as read, in one line.</summary>
-    public string? Off => NowSet is { } s && FilterFields.All.Where(f => !s.Get(f)).ToList() is { Count: > 0 } off
-        ? L.Format("Filters_Off", string.Join(", ", off.Select(FilterTexts.Caption)))
-        : null;
+    /// <summary>The filters that are off, as read.</summary>
+    public IReadOnlyList<string> Off =>
+        NowSet is { } s ? [.. FilterFields.All.Where(f => !s.Get(f)).Select(FilterTexts.Caption)] : [];
+
+    public bool HasOff => Off.Count > 0;
 
     /// <summary>The filters as read come from a model whose filter layout Gatesmith knows only by assumption.</summary>
     public bool FiltersUnsure => ShowsFiltersNow && Last is { Capabilities.ReadsFilters: false } && !AutoUnsure;
@@ -126,6 +139,14 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     /// that Enter cannot send it again.
     /// </summary>
     public bool IsAuto => CanAutoSet && autoSet is null;
+
+    /// <summary>What automatic setup does; without the filters read, that what it changes may not show.</summary>
+    public string AutoIntro => L[NowSet is null ? "Filters_AutoIntroBlind" : "Filters_AutoIntro"];
+
+    /// <summary>
+    /// That it cannot be undone, and where what it changed shows: here and in History, or History only.
+    /// </summary>
+    public string AutoWarning => L[NowSet is null ? "Filters_AutoWarningBlind" : "Filters_AutoWarning"];
 
     /// <summary>What to do for automatic setup: master mode, then Start.</summary>
     public IReadOnlyList<HelpStep> AutoSteps { get; } = [new(1, "Filters_AutoStep1"), new(2, "Filters_AutoStep2")];
@@ -227,6 +248,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     private FilterSet? NowSet => Last is { Filters: { HasValidHeader: true } f } r
         ? f.Decode(r.Capabilities.ZeroInverted)
         : null;
+
+    private bool RefusesFilters => Last?.FiltersRead == BlockRead.Refused;
 
     private bool CanSwitch => Note is null && Last is { Capabilities.FilterWrite: FilterWriteKind.Tlv } && !IsStale;
 
@@ -484,6 +507,13 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     private Task GoToReaderAsync()
     {
         showReader();
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task GoToFirmwareAsync()
+    {
+        showFirmware();
         return Task.CompletedTask;
     }
 

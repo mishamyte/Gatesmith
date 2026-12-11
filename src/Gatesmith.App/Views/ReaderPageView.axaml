@@ -42,6 +42,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <TextBlock Name="ConnectProblem" Classes="problem" Text="{Binding ConnectProblem}"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Name="Connect" Classes="accent" Content="{l:Tr Reader_Connect}"
                             Command="{Binding ConnectCommand}" IsEnabled="{Binding !IsBusy}"/>

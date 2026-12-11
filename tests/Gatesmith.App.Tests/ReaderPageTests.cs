@@ -146,21 +146,35 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("USB 0403:1237", technical);
     });
 
+    /// <summary>
+    /// A port another program holds is explained beside the ports and named in the status; once the program lets it
+    /// go, the next watch connects without a click, automatic connection off or not: the user asked for it.
+    /// </summary>
     [Fact]
-    public Task A_busy_port_is_explained_and_nothing_connects() => Run(temp =>
+    public Task A_busy_port_is_explained_beside_the_ports_and_connects_once_free() => Run(temp =>
     {
         var ports = new FakeReaderPorts(FakeReaderPorts.Z397)
         {
             OpenFailure = new DeviceException(ErrorCode.PortBusy, "COM11 is in use by another program"),
         };
+        Store(temp).Save(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false, AutoConnect: false));
         var (window, vm) = Open(temp, ports: ports);
 
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.Equal(
-            "Another program is using this port. Close it and try again.", Named<TextBlock>(window, "Problem").Text);
+        Assert.StartsWith(
+            "Another program is using this port, such as Iron Logic's configurator or a terminal.",
+            Named<TextBlock>(window, "ConnectProblem").Text);
+        Assert.Null(Named<TextBlock>(window, "Problem").Text);
+        Assert.Equal("Z-397 Guard on COM11: port in use", Named<TextBlock>(window, "Status").Text);
         Assert.False(vm.IsConnected);
         Assert.True(Named<Button>(window, "Connect").IsEffectivelyVisible);
+
+        ports.OpenFailure = null;
+        Watch(vm);
+
+        Assert.True(vm.IsConnected);
+        Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
     });
 
     [Fact]
@@ -171,7 +185,9 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         ports.Reader.Unplugged = true;
         Click(window, Named<Button>(window, "ReadAgain"));
 
-        Assert.Equal("The converter was unplugged or the port closed.", Named<TextBlock>(window, "Problem").Text);
+        // The port is still listed, so the problem shows beside it, where Connect tries again.
+        Assert.Equal(
+            "The converter was unplugged or the port closed.", Named<TextBlock>(window, "ConnectProblem").Text);
         Assert.False(vm.IsConnected);
         Assert.True(ports.Reader.Closed);
         Assert.Equal("No reader connected", Named<TextBlock>(window, "Status").Text);

@@ -694,6 +694,8 @@ public sealed class ReaderServiceTests : IDisposable
         await service.ConnectAsync(FakeReaderPorts.Z397);
 
         Assert.Equal(new("Error_PortBusy", "COM11 is in use by another program"), service.Problem);
+        Assert.Equal(FakeReaderPorts.Z397, service.BusyPort);
+        Assert.False(await service.IsFreeAsync(FakeReaderPorts.Z397));
         Assert.Null(service.Port);
         Assert.Equal(1, Assert.Single(new SessionStore(temp.Path).List()).ExitCode);
 
@@ -701,6 +703,7 @@ public sealed class ReaderServiceTests : IDisposable
         await service.ConnectAsync(FakeReaderPorts.Z397);
 
         Assert.Null(service.Problem);
+        Assert.Null(service.BusyPort);
         Assert.NotNull(service.Last);
     }
 

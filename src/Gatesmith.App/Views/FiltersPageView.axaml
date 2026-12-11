@@ -66,29 +66,63 @@
             </StackPanel>
         </Border>
 
-        <TextBlock Name="FiltersMissing" Classes="optional muted" Text="{Binding FiltersMissing}"
-                   TextWrapping="Wrap"/>
+        <!-- Why no filters show, and the way forward: newer firmware, or reading again. -->
+        <Border Name="FiltersMissingCard" Classes="card"
+                IsVisible="{Binding FiltersMissing, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="{l:Tr Filters_NotShown}"/>
+                <TextBlock Name="FiltersMissing" Text="{Binding FiltersMissing}" TextWrapping="Wrap"/>
+                <Button Name="ToFirmware" Classes="quiet" Content="{l:Tr Task_Firmware}"
+                        Command="{Binding GoToFirmwareCommand}" IsVisible="{Binding OffersFirmware}"/>
+                <Button Name="MissingReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
+                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
+                        IsVisible="{Binding OffersReadAgain}"/>
+            </StackPanel>
+        </Border>
 
         <!-- The filters as read, where the page cannot switch them one by one. -->
         <Border Name="FiltersNow" Classes="card" IsVisible="{Binding ShowsFiltersNow}">
             <StackPanel Spacing="12">
                 <TextBlock Classes="h2" Text="{l:Tr Filters_Now}"/>
-                <ItemsControl Name="On" ItemsSource="{Binding On}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel ItemSpacing="6" LineSpacing="6"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                            <Border Classes="chip ok">
-                                <TextBlock Text="{Binding}"/>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Classes="muted" Text="{l:Tr Filters_NoneOn}" IsVisible="{Binding NoneOn}"/>
-                <TextBlock Name="Off" Classes="optional muted" Text="{Binding Off}" TextWrapping="Wrap"/>
+                <!-- On in green, off in red; each row is labelled, so colour is not the only sign. -->
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="10">
+                    <TextBlock Classes="muted small" Text="{l:Tr Filters_OnLabel}" Margin="0,5,0,0"/>
+                    <StackPanel Grid.Column="1">
+                        <ItemsControl Name="On" ItemsSource="{Binding On}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="6" LineSpacing="6"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Border Classes="chip ok">
+                                        <TextBlock Text="{Binding}"/>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="muted" Text="{l:Tr Filters_NoneOn}" IsVisible="{Binding NoneOn}"
+                                   Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Classes="muted small" Text="{l:Tr Filters_OffLabel}" Margin="0,5,0,0"
+                               IsVisible="{Binding HasOff}"/>
+                    <ItemsControl Grid.Row="1" Grid.Column="1" Name="Off" ItemsSource="{Binding Off}"
+                                  IsVisible="{Binding HasOff}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="6" LineSpacing="6"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Classes="chip off">
+                                    <TextBlock Text="{Binding}"/>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
                 <TextBlock Name="FiltersUnsure" Classes="muted small" Text="{l:Tr Filters_Unsure}"
                            IsVisible="{Binding FiltersUnsure}" TextWrapping="Wrap"/>
                 <TextBlock Name="ParamsCard" Classes="muted" Text="{l:Tr Filters_ParamsCard}" TextWrapping="Wrap"/>
@@ -98,7 +132,7 @@
         <!-- Automatic setup: the master-mode helper. -->
         <Border Name="AutoCard" Classes="card" IsVisible="{Binding IsAuto}">
             <StackPanel Spacing="18">
-                <TextBlock Classes="muted" Text="{l:Tr Filters_AutoIntro}" TextWrapping="Wrap"/>
+                <TextBlock Name="AutoIntro" Classes="muted" Text="{Binding AutoIntro}" TextWrapping="Wrap"/>
                 <TextBlock Classes="h2" Text="{l:Tr Filters_AutoTitle}"/>
                 <ItemsControl Name="AutoSteps" ItemsSource="{Binding AutoSteps}">
                     <ItemsControl.ItemTemplate>
@@ -118,7 +152,7 @@
                         HorizontalContentAlignment="Center" FontSize="18" FontWeight="Bold"
                         Content="{l:Tr Filters_Start}" Command="{Binding StartCommand}"
                         IsEnabled="{Binding CanStart}"/>
-                <TextBlock Classes="muted" Text="{l:Tr Filters_AutoWarning}" TextWrapping="Wrap"/>
+                <TextBlock Name="AutoWarning" Classes="muted" Text="{Binding AutoWarning}" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
 

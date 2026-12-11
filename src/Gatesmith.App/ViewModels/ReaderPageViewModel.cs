@@ -126,9 +126,18 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         ? Localizer.Instance.Format("Reader_Technical", Describe(r, reader.Port))
         : null;
 
-    public string? Problem => reader.Problem?.Text(preferences.Current.ShowTechnical);
+    /// <summary>What went wrong, above the page; while the ports are offered it shows beside them instead.</summary>
+    public string? Problem => CanConnect ? null : ProblemText;
+
+    /// <summary>
+    /// What went wrong, beside the ports while they are offered: there it is about connecting (a port in use, a
+    /// reader that did not answer). Null otherwise.
+    /// </summary>
+    public string? ConnectProblem => CanConnect ? ProblemText : null;
 
     private DeviceInfo? Device => reader.Last?.Device;
+
+    private string? ProblemText => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
     /// <summary>Neither connected nor connecting: the page offers the ports.</summary>
     private bool Idle => !IsConnected && !IsConnecting;
