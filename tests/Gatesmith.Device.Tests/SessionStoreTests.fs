@@ -363,18 +363,22 @@ let ``a record that cannot be written stops quietly and says why`` () =
         test <@ Directory.GetFiles(s.Folder, "*.json") = [||] @>)
 
 [<Fact>]
-let ``a backup never overwrites a file`` () =
+let ``a backup never overwrites a file: a second one in the same millisecond gets its own name`` () =
     withRoot (fun root ->
         let store = SessionStore(root, FakeTimeProvider start)
         let s = store.Start("write", "COM11")
         let b = backupAt start
-        s.SaveBackup b |> ignore
-        raises<IOException> <@ s.SaveBackup b @>
+        let first = s.SaveBackup b
+        let before = File.ReadAllText first
+        let second = s.SaveBackup b
 
         let saved =
-            (store.Load s.Id).Steps |> Array.filter (fun x -> x.Kind = StepKind.BackupSaved)
+            (store.Load s.Id).Steps
+            |> Array.filter (fun x -> x.Kind = StepKind.BackupSaved)
+            |> Array.map _.File
 
-        test <@ saved.Length = 1 @>)
+        test <@ second = first.Replace(".json", "-2.json") && File.ReadAllText first = before @>
+        test <@ saved = [| Path.GetFileName first; Path.GetFileName second |] @>)
 
 [<Fact>]
 let ``a session exports as one zip file, never over an existing one`` () =

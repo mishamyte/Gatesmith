@@ -530,12 +530,16 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         let stamp =
             b.Created.ToLocalTime().ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)
 
-        let path = Path.Combine(folder, $"{stamp}-model{b.Device.ModelByte}.json")
+        // A second backup in the same millisecond gets -2, and so on.
+        let path =
+            Seq.initInfinite (fun n -> if n = 0 then "" else $"-{n + 1}")
+            |> Seq.map (fun more -> Path.Combine(folder, $"{stamp}-model{b.Device.ModelByte}{more}.json"))
+            |> Seq.find (File.Exists >> not)
 
         let notSaved (e: exn) =
             IOException($"the backup could not be saved ({e.Message})", e)
 
-        // CreateNew throws when the file exists; that file is not ours to remove.
+        // CreateNew throws when the file appeared meanwhile; that file is not ours to remove.
         let stream =
             try
                 new FileStream(path, FileMode.CreateNew, FileAccess.Write)
