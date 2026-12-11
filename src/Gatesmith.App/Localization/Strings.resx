@@ -27,11 +27,11 @@
   <data name="Nav_History" xml:space="preserve">
     <value>History</value>
   </data>
-  <data name="Nav_More" xml:space="preserve">
-    <value>More</value>
-  </data>
   <data name="Nav_Preferences" xml:space="preserve">
     <value>Preferences</value>
+  </data>
+  <data name="Nav_ClosePreferences" xml:space="preserve">
+    <value>Close preferences</value>
   </data>
   <data name="Status_NoReader" xml:space="preserve">
     <value>No reader connected</value>

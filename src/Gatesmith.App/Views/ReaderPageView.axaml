@@ -126,15 +126,8 @@
                     </Grid>
                     <TextBlock Name="WhichPort" FontWeight="SemiBold" Text="{l:Tr Reader_WhichPort}"
                                TextWrapping="Wrap" IsVisible="{Binding ManyPorts}"/>
-                    <ItemsControl ItemsSource="{Binding Ports}" IsVisible="{Binding ManyPorts}"
-                                  IsEnabled="{Binding !IsConnecting}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:Choice">
-                                <RadioButton GroupName="port" Margin="0,3" Content="{Binding Label}"
-                                             IsChecked="{Binding IsSelected}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <c:ChoiceList GroupName="port" ItemsSource="{Binding Ports}"
+                                  IsVisible="{Binding ManyPorts}" IsEnabled="{Binding !IsConnecting}"/>
                     <c:NoticeCard Name="ConnectProblem" Text="{Binding ConnectProblem}" Padding="12,10"
                                   Classes.warn="{Binding ProblemIsWait}" Classes.bad="{Binding !ProblemIsWait}"/>
                     <Button Name="Connect" Classes="accent" Command="{Binding ConnectCommand}"

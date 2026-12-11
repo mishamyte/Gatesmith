@@ -17,6 +17,9 @@ public sealed partial class MainViewModel : LocalizedObject
     private readonly ReaderService reader;
     private bool noticeDismissed;
 
+    /// <summary>The page Preferences was opened from, for the phone's close button.</summary>
+    private NavItem? openedFrom;
+
     public MainViewModel(PreferencesViewModel preferences, ReaderService reader, IPlatform platform)
     {
         this.reader = reader;
@@ -79,7 +82,10 @@ public sealed partial class MainViewModel : LocalizedObject
     /// That the saved preferences could not be read, on every page but Preferences (which says so itself) until
     /// dismissed; null otherwise.
     /// </summary>
-    public string? Notice => noticeDismissed || Current == PreferencesNav.Page ? null : Preferences.ReadProblem;
+    public string? Notice => noticeDismissed || ShowsPreferences ? null : Preferences.ReadProblem;
+
+    /// <summary>Preferences is shown: the phone's top bar offers to close it instead of opening it.</summary>
+    public bool ShowsPreferences => Current == PreferencesNav.Page;
 
     /// <summary>The connection, as the sidebar shows it: a port another program holds is named too.</summary>
     public string Status => IsConnecting ? Localizer.Instance["Status_Connecting"]
@@ -153,6 +159,7 @@ public sealed partial class MainViewModel : LocalizedObject
 
         newValue.IsShown = true;
         OnPropertyChanged(nameof(Notice));
+        OnPropertyChanged(nameof(ShowsPreferences));
     }
 
     /// <summary>Closing is called off: an update still running goes on.</summary>
@@ -179,7 +186,24 @@ public sealed partial class MainViewModel : LocalizedObject
     [RelayCommand]
     private Task OpenPreferencesAsync()
     {
-        Show(PreferencesNav);
+        if (!ShowsPreferences)
+        {
+            openedFrom = Items.First(i => i.Page == Current);
+            Show(PreferencesNav);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Goes back from Preferences to the page it was opened from, or to the reader.</summary>
+    [RelayCommand]
+    private Task ClosePreferencesAsync()
+    {
+        if (ShowsPreferences)
+        {
+            Show(openedFrom ?? ReaderNav);
+        }
+
         return Task.CompletedTask;
     }
 

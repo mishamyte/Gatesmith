@@ -5,6 +5,7 @@
     <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://Gatesmith.App/Themes/Badge.axaml"/>
         <ResourceInclude Source="avares://Gatesmith.App/Themes/BusyLabel.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/ChoiceList.axaml"/>
         <ResourceInclude Source="avares://Gatesmith.App/Themes/Faceplate.axaml"/>
         <ResourceInclude Source="avares://Gatesmith.App/Themes/FieldRow.axaml"/>
         <ResourceInclude Source="avares://Gatesmith.App/Themes/HoldRow.axaml"/>

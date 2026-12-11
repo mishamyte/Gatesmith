@@ -63,13 +63,15 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Click(window, Named<RadioButton>(window, "FiltersTab"));
         Assert.Same(vm.FiltersNav.Page, vm.Current);
 
-        // Preferences is in the top bar's menu.
-        var more = Named<Button>(window, "MoreMenu");
-        Click(window, more);
-        var preferences = ((MenuFlyout)more.Flyout!).Items.OfType<MenuItem>().Single();
-        Click(TopLevel.GetTopLevel(preferences)!, preferences);
+        // The top bar's gear opens Preferences; its cross goes back to the page it was opened from.
+        Click(window, Named<Button>(window, "PreferencesGear"));
         Assert.Same(vm.Preferences, vm.Current);
         Assert.False(Named<RadioButton>(window, "FiltersTab").IsChecked);
+        Assert.False(Named<Button>(window, "PreferencesGear").IsEffectivelyVisible);
+        Click(window, Named<Button>(window, "ClosePreferences"));
+        Assert.Same(vm.FiltersNav.Page, vm.Current);
+        Click(window, Named<Button>(window, "PreferencesGear"));
+        Assert.Same(vm.Preferences, vm.Current);
 
         // Stacked cards keep their own heights: the theme card is shorter than the language card.
         var pair = window.GetVisualDescendants().OfType<PairPanel>().Single(p => p.IsEffectivelyVisible);

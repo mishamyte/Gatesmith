@@ -18,14 +18,7 @@
             <Border Classes="card">
                 <StackPanel>
                     <TextBlock Classes="h2" Text="{l:Tr Prefs_Language}" Margin="0,0,0,8"/>
-                    <ItemsControl ItemsSource="{Binding LanguageChoices}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:Choice">
-                                <RadioButton GroupName="language" Margin="0,3" Content="{Binding Label}"
-                                             IsChecked="{Binding IsSelected}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <c:ChoiceList GroupName="language" ItemsSource="{Binding LanguageChoices}"/>
                     <TextBlock Classes="muted small" Text="{l:Tr Prefs_LanguageNote}" Margin="0,4,0,0"
                                TextWrapping="Wrap"/>
                 </StackPanel>
@@ -33,40 +26,23 @@
             <Border Classes="card">
                 <StackPanel>
                     <TextBlock Classes="h2" Text="{l:Tr Prefs_Theme}" Margin="0,0,0,8"/>
-                    <ItemsControl ItemsSource="{Binding ThemeChoices}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:Choice">
-                                <RadioButton GroupName="theme" Margin="0,3" Content="{Binding Label}"
-                                             IsChecked="{Binding IsSelected}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <c:ChoiceList GroupName="theme" ItemsSource="{Binding ThemeChoices}"/>
                 </StackPanel>
             </Border>
         </c:PairPanel>
 
         <Border Classes="card">
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Classes="h2" Text="{l:Tr Prefs_Technical}"/>
-                    <TextBlock Classes="muted" Text="{l:Tr Prefs_TechnicalNote}" TextWrapping="Wrap"/>
-                </StackPanel>
-                <ToggleSwitch Name="Technical" Grid.Column="1" Margin="16,0,0,0" OnContent="" OffContent=""
-                              IsChecked="{Binding ShowTechnical}"
+            <c:FieldRow Classes="heading" Caption="{l:Tr Prefs_Technical}" Help="{l:Tr Prefs_TechnicalNote}">
+                <ToggleSwitch Name="Technical" OnContent="" OffContent="" IsChecked="{Binding ShowTechnical}"
                               AutomationProperties.Name="{l:Tr Prefs_Technical}"/>
-            </Grid>
+            </c:FieldRow>
         </Border>
 
         <Border Classes="card">
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Classes="h2" Text="{l:Tr Prefs_AutoConnect}"/>
-                    <TextBlock Classes="muted" Text="{l:Tr Prefs_AutoConnectNote}" TextWrapping="Wrap"/>
-                </StackPanel>
-                <ToggleSwitch Name="AutoConnect" Grid.Column="1" Margin="16,0,0,0" OnContent="" OffContent=""
-                              IsChecked="{Binding AutoConnect}"
+            <c:FieldRow Classes="heading" Caption="{l:Tr Prefs_AutoConnect}" Help="{l:Tr Prefs_AutoConnectNote}">
+                <ToggleSwitch Name="AutoConnect" OnContent="" OffContent="" IsChecked="{Binding AutoConnect}"
                               AutomationProperties.Name="{l:Tr Prefs_AutoConnect}"/>
-            </Grid>
+            </c:FieldRow>
         </Border>
 
         <Border Classes="card">

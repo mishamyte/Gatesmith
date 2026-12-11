@@ -1,0 +1,41 @@
+<!-- Choices one of which is picked (Controls/ChoiceList.cs). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls"
+                    xmlns:vm="using:Gatesmith.App.ViewModels">
+    <ControlTheme x:Key="{x:Type c:ChoiceList}" TargetType="c:ChoiceList">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <DataTemplate x:DataType="vm:Choice">
+                <RadioButton Margin="0,3" Content="{Binding Label}" IsChecked="{Binding IsSelected}"
+                             GroupName="{Binding $parent[c:ChoiceList].GroupName}"/>
+            </DataTemplate>
+        </Setter>
+
+        <Style Selector="^.row">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="16"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="^.tabs">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="4"/>
+                </ItemsPanelTemplate>
+            </Setter>
+            <Setter Property="ItemTemplate">
+                <DataTemplate x:DataType="vm:Choice">
+                    <RadioButton Theme="{DynamicResource TabButton}" Content="{Binding Label}"
+                                 IsChecked="{Binding IsSelected}"
+                                 GroupName="{Binding $parent[c:ChoiceList].GroupName}"/>
+                </DataTemplate>
+            </Setter>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

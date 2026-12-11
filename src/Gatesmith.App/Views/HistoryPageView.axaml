@@ -34,10 +34,17 @@
         </DataTemplate>
         <DataTemplate x:Key="SessionRow" x:DataType="vm:ArchiveRow">
             <Border Classes="row">
-                <Grid ColumnDefinitions="160,*,120,140,Auto">
-                    <StackPanel Spacing="2">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="190"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="140"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="open"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="2" Margin="0,0,12,0">
                         <TextBlock FontWeight="SemiBold" Text="{Binding Date}"/>
-                        <TextBlock Classes="muted small" Text="{Binding Span}"/>
+                        <TextBlock Classes="muted small" Text="{Binding Span}" TextWrapping="Wrap"/>
                     </StackPanel>
                     <TextBlock Grid.Column="1" Text="{Binding Readers}" TextWrapping="Wrap"
                                Margin="0,0,12,0"/>
@@ -139,19 +146,7 @@
         </StackPanel>
 
         <Border BorderBrush="{DynamicResource Gs.Border}" BorderThickness="0,0,0,1">
-            <ItemsControl Name="Tabs" ItemsSource="{Binding Tabs}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="4"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:Choice">
-                        <RadioButton Theme="{StaticResource TabButton}" GroupName="historyTab"
-                                     Content="{Binding Label}" IsChecked="{Binding IsSelected}"/>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <c:ChoiceList Classes="tabs" GroupName="historyTab" Name="Tabs" ItemsSource="{Binding Tabs}"/>
         </Border>
 
         <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
@@ -215,9 +210,17 @@
                 <SelectableTextBlock Name="SkippedFiles" Classes="muted small" Text="{Binding SkippedFiles}"
                                      TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
             </StackPanel>
+            <!-- The head's last column is as wide as the rows' Open button, so each title sits over its values. -->
             <Border Classes="card" Padding="0">
-                <StackPanel>
-                    <Grid Classes="head" ColumnDefinitions="160,*,120,140,Auto" Margin="20,14">
+                <StackPanel Grid.IsSharedSizeScope="True">
+                    <Grid Classes="head" Margin="20,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="140"/>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="open"/>
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{l:Tr History_Session}"/>
                         <TextBlock Grid.Column="1" Text="{l:Tr History_Reader}"/>
                         <TextBlock Grid.Column="2" Text="{l:Tr History_WhatHappened}"/>

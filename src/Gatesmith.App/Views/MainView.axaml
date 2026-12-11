@@ -152,19 +152,17 @@
                 <Image Source="{StaticResource Gs.Logo}" Width="28" Height="28"/>
                 <TextBlock Grid.Column="1" Text="Gatesmith" FontSize="17" FontWeight="SemiBold" Margin="10,0"
                            VerticalAlignment="Center"/>
-                <Button Name="MoreMenu" Grid.Column="2" Classes="quiet icon"
-                        ToolTip.Tip="{l:Tr Nav_More}" AutomationProperties.Name="{l:Tr Nav_More}">
-                    <c:LineIcon Data="{StaticResource Icon.More}" Width="20" Height="20" StrokeThickness="3"/>
-                    <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <MenuItem Name="PreferencesItem" Header="{l:Tr Nav_Preferences}"
-                                      Command="{Binding OpenPreferencesCommand}">
-                                <MenuItem.Icon>
-                                    <c:LineIcon Data="{StaticResource Icon.Preferences}" Width="18" Height="18"/>
-                                </MenuItem.Icon>
-                            </MenuItem>
-                        </MenuFlyout>
-                    </Button.Flyout>
+                <!-- Preferences: the gear opens it, and on it the cross goes back to the page it was opened from. -->
+                <Button Name="PreferencesGear" Grid.Column="2" Classes="quiet icon"
+                        Command="{Binding OpenPreferencesCommand}" IsVisible="{Binding !ShowsPreferences}"
+                        ToolTip.Tip="{l:Tr Nav_Preferences}" AutomationProperties.Name="{l:Tr Nav_Preferences}">
+                    <c:LineIcon Data="{StaticResource Icon.Preferences}" Width="20" Height="20"/>
+                </Button>
+                <Button Name="ClosePreferences" Grid.Column="2" Classes="quiet icon"
+                        Command="{Binding ClosePreferencesCommand}" IsVisible="{Binding ShowsPreferences}"
+                        ToolTip.Tip="{l:Tr Nav_ClosePreferences}"
+                        AutomationProperties.Name="{l:Tr Nav_ClosePreferences}">
+                    <c:LineIcon Data="{StaticResource Icon.Close}" Width="20" Height="20"/>
                 </Button>
             </Grid>
         </Border>

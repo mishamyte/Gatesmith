@@ -117,19 +117,7 @@
             <Border Classes="card" Padding="8">
                 <StackPanel>
                     <c:FieldRow Caption="{l:Tr Filters_Mode}" ControlBelow="True">
-                        <ItemsControl Name="Modes" ItemsSource="{Binding Modes}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" Spacing="16"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:Choice">
-                                    <RadioButton GroupName="filterMode" Content="{Binding Label}"
-                                                 IsChecked="{Binding IsSelected}"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <c:ChoiceList Classes="row" GroupName="filterMode" Name="Modes" ItemsSource="{Binding Modes}"/>
                     </c:FieldRow>
                     <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate>

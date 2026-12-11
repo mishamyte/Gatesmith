@@ -35,6 +35,18 @@
             <Setter Property="Background" Value="{DynamicResource Gs.Changed}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Gs.ChangedLine}"/>
         </Style>
+        <!-- A setting that is a card of its own (Preferences): its caption a heading, its help full size. -->
+        <Style Selector="^.heading">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="^.heading /template/ TextBlock#PART_Caption">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="^.heading /template/ TextBlock.small">
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
         <Style Selector="^.dimmed /template/ TextBlock#PART_Caption">
             <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
         </Style>

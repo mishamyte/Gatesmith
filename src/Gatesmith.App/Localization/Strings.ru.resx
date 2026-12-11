@@ -27,11 +27,11 @@
   <data name="Nav_History" xml:space="preserve">
     <value>История</value>
   </data>
-  <data name="Nav_More" xml:space="preserve">
-    <value>Ещё</value>
-  </data>
   <data name="Nav_Preferences" xml:space="preserve">
     <value>Параметры</value>
+  </data>
+  <data name="Nav_ClosePreferences" xml:space="preserve">
+    <value>Закрыть параметры</value>
   </data>
   <data name="Status_NoReader" xml:space="preserve">
     <value>Считыватель не подключён</value>
