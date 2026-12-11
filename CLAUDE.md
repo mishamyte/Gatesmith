@@ -21,6 +21,7 @@ dotnet test Gatesmith.slnx
 dotnet test tests/Gatesmith.Protocol.Tests --filter "FullyQualifiedName~Capture"   # one class
 dotnet run --project src/Gatesmith.Cli -- read                                     # needs a reader on COM
 dotnet run --project src/Gatesmith.Desktop                                         # the app
+dotnet publish src/Gatesmith.Android -c Release                                    # APK, signed with the debug key
 dotnet tool restore && dotnet fantomas src tests                                    # format F#
 ```
 
@@ -48,6 +49,8 @@ dotnet tool restore && dotnet fantomas src tests                                
    (Android's USB host gives one): set up as the serial port is, 2 status bytes dropped from each bulk-in packet, and
    a read that times out polls the chip, since a chip that is still there sends its status every few milliseconds.
    Links share `ReceiveQueue` (Device), which keeps a read's timeout whatever the platform's read does.
+   `Gatesmith.Transport.Android` (net11.0-android): `UsbConverters` lists FTDI devices on the USB host and opens one
+   (Android's permission dialog first; a refusal is `PortDenied`) as an `FtdiLink`.
 4. `Gatesmith.Cli` (C#): `ports`, `read`, `keys`, `write`, `restore`, `filters`, `archive`. Each run that opens a
    port is one session (`Run.Steps`, also `Commands.Journal`): reads, refusals (`Commands.Refuse`, or
    `Journal.Refused` where the report prints apart), writes and the exit are recorded as its steps; no write starts
@@ -56,10 +59,13 @@ dotnet tool restore && dotnet fantomas src tests                                
    against every harness run).
 5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences, Reader, Settings,
    Filters, Firmware, History), shared by the heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes
-   `crash-*.txt` next to `sessions`, or in a `Gatesmith` folder in the temp folder; Avalonia's warnings go to
-   `sessions/app.log`). A head gives the shell an `IPlatform` and an `IReaderPorts` (the desktop lists FTDI ports only);
-   `GatesmithApp.CreateMain` loads and applies the preferences (`preferences.json` next to `sessions`). `AutoConnect`
-   connects to the only Z-397 plugged in, once per plug-in (`GatesmithApp` watches the ports every 2 s, off the UI
+   `crash-*.txt` next to `sessions`, or in a `Gatesmith` folder in the temp folder (`CrashFile`); Avalonia's warnings
+   go to `sessions/app.log`). A head gives the shell an `IPlatform` and an `IReaderPorts` (the desktop lists FTDI ports only);
+   `Gatesmith.Android` is the Android head (`AndroidReaderPorts` over `UsbConverters`; plugging in a converter in
+   `Resources/xml/device_filter.xml` offers to open the app). `MainView` turns `compact` below 700 px (a phone; the
+   desktop window never gets that narrow): a top bar and four tabs instead of the sidebar, and `UniformGrid.pair`
+   cards stack. `GatesmithApp.CreateMain` loads and applies the preferences (`preferences.json` next to `sessions`).
+   `AutoConnect` connects to the only Z-397 plugged in, once per plug-in (`GatesmithApp` watches the ports every 2 s, off the UI
    thread; a Preferences switch turns it off). `ReaderService` holds the connection (one session per connection, as a
    CLI run) and the last read, runs one operation at a time and turns `DeviceException` into a `Problem`. Its writes
    (`ApplyParamsAsync`, `ApplyFiltersAsync`, `AutoSetFiltersAsync`) share one path: each takes the reviewed reader and
@@ -129,6 +135,13 @@ dotnet tool restore && dotnet fantomas src tests                                
   placeholders in all three languages, every key used and defined (a key in C# is a `Word_Word` literal), and no literal
   text in views. Set `GATESMITH_SNAPSHOTS` to a folder to get PNGs of every page in both themes, in English and
   Ukrainian.
+
+## Android
+
+The Android projects need the `android` workload and JDK 21: `Directory.Build.props` uses
+`%LOCALAPPDATA%\Android\openjdk` (where `dotnet build -t:InstallAndroidDependencies` puts it) unless the build names
+a `JavaSdkDirectory`. Nothing tests `Gatesmith.Transport.Android` off a device; `FtdiLink` is tested with a fake
+`IUsbConnection`. A smoke test runs the APK on an emulator (`adb install`, `adb exec-out screencap`): it has no USB.
 
 ## Build telemetry
 
