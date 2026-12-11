@@ -861,9 +861,6 @@
   <data name="Firmware_UnsureHelp" xml:space="preserve">
     <value>Файлы для {0} содержат внутри одно и то же название, поэтому этот может быть для другого считывателя. Устанавливайте его, только если знаете, что он для вашего.</value>
   </data>
-  <data name="Firmware_Confirm" xml:space="preserve">
-    <value>Этот файл для моего считывателя</value>
-  </data>
   <data name="Firmware_ForOther" xml:space="preserve">
     <value>Этот файл для {0}</value>
   </data>

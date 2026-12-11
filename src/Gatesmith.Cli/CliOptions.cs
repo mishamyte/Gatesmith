@@ -38,7 +38,6 @@ public sealed class CliOptions
           --from <backup>      write the filter block saved in a backup
 
         flash:
-          --for-this-reader    the file's banner is shared by images for other readers: install it anyway
           --resume <backup>    start again on a reader an unfinished update left in update mode (it may answer
                                no read): the backup saved before that update names the reader
 
@@ -90,9 +89,6 @@ public sealed class CliOptions
     /// <summary>Gets the firmware file for <c>flash</c>.</summary>
     public string? RomFile { get; private init; }
 
-    /// <summary>Gets a value indicating whether <c>flash</c> installs a file other readers' banners share.</summary>
-    public bool ForThisReader { get; private init; }
-
     /// <summary>Gets the backup file whose data <c>restore</c> and <c>filters --from</c> write.</summary>
     public string? BackupFile { get; private init; }
 
@@ -121,7 +117,6 @@ public sealed class CliOptions
         }
 
         string? port = null, log = null, backup = null, session = null, export = null, rom = null, resume = null;
-        var forThisReader = false;
         bool anyPort = false, probe = false, probeParams = false, reveal = false, technical = false, noLog = false, dryRun = false, yes = false, auto = false;
         var edits = new List<OptionEdit>();
         var writes = command is "write" or "restore" or "filters" or "flash";
@@ -149,9 +144,6 @@ public sealed class CliOptions
                     break;
                 case var file when command == "flash" && rom is null && !file.StartsWith('-'):
                     rom = file;
-                    break;
-                case "--for-this-reader" when command == "flash":
-                    forThisReader = true;
                     break;
                 case "--resume" when command == "flash":
                     resume = Value(args, ref i);
@@ -252,7 +244,6 @@ public sealed class CliOptions
             BackupFile = backup,
             ResumeFrom = resume,
             RomFile = rom,
-            ForThisReader = forThisReader,
             Session = session,
             ExportPath = export,
         };

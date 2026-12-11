@@ -259,7 +259,7 @@ public sealed class ReaderServiceTests : IDisposable
         var flasher = new FakeFlasher();
         var service = await Connected(flasher);
 
-        var run = await Flash(service, Image(banner, payload), confirmed: true);
+        var run = await Flash(service, Image(banner, payload));
 
         Assert.Null(run!.End);
         Assert.Equal("Firmware_NotForReader", run.Problem!.Key);
@@ -277,10 +277,10 @@ public sealed class ReaderServiceTests : IDisposable
         var image = Image(MatrixRom, 132);
         var plain = await Connected();
 
-        var other = await service.FlashAsync(nfc, image, false, NoReports, CancellationToken.None);
+        var other = await service.FlashAsync(nfc, image, NoReports, CancellationToken.None);
         var none = await Flash(plain, image);
         await service.DisconnectAsync();
-        var gone = await service.FlashAsync(nfc, image, false, NoReports, CancellationToken.None);
+        var gone = await service.FlashAsync(nfc, image, NoReports, CancellationToken.None);
 
         Assert.Equal("Firmware_ReaderChanged", other!.Problem!.Key);
         Assert.False(plain.CanFlash);
@@ -290,16 +290,15 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_file_that_may_be_for_another_reader_goes_only_with_the_users_word()
+    public async Task A_file_that_may_be_for_another_reader_goes_out_on_the_users_start()
     {
         var flasher = new FakeFlasher();
         var service = await Connected(flasher);
         var image = Image("cpz2m(1-65535)", 132);
 
-        var refused = await Flash(service, image);
-        var run = await Flash(service, image, confirmed: true);
+        var run = await Flash(service, image);
 
-        Assert.Equal("Firmware_Unsure", refused!.Problem!.Key);
+        Assert.Equal(RomFit.Unsure, Rom.Fit(run!.Device, image));
         Assert.Equal(FlashEnd.Done, run!.End);
         Assert.Same(image, Assert.Single(flasher.Sent));
         Assert.Equal(run.Device, run.After);
@@ -478,7 +477,7 @@ public sealed class ReaderServiceTests : IDisposable
         var run = await Flash(service, Image(MatrixRom, 132));
 
         Assert.Equal("Apply_NoBackup", run!.Problem!.Key);
-        Assert.Equal("Apply_NoBackup", service.WhyNotFlash(service.Last!.Device, Image(MatrixRom, 132), false)!.Key);
+        Assert.Equal("Apply_NoBackup", service.WhyNotFlash(service.Last!.Device, Image(MatrixRom, 132))!.Key);
         Assert.Empty(flasher.Sent);
     }
 
@@ -815,10 +814,9 @@ public sealed class ReaderServiceTests : IDisposable
     private static Task<FlashRun?> Flash(
         ReaderService service,
         RomImage image,
-        bool confirmed = false,
         IProgress<FlashProgress>? progress = null,
         CancellationToken stop = default) =>
-        service.FlashAsync(service.Last!.Device, image, confirmed, progress ?? NoReports, stop);
+        service.FlashAsync(service.Last!.Device, image, progress ?? NoReports, stop);
 
     private ReaderService Service(IFlasher? flasher = null) =>
         new(new SessionStore(temp.Path), ports, "test", flasher);

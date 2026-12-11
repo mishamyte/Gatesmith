@@ -26,7 +26,7 @@ type RomFit =
     /// Images with this banner are made for this reader's model only.
     | Fits = 0
     /// Images for this reader's model and for others carry this banner, so the file may be for another reader (a
-    /// "cpz2m" image may be for a CP-Z-2 or an old Matrix-II MF-I).
+    /// "cpz2m" image of 16 KB or less may be for a CP-Z-2 or an old Matrix-II MF-I).
     | Unsure = 1
     /// Made for another product.
     | OtherProduct = 2
@@ -96,54 +96,73 @@ module Rom =
             Mode: BootMode
             /// The readers images with this banner are made for, or may be.
             Models: Model list
+            /// The readers images over `SmallImage` bytes with this banner are made for, when fewer than `Models`.
+            Large: Model list option
             /// A product that is not one of the readers, by name.
             Name: string
         }
 
+    /// The largest image an old CP-Z-2 board takes: its ATmega168 has 16 KB of flash (REPORT, addendum 3).
+    [<Literal>]
+    let SmallImage = 16384
+
     /// The banners of the known images (ironlogic_re REPORT §14). "cpz2m" is on CP-Z-2 images, on an old Matrix-II
-    /// MF-I image (2017) and on one for newer readers (REPORT, addendum 3): no reader can be sure of it.
+    /// MF-I image (2017) and on one for newer readers (REPORT, addendum 3), all of 15 KB, so no reader can be sure of
+    /// such an image; the CP-Z-2 MF-I's are 21–30 KB, more than an old board or a Matrix-II image holds.
     let private products =
         [
             {
                 Token = "cpz2m"
                 Mode = BootMode.Old
                 Models = [ Model.Cpz2Mf; Model.Cpz2Mfi; Model.Matrix2Mfi ]
+                Large = Some [ Model.Cpz2Mfi ]
                 Name = ""
             }
             {
                 Token = "MIIimfi"
                 Mode = BootMode.Old
                 Models = [ Model.Matrix2Mfi ]
+                Large = None
                 Name = ""
             }
             {
                 Token = "cpz2nfc_2"
                 Mode = BootMode.New
                 Models = [ Model.Matrix3Nfc; Model.Cpz2Nfc ]
+                Large = None
                 Name = ""
             }
             {
                 Token = "Z2_USB_MF-I_ST25"
                 Mode = BootMode.New
                 Models = [ Model.Z2UsbMf; Model.Z2Mfi ]
+                Large = None
                 Name = ""
             }
             {
                 Token = "Z397V2"
                 Mode = BootMode.Old
                 Models = []
+                Large = None
                 Name = "Z-397"
             }
             {
                 Token = "CP-Z-1-GSM"
                 Mode = BootMode.New
                 Models = []
+                Large = None
                 Name = "CP-Z-1 GSM"
             }
         ]
 
     let private productOf (token: string) =
         products |> List.tryFind (fun p -> p.Token = token)
+
+    /// The readers `image`, of product `p`, is made for, or may be.
+    let private modelsFor (p: Product) (image: RomImage) =
+        match p.Large with
+        | Some models when image.Size > SmallImage -> models
+        | _ -> p.Models
 
     let private builtAt =
         Regex(@"/bu?ild (\d\d:\d\d \d\d\.\d\d\.\d\d)", RegexOptions.CultureInvariant)
@@ -240,12 +259,13 @@ module Rom =
         match productOf image.Product with
         | Some p when device.Model.HasValue ->
             let m = device.Model.Value
+            let models = modelsFor p image
 
-            if not (List.contains m p.Models) then
+            if not (List.contains m models) then
                 RomFit.OtherProduct
             elif p.Mode = BootMode.New || not (Capabilities.ofDevice device).ReadsParams then
                 RomFit.NotYet
-            elif p.Models = [ m ] then
+            elif models = [ m ] then
                 RomFit.Fits
             else
                 RomFit.Unsure
@@ -257,7 +277,7 @@ module Rom =
         match productOf image.Product with
         | Some p ->
             [|
-                yield! p.Models |> List.map ModelName.display
+                yield! modelsFor p image |> List.map ModelName.display
                 if p.Name <> "" then
                     yield p.Name
             |]

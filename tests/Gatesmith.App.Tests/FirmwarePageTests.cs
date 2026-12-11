@@ -29,6 +29,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     private static readonly PickedFile Cpz2File =
         new("cpz2mfi_v4_1_7_29.rom", FakeFlasher.File(Cpz2Banner, 223 * 132));
 
+    /// <summary>15 KB, as the old Matrix-II file whose banner a CP-Z-2's shares.</summary>
+    private static readonly PickedFile SmallCpz2File =
+        new("mt2_1003.rom", FakeFlasher.File(Cpz2Banner, 111 * 132));
+
     [Fact]
     public Task Without_a_reader_it_leads_to_the_reader_page() => Run(temp =>
     {
@@ -54,7 +58,6 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.Equal("1 Feb 2019", Named<TextBlock>(window, "Built").Text);
         Assert.EndsWith("It takes about 2 min.", Named<TextBlock>(window, "Estimate").Text);
         Assert.False(Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible);
-        Assert.False(Named<CheckBox>(window, "Confirm").IsEffectivelyVisible);
         Snapshot(window, "Light-English-firmware-file");
 
         Click(window, Named<Button>(window, "Start"));
@@ -199,7 +202,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         // A refusal is the next step recorded, and the record stops there.
         var other = Rom.Read(FakeFlasher.File(Cpz2Banner, 132)).Image!;
-        vm.Reader.FlashAsync(vm.Reader.Last!.Device, other, false, new Relay(_ => { }), default)
+        vm.Reader.FlashAsync(vm.Reader.Last!.Device, other, new Relay(_ => { }), default)
             .GetAwaiter().GetResult();
         Dispatch();
 
@@ -269,37 +272,31 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
-    public Task A_file_that_may_be_for_another_reader_starts_only_once_the_user_says_it_is_for_this_one() =>
-        Run(temp =>
-        {
-            var sim = new SimReader(SimReader.Cpz2);
-            var flasher = new FakeFlasher();
-            var (window, vm) = Chosen(temp, flasher, sim, Cpz2File);
+    public Task A_CP_Z_2_MF_I_file_fits_a_CP_Z_2_though_small_files_for_other_readers_carry_its_name() => Run(temp =>
+    {
+        var (window, _) = Chosen(temp, new FakeFlasher(), new SimReader(SimReader.Cpz2), Cpz2File);
 
-            Assert.Equal("This file may be for another reader", Named<TextBlock>(window, "Verdict").Text);
-            Assert.StartsWith(
-                "Files for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I carry",
-                Named<TextBlock>(window, "VerdictHelp").Text);
-            Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
+        Assert.Equal("CP-Z-2 MF-I", Named<TextBlock>(window, "MadeFor").Text);
+        Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
+    });
 
-            Click(window, Named<CheckBox>(window, "Confirm"));
-            Dispatch();
-            Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
+    [Fact]
+    public Task A_file_that_may_be_for_another_reader_warns_and_starts_on_the_users_click() => Run(temp =>
+    {
+        var flasher = new FakeFlasher();
+        var (window, _) = Chosen(temp, flasher, new SimReader(SimReader.Cpz2), SmallCpz2File);
 
-            // The user's word was for the reader read then, not for another one read since.
-            sim.Identity = "1D 07 01 04";
-            vm.Reader.ReadAsync().GetAwaiter().GetResult();
-            Dispatch();
-            Assert.False(Named<CheckBox>(window, "Confirm").IsChecked);
-            Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Assert.Equal("This file may be for another reader", Named<TextBlock>(window, "Verdict").Text);
+        Assert.StartsWith(
+            "Files for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I carry",
+            Named<TextBlock>(window, "VerdictHelp").Text);
 
-            Click(window, Named<CheckBox>(window, "Confirm"));
-            Dispatch();
-            Click(window, Named<Button>(window, "Start"));
-            Dispatch();
-            Assert.Equal("Firmware updated", Named<TextBlock>(window, "ResultTitle").Text);
-            Assert.Single(flasher.Sent);
-        });
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        Assert.Equal("Firmware updated", Named<TextBlock>(window, "ResultTitle").Text);
+        Assert.Single(flasher.Sent);
+    });
 
     [Fact]
     public Task Files_for_other_readers_and_files_that_are_not_firmware_cannot_start() => Run(temp =>

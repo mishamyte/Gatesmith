@@ -25,9 +25,6 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     private string? fileName;
     private RomImage? image;
     private Problem? fileProblem;
-
-    /// <summary>The reader the user said the file is for, when it may be for another one.</summary>
-    private DeviceInfo? confirmedFor;
     private CancellationTokenSource? stop;
     private FlashProgress? progress;
     private FlashRun? run;
@@ -142,17 +139,6 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     /// <summary>The file's size and record count, with technical details on.</summary>
     public string? SizeText => Technical && image is { } i ? L.Format("Firmware_SizeValue", i.Size, i.Records) : null;
 
-    /// <summary>The user says the file that may be for another reader is for this one, the reader read last.</summary>
-    public bool Confirmed
-    {
-        get => confirmedFor is { } d && d.Equals(reader.Last?.Device);
-        set => FromView.Apply(() =>
-        {
-            confirmedFor = value ? reader.Last?.Device : null;
-            Refresh();
-        });
-    }
-
     /// <summary>Gets a value indicating whether this app installs firmware, or only checks files.</summary>
     public bool CanInstall => reader.CanFlash;
 
@@ -166,7 +152,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     /// <summary>The update would start: <see cref="ReaderService.WhyNotFlash"/> finds nothing against it.</summary>
     public bool CanStart => IsChoosing && !reader.IsBusy && image is { } i && reader.Last is { } l
-        && reader.WhyNotFlash(l.Device, i, Confirmed) is null;
+        && reader.WhyNotFlash(l.Device, i) is null;
 
     /// <summary>Stop has an effect: the update has not got past sending.</summary>
     public bool CanStop => IsUpdating && At <= FlashStage.Send;
@@ -325,7 +311,6 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
             RomProblem.BadLength => new Problem("Firmware_Damaged", "BadLength"),
             { } p => new Problem("Firmware_NotFirmware", p.ToString()),
         };
-        confirmedFor = null;
         ForgetRun();
         Refresh();
     }
@@ -343,7 +328,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
         Refresh();
         try
         {
-            run = await reader.FlashAsync(d, i, Confirmed, new Progress<FlashProgress>(Report), stop.Token);
+            run = await reader.FlashAsync(d, i, new Progress<FlashProgress>(Report), stop.Token);
             readsAtEnd = reader.Reads;
         }
         finally
@@ -368,7 +353,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     [RelayCommand]
     private Task ClearAsync()
     {
-        (fileName, image, fileProblem, confirmedFor) = (null, null, null, null);
+        (fileName, image, fileProblem) = (null, null, null);
         ForgetRun();
         Refresh();
         return Task.CompletedTask;
@@ -378,7 +363,6 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     [RelayCommand]
     private Task AgainAsync()
     {
-        confirmedFor = null;
         ForgetRun();
         Refresh();
         return Task.CompletedTask;

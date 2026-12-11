@@ -68,16 +68,16 @@ public class CliOptionsTests
     }
 
     [Fact]
-    public void Flash_needs_a_firmware_file_and_takes_the_users_word_and_a_backup_to_resume_from()
+    public void Flash_needs_a_firmware_file_and_takes_a_backup_to_resume_from()
     {
         var plain = CliOptions.Parse(["flash", "a.rom", "--port", "COM11"]);
-        var resumed = CliOptions.Parse(["flash", "a.rom", "--for-this-reader", "--resume", "b.json", "--yes"]);
+        var resumed = CliOptions.Parse(["flash", "a.rom", "--resume", "b.json", "--yes"]);
 
         Assert.Throws<ArgumentException>(() => CliOptions.Parse(["flash"]));
         Assert.Throws<ArgumentException>(() => CliOptions.Parse(["flash", "a.rom", "b.rom"]));
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["read", "--for-this-reader"]));
-        Assert.Equal(("a.rom", false, null), (plain.RomFile, plain.ForThisReader, plain.ResumeFrom));
-        Assert.Equal(("a.rom", true, "b.json"), (resumed.RomFile, resumed.ForThisReader, resumed.ResumeFrom));
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["read", "--resume", "b.json"]));
+        Assert.Equal(("a.rom", null), (plain.RomFile, plain.ResumeFrom));
+        Assert.Equal(("a.rom", "b.json"), (resumed.RomFile, resumed.ResumeFrom));
         Assert.Null(resumed.BackupFile);
     }
 

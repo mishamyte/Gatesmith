@@ -41,7 +41,7 @@ let ``a CP-Z-2 image is read whole, in old-type records with the trailer in the 
     test <@ stream = file && i.Size = file.Length @>
     test <@ mode = BootMode.Old && i.Records = 224 @>
     test <@ built = DateTime(2023, 3, 29, 12, 51, 0) @>
-    test <@ Rom.madeFor i = [| "CP-Z-2 MF"; "CP-Z-2 MF-I"; "Matrix-II MF-I" |] @>
+    test <@ Rom.madeFor i = [| "CP-Z-2 MF-I" |] @>
 
 [<Fact>]
 let ``only the last N bytes the trailer names are sent, as the original does`` () =
@@ -132,6 +132,24 @@ let ``a file fits only the readers its banner names, matched whole`` () =
 
     test <@ Rom.fit cpz2mfi unknown = RomFit.Unknown && Rom.madeFor unknown = [||] @>
     test <@ problem (rom "cpz2(1-65535)" 5) = RomProblem.None @>
+
+[<Fact>]
+let ``a "cpz2m" file over 16 KB is for the CP-Z-2 MF-I alone, one of 16 KB or less may be for any of three`` () =
+    // 123 records of 132 bytes, the payload, the 56-byte banner and 8 bytes of trailer: 16 300 bytes.
+    let small = image (rom cpz2m (123 * Rom.OldRecord))
+    let large = image (rom cpz2m (124 * Rom.OldRecord))
+    let cpz2mf = device "00 00 00 00"
+
+    test <@ small.Size <= Rom.SmallImage && large.Size > Rom.SmallImage @>
+    test <@ Rom.fit cpz2mfi small = RomFit.Unsure && Rom.fit matrix2 small = RomFit.Unsure @>
+    test <@ Rom.madeFor small = [| "CP-Z-2 MF"; "CP-Z-2 MF-I"; "Matrix-II MF-I" |] @>
+    test <@ Rom.fit cpz2mfi large = RomFit.Fits && Rom.madeFor large = [| "CP-Z-2 MF-I" |] @>
+
+    test
+        <@
+            Rom.fit matrix2 large = RomFit.OtherProduct
+            && Rom.fit cpz2mf large = RomFit.OtherProduct
+        @>
 
 [<Fact>]
 let ``a banner whose first word only starts like a known one is not that product`` () =

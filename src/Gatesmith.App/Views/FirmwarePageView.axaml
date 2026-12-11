@@ -156,8 +156,6 @@
                             <TextBlock Name="SizeText" Grid.Row="4" Grid.Column="1" Classes="optional small"
                                        Text="{Binding SizeText}" Margin="0,8,0,0"/>
                         </Grid>
-                        <CheckBox Name="Confirm" Content="{l:Tr Firmware_Confirm}" IsVisible="{Binding MayFit}"
-                                  IsChecked="{Binding Confirmed}"/>
                         <Button Name="Clear" Classes="quiet" Content="{l:Tr Firmware_Clear}"
                                 Command="{Binding ClearCommand}"/>
                     </StackPanel>

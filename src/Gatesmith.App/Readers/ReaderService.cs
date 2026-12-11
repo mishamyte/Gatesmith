@@ -243,11 +243,10 @@ public sealed partial class ReaderService(
     public Task<FlashRun?> FlashAsync(
         DeviceInfo device,
         RomImage image,
-        bool confirmed,
         IProgress<FlashProgress> progress,
         CancellationToken stop)
     {
-        var running = FlashCoreAsync(device, image, confirmed, progress, stop);
+        var running = FlashCoreAsync(device, image, progress, stop);
         if (IsFlashing && !running.IsCompleted)
         {
             // This call started and waits (one refused while another runs has ended): StopFlashAsync waits for this
@@ -283,11 +282,10 @@ public sealed partial class ReaderService(
     /// <summary>
     /// Why <see cref="FlashAsync"/> would refuse <paramref name="image"/> for <paramref name="device"/> now, or null
     /// when it would start: no flasher, no reader read, another reader read since, a stale read (unless the reader may
-    /// wait in update mode), a file not for the reader (<see cref="Rom.Fit"/>: Fits, or Unsure and
-    /// <paramref name="confirmed"/>, the user said it is for this reader), no settings read to back up, or a stopped
-    /// session record.
+    /// wait in update mode), a file not for the reader (<see cref="Rom.Fit"/>: Fits, or Unsure, which the page warns
+    /// about), no settings read to back up, or a stopped session record.
     /// </summary>
-    public Problem? WhyNotFlash(DeviceInfo device, RomImage image, bool confirmed)
+    public Problem? WhyNotFlash(DeviceInfo device, RomImage image)
     {
         var fit = Rom.Fit(device, image);
         var (key, why) =
@@ -298,8 +296,6 @@ public sealed partial class ReaderService(
             : State == ReaderState.Stale ? ("Reader_NoteStale", "the last read may not be what the reader runs")
             : fit is not (RomFit.Fits or RomFit.Unsure)
                 ? ("Firmware_NotForReader", $"the file is not for this reader ({fit})")
-            : fit == RomFit.Unsure && !confirmed
-                ? ("Firmware_Unsure", "the user did not say the file is for this reader")
             : Last.Params is null ? ("Apply_NoBackup", "the last read has no settings to back up")
             : connection.WriteBlocker is { } blocker ? ("Apply_NoRecord", blocker)
             : (null, null);
@@ -524,7 +520,6 @@ public sealed partial class ReaderService(
     private async Task<FlashRun?> FlashCoreAsync(
         DeviceInfo device,
         RomImage image,
-        bool confirmed,
         IProgress<FlashProgress> progress,
         CancellationToken stop)
     {
@@ -550,7 +545,7 @@ public sealed partial class ReaderService(
         {
             // WhyNotFlash finds the connection, the flasher and the settings; the update may set them back, so the
             // backup keeps them.
-            if ((WhyNotFlash(device, image, confirmed)
+            if ((WhyNotFlash(device, image)
                     ?? SaveBackup(connection!, device, Last!.Params!, Last.Filters)) is { } no)
             {
                 connection?.Steps.Refused($"firmware not installed: {no.Cause}");

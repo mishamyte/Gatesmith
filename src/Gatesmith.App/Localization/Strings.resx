@@ -861,9 +861,6 @@
   <data name="Firmware_UnsureHelp" xml:space="preserve">
     <value>Files for {0} carry the same name inside, so this one may be for another reader. Install it only if you know it is for yours.</value>
   </data>
-  <data name="Firmware_Confirm" xml:space="preserve">
-    <value>This file is for my reader</value>
-  </data>
   <data name="Firmware_ForOther" xml:space="preserve">
     <value>This file is for {0}</value>
   </data>

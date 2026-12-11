@@ -33,11 +33,12 @@ dotnet tool restore && dotnet fantomas src tests                                
 1. `Gatesmith.Protocol` (F#, pure, `--reflectionfree`): `Bytes` → `Frame` → `Commands` → `Model` → `Params` →
    `ParamEdits` → `Filters` → `Keys` → `Firmware` → `Boot`. Compile order is the dependency graph. `Rom.read` checks a
    `.rom` (trailer, banner, whole records of its family) and `Rom.fit` matches its banner's product whole against the
-   reader: `Fits` only when its banner is made for that model alone ("cpz2m" is on CP-Z-2 and Matrix-II images, so
-   `Unsure`), and the 32-bit family and Z-2 desktop readers are `NotYet`. Diffs name fields by enum (`ParamField`,
-   `FilterField`) and hold values, not text; `ParamEdits` allows only the settings the original shows for the model and
-   firmware, for the CLI and the app alike. `Boot` is the 8-bit family's bootloader without I/O: old-type records as the
-   original sends them (the last one with its stale tail), the 4-byte answers, and `Boot.next`, the order of an update.
+   reader: `Fits` only when its banner is made for that model alone (a "cpz2m" image over 16 KB is the CP-Z-2 MF-I's; a
+   smaller one may be a Matrix-II's too, so `Unsure`, which the app and the CLI warn about), and the 32-bit family and
+   Z-2 desktop readers are `NotYet`. Diffs name fields by enum (`ParamField`, `FilterField`) and hold values, not text;
+   `ParamEdits` allows only the settings the original shows for the model and firmware, for the CLI and the app alike.
+   `Boot` is the 8-bit family's bootloader without I/O: old-type records as the original sends them (the last one with
+   its stale tail), the 4-byte answers, and `Boot.next`, the order of an update.
 2. `Gatesmith.Device` (F#): `ILink` (a byte pipe), `Session` (one exchange at a time, owns all timeouts, resync,
    logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys, `WriteParamsAsync`,
    `WriteFiltersAsync`, `AutoSetFiltersAsync`), `IFlasher` (firmware updates; its doc is the contract;
@@ -86,26 +87,26 @@ dotnet tool restore && dotnet fantomas src tests                                
    follows `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are), automatic setup in
    master mode (Start, or Enter), or the filters as read. The Firmware page checks a file against the reader read last
    and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date and the file
-   is for the reader, an `Unsure` one with the user's word for that reader; after an unfinished update the same reader
-   may start again, as it may wait in update mode (`ReaderService.State`, which the Reader and Firmware pages show); a
-   lost link closes the connection; `FlashRun` is the result). Closing the window during an update asks first
-   (`MainViewModel.MayClose`, on `ReaderService.IsFlashing`); its Stop and close stops the update
-   (`ReaderService.StopFlashAsync`), waits for its end, at most `MainViewModel.StopLimit`, then closes. History copies
-   in the folders an older Gatesmith kept (`ImportLegacy`, as the CLI does) and reads the session store each time it is
-   shown; the Reader page lists this run's last changes (`HistoryRow.ThisRun`). History shows: this run's writes
-   (`ReaderService.Sessions`), and the archive, a session opened as a timeline and exported as a zip; the record keeps
-   English text, which `RecordTexts` reads back into the app's words. Its restore stages the change back to a backup on
-   the Settings page (`StageRestore`), only for a reader of the backup's model and firmware, checked again on Go on, and
-   asks first unless the change's recorded read-back matches what the reader holds now. A change refuses while the last
-   read is stale. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark, always `DynamicResource`); the
-   Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is `{l:Tr Key}` in views and
-   `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its properties when the language changes), from
-   `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live, on the UI thread, so no string but the name
-   "Gatesmith" goes into a view as a literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their
-   owner and tell it when picked. Whatever a view calls synchronously only posts its work: a two-way binding's setter
-   calls `FromView.Apply`, and a command is async. Avalonia drops what a binding's setter or getter throws, and UI
-   Automation what its call throws, while an error in a dispatcher job or an async command reaches the crash handler
-   (`ViewModelTests` checks setters and commands). Getters must not throw.
+   is for the reader or may be (`Unsure`); after an unfinished update the same reader may start again, as it may wait in
+   update mode (`ReaderService.State`, which the Reader and Firmware pages show); a lost link closes the connection;
+   `FlashRun` is the result). Closing the window during an update asks first (`MainViewModel.MayClose`, on
+   `ReaderService.IsFlashing`); its Stop and close stops the update (`ReaderService.StopFlashAsync`), waits for its end,
+   at most `MainViewModel.StopLimit`, then closes. History copies in the folders an older Gatesmith kept
+   (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown; the Reader page lists this run's
+   last changes (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`), and the archive, a
+   session opened as a timeline and exported as a zip; the record keeps English text, which `RecordTexts` reads back
+   into the app's words. Its restore stages the change back to a backup on the Settings page (`StageRestore`), only for
+   a reader of the backup's model and firmware, checked again on Go on, and asks first unless the change's recorded
+   read-back matches what the reader holds now. A change refuses while the last read is stale. Colours are `Gs.*` tokens
+   in `Themes/Tokens.axaml` (light and dark, always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy
+   `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a
+   `PageViewModel` re-raises its properties when the language changes), from `Localization/Strings.resx` (+ `.uk`,
+   `.ru`): the language changes live, on the UI thread, so no string but the name "Gatesmith" goes into a view as a
+   literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their owner and tell it when picked.
+   Whatever a view calls synchronously only posts its work: a two-way binding's setter calls `FromView.Apply`, and a
+   command is async. Avalonia drops what a binding's setter or getter throws, and UI Automation what its call throws,
+   while an error in a dispatcher job or an async command reaches the crash handler (`ViewModelTests` checks setters and
+   commands). Getters must not throw.
 6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.

@@ -44,13 +44,10 @@ public static class FlashCommands
         {
             case RomFit.Fits:
                 break;
-            case RomFit.Unsure when options.ForThisReader:
-                Row("Note", "the file's banner is on images for other readers too: installed on your word");
-                break;
             case RomFit.Unsure:
                 var others = string.Join(", ", madeFor);
-                Refuse("Flash", $"images for {others} share this banner: pass --for-this-reader if it is for this one");
-                return 1;
+                Row("Note", $"images for {others} share this banner: install it only if it is for this reader");
+                break;
             case var fit:
                 Refuse("Flash", $"the file is not for this reader ({fit})");
                 return 1;

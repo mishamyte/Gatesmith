@@ -861,9 +861,6 @@
   <data name="Firmware_UnsureHelp" xml:space="preserve">
     <value>Файли для {0} мають усередині ту саму назву, тож цей може бути для іншого зчитувача. Встановлюйте його, лише якщо знаєте, що він для вашого.</value>
   </data>
-  <data name="Firmware_Confirm" xml:space="preserve">
-    <value>Цей файл для мого зчитувача</value>
-  </data>
   <data name="Firmware_ForOther" xml:space="preserve">
     <value>Цей файл для {0}</value>
   </data>

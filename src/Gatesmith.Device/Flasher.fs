@@ -61,7 +61,7 @@ type FlashResult private (ending: FlashEnd, problem: string | null) =
 /// Writes a firmware image into a reader: `OldTypeFlasher` for the 8-bit family; tests use a fake one.
 type IFlasher =
     /// Sends `image` to `reader`, last read as `device` (resuming: as the backup saved before the unfinished update
-    /// names it); `image` is one `Rom.fit` allows for `device` (Fits, or Unsure and the user confirmed it), and a
+    /// names it); `image` is one `Rom.fit` allows for `device` (Fits or Unsure), and a
     /// flasher refuses any other before sending. `resuming`: an update of this reader did not finish, so it may wait in
     /// update mode and not answer in normal mode. Reports EnterUpdateMode before anything but a read goes out (so a run
     /// that reported nothing sent no write), then each record, then Restart, through `progress` at once (not posted),
