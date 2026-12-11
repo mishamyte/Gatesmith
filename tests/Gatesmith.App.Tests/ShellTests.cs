@@ -172,7 +172,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Assert.Equal(["COM11"], ports.Opened);
     });
 
-    /// <summary>The control for the test above: in front, a converter plugged in is connected by the next watch.</summary>
+    /// <summary>The control for the test above: in front, a converter plugged in is connected by a watch.</summary>
     [Fact]
     public Task In_front_a_converter_plugged_in_is_connected_by_the_next_watch() => Run(temp =>
     {
