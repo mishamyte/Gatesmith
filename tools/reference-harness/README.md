@@ -25,7 +25,8 @@ python -I tools/reference-harness/harness.py --exe <path>/Matrix_config_v15.exe 
 ```
 
 `--exe` can also come from `GATESMITH_REFERENCE_EXE`. The original's binary is never copied into this repo. Close any
-any running copy of the original first. Output goes to `tests/fixtures/captures/reference-sim/<scenario>{.jsonl,-ui.json,-log.txt}`, and
+running copy of the original first. Output goes to
+`tests/fixtures/captures/reference-sim/<scenario>{.jsonl,-ui.json,-log.txt}`, and
 `ReferenceSimTests` checks every run against the protocol core. A full run of `scenarios.json` takes about 4 minutes.
 
 ## Adding a scenario

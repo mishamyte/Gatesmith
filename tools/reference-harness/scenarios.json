@@ -362,6 +362,46 @@
         "check:Local filter EN",
         "click:Set filter"
       ]
+    },
+    {
+      "name": "m10-0.6.5-setfilter-otp-both",
+      "version": "05 06 00 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-0.6.5-setfilter-otp1-only",
+      "version": "05 06 00 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "uncheck:OTP 2",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-0.6.5-setfilter-otp2-only",
+      "version": "05 06 00 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "uncheck:OTP 1",
+        "click:Set filter"
+      ]
+    },
+    {
+      "name": "m10-0.6.5-setfilter-otp-none",
+      "version": "05 06 00 0A",
+      "steps": [
+        "click:Read param",
+        "tabs",
+        "uncheck:OTP 1",
+        "uncheck:OTP 2",
+        "click:Set filter"
+      ]
     }
   ]
 }
