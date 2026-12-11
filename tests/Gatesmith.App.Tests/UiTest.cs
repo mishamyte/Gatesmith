@@ -100,8 +100,7 @@ public abstract class UiTest(UiSession ui)
     protected static void ShowPreferences(Window window) =>
         Click(window, Named<RadioButton>(window, "PreferencesButton"));
 
-    protected static ToggleSwitch Technical(Visual root) =>
-        root.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "Technical");
+    protected static ToggleSwitch Technical(Visual root) => Named<ToggleSwitch>(root, "Technical");
 
     protected static T Named<T>(Visual root, string name)
         where T : Control =>

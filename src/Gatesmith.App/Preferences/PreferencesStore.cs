@@ -5,8 +5,8 @@ using System.Text.Json;
 /// <summary>
 /// Keeps <see cref="AppPreferences"/> in one small JSON file. Each choice is stored as a fixed word ("system", "en",
 /// "uk", "ru"; "system", "light", "dark"), not its enum name: never change a word, only add new ones. A missing or
-/// unknown word reads as that preference's default; "technical" is on only when it is JSON true, "autoConnect" unless
-/// it is JSON false.
+/// unknown word reads as that preference's default, and so does a switch ("technical", "autoConnect") that is not
+/// JSON true or false.
 /// </summary>
 public sealed class PreferencesStore(string path)
 {
@@ -67,8 +67,8 @@ public sealed class PreferencesStore(string path)
             var p = new AppPreferences(
                 Parse(Word(root, "language"), LanguageWords, d.Language),
                 Parse(Word(root, "theme"), ThemeWords, d.Theme),
-                root.TryGetProperty("technical", out var t) && t.ValueKind == JsonValueKind.True,
-                !(root.TryGetProperty("autoConnect", out var a) && a.ValueKind == JsonValueKind.False));
+                Flag(root, "technical", d.ShowTechnical),
+                Flag(root, "autoConnect", d.AutoConnect));
             return new LoadedPreferences(p, null);
         }
         catch (JsonException e)
@@ -114,6 +114,15 @@ public sealed class PreferencesStore(string path)
 
     private static string? Word(JsonElement root, string name) =>
         root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    /// <summary>A JSON true or false, or <paramref name="fallback"/> for anything else.</summary>
+    private static bool Flag(JsonElement root, string name, bool fallback) =>
+        root.TryGetProperty(name, out var v) ? v.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => fallback,
+        } : fallback;
 
     private static T Parse<T>(string? word, (T Choice, string Word)[] words, T fallback) =>
         words.Where(x => x.Word == word).Select(x => x.Choice).DefaultIfEmpty(fallback).First();

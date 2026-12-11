@@ -36,12 +36,8 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Connecting_shows_a_spinner_until_the_first_read_ends() => Run(temp =>
     {
-        var reader = new SimReader();
-        var (window, _) = Open(temp, ports: new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = reader });
         var gate = new TaskCompletionSource();
-        reader.Gate = gate.Task;
-
-        Click(window, Named<Button>(window, "Connect"));
+        var (window, _, _) = Connect(temp, new SimReader { Gate = gate.Task });
         Dispatch();
         var connecting = Named<TextBlock>(window, "ConnectingTo").Text;
         var shown = (Named<Border>(window, "ConnectingCard").IsEffectivelyVisible,

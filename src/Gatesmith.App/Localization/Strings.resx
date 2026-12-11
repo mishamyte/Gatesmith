@@ -513,6 +513,9 @@
   <data name="Filters_Unsure" xml:space="preserve">
     <value>On this reader model, Gatesmith cannot yet confirm what every filter means.</value>
   </data>
+  <data name="Filters_Explain" xml:space="preserve">
+    <value>Filters make the reader refuse copied cards: each one catches a kind of clone blank (OTP 1, OTP 2 and others). Only ILogic and Only MPlus let through only IL-30 or Mifare Plus cards.</value>
+  </data>
   <data name="Filters_BeforeUnknown" xml:space="preserve">
     <value>The filters were not read before automatic setup, so what changed is not known.</value>
   </data>

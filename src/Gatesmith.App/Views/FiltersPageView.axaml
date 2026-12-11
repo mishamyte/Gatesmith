@@ -24,17 +24,17 @@
 
     <StackPanel Spacing="24">
         <StackPanel Spacing="4">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto" MinHeight="44">
                 <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
                 <Button Name="Refresh" Grid.Column="1" Classes="quiet icon"
                         Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
                         IsVisible="{Binding IsConnected}"
                         ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
-                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"
-                                Classes.spin="{Binding IsBusy}"/>
+                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"/>
                 </Button>
             </Grid>
             <TextBlock Classes="muted" Text="{l:Tr Page_Filters_About}" TextWrapping="Wrap"/>
+            <TextBlock Name="Explain" Classes="muted small" Text="{l:Tr Filters_Explain}" TextWrapping="Wrap"/>
             <TextBlock Name="Subtitle" Classes="optional muted" Text="{Binding Subtitle}"/>
         </StackPanel>
 

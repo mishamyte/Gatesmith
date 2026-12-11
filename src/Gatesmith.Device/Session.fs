@@ -208,14 +208,12 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     /// Sends one request frame and returns the reply. Cancellation is honoured before sending, and while waiting
     /// for a read's reply; once a write frame goes out, only the timeouts end the wait. One exchange at a time: a second concurrent call throws. Multi-request operations hold
     /// LockAsync so no other operation's requests land between theirs.
-    member this.TransactAsync(request: byte[], ct: CancellationToken) : Task<Reply> = this.Transact(request, true, ct)
+    member this.TransactAsync(request: byte[], ct: CancellationToken) : Task<Reply> =
+        this.TransactAsync(request, true, ct)
 
-    /// As TransactAsync, without the retry of a read that got no reply: for a read beyond the original's, whose
-    /// silence is an answer (2B on a CP-Z-2 MF-I) and must not cost another timeout.
-    member this.TransactOnceAsync(request: byte[], ct: CancellationToken) : Task<Reply> =
-        this.Transact(request, false, ct)
-
-    member private this.Transact(request: byte[], mayRetry: bool, ct: CancellationToken) : Task<Reply> =
+    /// As above; `retryReads = false` sends a read once: for a read beyond the original's, whose silence is an answer
+    /// (2B on a CP-Z-2 MF-I, a probe) and must not cost another timeout.
+    member this.TransactAsync(request: byte[], retryReads: bool, ct: CancellationToken) : Task<Reply> =
         if isNull (box request) || request.Length < 6 || request[0] <> Frame.Start then
             invalidArg (nameof request) "not a request frame"
 
@@ -226,7 +224,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
             invalidOp "another exchange is in progress on this session"
 
         let retries =
-            if mayRetry && Requests.riskOf request[3] = Risk.Read then
+            if retryReads && Requests.riskOf request[3] = Risk.Read then
                 max 0 options.ReadRetries
             else
                 0

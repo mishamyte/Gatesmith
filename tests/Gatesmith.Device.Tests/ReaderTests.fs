@@ -96,6 +96,24 @@ let ``a CP-Z-2's silence to 2B costs one timeout: the read retries only the orig
     }
 
 [<Fact>]
+let ``a probe of 2B that gets no reply keeps the rest of the read`` () =
+    task {
+        let matrix2 = replyFrame Command.Version 0x55uy (hex "0B 00 01 01") // model 1, outside protected mode
+
+        let s, _, _, _ =
+            session (
+                byCommand
+                    [
+                        Command.Version, [ matrix2 ]
+                        Command.ReadParams, [ replyFrame Command.ReadParams 0x55uy (hex "00 00 00 00 A7") ]
+                    ]
+            )
+
+        let! r = Reader(s).ReadAllAsync(true, ct)
+        test <@ r.FiltersRead = BlockRead.Unanswered && r.ParamsRead = BlockRead.Read @>
+    }
+
+[<Fact>]
 let ``a CP-Z-2 that refuses 2B is read without its filters`` () =
     task {
         let s, _, _, _ =

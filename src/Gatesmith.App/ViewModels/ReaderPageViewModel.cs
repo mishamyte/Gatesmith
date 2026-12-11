@@ -43,7 +43,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
                 ListRecent();
             }
 
-            // A watch found ports plugged in or out.
+            // A listing, the user's or a watch's, found the ports.
             if (e.PropertyName == nameof(ReaderService.Ports))
             {
                 ShowPorts();
@@ -54,7 +54,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
         // Technical details on or off changes what problems and the details line say.
         preferences.PropertyChanged += (_, _) => Refresh();
-        ListPorts();
+        reader.ListPorts();
     }
 
     public TaskCard SettingsTask { get; }
@@ -85,10 +85,10 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public bool IsBusy => reader.IsBusy;
 
     /// <summary>No reader is connected and no converter was found.</summary>
-    public bool NoPorts => !IsConnected && !IsConnecting && reader.Ports.Count == 0;
+    public bool NoPorts => Idle && reader.Ports.Count == 0;
 
     /// <summary>No reader is connected, and there is a port to connect on.</summary>
-    public bool CanConnect => !IsConnected && !IsConnecting && reader.Ports.Count > 0;
+    public bool CanConnect => Idle && reader.Ports.Count > 0;
 
     /// <summary>The converter ports to pick from; one is always picked while there are any, a Z-397 first.</summary>
     public IReadOnlyList<Choice> Ports { get; private set; } = [];
@@ -129,6 +129,9 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public string? Problem => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
     private DeviceInfo? Device => reader.Last?.Device;
+
+    /// <summary>Neither connected nor connecting: the page offers the ports.</summary>
+    private bool Idle => !IsConnected && !IsConnecting;
 
     /// <summary>The reader's product name and firmware: "Matrix-II MF-I · Firmware 0.0.15".</summary>
     internal static string Identity(DeviceInfo d) => $"{ModelText(d)} · {FirmwareText(d)}";
@@ -179,12 +182,6 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         return string.Join("; ", parts);
     }
 
-    private void ListPorts()
-    {
-        reader.ListPorts();
-        ShowPorts();
-    }
-
     /// <summary>Lists the ports as the service has them, keeping the one picked while it is there.</summary>
     private void ShowPorts()
     {
@@ -194,7 +191,6 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         }
 
         Ports = [.. reader.Ports.Select(p => new Choice(() => Label(p), () => p == selected, () => Pick(p)))];
-        Refresh();
     }
 
     private void Pick(ReaderPort p)
@@ -218,7 +214,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     [RelayCommand]
     private Task LookAgainAsync()
     {
-        ListPorts();
+        reader.ListPorts();
         return Task.CompletedTask;
     }
 

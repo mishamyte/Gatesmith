@@ -17,7 +17,7 @@ type BlockRead =
     /// The reader accepted the request but sent too little to decode.
     | TooShort = 3
     /// Sent, with no usable reply (none, or a broken frame). Only for a read beyond the original's (2B on the
-    /// CP-Z-2 MF-I), which must not fail the whole read.
+    /// CP-Z-2 MF-I, or a probe), which must not fail the whole read.
     | Unanswered = 4
 
 /// Everything one Read param pass learned. Params and Filters are set exactly when their read is BlockRead.Read.
@@ -282,28 +282,23 @@ type Reader(session: Session) =
 
             let notRead (why: BlockRead) : Nullable<byte> * (FilterBlock | null) * BlockRead = Nullable(), null, why
 
-            let readFilters (transact: byte[] * CancellationToken -> Task<Reply>) =
-                task {
-                    let! r = transact (Requests.readFilters (), ct)
-                    let f = filtersOf r
-                    return Nullable r.Status, f, readOf r f
-                }
+            // 2B beyond the original's read (the CP-Z-2 MF-I's, a probe) is sent once, and a reader that does not
+            // answer it, or answers garbled, is read without its filters. A lost link still ends the read.
+            let beyond = not filtersByDefault
 
             let! filtersStatus, filters, filtersRead =
-                if filtersByDefault || probeFilters then
-                    readFilters session.TransactAsync
-                elif filtersToo then
-                    // Beyond the original's read: a reader that does not answer it, or answers garbled, is read
-                    // without its filters. A lost link still ends the read.
+                if not (filtersByDefault || filtersToo || probeFilters) then
+                    Task.FromResult(notRead BlockRead.NotSent)
+                else
                     task {
                         try
-                            return! readFilters session.TransactOnceAsync
-                        with :? DeviceException as e when e.Code <> ErrorCode.LinkLost ->
+                            let! r = session.TransactAsync(Requests.readFilters (), not beyond, ct)
+                            let f = filtersOf r
+                            return Nullable r.Status, f, readOf r f
+                        with :? DeviceException as e when beyond && e.Code <> ErrorCode.LinkLost ->
                             session.Note $"no usable reply to 2B ({e.Code}): the filters are not read"
                             return notRead BlockRead.Unanswered
                     }
-                else
-                    Task.FromResult(notRead BlockRead.NotSent)
 
             return
                 {

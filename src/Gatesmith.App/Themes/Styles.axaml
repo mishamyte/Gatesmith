@@ -69,8 +69,10 @@
     <Style Selector="Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Gs.Border}"/>
     </Style>
-    <!-- An icon that turns while something runs: the spinner, and the refresh icon while the reader is busy. -->
-    <Style Selector="c|LineIcon.spin">
+    <!-- An icon that turns while something runs: the spinner while connecting, and the icon of an icon button while
+         it is disabled, which is while the reader is busy. Only then: even paused, an animation keeps the app
+         redrawing. -->
+    <Style Selector="c|LineIcon.spin, Button.icon:disabled c|LineIcon">
         <Style.Animations>
             <Animation Duration="0:0:0.9" IterationCount="Infinite">
                 <KeyFrame Cue="0%">
@@ -81,6 +83,12 @@
                 </KeyFrame>
             </Animation>
         </Style.Animations>
+    </Style>
+    <!-- The spinner: an accent arc that turns. -->
+    <Style Selector="c|LineIcon.spinner">
+        <Setter Property="Data" Value="{StaticResource Icon.Spinner}"/>
+        <Setter Property="StrokeThickness" Value="2.4"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Accent}"/>
     </Style>
     <!-- A quiet button that shows only an icon (Read again in a page's header); its tooltip and
          AutomationProperties.Name say what it does. -->

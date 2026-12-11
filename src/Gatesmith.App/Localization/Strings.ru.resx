@@ -513,6 +513,9 @@
   <data name="Filters_Unsure" xml:space="preserve">
     <value>Для этой модели считывателя Gatesmith пока не может подтвердить, что означает каждый фильтр.</value>
   </data>
+  <data name="Filters_Explain" xml:space="preserve">
+    <value>Фильтры заставляют считыватель отклонять скопированные карты: каждый ловит определённый тип заготовки для клонов (OTP 1, OTP 2 и другие). Only ILogic и Only MPlus пропускают только карты IL-30 или Mifare Plus.</value>
+  </data>
   <data name="Filters_BeforeUnknown" xml:space="preserve">
     <value>Фильтры не были прочитаны перед автоматической настройкой, поэтому что изменилось, неизвестно.</value>
   </data>

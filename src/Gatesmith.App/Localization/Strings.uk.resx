@@ -513,6 +513,9 @@
   <data name="Filters_Unsure" xml:space="preserve">
     <value>Для цієї моделі зчитувача Gatesmith поки не може підтвердити, що означає кожен фільтр.</value>
   </data>
+  <data name="Filters_Explain" xml:space="preserve">
+    <value>Фільтри змушують зчитувач відхиляти скопійовані картки: кожен ловить певний тип заготовки для клонів (OTP 1, OTP 2 та інші). Only ILogic і Only MPlus пропускають лише картки IL-30 або Mifare Plus.</value>
+  </data>
   <data name="Filters_BeforeUnknown" xml:space="preserve">
     <value>Фільтри не було прочитано перед автоматичним налаштуванням, тож що змінилося, невідомо.</value>
   </data>

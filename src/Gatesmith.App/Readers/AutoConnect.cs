@@ -22,7 +22,7 @@ public sealed class AutoConnect
     {
         this.reader = reader;
         this.enabled = enabled;
-        reader.PropertyChanged += Connected;
+        reader.PropertyChanged += Tried;
     }
 
     /// <summary>
@@ -46,7 +46,7 @@ public sealed class AutoConnect
 
             done.IntersectWith(reader.Ports.Select(p => p.Name));
             if (enabled() && reader.Port is null && reader.Ports.Where(p => p.IsZ397).ToList() is [var only]
-                && done.Add(only.Name))
+                && !done.Contains(only.Name))
             {
                 await reader.ConnectAsync(only);
             }
@@ -57,9 +57,10 @@ public sealed class AutoConnect
         }
     }
 
-    private void Connected(object? sender, PropertyChangedEventArgs e)
+    /// <summary>Marks every connection tried, the user's or this one's, as it starts.</summary>
+    private void Tried(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ReaderService.Port) && reader.Port is { } p)
+        if (e.PropertyName == nameof(ReaderService.Connecting) && reader.Connecting is { } p)
         {
             done.Add(p.Name);
         }

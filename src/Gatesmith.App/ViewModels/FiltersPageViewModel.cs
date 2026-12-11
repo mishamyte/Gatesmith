@@ -89,11 +89,11 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     public bool ShowsFiltersNow => NowSet is not null && !CanSwitch && !IsStale;
 
     /// <summary>
-    /// Why no filters show for a CP-Z-2 MF-I in protected mode, whose 2B read is beyond the original's: no usable
-    /// reply, a refusal, or a block that cannot be decoded. Null otherwise.
+    /// Why no filters show though the read asked for them (no usable reply, a refusal, a block that cannot be decoded),
+    /// where no note already says why. Null otherwise.
     /// </summary>
     public string? FiltersMissing =>
-        Last is { Capabilities.AlsoReadsFilters: true, Params.Mode: 1 } && NowSet is null && !IsStale
+        Last is { FiltersRead: not BlockRead.NotSent } && NowSet is null && Note is null && !IsStale
             ? L["Filters_NoAnswer"]
             : null;
 
@@ -107,7 +107,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
         : null;
 
     /// <summary>The filters as read come from a model whose filter layout Gatesmith knows only by assumption.</summary>
-    public bool FiltersUnsure => ShowsFiltersNow && Last is { Capabilities.ReadsFilters: false };
+    public bool FiltersUnsure => ShowsFiltersNow && Last is { Capabilities.ReadsFilters: false } && !AutoUnsure;
 
     /// <summary>No filter is on, as read.</summary>
     public bool NoneOn => NowSet is { } s && !FilterFields.All.Any(s.Get);
@@ -172,11 +172,10 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     /// </summary>
     public string? AutoEffect => autoSet?.Write switch
     {
-        { Before: { } b, After: { } a } => !(b.HasValidHeader && a.HasValidHeader) ? L["Filters_NotDecoded"]
-            : AutoChanges.Count > 0 ? null
-            : b.Equals(a) ? L["Filters_NothingChanged"]
-            : L["Filters_HiddenChanged"],
         { Before: null, After: not null } => L["Filters_BeforeUnknown"],
+        { Before: { } b, After: { } a } when !(b.HasValidHeader && a.HasValidHeader) => L["Filters_NotDecoded"],
+        { Before: { } b, After: { } a } when AutoChanges.Count == 0 =>
+            b.Equals(a) ? L["Filters_NothingChanged"] : L["Filters_HiddenChanged"],
         _ => null,
     };
 
