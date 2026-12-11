@@ -28,7 +28,9 @@ public sealed class FakeFlasher : IFlasher
     /// <summary>Gets or sets the record after which the update waits.</summary>
     public int? PauseAt { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether the update waits after reporting Restart, for Resume only.</summary>
+    /// <summary>
+    /// Gets or sets a value indicating whether the update waits after reporting Restart, for Resume only.
+    /// </summary>
     public bool PauseAtRestart { get; set; }
 
     /// <summary>Gets or sets what it throws once resumed after Restart: a bug in an update's last steps.</summary>

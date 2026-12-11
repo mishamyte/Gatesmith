@@ -70,7 +70,9 @@ public sealed partial class ReaderService(
     [ObservableProperty]
     public partial bool IsBusy { get; private set; }
 
-    /// <summary>A firmware update runs (<see cref="FlashAsync"/>): closing the app now would cut it off mid-record.</summary>
+    /// <summary>
+    /// A firmware update runs (<see cref="FlashAsync"/>): closing the app now would cut it off mid-record.
+    /// </summary>
     public bool IsFlashing => flashStop is not null;
 
     /// <summary>
