@@ -110,7 +110,8 @@ type OldTypeFlasher(time: TimeProvider) =
 
     /// 28: true when `device` answered it in normal mode; another reader, or a refusal, throws. After an unfinished
     /// update (`resuming`) the reader may wait in update mode: then 28 goes once, and silence or a broken answer is
-    /// false.
+    /// false. It may also be back in normal mode: a Matrix-II MF-I cut off after 30 records answered 28 as before 27 s
+    /// later, and took E0 and a whole update (TESTPLAN L10).
     static member private InNormalModeAsync
         (session: Session, device: DeviceInfo, resuming: bool, stop: CancellationToken)
         : Task<bool> =
