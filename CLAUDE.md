@@ -22,6 +22,7 @@ dotnet test tests/Gatesmith.Protocol.Tests --filter "FullyQualifiedName~Capture"
 dotnet run --project src/Gatesmith.Cli -- read                                     # needs a reader on COM
 dotnet run --project src/Gatesmith.Desktop                                         # the app
 dotnet publish src/Gatesmith.Android -c Release                                    # APK, signed with the debug key
+dotnet publish src/Gatesmith.Android -c Release -r android-arm64                   # phones only, half the size
 dotnet tool restore && dotnet fantomas src tests                                    # format F#
 ```
 
