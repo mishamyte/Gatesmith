@@ -31,15 +31,6 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
-        <Style Selector="TextBlock.verdict.ok">
-            <Setter Property="Foreground" Value="{DynamicResource Gs.OkText}"/>
-        </Style>
-        <Style Selector="TextBlock.verdict.warn">
-            <Setter Property="Foreground" Value="{DynamicResource Gs.WarnText}"/>
-        </Style>
-        <Style Selector="TextBlock.verdict.bad">
-            <Setter Property="Foreground" Value="{DynamicResource Gs.Danger}"/>
-        </Style>
         <Style Selector="ProgressBar">
             <Setter Property="Height" Value="12"/>
             <Setter Property="CornerRadius" Value="999"/>
@@ -105,9 +96,12 @@
                 <Border Name="FileCard" Classes="verdict" Classes.bad="{Binding DoesNotFit}"
                         IsVisible="{Binding HasFile}">
                     <StackPanel Spacing="12">
-                        <TextBlock Name="Verdict" Classes="verdict" Classes.ok="{Binding FitsReader}"
-                                   Classes.warn="{Binding MayFit}" Classes.bad="{Binding DoesNotFit}"
-                                   Text="{Binding Verdict}"/>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <c:OutcomeMark Name="VerdictMark" Classes.ok="{Binding FitsReader}"
+                                           Classes.bad="{Binding DoesNotFit}"/>
+                            <TextBlock Name="Verdict" Grid.Column="1" Classes="verdict" Text="{Binding Verdict}"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
                         <TextBlock Name="VerdictHelp" Classes="optional" Text="{Binding VerdictHelp}"
                                    TextWrapping="Wrap"/>
                         <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
@@ -143,10 +137,8 @@
             <Border Classes="card" VerticalAlignment="Top">
                 <StackPanel Spacing="12">
                     <TextBlock Classes="h2" Text="{l:Tr Firmware_NextTitle}"/>
-                    <TextBlock Text="{l:Tr Firmware_NextEnter}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{l:Tr Firmware_NextSend}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{l:Tr Firmware_NextRestart}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{l:Tr Firmware_NextReadAgain}" TextWrapping="Wrap"/>
+                    <ItemsControl Name="NextSteps" ItemsSource="{Binding NextSteps}"
+                                  ItemTemplate="{StaticResource HelpStepTemplate}"/>
                     <TextBlock Name="Estimate" Classes="optional muted" Text="{Binding Estimate}"
                                TextWrapping="Wrap"/>
                     <TextBlock Name="NotAvailable" Classes="muted" Text="{l:Tr Firmware_NotAvailable}"
@@ -179,7 +171,11 @@
         <!-- Step 3: how it ended. -->
         <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsFinished}">
             <StackPanel Spacing="12">
-                <TextBlock Name="ResultTitle" Classes="h2" Text="{Binding ResultTitle}"/>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <c:OutcomeMark Name="ResultMark" Classes.ok="{Binding ResultOk}" Classes.bad="{Binding ResultBad}"/>
+                    <TextBlock Name="ResultTitle" Grid.Column="1" Classes="h2" Text="{Binding ResultTitle}"
+                               TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </Grid>
                 <TextBlock Name="ResultText" Text="{Binding ResultText}" TextWrapping="Wrap"/>
                 <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">

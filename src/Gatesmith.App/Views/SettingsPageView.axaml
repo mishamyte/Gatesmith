@@ -90,9 +90,10 @@
         </StackPanel>
 
         <!-- Review -->
-        <Border Name="ReviewCard" Classes="card" IsVisible="{Binding IsReviewing}">
+        <c:ReviewCard Name="ReviewCard" Title="{Binding ReviewTitle}" Help="{l:Tr Settings_ReviewHelp}"
+                      ApplyCommand="{Binding ApplyCommand}" BackCommand="{Binding BackCommand}"
+                      IsBusy="{Binding IsBusy}" IsVisible="{Binding IsReviewing}">
             <StackPanel Spacing="14">
-                <TextBlock Classes="h2" Text="{Binding ReviewTitle}"/>
                 <ItemsControl Name="Asked" Classes="changes asked" ItemsSource="{Binding Asked}"
                               ItemTemplate="{StaticResource ChangeRowTemplate}"/>
                 <StackPanel Spacing="6" IsVisible="{Binding HasAlso}">
@@ -102,18 +103,8 @@
                 </StackPanel>
                 <TextBlock Classes="muted small" Text="{l:Tr Settings_HiddenBits}" TextWrapping="Wrap"
                            IsVisible="{Binding HidesBits}"/>
-                <TextBlock Classes="muted" Text="{l:Tr Settings_ReviewHelp}" TextWrapping="Wrap"/>
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Button Name="Apply" Classes="accent" Command="{Binding ApplyCommand}"
-                            IsEnabled="{Binding !IsBusy}">
-                        <c:BusyLabel Text="{l:Tr Settings_Apply}" BusyText="{l:Tr Settings_Applying}"
-                                     IsBusy="{Binding IsBusy}"/>
-                    </Button>
-                    <Button Name="Back" Classes="quiet" Content="{l:Tr Settings_Back}"
-                            Command="{Binding BackCommand}" IsEnabled="{Binding !IsBusy}"/>
-                </StackPanel>
             </StackPanel>
-        </Border>
+        </c:ReviewCard>
 
         <!-- Result -->
         <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsResult}">

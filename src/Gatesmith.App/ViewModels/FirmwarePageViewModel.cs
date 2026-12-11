@@ -211,6 +211,19 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     public string? ResultProblem => IsFinished ? run?.Problem?.Text(Technical) : null;
 
+    /// <summary>The update finished: a green tick.</summary>
+    public bool ResultOk => IsDone;
+
+    /// <summary>The update failed: a red mark. A stopped one is yellow: the reader may wait in update mode.</summary>
+    public bool ResultBad => IsFinished && run is { End: not (FlashEnd.Done or FlashEnd.Stopped) };
+
+    /// <summary>What an update does, step by step.</summary>
+    public IReadOnlyList<HelpStep> NextSteps { get; } =
+    [
+        new(1, "Firmware_NextEnter"), new(2, "Firmware_NextSend"), new(3, "Firmware_NextRestart"),
+        new(4, "Firmware_NextReadAgain"),
+    ];
+
     private static Localizer L => Localizer.Instance;
 
     private bool Technical => preferences.Current.ShowTechnical;

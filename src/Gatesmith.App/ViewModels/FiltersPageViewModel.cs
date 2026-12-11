@@ -159,6 +159,12 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     /// <summary>Some switch differs from what the reader holds.</summary>
     public bool HasChanges => edited is not null;
 
+    /// <summary>The switches changed and not sent yet, or that nothing is sent before a review.</summary>
+    public string PendingText => HasChanges
+        ? Localizer.Instance.Format(
+            "Settings_NotSent", string.Join(", ", FilterFields.All.Where(IsChanged).Select(FilterTexts.Caption)))
+        : Localizer.Instance["Settings_Intro"];
+
     /// <summary>Why no change can be made now: the session record or its log stopped.</summary>
     public string? RecordProblem => reader.RecordProblem is { } why
         ? new Problem("Settings_NoRecord", why).Text(preferences.Current.ShowTechnical)

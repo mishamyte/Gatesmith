@@ -85,7 +85,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("was Off", Texts(Named<ItemsControl>(window, "Rows")));
         Click(window, Named<Button>(window, "Review"));
 
-        Assert.True(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.True(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
         Assert.Equal(["Counter", "Off", "On"], Texts(Named<ItemsControl>(window, "Changes")));
         Assert.DoesNotContain((byte)0x2C, ports.Reader!.Commands);
         Snapshot(window, "Light-English-filters-review");

@@ -11,6 +11,7 @@
         <ResourceInclude Source="avares://Gatesmith.App/Themes/NoticeCard.axaml"/>
         <ResourceInclude Source="avares://Gatesmith.App/Themes/OutcomeMark.axaml"/>
         <ResourceInclude Source="avares://Gatesmith.App/Themes/PendingBar.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/ReviewCard.axaml"/>
         <ResourceInclude Source="avares://Gatesmith.App/Themes/StepLine.axaml"/>
     </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

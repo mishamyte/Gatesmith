@@ -100,7 +100,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Undo"));
 
-        Assert.Contains("Review the undo", Texts(Named<Border>(window, "ReviewCard")));
+        Assert.Contains("Review the undo", Texts(Named<ReviewCard>(window, "ReviewCard")));
         Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Asked")));
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
 
@@ -191,7 +191,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowSettings(window);
 
-        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.False(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
         Assert.Contains("was Wiegand 34", Texts(Named<ItemsControl>(window, "Rows")));
     });
 
@@ -378,7 +378,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         ports.Reader.Store("01 02 00 00 A4");
         ReadAgain(window);
 
-        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.False(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
         Click(window, Named<Button>(window, "Done"));
         Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
         Assert.Equal("Wiegand 34", Selected(window, "Protocol"));
@@ -398,7 +398,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Undo"));
 
-        Assert.True(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.True(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
         Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Asked")));
         Assert.StartsWith("Undo cannot set everything back", Named<TextBlock>(window, "SettingsNotice").Text);
 
@@ -480,7 +480,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Undo"));
 
         Assert.StartsWith("Nothing to undo", Named<TextBlock>(window, "SettingsNotice").Text);
-        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.False(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });
 
@@ -502,7 +502,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Assert.StartsWith(
             "Undo cannot bring the earlier settings back", Named<TextBlock>(window, "SettingsNotice").Text);
-        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.False(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
     });
 
     /// <summary>The compatible write sends an open time of 0 as 100 ms, so undo cannot go back to 0.</summary>
@@ -520,7 +520,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Assert.StartsWith(
             "Undo cannot bring the earlier settings back", Named<TextBlock>(window, "SettingsNotice").Text);
-        Assert.False(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.False(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });
 

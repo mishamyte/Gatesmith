@@ -3,6 +3,7 @@ namespace Gatesmith.App.Tests;
 using System.IO.Compression;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using Gatesmith.App.Controls;
 using Gatesmith.App.Localization;
 using Gatesmith.App.ViewModels;
 using Gatesmith.Device;
@@ -171,7 +172,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, RestoreButton(window, "Changes"));
 
         Assert.Same(vm.SettingsNav.Page, vm.Current);
-        var review = Texts(Named<Border>(window, "ReviewCard"));
+        var review = Texts(Named<ReviewCard>(window, "ReviewCard"));
         Assert.Contains("Review going back to the earlier settings", review);
         Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Asked")));
         Assert.Single(ports.Reader!.Commands, c => c == 0x1C);
@@ -206,7 +207,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "GoOn"));
 
         Assert.Same(vm.SettingsNav.Page, vm.Current);
-        Assert.True(Named<Border>(window, "ReviewCard").IsEffectivelyVisible);
+        Assert.True(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
     });
 
     [Fact]

@@ -1,0 +1,30 @@
+<!-- The last step before a write (Controls/ReviewCard.cs). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls"
+                    xmlns:l="using:Gatesmith.App.Localization">
+    <ControlTheme x:Key="{x:Type c:ReviewCard}" TargetType="c:ReviewCard">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Classes="h2" Text="{TemplateBinding Title}" TextWrapping="Wrap"/>
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                        <TextBlock Classes="optional muted" Text="{TemplateBinding Help}" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Name="Apply" Classes="accent" Command="{TemplateBinding ApplyCommand}"
+                                    IsEnabled="{TemplateBinding IsBusy, Converter={x:Static BoolConverters.Not}}">
+                                <c:BusyLabel Text="{l:Tr Settings_Apply}" BusyText="{l:Tr Settings_Applying}"
+                                             IsBusy="{TemplateBinding IsBusy}"/>
+                            </Button>
+                            <Button Name="Back" Classes="quiet" Content="{l:Tr Settings_Back}"
+                                    Command="{TemplateBinding BackCommand}"
+                                    IsEnabled="{TemplateBinding IsBusy, Converter={x:Static BoolConverters.Not}}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>
