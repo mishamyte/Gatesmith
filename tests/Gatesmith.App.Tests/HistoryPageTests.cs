@@ -143,16 +143,10 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Export_replaces_a_file_the_user_chose_to_replace_and_does_nothing_when_cancelled() => Run(temp =>
     {
-        var (first, _, _) = Connect(temp);
-        Click(first, Named<Button>(first, "Disconnect"));
-        first.Close();
         var target = temp.File("old.zip");
         File.WriteAllText(target, "not a zip");
         var platform = new FakePlatform();
-        var (window, _) = Open(temp, keepSaved: true, platform: platform);
-        ShowHistory(window);
-        Click(window, Radio(window, "Archive"));
-        OpenOnlySession(window);
+        var window = OpenArchivedSession(temp, platform);
 
         Click(window, Named<Button>(window, "Export"));
 
@@ -490,16 +484,10 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Export_that_cannot_go_where_chosen_says_so_and_keeps_the_old_file() => Run(temp =>
     {
-        var (first, _, _) = Connect(temp);
-        Click(first, Named<Button>(first, "Disconnect"));
-        first.Close();
         var target = temp.File("old.zip");
         File.WriteAllText(target, "not a zip");
         var platform = new FakePlatform { NotLocal = true };
-        var (window, _) = Open(temp, keepSaved: true, platform: platform);
-        ShowHistory(window);
-        Click(window, Radio(window, "Archive"));
-        OpenOnlySession(window);
+        var window = OpenArchivedSession(temp, platform);
 
         Click(window, Named<Button>(window, "Export"));
         Assert.StartsWith("Gatesmith cannot save to that place.", Named<TextBlock>(window, "Problem").Text);
@@ -522,7 +510,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     {
         var (first, _, _) = Connect(temp);
         ChangeProtocol(first);
-        Phone(first);
+        Resize(first, 400);
         Click(first, Named<RadioButton>(first, "HistoryTab"));
         AssertCard(first, "Changes", "Settings changed");
         Snapshot(first, "Light-English-compact-history-session");
@@ -531,7 +519,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         first.Close();
 
         var (window, _) = Open(temp, keepSaved: true);
-        Phone(window);
+        Resize(window, 400);
         Click(window, Named<RadioButton>(window, "HistoryTab"));
         Click(window, Radio(window, "Archive"));
         AssertCard(window, "Sessions", "Changes: 1");
@@ -550,15 +538,6 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     private static Button RestoreButton(Window window, string list) =>
         Named<ItemsControl>(window, list).GetVisualDescendants().OfType<Button>()
             .Single(b => b.IsEffectivelyVisible && b.Content is TextBlock { Text: "Restore settings before this" });
-
-    /// <summary>Makes <paramref name="window"/> a phone's size, which the desktop window never gets.</summary>
-    private static void Phone(Window window)
-    {
-        window.MinWidth = 0;
-        window.Width = 400;
-        window.Height = 840;
-        Dispatch();
-    }
 
     /// <summary>The row of <paramref name="list"/> showing <paramref name="text"/> has room; no table head.</summary>
     private static void AssertCard(Window window, string list, string text)

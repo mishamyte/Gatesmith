@@ -62,18 +62,6 @@
         <Style Selector="v|MainView.compact StackPanel#PageArea">
             <Setter Property="Margin" Value="16,4,16,24"/>
         </Style>
-        <Style Selector="RadioButton.tab Border.pill">
-            <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Padding" Value="16,4"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-        </Style>
-        <!-- Colour and the pill mark the page shown; bold would widen the label and move the tabs. -->
-        <Style Selector="RadioButton.tab:checked">
-            <Setter Property="Foreground" Value="{DynamicResource Gs.AccentText}"/>
-        </Style>
-        <Style Selector="RadioButton.tab:checked Border.pill">
-            <Setter Property="Background" Value="{DynamicResource Gs.AccentSoft}"/>
-        </Style>
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*,Auto">
@@ -195,51 +183,16 @@
         <Border Name="TabBar" Grid.Column="1" Grid.Row="2" Background="{DynamicResource Gs.Surface}"
                 BorderBrush="{DynamicResource Gs.Border}" BorderThickness="0,1,0,0" Padding="4,6,4,8">
             <c:TabStrip>
-                <RadioButton Name="ReaderTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
-                             IsChecked="{Binding ReaderNav.IsSelected}">
-                    <StackPanel Spacing="4">
-                        <Border Classes="pill">
-                            <c:LineIcon Data="{StaticResource Icon.Reader}" Width="20" Height="20"/>
-                        </Border>
-                        <TextBlock Text="{l:Tr Nav_Reader}" FontSize="12" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton Name="SettingsTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
-                             IsChecked="{Binding SettingsNav.IsSelected}">
-                    <StackPanel Spacing="4">
-                        <Border Classes="pill">
-                            <c:LineIcon Data="{StaticResource Icon.Settings}" Width="20" Height="20"/>
-                        </Border>
-                        <TextBlock Text="{l:Tr Nav_Settings}" FontSize="12" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton Name="FiltersTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
-                             IsChecked="{Binding FiltersNav.IsSelected}">
-                    <StackPanel Spacing="4">
-                        <Border Classes="pill">
-                            <c:LineIcon Data="{StaticResource Icon.Filters}" Width="20" Height="20"/>
-                        </Border>
-                        <TextBlock Text="{l:Tr Nav_Filters}" FontSize="12" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton Name="FirmwareTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
-                             IsChecked="{Binding FirmwareNav.IsSelected}">
-                    <StackPanel Spacing="4">
-                        <Border Classes="pill">
-                            <c:LineIcon Data="{StaticResource Icon.Firmware}" Width="20" Height="20"/>
-                        </Border>
-                        <TextBlock Text="{l:Tr Nav_Firmware}" FontSize="12" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton Name="HistoryTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
-                             IsChecked="{Binding HistoryNav.IsSelected}">
-                    <StackPanel Spacing="4">
-                        <Border Classes="pill">
-                            <c:LineIcon Data="{StaticResource Icon.History}" Width="20" Height="20"/>
-                        </Border>
-                        <TextBlock Text="{l:Tr Nav_History}" FontSize="12" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                </RadioButton>
+                <RadioButton Name="ReaderTab" Theme="{StaticResource BarTab}" Tag="{StaticResource Icon.Reader}"
+                             Content="{l:Tr Nav_Reader}" IsChecked="{Binding ReaderNav.IsSelected}"/>
+                <RadioButton Name="SettingsTab" Theme="{StaticResource BarTab}" Tag="{StaticResource Icon.Settings}"
+                             Content="{l:Tr Nav_Settings}" IsChecked="{Binding SettingsNav.IsSelected}"/>
+                <RadioButton Name="FiltersTab" Theme="{StaticResource BarTab}" Tag="{StaticResource Icon.Filters}"
+                             Content="{l:Tr Nav_Filters}" IsChecked="{Binding FiltersNav.IsSelected}"/>
+                <RadioButton Name="FirmwareTab" Theme="{StaticResource BarTab}" Tag="{StaticResource Icon.Firmware}"
+                             Content="{l:Tr Nav_Firmware}" IsChecked="{Binding FirmwareNav.IsSelected}"/>
+                <RadioButton Name="HistoryTab" Theme="{StaticResource BarTab}" Tag="{StaticResource Icon.History}"
+                             Content="{l:Tr Nav_History}" IsChecked="{Binding HistoryNav.IsSelected}"/>
             </c:TabStrip>
         </Border>
     </Grid>

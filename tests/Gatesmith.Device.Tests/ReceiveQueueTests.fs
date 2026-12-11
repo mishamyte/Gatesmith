@@ -17,14 +17,16 @@ let private read (q: ReceiveQueue) size (timeout: TimeSpan) =
         return buffer[.. n - 1]
     }
 
-let private lost (q: ReceiveQueue) =
+let private lostAfter (timeout: TimeSpan) (q: ReceiveQueue) =
     task {
         try
-            let! _ = read q 8 (TimeSpan.FromMilliseconds 50.0)
+            let! _ = read q 8 timeout
             return None
         with :? DeviceException as e ->
             return Some(e.Code, e.Message)
     }
+
+let private lost = lostAfter (TimeSpan.FromMilliseconds 50.0)
 
 [<Fact>]
 let ``bytes come out in order, across chunks and small buffers`` () =
@@ -68,19 +70,12 @@ let ``a closed link ends reads, also one that does not wait`` () =
         q.Complete()
         let! waiting = lost q
 
-        let! now =
-            task {
-                try
-                    let! _ = read q 8 TimeSpan.Zero
-                    return None
-                with :? DeviceException as e ->
-                    return Some e.Code
-            }
+        let! now = lostAfter TimeSpan.Zero q
 
         test
             <@
                 waiting = Some(ErrorCode.LinkLost, "test is closed")
-                && now = Some ErrorCode.LinkLost
+                && now = Some(ErrorCode.LinkLost, "test is closed")
             @>
     }
 

@@ -74,11 +74,11 @@
                         <TextBlock Name="Model" Classes="h1" FontSize="22" Text="{Binding Model}"/>
                         <WrapPanel ItemSpacing="8" LineSpacing="8">
                             <Border Classes="chip">
-                                <TextBlock Name="Firmware" Classes="small" Text="{Binding Firmware}"/>
+                                <TextBlock Name="Firmware" FontWeight="Normal" Text="{Binding Firmware}"/>
                             </Border>
                             <Border Classes="chip ok"
                                     IsVisible="{Binding Mode, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                <TextBlock Name="Mode" Classes="small" FontWeight="SemiBold" Text="{Binding Mode}"/>
+                                <TextBlock Name="Mode" Text="{Binding Mode}"/>
                             </Border>
                         </WrapPanel>
                         <TextBlock Name="ModeHelp" Classes="optional muted small" Text="{Binding ModeHelp}"
@@ -148,7 +148,7 @@
                                         </StackPanel>
                                         <Border Grid.Column="2" Classes="chip badge" Classes.ok="{Binding IsOk}"
                                                 Classes.warn="{Binding IsWarn}">
-                                            <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
+                                            <TextBlock Text="{Binding Badge}"/>
                                         </Border>
                                     </Grid>
                                 </Border>

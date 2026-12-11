@@ -75,6 +75,27 @@ public abstract class UiTest(UiSession ui)
     /// <summary>Runs the jobs posted to the UI thread, as the app's dispatcher would next.</summary>
     protected static void Dispatch() => Dispatcher.UIThread.RunJobs();
 
+    /// <summary>Sizes <paramref name="window"/> past its minimum, as a phone is or a narrowed window may be.</summary>
+    protected static void Resize(Window window, double width, double height = 840)
+    {
+        window.MinWidth = 0;
+        window.Width = width;
+        window.Height = height;
+        Dispatch();
+    }
+
+    /// <summary>Switches the app to each of its languages in turn, through Preferences, and gives its name.</summary>
+    protected static IEnumerable<string> EachLanguage(Window window, MainViewModel vm)
+    {
+        foreach (var language in new[] { "English", "Українська", "Русский" })
+        {
+            vm.Show(vm.PreferencesNav);
+            Dispatch();
+            Click(window, Radio(window, language));
+            yield return language;
+        }
+    }
+
     /// <summary>One port watch, as the app's timer runs it: its listing finishes off the UI thread.</summary>
     protected static void Watch(MainViewModel vm)
     {

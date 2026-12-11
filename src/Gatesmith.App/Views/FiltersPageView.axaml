@@ -82,7 +82,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
                             <Border Classes="chip ok">
-                                <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding}"/>
+                                <TextBlock Text="{Binding}"/>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

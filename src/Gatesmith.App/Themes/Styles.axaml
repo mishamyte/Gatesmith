@@ -36,6 +36,10 @@
         <Setter Property="CornerRadius" Value="999"/>
         <Setter Property="Padding" Value="10,3"/>
     </Style>
+    <Style Selector="Border.chip > TextBlock">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
     <Style Selector="Border.chip.warn">
         <Setter Property="Background" Value="{DynamicResource Gs.AccentSoft}"/>
         <Setter Property="BorderThickness" Value="0"/>

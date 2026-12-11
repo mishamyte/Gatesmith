@@ -49,10 +49,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp);
 
         // A phone's size: the desktop window itself never gets this narrow.
-        window.MinWidth = 0;
-        window.Width = 400;
-        window.Height = 840;
-        Dispatcher.UIThread.RunJobs();
+        Resize(window, 400);
 
         Assert.False(Named<Border>(window, "Sidebar").IsEffectivelyVisible);
         Assert.True(Named<Border>(window, "TabBar").IsEffectivelyVisible);
@@ -98,14 +95,9 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     public Task The_tab_labels_fit_a_small_phone_in_every_language() => Run(temp =>
     {
         var (window, vm) = Open(temp);
-        window.MinWidth = 0;
-        window.Width = 360;
-        window.Height = 780;
-        foreach (var language in new[] { "English", "Українська", "Русский" })
+        Resize(window, 360, 780);
+        foreach (var language in EachLanguage(window, vm))
         {
-            vm.Show(vm.PreferencesNav);
-            Dispatcher.UIThread.RunJobs();
-            Click(window, Radio(window, language));
             foreach (var tab in Named<Border>(window, "TabBar").GetVisualDescendants().OfType<RadioButton>())
             {
                 var label = tab.GetVisualDescendants().OfType<TextBlock>().Single();
@@ -117,7 +109,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
                 whole.Measure(Size.Infinity);
                 Assert.True(
                     whole.DesiredSize.Width <= tab.Bounds.Width - tab.Padding.Left - tab.Padding.Right,
-                    $"{label.Text}: {whole.DesiredSize.Width:0} wide in a tab {tab.Bounds.Width:0} wide");
+                    $"{language} {label.Text}: {whole.DesiredSize.Width:0} wide in a tab {tab.Bounds.Width:0} wide");
             }
         }
     });
@@ -134,18 +126,12 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm, _) = Connect(temp);
         ChangeProtocol(window);
-        window.MinWidth = 0;
-        window.Width = width;
-        window.Height = 840;
-        Dispatcher.UIThread.RunJobs();
+        Resize(window, width);
         Assert.Equal(width < MainView.CompactWidth, Named<Border>(window, "TabBar").IsEffectivelyVisible);
 
         var wrong = new List<string>();
-        foreach (var language in new[] { "English", "Українська", "Русский" })
+        foreach (var language in EachLanguage(window, vm))
         {
-            vm.Show(vm.PreferencesNav);
-            Dispatcher.UIThread.RunJobs();
-            Click(window, Radio(window, language));
             foreach (var nav in vm.Items)
             {
                 vm.Show(nav);
