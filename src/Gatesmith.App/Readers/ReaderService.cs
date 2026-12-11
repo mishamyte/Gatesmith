@@ -241,57 +241,34 @@ public sealed partial class ReaderService(
         FlashRun? run = null;
         await Run(async () =>
         {
-            if (WhyNotFlash(device, image, confirmed) is { } no)
+            // WhyNotFlash finds the connection, the flasher and the settings; the update may set them back, so the
+            // backup keeps them.
+            if ((WhyNotFlash(device, image, confirmed)
+                    ?? SaveBackup(connection!, device, Last!.Params!, Last.Filters)) is { } no)
             {
                 connection?.Steps.Refused($"firmware not installed: {no.Cause}");
                 run = FlashRun.Refused(device, no);
                 return;
             }
 
-            // WhyNotFlash found all four.
-            var (c, f, read, settings) = (connection!, flasher!, Last!, Last!.Params!);
-
-            // The update may set the reader's settings back: the backup keeps them.
-            try
-            {
-                c.Steps.SaveBackup(read.Filters is { } filters
-                    ? Backup.Create(device, settings, filters, tool, DateTimeOffset.Now)
-                    : Backup.Create(device, settings, tool, DateTimeOffset.Now));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                c.Steps.Refused($"firmware not installed: {e.Message}");
-                run = FlashRun.Refused(
-                    device, new Problem(c.Steps.Failure is null ? "Apply_NoBackup" : "Apply_NoRecord", e.Message));
-                return;
-            }
-
-            FlashProgress? last = null;
+            var (c, f) = (connection!, flasher!);
             var resuming = updating is not null && updating.Equals(device);
-            var relay = new Relay(p =>
-            {
-                if (last is null)
-                {
-                    c.Steps.FlashStarted(device, image, resuming);
-                }
-
-                last = p;
-                progress.Report(p);
-            });
+            var record = new RecordedFlash(c.Steps, device, image, resuming, progress.Report);
             var wasStale = IsStale;
             IsStale = true;
             FlashResult result;
             try
             {
-                result = await f.FlashAsync(c.Reader, device, image, resuming, relay, stop);
+                result = await f.FlashAsync(c.Reader, device, image, resuming, record, stop);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
                 result = FlashResult.Stopped;
             }
-            catch (InvalidOperationException) when (c.WriteBlocker is { } stopped)
+            catch (WriteNotRecordedException e)
             {
                 // The record or the traffic log stopped: the session sent nothing more.
+                var stopped = c.WriteBlocker ?? e.Message;
                 run = Unfinished(FlashResult.Failed(stopped), new Problem("Apply_NoRecord", stopped));
                 return;
             }
@@ -301,7 +278,7 @@ public sealed partial class ReaderService(
                 var lost = e.Code == ErrorCode.LinkLost;
                 run = Unfinished(
                     FlashResult.Failed(e.Message),
-                    lost || last is null ? Describe(e) : new Problem("Firmware_FailedWhy", e.Message));
+                    lost || record.Last is null ? Describe(e) : new Problem("Firmware_FailedWhy", e.Message));
                 if (e.Code == ErrorCode.ReaderChanged)
                 {
                     // The reader answered as another one: the last read is not what it holds.
@@ -322,10 +299,10 @@ public sealed partial class ReaderService(
                 return;
             }
 
-            c.Steps.FlashEnded(result);
+            record.Ended(result);
             updating = null;
             run = FlashRun.Done(device, null);
-            var at = last ?? new FlashProgress(FlashStage.Restart, image.Records, image.Records, TimeSpan.Zero);
+            var at = record.Last ?? new FlashProgress(FlashStage.Restart, image.Records, image.Records, TimeSpan.Zero);
             progress.Report(new FlashProgress(FlashStage.ReadAgain, at.Sent, at.Total, at.Elapsed));
             await ReadCoreAsync();
             run = FlashRun.Done(device, Last?.Device);
@@ -334,7 +311,7 @@ public sealed partial class ReaderService(
             // and stale, if it waited there already), and the record says why nothing was installed.
             FlashRun Unfinished(FlashResult result, Problem? problem)
             {
-                if (last is null)
+                if (record.Last is null)
                 {
                     IsStale = wasStale;
                     c.Steps.Refused($"firmware not installed: {result.Problem ?? result.End.ToString()}");
@@ -342,7 +319,7 @@ public sealed partial class ReaderService(
                 else
                 {
                     updating = device;
-                    c.Steps.FlashEnded(result);
+                    record.Ended(result);
                 }
 
                 return FlashRun.Unfinished(device, result.End, problem);
@@ -517,18 +494,9 @@ public sealed partial class ReaderService(
             return Stopped(ApplyStep.Save, new Problem("Apply_NoRecord", blocker), blocker);
         }
 
-        try
+        if (SaveBackup(c, device, before, r.Filters) is { } unsaved)
         {
-            var now = DateTimeOffset.Now;
-            c.Steps.SaveBackup(r.Filters is { } f
-                ? Backup.Create(device, before, f, tool, now)
-                : Backup.Create(device, before, tool, now));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // When the record stopped while noting the backup, the backup itself was kept: the record is the problem.
-            var key = c.Steps.Failure is null ? "Apply_NoBackup" : "Apply_NoRecord";
-            return Stopped(ApplyStep.Save, new Problem(key, e.Message), e.Message);
+            return Stopped(ApplyStep.Save, unsaved, unsaved.Cause ?? string.Empty);
         }
 
         try
@@ -546,11 +514,29 @@ public sealed partial class ReaderService(
             // Any failure after the frame went out is WriteUnconfirmed: this one came before it.
             return Stopped(ApplyStep.Check, Describe(e), e.Message);
         }
-        catch (InvalidOperationException e) when (c.WriteBlocker is { } stopped)
+        catch (WriteNotRecordedException e)
         {
-            // The traffic log failed after the check (during the re-read, or while logging the frame itself): the
-            // session did not send it.
-            return Stopped(ApplyStep.Check, new Problem("Apply_NoRecord", stopped), e.Message);
+            // The record or the traffic log failed after the check (during the re-read, or while logging the frame
+            // itself): the session did not send it.
+            return Stopped(ApplyStep.Check, new Problem("Apply_NoRecord", c.WriteBlocker ?? e.Message), e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Saves a backup of <paramref name="settings"/> and the <paramref name="filters"/> read with them (null when
+    /// not read) before a write: null once saved, else why not. When the record stopped while noting the backup, the
+    /// backup itself was kept: the record is the problem.
+    /// </summary>
+    private Problem? SaveBackup(ReaderConnection c, DeviceInfo device, ParamBlock settings, FilterBlock? filters)
+    {
+        try
+        {
+            c.Steps.SaveBackup(Backup.Create(device, settings, filters, tool, DateTimeOffset.Now));
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new Problem(c.Steps.Failure is null ? "Apply_NoBackup" : "Apply_NoRecord", e.Message);
         }
     }
 

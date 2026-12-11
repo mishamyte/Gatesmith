@@ -223,8 +223,10 @@ module Backup =
 /// The same functions as members, for C#.
 type Backup with
 
-    /// A backup with the filter block.
-    static member Create(device: DeviceInfo, p: ParamBlock, filters: FilterBlock, tool: string, now: DateTimeOffset) =
+    /// A backup with the filter block, or without when it was not read (null).
+    static member Create
+        (device: DeviceInfo, p: ParamBlock, filters: FilterBlock | null, tool: string, now: DateTimeOffset)
+        =
         Backup.create device p filters tool now
 
     /// A backup without filters (they were not read).

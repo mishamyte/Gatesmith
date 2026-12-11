@@ -43,6 +43,11 @@ type DeviceException =
             Code = code
         }
 
+/// A write the session did not send because its record or traffic log stopped: nothing went out. An
+/// InvalidOperationException, so a caller that does not tell it apart still sees a refusal.
+type WriteNotRecordedException(message: string, inner: exn) =
+    inherit InvalidOperationException(message, inner)
+
 /// File-system failures Gatesmith reports rather than crashes on: I/O errors and denied access.
 [<AutoOpen>]
 module DiskErrors =

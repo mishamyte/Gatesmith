@@ -617,10 +617,10 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     /// (it may wait in update mode), with why it failed, or "stopped".
     member _.FlashEnded(result: FlashResult) =
         let text =
-            match result.End, result.Problem with
-            | FlashEnd.Stopped, _ -> "stopped"
-            | _, null -> ""
-            | _, why -> why
+            if result.End = FlashEnd.Stopped then
+                "stopped"
+            else
+                string result.Problem
 
         record
             { SessionStep.Of(now (), StepKind.Result, text) with
@@ -651,6 +651,29 @@ type RecordedTrafficLog(traffic: ITrafficLog, steps: SessionRecorder) =
             match traffic.Failure with
             | null -> steps.Failure
             | f -> f
+
+/// The progress a firmware update reports through: it records the update's start on the first report (until then
+/// nothing but a read went out) and passes each report on at once; `Ended` records how a started update ended.
+[<Sealed>]
+type RecordedFlash
+    (steps: SessionRecorder, device: DeviceInfo, image: RomImage, resuming: bool, onReport: Action<FlashProgress>) =
+    let mutable last = Nullable<FlashProgress>()
+
+    /// The last report; null while nothing but a read went out.
+    member _.Last = last
+
+    /// Records how the update ended, once it started; nothing when it did not.
+    member _.Ended(result: FlashResult) =
+        if last.HasValue then
+            steps.FlashEnded result
+
+    interface IProgress<FlashProgress> with
+        member _.Report p =
+            if not last.HasValue then
+                steps.FlashStarted(device, image, resuming)
+
+            last <- Nullable p
+            onReport.Invoke p
 
 /// Copies what an older Gatesmith kept in `logs` and `backups` into session folders. A log file is one run, or
 /// several when they started in the same second (the earliest names had no milliseconds, and the log appends).

@@ -1,6 +1,7 @@
 namespace Gatesmith.Protocol
 
 open System
+open System.Globalization
 open System.Text
 
 /// What the bootloader answered a frame with (C §6.3, §6.4).
@@ -107,19 +108,41 @@ module Boot =
         seeded frame (5 + Rom.OldRecord)
         frame
 
+    /// The length of a status answer (C §6.3).
+    [<Literal>]
+    let StatusLength = 4
+
+    /// The length of an ASK1 answer: "ASK1", two more bytes and a three-digit block number (C §6.4).
+    [<Literal>]
+    let AskLength = 10
+
+    /// How long the answer whose first `count` bytes are in `bytes` is: `AskLength` once they start "ASK1", else
+    /// `StatusLength` (C §6.1).
+    [<CompiledName("AnswerLength")>]
+    let answerLength (bytes: byte[]) (count: int) =
+        if
+            count >= 4
+            && bytes[0] = 'A'B
+            && bytes[1] = 'S'B
+            && bytes[2] = 'K'B
+            && bytes[3] = '1'B
+        then
+            AskLength
+        else
+            StatusLength
+
     /// The bootloader's answer, from the bytes read after a frame (C §6.1, §6.3, §6.4): "ASK1" and six more bytes, or
     /// four whose sum seeded with 0x5A is 0 modulo 256.
     [<CompiledName("Reply")>]
     let reply (bytes: byte[]) : BootReply =
-        let digit (b: byte) =
-            if b >= '0'B && b <= '9'B then int (b - '0'B) else -1
-
-        if bytes.Length >= 10 && Encoding.ASCII.GetString(bytes, 0, 4) = "ASK1" then
-            match digit bytes[7], digit bytes[8], digit bytes[9] with
-            | a, b, c when a >= 0 && b >= 0 && c >= 0 -> BootReply.Ask(Some(100 * a + 10 * b + c))
+        if bytes.Length >= AskLength && answerLength bytes bytes.Length = AskLength then
+            match
+                Int32.TryParse(Encoding.ASCII.GetString(bytes, 7, 3), NumberStyles.None, CultureInfo.InvariantCulture)
+            with
+            | true, block -> BootReply.Ask(Some block)
             | _ -> BootReply.Ask None
         elif
-            bytes.Length >= 4
+            bytes.Length >= StatusLength
             && (0x5A + int bytes[0] + int bytes[1] + int bytes[2] + int bytes[3]) &&& 0xFF = 0
         then
             BootReply.Status bytes[0]
@@ -154,8 +177,7 @@ module Boot =
             let taken = i + 1
             let ended = (code = BootStatus.Taken && state.Ending) || taken >= state.Records
 
-            {
-                Records = state.Records
+            { state with
                 Taken = taken
                 Ending = state.Ending || code = BootStatus.TakenEnding
                 Refusals = 0

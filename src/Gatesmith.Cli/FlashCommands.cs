@@ -76,6 +76,8 @@ public static class FlashCommands
                 Row("Cancelled", "nothing sent");
                 return 130;
             }
+
+            run.Session.Note($"firmware update confirmed; resuming from {Path.GetFileName(options.ResumeFrom)}");
         }
         else if (r.Params is not { } settings)
         {
@@ -88,27 +90,16 @@ public static class FlashCommands
         }
 
         Row("Updating", "do not unplug the reader or the converter; Ctrl+C stops between records");
-        var started = false;
         var shown = -1;
-        var reports = new Reports(p =>
-        {
-            if (!started)
-            {
-                started = true;
-                run.Steps.FlashStarted(device, image, resumed is not null);
-            }
-
-            shown = Show(p, shown);
-        });
-
+        var record = new RecordedFlash(run.Steps, device, image, resumed is not null, p => shown = Show(p, shown));
         FlashResult result;
         try
         {
             IFlasher flasher = new OldTypeFlasher();
             result = await flasher.FlashAsync(
-                new Reader(run.Session), device, image, resuming: resumed is not null, reports, ct);
+                new Reader(run.Session), device, image, resuming: resumed is not null, record, ct);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested && !started)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested && record.Last is null)
         {
             Row("Cancelled", "nothing sent");
             return 130;
@@ -117,17 +108,13 @@ public static class FlashCommands
         {
             result = FlashResult.Stopped;
         }
-        catch (Exception e) when (started
-            && (e is DeviceException || (e is InvalidOperationException && run.Session.LogFailure is not null)))
+        catch (Exception e) when (record.Last is not null && e is DeviceException or WriteNotRecordedException)
         {
             // A lost link, or a log that stopped between records: the reader may wait in update mode.
             result = FlashResult.Failed(e.Message);
         }
 
-        if (started)
-        {
-            run.Steps.FlashEnded(result);
-        }
+        record.Ended(result);
 
         if (result.End != FlashEnd.Done)
         {
@@ -173,11 +160,5 @@ public static class FlashCommands
             default:
                 return shown;
         }
-    }
-
-    /// <summary>Progress reported at once, on the flasher's thread.</summary>
-    private sealed class Reports(Action<FlashProgress> report) : IProgress<FlashProgress>
-    {
-        public void Report(FlashProgress value) => report(value);
     }
 }

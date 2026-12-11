@@ -46,10 +46,8 @@ let ``only a failed update carries a reason`` () =
     test <@ FlashResult.Stopped.End = FlashEnd.Stopped && isNull FlashResult.Stopped.Problem @>
     test <@ failed.End = FlashEnd.Failed && failed.Problem = "no reply to record 112" @>
 
-/// A CP-Z-2 image of three whole records and the trailer in a fourth, synthetic (vendor files stay out of the repo).
-let private image =
-    let banner = "cpz2m(1-65535) /bild 12:51 29.03.23 /code 13:00 29.03.23"B
-    let payload = 3 * Rom.OldRecord
+/// A synthetic firmware file of `payload` bytes and `banner`, read (vendor files stay out of the repo).
+let private romImage (banner: byte[]) (payload: int) =
     let size = payload + banner.Length + 8
 
     let file =
@@ -65,6 +63,10 @@ let private image =
     | null -> failwith "not read"
     | i -> i
 
+/// A CP-Z-2 image of three whole records and the trailer in a fourth.
+let private image =
+    romImage "cpz2m(1-65535) /bild 12:51 29.03.23 /code 13:00 29.03.23"B (3 * Rom.OldRecord)
+
 /// A 4-byte bootloader answer with its check byte (C §6.3).
 let private status (code: byte) =
     [| code; 0uy; 0uy; byte ((0x100 - ((0x5A + int code) &&& 0xFF)) &&& 0xFF) |]
@@ -74,9 +76,10 @@ let private version = Hex.format (Requests.version ())
 let private record i = Hex.format (Boot.oldRecord image i)
 let private ending = Hex.format (Boot.endFrame ())
 
-/// A CP-Z-2 1.7.28 that enters its bootloader on E0 when its status is 55 (`enterStatus`, answered with
-/// `enterReply` if given), unless `inUpdateMode` already. There record `i`'s `n`th try gets `answer i n`, E1 gets
-/// `finish`, and a normal-mode frame gets `normalInUpdateMode` (nothing by default).
+/// A CP-Z-2 1.7.28 that answers 28 with `versionReply` (its version by default) and enters its bootloader on E0 when
+/// its status is 55 (`enterStatus`, answered with `enterReply` if given), unless `inUpdateMode` already. There record
+/// `i`'s `n`th try gets `answer i n`, E1 gets `finish`, and a normal-mode frame gets `normalInUpdateMode` (nothing by
+/// default).
 type private Bootloader
     (
         answer: int -> int -> byte[] list,
@@ -84,7 +87,8 @@ type private Bootloader
         ?enterStatus: byte,
         ?enterReply: byte[] list,
         ?finish: byte[] list,
-        ?normalInUpdateMode: byte[] list
+        ?normalInUpdateMode: byte[] list,
+        ?versionReply: byte[] list
     ) =
     let tries = Collections.Generic.Dictionary<int, int>()
     let mutable booted = defaultArg inUpdateMode false
@@ -93,7 +97,7 @@ type private Bootloader
         match request[0] with
         | 0x02uy when not booted ->
             match request[3] with
-            | 0x28uy -> [ Cpz2.version ]
+            | 0x28uy -> defaultArg versionReply [ Cpz2.version ]
             | 0xE0uy ->
                 let s = defaultArg enterStatus 0x55uy
                 booted <- s = 0x55uy
@@ -289,30 +293,13 @@ let ``stop ends between records, without the end`` () =
 
 [<Fact>]
 let ``another reader is refused before anything but 28 goes out`` () =
-    let other = Bootloader everyRecordTaken
-    let time = FakeTimeProvider()
+    let other = [ replyFrame 0x28uy 0x55uy (hex "1D 07 01 04") ]
 
-    let link =
-        FakeLink(
-            time,
-            fun r ->
-                if r[3] = 0x28uy then
-                    [ replyFrame 0x28uy 0x55uy (hex "1D 07 01 04") ]
-                else
-                    other.Respond r
-        )
-
-    let session = Session(link, MemoryTrafficLog(), time, SessionOptions.Default)
-    let reports = ResizeArray<FlashProgress>()
-    let progress = Progress<FlashProgress>(Action<FlashProgress> reports.Add)
+    let run, link, _, reports =
+        flash (Bootloader(everyRecordTaken, versionReply = other)) false ignore Threading.CancellationToken.None
 
     let e =
-        Assert.ThrowsAny<DeviceException>(fun () ->
-            (OldTypeFlasher(time) :> IFlasher)
-                .FlashAsync(Reader(session), Cpz2.info, image, false, progress, Threading.CancellationToken.None)
-                .GetAwaiter()
-                .GetResult()
-            |> ignore)
+        Assert.ThrowsAny<DeviceException>(fun () -> run.GetAwaiter().GetResult() |> ignore)
 
     test <@ e.Code = ErrorCode.ReaderChanged @>
     test <@ link.Written = [ version ] && reports.Count = 0 @>
@@ -361,23 +348,8 @@ let ``not resuming, a reader silent in normal mode is not sent a write`` () =
 
 [<Fact>]
 let ``an image for another product is refused before anything is sent`` () =
-    let banner = "MIIimfi(1-65535) /bild 15:06 15.08.23 /code 15:10 15.08.23"B
-    let payload = Rom.OldRecord
-    let size = payload + banner.Length + 8
-
-    let file =
-        Array.concat
-            [
-                Array.zeroCreate payload
-                banner
-                BitConverter.GetBytes(uint32 banner.Length)
-                BitConverter.GetBytes(uint32 size)
-            ]
-
     let other =
-        match (Rom.read file).Image with
-        | null -> failwith "not read"
-        | i -> i
+        romImage "MIIimfi(1-65535) /bild 15:06 15.08.23 /code 15:10 15.08.23"B Rom.OldRecord
 
     let time = FakeTimeProvider()
     let link = FakeLink(time, (Bootloader everyRecordTaken).Respond)
@@ -503,17 +475,17 @@ let ``a traffic log that stops between records ends the update before the next r
                     log.Failure <- (IO.IOException "disk full" :> exn))
             Threading.CancellationToken.None
 
-    raises<InvalidOperationException> <@ run.GetAwaiter().GetResult() @>
+    raises<WriteNotRecordedException> <@ run.GetAwaiter().GetResult() @>
     test <@ link.Written = [ version; enter; record 0; record 1 ] @>
 
 [<Fact>]
 let ``a traffic log already stopped refuses the update after 28, with nothing reported`` () =
-    let log = StoppingLog(Failure = (IO.IOException "disk full" :> exn))
+    let log = FailedTrafficLog(IO.IOException "disk full")
 
     let run, link, _, reports =
         flashOn log (Bootloader everyRecordTaken) false (fun _ _ -> ()) Threading.CancellationToken.None
 
-    raises<InvalidOperationException> <@ run.GetAwaiter().GetResult() @>
+    raises<WriteNotRecordedException> <@ run.GetAwaiter().GetResult() @>
     test <@ link.Written = [ version ] && reports.Count = 0 @>
 
 [<Fact>]
@@ -565,41 +537,23 @@ let ``resuming, a reader whose answer to 28 is broken or cut short gets the reco
 
 [<Fact>]
 let ``a reader that refuses the version request is not taken for another reader`` () =
-    let time = FakeTimeProvider()
+    let refused = [ replyFrame 0x28uy 0x02uy [||] ]
 
-    let link =
-        FakeLink(
-            time,
-            (fun r ->
-                if r[3] = 0x28uy then
-                    [ replyFrame 0x28uy 0x02uy [||] ]
-                else
-                    [])
-        )
-
-    let session = Session(link, MemoryTrafficLog(), time, SessionOptions.Default)
+    let run, link, _, _ =
+        flash (Bootloader(everyRecordTaken, versionReply = refused)) false ignore Threading.CancellationToken.None
 
     let e =
-        Assert.ThrowsAny<DeviceException>(fun () ->
-            (OldTypeFlasher(time) :> IFlasher)
-                .FlashAsync(
-                    Reader(session),
-                    Cpz2.info,
-                    image,
-                    false,
-                    Progress<FlashProgress>(),
-                    Threading.CancellationToken.None
-                )
-                .GetAwaiter()
-                .GetResult()
-            |> ignore)
+        Assert.ThrowsAny<DeviceException>(fun () -> run.GetAwaiter().GetResult() |> ignore)
 
     test <@ e.Code = ErrorCode.DeviceStatus && link.Written = [ version ] @>
 
 [<Fact>]
-let ``a bootloader exchange refuses a request frame, which goes through TransactAsync`` () =
+let ``a bootloader exchange refuses a request frame, not a block that starts as one`` () =
     let s, link, _, _ = session (fun _ -> [])
+    let block = Array.init 263 (fun i -> if i = 0 then 0x02uy else byte i)
 
     raises<ArgumentException> <@ s.BootExchangeAsync(Requests.version (), "", "", TimeSpan.Zero) @>
-
     test <@ link.Written.IsEmpty @>
+
+    s.BootExchangeAsync(block, "", "", TimeSpan.Zero).Wait()
+    test <@ link.Written = [ Hex.format block ] @>

@@ -365,9 +365,7 @@ public static class Commands
     internal static string? TrySaveBackup(Run run, ReadResult r, ParamBlock p)
     {
         var tool = $"gatesmith {Version}";
-        var backup = r.Filters is { } f
-            ? Backup.Create(r.Device, p, f, tool, DateTimeOffset.Now)
-            : Backup.Create(r.Device, p, tool, DateTimeOffset.Now);
+        var backup = Backup.Create(r.Device, p, r.Filters, tool, DateTimeOffset.Now);
         try
         {
             var path = run.Steps.SaveBackup(backup);

@@ -338,7 +338,7 @@ let ``a write is not sent once the JSONL log stopped working`` () =
         s.Note "this line fails"
 
         let! _ =
-            Assert.ThrowsAsync<InvalidOperationException>(fun () -> s.TransactAsync(Requests.restart (), ct) :> _)
+            Assert.ThrowsAsync<WriteNotRecordedException>(fun () -> s.TransactAsync(Requests.restart (), ct) :> _)
 
         test <@ link.Written = [] @>
     }
@@ -352,7 +352,7 @@ let ``a write whose own tx line cannot be logged is not sent`` () =
         let s, link = sessionWith SessionOptions.NoRetries log (fun _ -> [])
 
         let! _ =
-            Assert.ThrowsAsync<InvalidOperationException>(fun () -> s.TransactAsync(Requests.restart (), ct) :> _)
+            Assert.ThrowsAsync<WriteNotRecordedException>(fun () -> s.TransactAsync(Requests.restart (), ct) :> _)
 
         test <@ link.Written = [] @>
     }

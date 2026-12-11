@@ -11,14 +11,12 @@ internal sealed class ReaderConnection
 {
     private readonly ILink link;
     private readonly JsonlTrafficLog? log;
-    private readonly ITrafficLog traffic;
     private bool closed;
 
     private ReaderConnection(ILink link, JsonlTrafficLog? log, ITrafficLog traffic, SessionRecorder steps)
     {
         this.link = link;
         this.log = log;
-        this.traffic = traffic;
         Steps = steps;
         Reader = new Reader(new Session(link, new RecordedTrafficLog(traffic, steps)));
     }
@@ -27,8 +25,11 @@ internal sealed class ReaderConnection
 
     public SessionRecorder Steps { get; }
 
-    /// <summary>Gets why no write may start: the record or its traffic log stopped. Null while both work.</summary>
-    public string? WriteBlocker => Steps.Failure?.Message ?? traffic.Failure?.Message;
+    /// <summary>
+    /// Gets why no write may start: the record or its traffic log stopped, as the session sees it. Null while both
+    /// work.
+    /// </summary>
+    public string? WriteBlocker => Reader.Session.LogFailure?.Message;
 
     /// <summary>
     /// Starts a session in <paramref name="store"/>, tells <paramref name="started"/> its id once its folder exists,
