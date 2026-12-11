@@ -10,7 +10,7 @@ public class CliOptionsTests
     }
 
     [Theory]
-    [InlineData("flash")]
+    [InlineData("flsh")]
     [InlineData("--port")]
     public void An_unknown_command_is_refused(string command)
     {
@@ -42,6 +42,7 @@ public class CliOptionsTests
     [InlineData("write", "--no-log")]
     [InlineData("restore", "b.json", "--no-log")]
     [InlineData("filters", "--auto", "--no-log")]
+    [InlineData("flash", "a.rom", "--no-log")]
     public void Writes_are_always_logged(params string[] args)
     {
         Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
@@ -53,6 +54,7 @@ public class CliOptionsTests
     [InlineData("filters", "--auto", "--zero", "on")]
     [InlineData("filters", "--auto", "--from", "b.json")]
     [InlineData("filters", "--from", "b.json", "--zero", "on")]
+    [InlineData("flash", "a.rom", "--dry-run", "--yes")]
     public void Options_that_exclude_each_other_are_refused(params string[] args)
     {
         Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
@@ -63,6 +65,20 @@ public class CliOptionsTests
     {
         Assert.Throws<ArgumentException>(() => CliOptions.Parse(["restore"]));
         Assert.Equal("b.json", CliOptions.Parse(["restore", "b.json", "--yes"]).BackupFile);
+    }
+
+    [Fact]
+    public void Flash_needs_a_firmware_file_and_takes_the_users_word_and_a_backup_to_resume_from()
+    {
+        var plain = CliOptions.Parse(["flash", "a.rom", "--port", "COM11"]);
+        var resumed = CliOptions.Parse(["flash", "a.rom", "--for-this-reader", "--resume", "b.json", "--yes"]);
+
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["flash"]));
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["flash", "a.rom", "b.rom"]));
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["read", "--for-this-reader"]));
+        Assert.Equal(("a.rom", false, null), (plain.RomFile, plain.ForThisReader, plain.BackupFile));
+        Assert.Equal(
+            ("a.rom", true, "b.json", true), (resumed.RomFile, resumed.ForThisReader, resumed.BackupFile, resumed.Yes));
     }
 
     [Fact]

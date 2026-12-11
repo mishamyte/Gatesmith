@@ -33,6 +33,7 @@ try
         "write" => await Commands.WriteAsync(options, cancel.Token),
         "restore" => await Commands.RestoreAsync(options, cancel.Token),
         "filters" => await FilterCommands.FiltersAsync(options, cancel.Token),
+        "flash" => await FlashCommands.FlashAsync(options, cancel.Token),
         "archive" => ArchiveCommands.Archive(options),
         _ => Commands.Help(),
     };

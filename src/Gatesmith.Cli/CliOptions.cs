@@ -1,6 +1,8 @@
 namespace Gatesmith.Cli;
 
-/// <summary>Command-line options. Only <c>write</c>, <c>restore</c> and <c>filters</c> change a reader.</summary>
+/// <summary>
+/// Command-line options. Only <c>write</c>, <c>restore</c>, <c>filters</c> and <c>flash</c> change a reader.
+/// </summary>
 public sealed class CliOptions
 {
     public const string Usage = """
@@ -13,6 +15,8 @@ public sealed class CliOptions
           gatesmith restore <backup.json>       write a backup's parameters back (same model only)
           gatesmith filters [switches] [options]  change filter switches (Matrix3-NFC / CPZ3NFC in protected
                                                 mode), or run automatic setup with --auto (CP-Z-2, NFC models)
+          gatesmith flash <file.rom> [options]  install firmware (CP-Z-2, Matrix-II MF-I): check the file, backup,
+                                                confirm, update, read again
           gatesmith archive [<session>]         earlier sessions, newest first; with a session, its steps
                                                 (--export <file.zip> saves its folder as one file)
 
@@ -33,6 +37,11 @@ public sealed class CliOptions
           --auto               automatic setup (2C 00): sends no switches; its effect is only partly known
           --from <backup>      write the filter block saved in a backup
 
+        flash:
+          --for-this-reader    the file's banner is shared by images for other readers: install it anyway
+          --resume <backup>    start again on a reader an unfinished update left in update mode (it answers no
+                               read): the backup saved before that update names the reader
+
         options:
           --port <name>        COM11, /dev/ttyUSB0 (default: the only FTDI converter)
           --any-port           allow a port that is not an FTDI converter
@@ -42,8 +51,8 @@ public sealed class CliOptions
           --reveal             keys: show key bytes on screen (never written to the log)
           --log <file>         traffic log path (default: the session folder, printed at the end)
           --no-log             do not write a traffic log
-          --dry-run            write, restore, filters: show the changes, send nothing
-          --yes                write, restore, filters: do not ask for confirmation
+          --dry-run            write, restore, filters, flash: show the changes, send nothing
+          --yes                write, restore, filters, flash: do not ask for confirmation
 
         exit codes: 0 done (writes: verified), 1 reader error or refusal (nothing written), 2 usage, a bad file
         or no converter, 3 written but not verified, maybe written (read the reader again), or a restore that
@@ -78,7 +87,13 @@ public sealed class CliOptions
     /// <summary>Gets a value indicating whether <c>filters</c> sends 2C 00.</summary>
     public bool Auto { get; private init; }
 
-    /// <summary>Gets the backup file for <c>restore</c> and <c>filters --from</c>.</summary>
+    /// <summary>Gets the firmware file for <c>flash</c>.</summary>
+    public string? RomFile { get; private init; }
+
+    /// <summary>Gets a value indicating whether <c>flash</c> installs a file other readers' banners share.</summary>
+    public bool ForThisReader { get; private init; }
+
+    /// <summary>Gets the backup file for <c>restore</c>, <c>filters --from</c> and <c>flash --resume</c>.</summary>
     public string? BackupFile { get; private init; }
 
     /// <summary>Gets the session <c>archive</c> shows.</summary>
@@ -95,15 +110,16 @@ public sealed class CliOptions
         }
 
         var command = args[0];
-        if (command is not ("ports" or "read" or "keys" or "write" or "restore" or "filters" or "archive"))
+        if (command is not ("ports" or "read" or "keys" or "write" or "restore" or "filters" or "flash" or "archive"))
         {
             throw new ArgumentException($"unknown command '{command}'");
         }
 
-        string? port = null, log = null, backup = null, session = null, export = null;
+        string? port = null, log = null, backup = null, session = null, export = null, rom = null;
+        var forThisReader = false;
         bool anyPort = false, probe = false, probeParams = false, reveal = false, technical = false, noLog = false, dryRun = false, yes = false, auto = false;
         var edits = new List<OptionEdit>();
-        var writes = command is "write" or "restore" or "filters";
+        var writes = command is "write" or "restore" or "filters" or "flash";
         for (var i = 1; i < args.Count; i++)
         {
             switch (args[i])
@@ -125,6 +141,15 @@ public sealed class CliOptions
                     break;
                 case "--yes" when writes:
                     yes = true;
+                    break;
+                case var file when command == "flash" && rom is null && !file.StartsWith('-'):
+                    rom = file;
+                    break;
+                case "--for-this-reader" when command == "flash":
+                    forThisReader = true;
+                    break;
+                case "--resume" when command == "flash":
+                    backup = Value(args, ref i);
                     break;
                 case var file when command == "restore" && backup is null && !file.StartsWith('-'):
                     backup = file;
@@ -174,6 +199,11 @@ public sealed class CliOptions
             throw new ArgumentException("writes are always logged: drop --no-log");
         }
 
+        if (command == "flash" && rom is null)
+        {
+            throw new ArgumentException("flash needs a firmware file: gatesmith flash <file.rom>");
+        }
+
         if (command == "restore" && backup is null)
         {
             throw new ArgumentException("restore needs a backup file");
@@ -215,6 +245,8 @@ public sealed class CliOptions
             Auto = auto,
             Edits = edits,
             BackupFile = backup,
+            RomFile = rom,
+            ForThisReader = forThisReader,
             Session = session,
             ExportPath = export,
         };
