@@ -1,0 +1,45 @@
+<!-- A message on a page and the way forward (Controls/NoticeCard.cs). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls">
+    <ControlTheme x:Key="{x:Type c:NoticeCard}" TargetType="c:NoticeCard">
+        <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="14"/>
+        <Setter Property="Padding" Value="22,18"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Name="PART_Text" Text="{TemplateBinding Text}" TextWrapping="Wrap"/>
+                        <ContentPresenter Content="{TemplateBinding Action}"
+                                          IsVisible="{TemplateBinding Action,
+                                                      Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^.muted /template/ TextBlock#PART_Text">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+        </Style>
+        <Style Selector="^.warn">
+            <Setter Property="Background" Value="{DynamicResource Gs.WarnSoft}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.WarnText}"/>
+        </Style>
+        <Style Selector="^.bad">
+            <Setter Property="Background" Value="{DynamicResource Gs.DangerSoft}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.DangerText}"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

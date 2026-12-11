@@ -32,7 +32,9 @@ public abstract class UiTest(UiSession ui)
 
     protected static PreferencesStore Store(TempFolder temp) => new(temp.File(PreferencesStore.FileName));
 
-    /// <summary>Every text shown is a Ukrainian string, a name, a language's own name, or the log folder.</summary>
+    /// <summary>
+    /// Every text shown is a Ukrainian string, a name, a language's own name, the log folder, or a step's number.
+    /// </summary>
     protected static void AssertAllUkrainian(Window window, MainViewModel vm, string where)
     {
         var allowed = Localizer.Strings
@@ -47,7 +49,7 @@ public abstract class UiTest(UiSession ui)
             ])
             .ToHashSet();
 
-        foreach (var text in Texts(window).Where(t => !string.IsNullOrEmpty(t)))
+        foreach (var text in Texts(window).Where(t => !string.IsNullOrEmpty(t) && !t.All(char.IsAsciiDigit)))
         {
             Assert.True(allowed.Contains(text!), $"{where}: '{text}' is not in the Ukrainian table");
         }

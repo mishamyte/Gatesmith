@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:Gatesmith.App.Controls"
+                    xmlns:l="using:Gatesmith.App.Localization"
                     xmlns:vm="using:Gatesmith.App.ViewModels">
     <!-- A field a change sets: its name, then its value before → after. The list's classes style it (Styles.axaml). -->
     <DataTemplate x:Key="ChangeRowTemplate" x:DataType="vm:ChangeRow">
@@ -13,5 +14,40 @@
                 <TextBlock Classes="after" Text="{Binding After}"/>
             </StackPanel>
         </Grid>
+    </DataTemplate>
+
+    <!-- A numbered step of instructions (Border.number in Styles.axaml). -->
+    <DataTemplate x:Key="HelpStepTemplate" x:DataType="vm:HelpStep">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="0,6">
+            <Border Classes="number">
+                <TextBlock Text="{Binding Number}"/>
+            </Border>
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Text}" TextWrapping="Wrap"/>
+        </Grid>
+    </DataTemplate>
+
+    <!-- A change as a small card, its words first and how it ended beside them: History's lists on a phone, and the
+     Reader page's last changes. -->
+    <DataTemplate x:Key="HistoryCardTemplate" x:DataType="vm:HistoryRow">
+        <Border Classes="row">
+            <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap"/>
+                    <c:Badge Grid.Column="1" Text="{Binding Badge}"
+                             IsOk="{Binding IsOk}" IsWarn="{Binding IsWarn}" IsVisible="{Binding IsWrite}"/>
+                </Grid>
+                <WrapPanel ItemSpacing="12">
+                    <TextBlock Classes="muted small" Text="{Binding When}"/>
+                    <TextBlock Classes="optional muted small" Text="{Binding Reader}"/>
+                </WrapPanel>
+                <TextBlock Classes="optional muted small" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}" TextWrapping="Wrap"
+                                     FontFamily="{DynamicResource Gs.MonoFont}"/>
+                <Button Classes="quiet restore" Command="{Binding RestoreCommand}"
+                        IsVisible="{Binding CanRestore}">
+                    <TextBlock Text="{l:Tr History_Restore}" TextWrapping="Wrap"/>
+                </Button>
+            </StackPanel>
+        </Border>
     </DataTemplate>
 </ResourceDictionary>

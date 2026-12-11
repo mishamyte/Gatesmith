@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Gatesmith.App.Controls;
 using Gatesmith.App.ViewModels;
 using Gatesmith.Protocol;
 
@@ -21,7 +22,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp);
         ShowSettings(window);
 
-        Assert.True(Named<Border>(window, "NotConnected").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "NotConnected").IsEffectivelyVisible);
         Click(window, Named<Button>(window, "GoToReader"));
 
         Assert.Same(vm.ReaderNav.Page, vm.Current);
@@ -236,7 +237,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         var (window, _, _) = Connect(temp, new SimReader("01 00 01 0A"));
         ShowSettings(window);
 
-        Assert.True(Named<Border>(window, "Unsupported").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "Unsupported").IsEffectivelyVisible);
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
     });
 
@@ -245,14 +246,14 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, ports) = Connected(temp, new SimReader { ReadStatus = 0x02 });
 
-        Assert.True(Named<Border>(window, "NotRead").IsEffectivelyVisible);
-        Assert.StartsWith("The reader refused to give its settings.", Texts(Named<Border>(window, "NotRead"))[0]);
-        Assert.False(Named<Border>(window, "Unsupported").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "NotRead").IsEffectivelyVisible);
+        Assert.StartsWith("The reader refused to give its settings.", Texts(Named<NoticeCard>(window, "NotRead"))[0]);
+        Assert.False(Named<NoticeCard>(window, "Unsupported").IsEffectivelyVisible);
 
         ports.Reader.ReadStatus = 0x55;
         Click(window, Named<Button>(window, "NotReadAgain"));
 
-        Assert.False(Named<Border>(window, "NotRead").IsEffectivelyVisible);
+        Assert.False(Named<NoticeCard>(window, "NotRead").IsEffectivelyVisible);
         Assert.True(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
     });
 
@@ -298,13 +299,13 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.Equal(
             "The reader accepted the change, but reading it back failed, so it is not confirmed.",
             Named<TextBlock>(window, "Headline").Text);
-        Assert.True(Named<Border>(window, "Stale").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "Stale").IsEffectivelyVisible);
         Assert.False(Named<Button>(window, "Undo").IsEffectivelyVisible);
 
         ports.Reader.GarbleReads = false;
         Click(window, Named<Button>(window, "ReadAgain"));
 
-        Assert.False(Named<Border>(window, "Stale").IsEffectivelyVisible);
+        Assert.False(Named<NoticeCard>(window, "Stale").IsEffectivelyVisible);
         Assert.True(Named<Button>(window, "Undo").IsEffectivelyVisible);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
     });

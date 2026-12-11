@@ -55,6 +55,12 @@
         <Style Selector="v|MainView.compact c|PairPanel">
             <Setter Property="Stacked" Value="True"/>
         </Style>
+        <Style Selector="v|MainView.compact c|Faceplate">
+            <Setter Property="Stacked" Value="True"/>
+        </Style>
+        <Style Selector="v|MainView.compact c|HoldRow">
+            <Setter Property="Stacked" Value="True"/>
+        </Style>
         <!-- A page's title beside its buttons on a phone: one long word ("Считыватель") must still fit. -->
         <Style Selector="v|MainView.compact TextBlock.h1">
             <Setter Property="FontSize" Value="22"/>

@@ -1,0 +1,59 @@
+<!-- A line of what something holds (Controls/HoldRow.cs): caption, value and detail, and the way to change it. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls">
+    <ControlTheme x:Key="{x:Type c:HoldRow}" TargetType="c:HoldRow">
+        <Setter Property="Padding" Value="20,16"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                        <TextBlock Name="PART_Caption" Text="{TemplateBinding Caption}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Gs.Muted}"/>
+                        <StackPanel Name="PART_Value" Grid.Column="1" Spacing="2">
+                            <TextBlock Text="{TemplateBinding Value}" FontSize="16" FontWeight="SemiBold"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Classes="optional" Text="{TemplateBinding Detail}"
+                                       Foreground="{DynamicResource Gs.Muted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ContentPresenter Name="PART_Action" Grid.Column="2" Content="{TemplateBinding Action}"
+                                          VerticalAlignment="Top"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <!-- Set by styles, not in the template, so Stacked can change them. One caption width for every row, so the
+             values line up whatever the language; a longer caption wraps. -->
+        <Style Selector="^ /template/ TextBlock#PART_Caption">
+            <Setter Property="Width" Value="130"/>
+            <Setter Property="Margin" Value="0,2,16,0"/>
+        </Style>
+        <Style Selector="^ /template/ ContentPresenter#PART_Action">
+            <Setter Property="Margin" Value="16,0,0,0"/>
+        </Style>
+        <Style Selector="^.top">
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+
+        <!-- A phone: the caption above the value, in the text column (a span over the Auto columns would widen them
+             and squeeze the text). -->
+        <Style Selector="^[Stacked=True]">
+            <Setter Property="Padding" Value="16,14"/>
+        </Style>
+        <Style Selector="^[Stacked=True] /template/ TextBlock#PART_Caption">
+            <Setter Property="Grid.Column" Value="1"/>
+            <Setter Property="Width" Value="NaN"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style Selector="^[Stacked=True] /template/ StackPanel#PART_Value">
+            <Setter Property="Grid.Row" Value="1"/>
+        </Style>
+        <Style Selector="^[Stacked=True] /template/ ContentPresenter#PART_Action">
+            <Setter Property="Grid.Row" Value="1"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

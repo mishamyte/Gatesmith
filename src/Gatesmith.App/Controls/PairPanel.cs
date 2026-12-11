@@ -5,8 +5,9 @@ using Avalonia.Controls;
 
 /// <summary>
 /// Cards in pairs: side by side, each pair as tall as its taller card, in two equal columns or with the second
-/// <see cref="SideWidth"/> wide; or, when <see cref="Stacked"/> (a phone), one under another at their own heights, as
-/// a squeezed column or equal heights would leave a card unreadable or half empty. Hidden cards take no place: a card
+/// <see cref="SideWidth"/> wide; or, when <see cref="Stacked"/> (a phone) or the first card would be narrower than
+/// <see cref="MainMinWidth"/>, one under another at their own heights, as a squeezed column or equal heights would
+/// leave a card unreadable or half empty. Hidden cards take no place: a card
 /// left alone in its row has the whole row.
 /// </summary>
 public sealed class PairPanel : Panel
@@ -21,9 +22,13 @@ public sealed class PairPanel : Panel
         AvaloniaProperty.Register<PairPanel, double>(
             nameof(SideWidth), double.NaN, validate: v => double.IsNaN(v) || (v >= 0 && double.IsFinite(v)));
 
+    public static readonly StyledProperty<double> MainMinWidthProperty =
+        AvaloniaProperty.Register<PairPanel, double>(
+            nameof(MainMinWidth), 0, validate: v => v >= 0 && double.IsFinite(v));
+
     static PairPanel()
     {
-        AffectsMeasure<PairPanel>(StackedProperty, SpacingProperty, SideWidthProperty);
+        AffectsMeasure<PairPanel>(StackedProperty, SpacingProperty, SideWidthProperty, MainMinWidthProperty);
     }
 
     /// <summary>Gets or sets a value indicating whether the cards stack instead of standing in pairs.</summary>
@@ -45,6 +50,13 @@ public sealed class PairPanel : Panel
     {
         get => GetValue(SideWidthProperty);
         set => SetValue(SideWidthProperty, value);
+    }
+
+    /// <summary>Gets or sets the first card's narrowest width side by side: narrower, the cards stack.</summary>
+    public double MainMinWidth
+    {
+        get => GetValue(MainMinWidthProperty);
+        set => SetValue(MainMinWidthProperty, value);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -102,7 +114,10 @@ public sealed class PairPanel : Panel
 
     private Control[][] Rows(int columns) => [.. Children.Where(c => c.IsVisible).Chunk(columns)];
 
-    /// <summary>One column when stacked; otherwise two, the second <see cref="SideWidth"/> wide or half.</summary>
+    /// <summary>
+    /// One column when stacked or too narrow for <see cref="MainMinWidth"/>; otherwise two, the second
+    /// <see cref="SideWidth"/> wide or half.
+    /// </summary>
     private double[] ColumnWidths(double width)
     {
         if (Stacked)
@@ -113,6 +128,7 @@ public sealed class PairPanel : Panel
         var side = !double.IsNaN(SideWidth) ? SideWidth
             : double.IsInfinity(width) ? width
             : Math.Max(0, (width - Spacing) / 2);
-        return [double.IsInfinity(width) ? width : Math.Max(0, width - Spacing - side), side];
+        var main = double.IsInfinity(width) ? width : Math.Max(0, width - Spacing - side);
+        return main < MainMinWidth ? [width] : [main, side];
     }
 }

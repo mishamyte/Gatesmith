@@ -71,6 +71,23 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task Cards_stack_when_the_first_would_be_narrower_than_its_least_width() => Run(_ =>
+    {
+        var panel = new PairPanel { Spacing = 20, SideWidth = 100, MainMinWidth = 300 };
+        var cards = Cards(panel, 50, 80);
+
+        Lay(panel, 420);
+
+        Assert.Equal(new Rect(0, 0, 300, 80), Slot(cards[0]));
+        Assert.Equal(new Rect(320, 0, 100, 80), Slot(cards[1]));
+
+        Lay(panel, 419);
+
+        Assert.Equal(new Rect(0, 0, 419, 50), Slot(cards[0]));
+        Assert.Equal(new Rect(0, 70, 419, 80), Slot(cards[1]));
+    });
+
+    [Fact]
     public Task A_negative_or_endless_spacing_or_side_width_is_refused() => Run(_ =>
     {
         var panel = new PairPanel();
@@ -78,6 +95,7 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
         Assert.Throws<ArgumentException>(() => panel.Spacing = -1);
         Assert.Throws<ArgumentException>(() => panel.SideWidth = double.PositiveInfinity);
         Assert.Throws<ArgumentException>(() => panel.SideWidth = -1);
+        Assert.Throws<ArgumentException>(() => panel.MainMinWidth = -1);
     });
 
     [Fact]

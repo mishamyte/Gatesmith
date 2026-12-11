@@ -102,32 +102,14 @@
   <data name="Prefs_FolderNotOpened" xml:space="preserve">
     <value>Не вдалося відкрити папку.</value>
   </data>
-  <data name="Task_Settings" xml:space="preserve">
-    <value>Формат виходу, інтерфейс і як зчитувач обробляє картки.</value>
-  </data>
-  <data name="Task_Filters" xml:space="preserve">
-    <value>Які типи карток приймає зчитувач.</value>
-  </data>
   <data name="Task_Firmware" xml:space="preserve">
     <value>Оновити прошивку</value>
-  </data>
-  <data name="Task_FirmwareAbout" xml:space="preserve">
-    <value>Виберіть файл прошивки. Gatesmith перевірить, що він підходить, перш ніж щось надсилати.</value>
-  </data>
-  <data name="Task_History" xml:space="preserve">
-    <value>Кожна зміна цього зчитувача і як її скасувати.</value>
   </data>
   <data name="Reader_NoPorts" xml:space="preserve">
     <value>Конвертер не знайдено</value>
   </data>
-  <data name="Reader_NoPortsHelp" xml:space="preserve">
-    <value>Підключіть конвертер Z-397 до цього пристрою, а зчитувач — до конвертера, і пошукайте знову.</value>
-  </data>
   <data name="Reader_LookAgain" xml:space="preserve">
     <value>Пошукати знову</value>
-  </data>
-  <data name="Reader_ConnectTitle" xml:space="preserve">
-    <value>Підключіть зчитувач</value>
   </data>
   <data name="Reader_ConnectHelp" xml:space="preserve">
     <value>Підключення лише читає зчитувач. Нічого не зміниться, доки ви не застосуєте зміну.</value>
@@ -137,9 +119,6 @@
   </data>
   <data name="Reader_Connecting" xml:space="preserve">
     <value>Читаю зчитувач…</value>
-  </data>
-  <data name="Reader_ConnectingTo" xml:space="preserve">
-    <value>Підключення до {0}…</value>
   </data>
   <data name="Reader_ReadAgain" xml:space="preserve">
     <value>Прочитати знову</value>
@@ -152,9 +131,6 @@
   </data>
   <data name="Reader_Unknown" xml:space="preserve">
     <value>Невідомий зчитувач</value>
-  </data>
-  <data name="Reader_ConnectedOn" xml:space="preserve">
-    <value>{0} · прочитано о {1}</value>
   </data>
   <data name="Reader_PortZ397" xml:space="preserve">
     <value>Z-397 Guard на {0}</value>
@@ -820,10 +796,106 @@
     <value>Не вдалося скопіювати файли, які вела старіша версія Gatesmith.</value>
   </data>
   <data name="Reader_Recent" xml:space="preserve">
-    <value>Останні зміни</value>
+    <value>Змінено за цей сеанс</value>
   </data>
   <data name="Reader_SeeAll" xml:space="preserve">
-    <value>Усе в історії</value>
+    <value>Уся історія</value>
+  </data>
+  <data name="Reader_NoPortsSub" xml:space="preserve">
+    <value>Gatesmith сам знайде Z-397, щойно його під'єднають.</value>
+  </data>
+  <data name="Reader_PlugStep" xml:space="preserve">
+    <value>Під'єднайте Z-397 до USB-порту цього пристрою. Телефону потрібен перехідник USB OTG.</value>
+  </data>
+  <data name="Reader_WireStep" xml:space="preserve">
+    <value>З'єднайте зчитувач із Z-397 і подайте на нього живлення.</value>
+  </data>
+  <data name="Reader_Z397" xml:space="preserve">
+    <value>Конвертер Z-397 Guard</value>
+  </data>
+  <data name="Reader_OtherConverter" xml:space="preserve">
+    <value>USB-конвертер</value>
+  </data>
+  <data name="Reader_PortWhere" xml:space="preserve">
+    <value>Порт {0}</value>
+  </data>
+  <data name="Reader_WhichPort" xml:space="preserve">
+    <value>Під'єднано кілька конвертерів. До якого з них підключено зчитувач?</value>
+  </data>
+  <data name="Reader_TryNow" xml:space="preserve">
+    <value>Спробувати зараз</value>
+  </data>
+  <data name="Reader_ConnectAgain" xml:space="preserve">
+    <value>Підключити знову</value>
+  </data>
+  <data name="Reader_AutoOff" xml:space="preserve">
+    <value>Автоматичне підключення вимкнено, тож Gatesmith чекає на вас.</value>
+  </data>
+  <data name="Reader_AutoOn" xml:space="preserve">
+    <value>Увімкнути</value>
+  </data>
+  <data name="Reader_AutoNoZ397" xml:space="preserve">
+    <value>Автоматично Gatesmith підключається лише до Z-397.</value>
+  </data>
+  <data name="Reader_AutoWaits" xml:space="preserve">
+    <value>Gatesmith підключається автоматично один раз після кожного під'єднання конвертера, тож зараз чекає на вас.</value>
+  </data>
+  <data name="Reader_AutoMany" xml:space="preserve">
+    <value>Автоматично Gatesmith підключається, лише коли під'єднано один Z-397.</value>
+  </data>
+  <data name="Reader_StatusConnected" xml:space="preserve">
+    <value>Підключено</value>
+  </data>
+  <data name="Reader_StatusUpdateMode" xml:space="preserve">
+    <value>Чекає в режимі оновлення</value>
+  </data>
+  <data name="Reader_StatusUpdating" xml:space="preserve">
+    <value>Оновлюється прошивка</value>
+  </data>
+  <data name="Reader_ReadAt" xml:space="preserve">
+    <value>Прочитано о {0}</value>
+  </data>
+  <data name="Reader_FinishUpdate" xml:space="preserve">
+    <value>Завершити оновлення</value>
+  </data>
+  <data name="Reader_Output" xml:space="preserve">
+    <value>Вихід</value>
+  </data>
+  <data name="Reader_CardCheck" xml:space="preserve">
+    <value>Перевірка карток</value>
+  </data>
+  <data name="Reader_Change" xml:space="preserve">
+    <value>Змінити</value>
+  </data>
+  <data name="Reader_SeeFilters" xml:space="preserve">
+    <value>Відкрити фільтри</value>
+  </data>
+  <data name="Reader_Update" xml:space="preserve">
+    <value>Оновити</value>
+  </data>
+  <data name="Reader_SwitchesOn" xml:space="preserve">
+    <value>Увімкнено: {0}.</value>
+  </data>
+  <data name="Reader_SwitchesOff" xml:space="preserve">
+    <value>Усі перемикачі вимкнено.</value>
+  </data>
+  <data name="Reader_FiltersOnOff" xml:space="preserve">
+    <value>Увімкнено {0}, вимкнено {1}</value>
+  </data>
+  <data name="Reader_FiltersNotShown" xml:space="preserve">
+    <value>Не показано</value>
+  </data>
+  <data name="Reader_FiltersWhy" xml:space="preserve">
+    <value>Чому, сказано на сторінці «Фільтри».</value>
+  </data>
+  <data name="Reader_FiltersAuto" xml:space="preserve">
+    <value>Зчитувач встановлює їх сам, автоматичним налаштуванням у майстер-режимі.</value>
+  </data>
+  <data name="Reader_FiltersReadOnly" xml:space="preserve">
+    <value>Показано, як прочитано: на цій моделі Gatesmith їх не змінює.</value>
+  </data>
+  <data name="Reader_FirmwareFiles" xml:space="preserve">
+    <value>Оновлення надходять як файли .rom від Iron Logic.</value>
   </data>
   <data name="History_RestoreNotHere" xml:space="preserve">
     <value>Gatesmith не може змінювати налаштування цього зчитувача, тож не може їх повернути.</value>

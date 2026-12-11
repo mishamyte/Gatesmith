@@ -11,6 +11,10 @@
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/NavButton.axaml"/>
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/TabButton.axaml"/>
                 <ResourceInclude Source="avares://Gatesmith.App/Themes/Templates.axaml"/>
+                <ResourceInclude Source="avares://Gatesmith.App/Themes/Faceplate.axaml"/>
+                <ResourceInclude Source="avares://Gatesmith.App/Themes/HoldRow.axaml"/>
+                <ResourceInclude Source="avares://Gatesmith.App/Themes/NoticeCard.axaml"/>
+                <ResourceInclude Source="avares://Gatesmith.App/Themes/Badge.axaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

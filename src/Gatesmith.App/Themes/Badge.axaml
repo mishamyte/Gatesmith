@@ -1,0 +1,36 @@
+<!-- How something ended, as a small rounded label (Controls/Badge.cs). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls">
+    <ControlTheme x:Key="{x:Type c:Badge}" TargetType="c:Badge">
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="999"/>
+        <Setter Property="Padding" Value="10,3"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                    <TextBlock Text="{TemplateBinding Text}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^[IsOk=True]">
+            <Setter Property="Background" Value="{DynamicResource Gs.OkSoft}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.OkText}"/>
+        </Style>
+        <Style Selector="^[IsWarn=True]">
+            <Setter Property="Background" Value="{DynamicResource Gs.WarnSoft}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.WarnText}"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

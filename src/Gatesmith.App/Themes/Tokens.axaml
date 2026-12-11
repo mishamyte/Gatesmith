@@ -32,6 +32,10 @@
             <SolidColorBrush x:Key="Gs.DangerSoft" Color="#3A1D1B"/>
             <SolidColorBrush x:Key="Gs.Off" Color="#4F5B66"/>
             <SolidColorBrush x:Key="Gs.Scrim" Color="#B3000000"/>
+            <!-- The reader's faceplate: a dark plate in either theme, a shade lighter than the page here. -->
+            <SolidColorBrush x:Key="Gs.Plate" Color="#222C36"/>
+            <SolidColorBrush x:Key="Gs.PlateBorder" Color="#33404C"/>
+            <SolidColorBrush x:Key="Gs.PlateTile" Color="#2E3A46"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="Gs.Bg" Color="#E9EDF0"/>
@@ -65,8 +69,21 @@
             <SolidColorBrush x:Key="Gs.DangerSoft" Color="#FDECEA"/>
             <SolidColorBrush x:Key="Gs.Off" Color="#7D8B99"/>
             <SolidColorBrush x:Key="Gs.Scrim" Color="#801C242C"/>
+            <SolidColorBrush x:Key="Gs.Plate" Color="#1C242C"/>
+            <SolidColorBrush x:Key="Gs.PlateBorder" Color="#1C242C"/>
+            <SolidColorBrush x:Key="Gs.PlateTile" Color="#2A3540"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
+
+    <!-- On the faceplate, in both themes: its lines, text and status light (green on, yellow waiting). -->
+    <SolidColorBrush x:Key="Gs.PlateLine" Color="#4A5764"/>
+    <SolidColorBrush x:Key="Gs.PlateText" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Gs.PlateMuted" Color="#A9B6C2"/>
+    <SolidColorBrush x:Key="Gs.PlateStatus" Color="#D5DEE6"/>
+    <SolidColorBrush x:Key="Gs.Led" Color="#3DDC84"/>
+    <SolidColorBrush x:Key="Gs.LedHalo" Color="#2E3DDC84"/>
+    <SolidColorBrush x:Key="Gs.LedWait" Color="#F5C518"/>
+    <SolidColorBrush x:Key="Gs.LedWaitHalo" Color="#2EF5C518"/>
 
     <!-- IBM Plex Sans (SIL Open Font License, Assets/Fonts/OFL.txt) has Latin and Cyrillic. It is in the app itself,
          so no head has to register a font. -->

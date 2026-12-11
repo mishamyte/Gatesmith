@@ -24,35 +24,25 @@
         <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
         <TextBlock Name="SettingsNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
 
-        <Border Name="NotConnected" Classes="card" IsVisible="{Binding NotConnected}">
-            <StackPanel Spacing="10">
-                <TextBlock Classes="muted" Text="{l:Tr Settings_Connect}" TextWrapping="Wrap"/>
-                <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
-                        Command="{Binding GoToReaderCommand}"/>
-            </StackPanel>
-        </Border>
+        <c:NoticeCard Name="NotConnected" Classes="muted" Text="{l:Tr Settings_Connect}"
+                      IsVisible="{Binding NotConnected}">
+            <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
+                    Command="{Binding GoToReaderCommand}"/>
+        </c:NoticeCard>
 
-        <Border Name="Unsupported" Classes="card" IsVisible="{Binding Unsupported}">
-            <TextBlock Classes="muted" Text="{l:Tr Settings_Unsupported}" TextWrapping="Wrap"/>
-        </Border>
+        <c:NoticeCard Name="Unsupported" Classes="muted" Text="{l:Tr Settings_Unsupported}"
+                      IsVisible="{Binding Unsupported}"/>
 
-        <Border Name="NotRead" Classes="card"
-                IsVisible="{Binding ParamsNote, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <StackPanel Spacing="10">
-                <TextBlock Classes="muted" Text="{Binding ParamsNote}" TextWrapping="Wrap"/>
-                <Button Name="NotReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
-                        Command="{Binding ReadAgainCommand}"
-                        IsEnabled="{Binding !IsBusy}"/>
-            </StackPanel>
-        </Border>
+        <c:NoticeCard Name="NotRead" Classes="muted" Text="{Binding ParamsNote}">
+            <Button Name="NotReadAgain" Classes="quiet" Content="{l:Tr Reader_ReadAgain}"
+                    Command="{Binding ReadAgainCommand}"
+                    IsEnabled="{Binding !IsBusy}"/>
+        </c:NoticeCard>
 
-        <Border Name="Stale" Classes="card" IsVisible="{Binding IsStale}">
-            <StackPanel Spacing="10">
-                <TextBlock Text="{l:Tr Settings_Stale}" TextWrapping="Wrap"/>
-                <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
-                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
-            </StackPanel>
-        </Border>
+        <c:NoticeCard Name="Stale" Text="{l:Tr Settings_Stale}" IsVisible="{Binding IsStale}">
+            <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
+                    Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+        </c:NoticeCard>
 
         <!-- Edit -->
         <StackPanel Name="Edit" Spacing="16" IsVisible="{Binding IsEditing}">

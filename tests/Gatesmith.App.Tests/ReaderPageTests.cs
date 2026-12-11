@@ -1,6 +1,7 @@
 namespace Gatesmith.App.Tests;
 
 using Avalonia.Controls;
+using Gatesmith.App.Controls;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Preferences;
 using Gatesmith.Device;
@@ -29,29 +30,31 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "LookAgain"));
 
         Assert.DoesNotContain("No converter found", Texts(window));
-        Assert.Equal(["Z-397 Guard on COM11"], CheckedRadios(window, "port"));
+        Assert.Equal("Z-397 Guard converter", Named<TextBlock>(window, "PortName").Text);
+        Assert.Equal("Port COM11", Named<TextBlock>(window, "PortWhere").Text);
+        Assert.Empty(CheckedRadios(window, "port"));
         Assert.Empty(ports.Opened);
     });
 
     [Fact]
-    public Task Connecting_shows_a_spinner_until_the_first_read_ends() => Run(temp =>
+    public Task Connecting_says_it_reads_on_the_converter_card_until_the_first_read_ends() => Run(temp =>
     {
         var gate = new TaskCompletionSource();
         var (window, _, _) = Connect(temp, new SimReader { Gate = gate.Task });
         Dispatch();
-        var connecting = Named<TextBlock>(window, "ConnectingTo").Text;
-        var shown = (Named<Border>(window, "ConnectingCard").IsEffectivelyVisible,
-            Named<Border>(window, "ConnectCard").IsEffectivelyVisible,
-            Named<Control>(window, "Model").IsEffectivelyVisible);
+        var connecting = Named<TextBlock>(window, "ConnectText").Text;
+        var shown = (Named<Border>(window, "ConnectCard").IsEffectivelyVisible,
+            Named<Button>(window, "Connect").IsEffectivelyEnabled,
+            Named<Faceplate>(window, "Faceplate").IsEffectivelyVisible);
         var status = Named<TextBlock>(window, "Status").Text;
         Snapshot(window, "Light-English-reader-connecting");
         gate.SetResult();
         Dispatch();
 
-        Assert.Equal("Connecting to Z-397 Guard on COM11…", connecting);
+        Assert.Equal("Reading the reader…", connecting);
         Assert.Equal((true, false, false), shown);
         Assert.Equal("Connecting…", status);
-        Assert.False(Named<Border>(window, "ConnectingCard").IsEffectivelyVisible);
+        Assert.False(Named<Border>(window, "ConnectCard").IsEffectivelyVisible);
         Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
         Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
     });
@@ -88,11 +91,16 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         ports.Ports.Add(FakeReaderPorts.Z397);
         Watch(vm);
 
-        Assert.Equal(["Z-397 Guard on COM11"], CheckedRadios(window, "port"));
+        Assert.Equal("Z-397 Guard converter", Named<TextBlock>(window, "PortName").Text);
+        Assert.Equal(
+            "Connecting automatically is off, so Gatesmith waits for you.",
+            Named<TextBlock>(window, "WaitReason").Text);
         Assert.Empty(ports.Opened);
 
-        ShowPreferences(window);
-        Click(window, Named<ToggleSwitch>(window, "AutoConnect"));
+        // Turned on again from the reader page, where it says why it waits.
+        Click(window, Named<Button>(window, "ConnectByItself"));
+        Dispatch();
+        Assert.True(Store(temp).Load().Preferences.AutoConnect);
         Watch(vm);
 
         Assert.Equal(["COM11"], ports.Opened);
@@ -109,9 +117,12 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
         Assert.Equal("Firmware 0.0.15", Named<TextBlock>(window, "Firmware").Text);
-        Assert.Equal("Protected mode", Named<TextBlock>(window, "Mode").Text);
-        Assert.StartsWith("Only cards prepared with the reader's key work", Named<TextBlock>(window, "ModeHelp").Text);
-        Assert.StartsWith("Z-397 Guard on COM11 · read at ", Named<TextBlock>(window, "Connection").Text);
+        Assert.Equal("Protected mode", Named<HoldRow>(window, "ModeRow").Value);
+        Assert.StartsWith("Only cards prepared with the reader's key work", Named<HoldRow>(window, "ModeRow").Detail);
+        Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Port").Text);
+        Assert.StartsWith("Read at ", Named<TextBlock>(window, "ReadAt").Text);
+        Assert.Equal("Connected", Named<Faceplate>(window, "Faceplate").Status);
+        Assert.Equal("Factory settings", Named<HoldRow>(window, "OutputRow").Value);
         Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
         Assert.Contains("connected", Named<Avalonia.Controls.Shapes.Ellipse>(window, "StatusDot").Classes);
         Assert.All(ports.Reader.Commands, c => Assert.Contains(c, ReadOnly));
@@ -165,11 +176,12 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Assert.False(vm.Preferences.Current.AutoConnect);
         Assert.StartsWith(
             "Another program is using this port, such as Iron Logic's configurator or a terminal.",
-            Named<TextBlock>(window, "ConnectProblem").Text);
+            Named<NoticeCard>(window, "ConnectProblem").Text);
         Assert.Null(Named<TextBlock>(window, "Problem").Text);
         Assert.Equal("Z-397 Guard on COM11: port in use", Named<TextBlock>(window, "Status").Text);
         Assert.False(vm.IsConnected);
         Assert.True(Named<Button>(window, "Connect").IsEffectivelyVisible);
+        Assert.Equal("Try now", Named<TextBlock>(window, "ConnectText").Text);
 
         ports.OpenFailure = null;
         Watch(vm);
@@ -219,7 +231,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         // The port is still listed, so the problem shows beside it, where Connect tries again.
         Assert.Equal(
-            "The converter was unplugged or the port closed.", Named<TextBlock>(window, "ConnectProblem").Text);
+            "The converter was unplugged or the port closed.", Named<NoticeCard>(window, "ConnectProblem").Text);
         Assert.False(vm.IsConnected);
         Assert.True(ports.Reader.Closed);
         Assert.Equal("No reader connected", Named<TextBlock>(window, "Status").Text);
@@ -238,11 +250,11 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
-    public Task A_task_card_opens_its_page() => Run(temp =>
+    public Task Change_beside_what_the_reader_holds_opens_its_page() => Run(temp =>
     {
         var (window, vm, _) = Connect(temp);
 
-        Click(window, Named<Button>(window, "SettingsTask"));
+        Click(window, Named<Button>(window, "ChangeSettings"));
 
         Assert.Same(vm.SettingsNav.Page, vm.Current);
         Assert.Equal(["SettingsButton"], Checked(window));
@@ -259,7 +271,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Assert.Equal("Z-2 USB MF", Named<TextBlock>(window, "Model").Text);
         Assert.Equal(
             "A desktop reader: Gatesmith reads it but does not change its settings.",
-            Named<TextBlock>(window, "Note").Text);
+            Named<NoticeCard>(window, "Note").Text);
         Assert.DoesNotContain(Command.ReadParams, ports.Reader.Commands);
     });
 
@@ -271,7 +283,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.StartsWith("The reader refused to give its settings.", Named<TextBlock>(window, "Note").Text);
+        Assert.StartsWith("The reader refused to give its settings.", Named<NoticeCard>(window, "Note").Text);
         Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
     });
 
@@ -283,7 +295,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.StartsWith("The reader sent only part of its settings.", Named<TextBlock>(window, "Note").Text);
+        Assert.StartsWith("The reader sent only part of its settings.", Named<NoticeCard>(window, "Note").Text);
     });
 
     [Fact]
@@ -295,7 +307,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Connect"));
 
         Assert.Equal("Прошивка 0.0.15", Named<TextBlock>(window, "Firmware").Text);
-        Assert.Equal("Захищений режим", Named<TextBlock>(window, "Mode").Text);
+        Assert.Equal("Захищений режим", Named<HoldRow>(window, "ModeRow").Value);
         Assert.Equal("Z-397 Guard на COM11", Named<TextBlock>(window, "Status").Text);
         Assert.Equal("Конвертер не знайдено", Localizer.Instance["Reader_NoPorts"]);
         Assert.True(vm.IsConnected);

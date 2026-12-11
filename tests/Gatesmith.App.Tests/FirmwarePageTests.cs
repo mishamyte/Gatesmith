@@ -1,6 +1,7 @@
 namespace Gatesmith.App.Tests;
 
 using Avalonia.Controls;
+using Gatesmith.App.Controls;
 using Gatesmith.App.Readers;
 using Gatesmith.App.ViewModels;
 using Gatesmith.Device;
@@ -45,7 +46,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp);
         ShowFirmware(window);
 
-        Assert.True(Named<Border>(window, "NotConnected").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "NotConnected").IsEffectivelyVisible);
         Click(window, Named<Button>(window, "GoToReader"));
 
         Assert.Same(vm.ReaderNav.Page, vm.Current);
@@ -123,12 +124,12 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.True(vm.Reader.IsStale);
         Snapshot(window, "Light-English-firmware-stopped");
         Click(window, Named<RadioButton>(window, "ReaderButton"));
-        Assert.StartsWith("An update did not finish", Named<TextBlock>(window, "Note").Text);
+        Assert.StartsWith("An update did not finish", Named<NoticeCard>(window, "Note").Text);
         ShowFirmware(window);
 
         Click(window, Named<Button>(window, "Again"));
-        Assert.True(Named<Border>(window, "InUpdateMode").IsEffectivelyVisible);
-        Assert.False(Named<Border>(window, "Stale").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible);
+        Assert.False(Named<NoticeCard>(window, "Stale").IsEffectivelyVisible);
         Assert.Equal("This file fits your reader", Named<TextBlock>(window, "Verdict").Text);
         flasher.PauseAt = null;
         Click(window, Named<Button>(window, "Start"));
@@ -218,10 +219,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
         Assert.False(Named<Button>(window, "Again").IsEffectivelyVisible);
         Click(window, Named<Button>(window, "BackToReader"));
-        Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "Note").Text);
+        Assert.EndsWith(StuckEnding, Named<NoticeCard>(window, "Note").Text);
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
-        Assert.False(Named<Border>(window, "InUpdateMode").IsEffectivelyVisible);
+        Assert.False(Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible);
         Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
         Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
     });

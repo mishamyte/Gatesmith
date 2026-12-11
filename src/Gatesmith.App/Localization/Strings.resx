@@ -102,32 +102,14 @@
   <data name="Prefs_FolderNotOpened" xml:space="preserve">
     <value>The folder could not be opened.</value>
   </data>
-  <data name="Task_Settings" xml:space="preserve">
-    <value>Output format, interface and how the reader handles cards.</value>
-  </data>
-  <data name="Task_Filters" xml:space="preserve">
-    <value>Which card types the reader accepts.</value>
-  </data>
   <data name="Task_Firmware" xml:space="preserve">
     <value>Update firmware</value>
-  </data>
-  <data name="Task_FirmwareAbout" xml:space="preserve">
-    <value>Choose a firmware file. Gatesmith checks it fits before anything is sent.</value>
-  </data>
-  <data name="Task_History" xml:space="preserve">
-    <value>Every change made to this reader, and how to undo it.</value>
   </data>
   <data name="Reader_NoPorts" xml:space="preserve">
     <value>No converter found</value>
   </data>
-  <data name="Reader_NoPortsHelp" xml:space="preserve">
-    <value>Plug the Z-397 converter into this device and the reader into the converter, then look again.</value>
-  </data>
   <data name="Reader_LookAgain" xml:space="preserve">
     <value>Look again</value>
-  </data>
-  <data name="Reader_ConnectTitle" xml:space="preserve">
-    <value>Connect a reader</value>
   </data>
   <data name="Reader_ConnectHelp" xml:space="preserve">
     <value>Connecting only reads the reader. Nothing changes until you apply a change.</value>
@@ -137,9 +119,6 @@
   </data>
   <data name="Reader_Connecting" xml:space="preserve">
     <value>Reading the reader…</value>
-  </data>
-  <data name="Reader_ConnectingTo" xml:space="preserve">
-    <value>Connecting to {0}…</value>
   </data>
   <data name="Reader_ReadAgain" xml:space="preserve">
     <value>Read again</value>
@@ -152,9 +131,6 @@
   </data>
   <data name="Reader_Unknown" xml:space="preserve">
     <value>Unknown reader</value>
-  </data>
-  <data name="Reader_ConnectedOn" xml:space="preserve">
-    <value>{0} · read at {1}</value>
   </data>
   <data name="Reader_PortZ397" xml:space="preserve">
     <value>Z-397 Guard on {0}</value>
@@ -820,10 +796,106 @@
     <value>The files an older Gatesmith kept could not be copied in.</value>
   </data>
   <data name="Reader_Recent" xml:space="preserve">
-    <value>Recent changes</value>
+    <value>Changed this session</value>
   </data>
   <data name="Reader_SeeAll" xml:space="preserve">
-    <value>See all in History</value>
+    <value>All history</value>
+  </data>
+  <data name="Reader_NoPortsSub" xml:space="preserve">
+    <value>Gatesmith finds the Z-397 by itself once it is plugged in.</value>
+  </data>
+  <data name="Reader_PlugStep" xml:space="preserve">
+    <value>Plug the Z-397 into a USB port of this device. A phone needs a USB OTG adapter.</value>
+  </data>
+  <data name="Reader_WireStep" xml:space="preserve">
+    <value>Wire the reader to the Z-397 and power it.</value>
+  </data>
+  <data name="Reader_Z397" xml:space="preserve">
+    <value>Z-397 Guard converter</value>
+  </data>
+  <data name="Reader_OtherConverter" xml:space="preserve">
+    <value>USB serial converter</value>
+  </data>
+  <data name="Reader_PortWhere" xml:space="preserve">
+    <value>Port {0}</value>
+  </data>
+  <data name="Reader_WhichPort" xml:space="preserve">
+    <value>More than one converter is plugged in. Which one is the reader wired to?</value>
+  </data>
+  <data name="Reader_TryNow" xml:space="preserve">
+    <value>Try now</value>
+  </data>
+  <data name="Reader_ConnectAgain" xml:space="preserve">
+    <value>Connect again</value>
+  </data>
+  <data name="Reader_AutoOff" xml:space="preserve">
+    <value>Connecting automatically is off, so Gatesmith waits for you.</value>
+  </data>
+  <data name="Reader_AutoOn" xml:space="preserve">
+    <value>Turn it on</value>
+  </data>
+  <data name="Reader_AutoNoZ397" xml:space="preserve">
+    <value>Gatesmith connects automatically only to a Z-397.</value>
+  </data>
+  <data name="Reader_AutoWaits" xml:space="preserve">
+    <value>Gatesmith connects automatically once each time the converter is plugged in, so now it waits for you.</value>
+  </data>
+  <data name="Reader_AutoMany" xml:space="preserve">
+    <value>Gatesmith connects automatically only when one Z-397 is plugged in.</value>
+  </data>
+  <data name="Reader_StatusConnected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Reader_StatusUpdateMode" xml:space="preserve">
+    <value>Waiting in update mode</value>
+  </data>
+  <data name="Reader_StatusUpdating" xml:space="preserve">
+    <value>Updating firmware</value>
+  </data>
+  <data name="Reader_ReadAt" xml:space="preserve">
+    <value>Read at {0}</value>
+  </data>
+  <data name="Reader_FinishUpdate" xml:space="preserve">
+    <value>Finish the update</value>
+  </data>
+  <data name="Reader_Output" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="Reader_CardCheck" xml:space="preserve">
+    <value>Card check</value>
+  </data>
+  <data name="Reader_Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="Reader_SeeFilters" xml:space="preserve">
+    <value>See filters</value>
+  </data>
+  <data name="Reader_Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Reader_SwitchesOn" xml:space="preserve">
+    <value>On: {0}.</value>
+  </data>
+  <data name="Reader_SwitchesOff" xml:space="preserve">
+    <value>Every switch is off.</value>
+  </data>
+  <data name="Reader_FiltersOnOff" xml:space="preserve">
+    <value>{0} on, {1} off</value>
+  </data>
+  <data name="Reader_FiltersNotShown" xml:space="preserve">
+    <value>Not shown</value>
+  </data>
+  <data name="Reader_FiltersWhy" xml:space="preserve">
+    <value>The Filters page says why.</value>
+  </data>
+  <data name="Reader_FiltersAuto" xml:space="preserve">
+    <value>The reader sets them itself, by automatic setup in master mode.</value>
+  </data>
+  <data name="Reader_FiltersReadOnly" xml:space="preserve">
+    <value>Shown as read: Gatesmith does not change them on this model.</value>
+  </data>
+  <data name="Reader_FirmwareFiles" xml:space="preserve">
+    <value>Updates come as .rom files from Iron Logic.</value>
   </data>
   <data name="History_RestoreNotHere" xml:space="preserve">
     <value>Gatesmith cannot change this reader's settings, so it cannot set them back.</value>

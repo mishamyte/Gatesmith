@@ -93,25 +93,18 @@
         <TextBlock Name="RecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
         <TextBlock Name="FirmwareNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
 
-        <Border Name="NotConnected" Classes="card" IsVisible="{Binding NotConnected}">
-            <StackPanel Spacing="10">
-                <TextBlock Classes="muted" Text="{l:Tr Firmware_Connect}" TextWrapping="Wrap"/>
-                <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
-                        Command="{Binding GoToReaderCommand}"/>
-            </StackPanel>
-        </Border>
+        <c:NoticeCard Name="NotConnected" Classes="muted" Text="{l:Tr Firmware_Connect}"
+                      IsVisible="{Binding NotConnected}">
+            <Button Name="GoToReader" Classes="quiet" Content="{l:Tr Settings_GoToReader}"
+                    Command="{Binding GoToReaderCommand}"/>
+        </c:NoticeCard>
 
-        <Border Name="Stale" Classes="card" IsVisible="{Binding IsStale}">
-            <StackPanel Spacing="10">
-                <TextBlock Text="{l:Tr Reader_NoteStale}" TextWrapping="Wrap"/>
-                <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
-                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
-            </StackPanel>
-        </Border>
+        <c:NoticeCard Name="Stale" Text="{l:Tr Reader_NoteStale}" IsVisible="{Binding IsStale}">
+            <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
+                    Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+        </c:NoticeCard>
 
-        <Border Name="InUpdateMode" Classes="card" IsVisible="{Binding InUpdateMode}">
-            <TextBlock Text="{l:Tr Firmware_InUpdateMode}" TextWrapping="Wrap"/>
-        </Border>
+        <c:NoticeCard Name="InUpdateMode" Text="{l:Tr Firmware_InUpdateMode}" IsVisible="{Binding InUpdateMode}"/>
 
         <!-- Step 1: the file and whether it fits; what happens next. -->
         <c:PairPanel Name="Choose" SideWidth="340" Spacing="24" IsVisible="{Binding IsChoosing}">

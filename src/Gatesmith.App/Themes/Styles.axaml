@@ -185,15 +185,59 @@
         <Setter Property="Background" Value="{DynamicResource Gs.Changed}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.ChangedLine}"/>
     </Style>
+    <!-- Under a change's words, as long as its language makes it: it wraps rather than pushing the row wide. -->
+    <Style Selector="Button.restore">
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Padding" Value="16,6"/>
+        <Setter Property="Margin" Value="0,6,0,0"/>
+    </Style>
     <!-- List rows (History, recent changes): a line above each. -->
     <Style Selector="Border.row">
         <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
         <Setter Property="BorderThickness" Value="0,1,0,0"/>
         <Setter Property="Padding" Value="20,12"/>
     </Style>
-    <!-- A chip saying how a change ended, in a list row. -->
-    <Style Selector="Border.chip.badge">
-        <Setter Property="HorizontalAlignment" Value="Left"/>
+    <!-- A button on the faceplate (Controls/Faceplate.cs): outlined in the plate's line colour. -->
+    <Style Selector="Button.plate">
+        <Setter Property="MinHeight" Value="40"/>
+        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.PlateLine}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.PlateText}"/>
+    </Style>
+    <Style Selector="Button.plate:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Gs.PlateTile}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.PlateLine}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.PlateText}"/>
+    </Style>
+    <Style Selector="Button.plate:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Gs.PlateLine}"/>
+    </Style>
+    <Style Selector="Button.plate:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.PlateLine}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.PlateMuted}"/>
+    </Style>
+    <Style Selector="Button.plate.icon">
+        <Setter Property="Width" Value="40"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <!-- The number of a step in instructions. -->
+    <Style Selector="Border.number">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="CornerRadius" Value="14"/>
+        <Setter Property="Background" Value="{DynamicResource Gs.Bg}"/>
         <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+    <Style Selector="Border.number TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 </Styles>

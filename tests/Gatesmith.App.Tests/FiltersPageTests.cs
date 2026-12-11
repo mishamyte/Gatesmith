@@ -2,6 +2,7 @@ namespace Gatesmith.App.Tests;
 
 using Avalonia.Controls;
 using Avalonia.Input;
+using Gatesmith.App.Controls;
 using Gatesmith.App.ViewModels;
 using Gatesmith.Protocol;
 
@@ -22,7 +23,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp);
         ShowFilters(window);
 
-        Assert.True(Named<Border>(window, "NotConnected").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "NotConnected").IsEffectivelyVisible);
         Click(window, Named<Button>(window, "GoToReader"));
 
         Assert.Same(vm.ReaderNav.Page, vm.Current);
@@ -34,7 +35,8 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, _, _) = Connect(temp, new SimReader { Filters = SimReader.DefaultFilters });
         ShowFilters(window);
 
-        Assert.Contains("Gatesmith cannot change this reader's filters.", Texts(Named<Border>(window, "FiltersNote")));
+        Assert.Contains(
+            "Gatesmith cannot change this reader's filters.", Texts(Named<NoticeCard>(window, "FiltersNote")));
         var on = Texts(Named<ItemsControl>(window, "On"));
         Assert.Contains("Filter 1", on);
         Assert.Contains("MF3", on);
@@ -53,7 +55,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, _, _) = Connect(temp, new SimReader("01 00 00 0A"));
         ShowFilters(window);
 
-        Assert.True(Named<Border>(window, "FiltersNote").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "FiltersNote").IsEffectivelyVisible);
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
         Assert.False(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
     });
@@ -67,7 +69,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains(
             "The filters were not read: the reader gives them only in protected mode. Read it again once it is in "
             + "protected mode.",
-            Texts(Named<Border>(window, "FiltersNote")));
+            Texts(Named<NoticeCard>(window, "FiltersNote")));
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
     });
 
