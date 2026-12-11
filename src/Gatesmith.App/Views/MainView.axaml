@@ -38,7 +38,8 @@
             <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
         </Style>
 
-        <!-- Wide: the sidebar. Compact (a phone, a narrow window): a top bar with Preferences, and tabs below. -->
+        <!-- Wide: the sidebar. Compact (a phone, a narrow window): a top bar whose menu has Preferences, and tabs
+             below for the pages. -->
         <Style Selector="Border#TopBar, Border#TabBar">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
@@ -59,12 +60,12 @@
         </Style>
         <Style Selector="RadioButton.tab Border.pill">
             <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Padding" Value="18,4"/>
+            <Setter Property="Padding" Value="16,4"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
         </Style>
+        <!-- Colour and the pill mark the page shown; bold would widen the label and move the tabs. -->
         <Style Selector="RadioButton.tab:checked">
             <Setter Property="Foreground" Value="{DynamicResource Gs.AccentText}"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="RadioButton.tab:checked Border.pill">
             <Setter Property="Background" Value="{DynamicResource Gs.AccentSoft}"/>
@@ -149,10 +150,19 @@
                             Foreground="{DynamicResource Gs.Accent}"/>
                 <TextBlock Grid.Column="1" Text="Gatesmith" FontSize="18" FontWeight="Bold" Margin="10,0"
                            VerticalAlignment="Center"/>
-                <Button Name="PreferencesTab" Grid.Column="2" Classes="quiet icon"
-                        Command="{Binding OpenPreferencesCommand}"
-                        ToolTip.Tip="{l:Tr Nav_Preferences}" AutomationProperties.Name="{l:Tr Nav_Preferences}">
-                    <c:LineIcon Data="{StaticResource Icon.Preferences}" Width="20" Height="20"/>
+                <Button Name="MoreMenu" Grid.Column="2" Classes="quiet icon"
+                        ToolTip.Tip="{l:Tr Nav_More}" AutomationProperties.Name="{l:Tr Nav_More}">
+                    <c:LineIcon Data="{StaticResource Icon.More}" Width="20" Height="20" StrokeThickness="3"/>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Name="PreferencesItem" Header="{l:Tr Nav_Preferences}"
+                                      Command="{Binding OpenPreferencesCommand}">
+                                <MenuItem.Icon>
+                                    <c:LineIcon Data="{StaticResource Icon.Preferences}" Width="18" Height="18"/>
+                                </MenuItem.Icon>
+                            </MenuItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
                 </Button>
             </Grid>
         </Border>
@@ -177,10 +187,10 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- Filters opens from its card on the Reader page, Preferences from the top bar. -->
+        <!-- Every page but Preferences, which the top bar's menu opens. -->
         <Border Name="TabBar" Grid.Column="1" Grid.Row="2" Background="{DynamicResource Gs.Surface}"
                 BorderBrush="{DynamicResource Gs.Border}" BorderThickness="0,1,0,0" Padding="4,6,4,8">
-            <UniformGrid Columns="4">
+            <c:TabStrip>
                 <RadioButton Name="ReaderTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
                              IsChecked="{Binding ReaderNav.IsSelected}">
                     <StackPanel Spacing="4">
@@ -197,6 +207,15 @@
                             <c:LineIcon Data="{StaticResource Icon.Settings}" Width="20" Height="20"/>
                         </Border>
                         <TextBlock Text="{l:Tr Nav_Settings}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Name="FiltersTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
+                             IsChecked="{Binding FiltersNav.IsSelected}">
+                    <StackPanel Spacing="4">
+                        <Border Classes="pill">
+                            <c:LineIcon Data="{StaticResource Icon.Filters}" Width="20" Height="20"/>
+                        </Border>
+                        <TextBlock Text="{l:Tr Nav_Filters}" FontSize="12" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </RadioButton>
                 <RadioButton Name="FirmwareTab" Theme="{StaticResource BarTab}" Classes="tab" GroupName="tab"
@@ -217,7 +236,7 @@
                         <TextBlock Text="{l:Tr Nav_History}" FontSize="12" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </RadioButton>
-            </UniformGrid>
+            </c:TabStrip>
         </Border>
     </Grid>
 </UserControl>

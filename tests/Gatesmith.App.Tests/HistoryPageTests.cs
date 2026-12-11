@@ -485,10 +485,59 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Assert.Equal([target], Directory.GetFiles(temp.Path, "*.zip"));
     });
 
+    /// <summary>On a phone the lists are small cards: no table heads, and the words get the width.</summary>
+    [Fact]
+    public Task On_a_phone_changes_sessions_and_the_timeline_are_cards() => Run(temp =>
+    {
+        var (first, _, _) = Connect(temp);
+        ChangeProtocol(first);
+        Phone(first);
+        Click(first, Named<RadioButton>(first, "HistoryTab"));
+        AssertCard(first, "Changes", "Settings changed");
+        Snapshot(first, "Light-English-compact-history-session");
+        Click(first, Named<RadioButton>(first, "ReaderTab"));
+        Click(first, Named<Button>(first, "Disconnect"));
+        first.Close();
+
+        var (window, _) = Open(temp, keepSaved: true);
+        Phone(window);
+        Click(window, Named<RadioButton>(window, "HistoryTab"));
+        Click(window, Radio(window, "Archive"));
+        AssertCard(window, "Sessions", "Changes: 1");
+        Snapshot(window, "Light-English-compact-history-archive");
+
+        Assert.True(Named<TextBlock>(window, "Kept").Bounds.Height > 20, "the kept note wraps");
+
+        OpenOnlySession(window);
+        AssertCard(window, "Timeline", "Settings changed");
+        var title = Named<TextBlock>(window, "OpenedTitle");
+        Assert.True(title.Bounds.Width > 300, $"the date is {title.Bounds.Width} wide");
+        Snapshot(window, "Light-English-compact-history-opened");
+    });
+
     /// <summary>The one Restore button shown in the list named <paramref name="list"/>.</summary>
     private static Button RestoreButton(Window window, string list) =>
         Named<ItemsControl>(window, list).GetVisualDescendants().OfType<Button>()
             .Single(b => b.IsEffectivelyVisible && b.Content as string == "Restore settings before this");
+
+    /// <summary>Makes <paramref name="window"/> a phone's size, which the desktop window never gets.</summary>
+    private static void Phone(Window window)
+    {
+        window.MinWidth = 0;
+        window.Width = 400;
+        window.Height = 840;
+        Dispatch();
+    }
+
+    /// <summary>The row of <paramref name="list"/> showing <paramref name="text"/> gives it room; no table head.</summary>
+    private static void AssertCard(Window window, string list, string text)
+    {
+        var shown = Named<ItemsControl>(window, list).GetVisualDescendants().OfType<TextBlock>()
+            .Single(t => t.IsEffectivelyVisible && t.Text == text);
+        Assert.True(shown.Bounds.Width > 150, $"{text} is {shown.Bounds.Width} wide");
+        Assert.DoesNotContain(
+            window.GetVisualDescendants().OfType<Grid>(), g => g.Classes.Contains("head") && g.IsEffectivelyVisible);
+    }
 
     private static void ShowHistory(Window window) => Click(window, Named<RadioButton>(window, "HistoryButton"));
 

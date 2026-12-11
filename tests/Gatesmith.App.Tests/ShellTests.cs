@@ -63,9 +63,16 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Assert.Same(vm.SettingsNav.Page, vm.Current);
         Assert.Equal(["SettingsButton"], Checked(window));
 
-        Click(window, Named<Button>(window, "PreferencesTab"));
+        Click(window, Named<RadioButton>(window, "FiltersTab"));
+        Assert.Same(vm.FiltersNav.Page, vm.Current);
+
+        // Preferences is in the top bar's menu.
+        var more = Named<Button>(window, "MoreMenu");
+        Click(window, more);
+        var preferences = ((MenuFlyout)more.Flyout!).Items.OfType<MenuItem>().Single();
+        Click(TopLevel.GetTopLevel(preferences)!, preferences);
         Assert.Same(vm.Preferences, vm.Current);
-        Assert.False(Named<RadioButton>(window, "SettingsTab").IsChecked);
+        Assert.False(Named<RadioButton>(window, "FiltersTab").IsChecked);
 
         // Stacked cards keep their own heights: the theme card is shorter than the language card.
         var pair = window.GetVisualDescendants().OfType<PairPanel>().Single(p => p.IsEffectivelyVisible);
@@ -86,6 +93,35 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Assert.Equal(language.Top, theme.Top);
     });
 
+    /// <summary>A small phone, 360 wide: each tab's label fits its tab in every language.</summary>
+    [Fact]
+    public Task The_tab_labels_fit_a_small_phone_in_every_language() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        window.MinWidth = 0;
+        window.Width = 360;
+        window.Height = 780;
+        foreach (var language in new[] { "English", "Українська", "Русский" })
+        {
+            vm.Show(vm.PreferencesNav);
+            Dispatcher.UIThread.RunJobs();
+            Click(window, Radio(window, language));
+            foreach (var tab in Named<Border>(window, "TabBar").GetVisualDescendants().OfType<RadioButton>())
+            {
+                var label = tab.GetVisualDescendants().OfType<TextBlock>().Single();
+                var whole = new TextBlock
+                {
+                    Text = label.Text, FontSize = label.FontSize, FontFamily = label.FontFamily,
+                    FontWeight = label.FontWeight,
+                };
+                whole.Measure(Size.Infinity);
+                Assert.True(
+                    whole.DesiredSize.Width <= tab.Bounds.Width - tab.Padding.Left - tab.Padding.Right,
+                    $"{label.Text}: {whole.DesiredSize.Width:0} wide in a tab {tab.Bounds.Width:0} wide");
+            }
+        }
+    });
+
     [Fact]
     public Task Every_page_renders_at_a_phone_width_with_a_reader_connected() => Run(temp =>
     {
@@ -97,7 +133,14 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         foreach (var nav in vm.Items)
         {
             vm.Show(nav);
-            Snapshot(window, "Light-English-compact-" + nav.Page.GetType().Name.Replace("ViewModel", string.Empty));
+            var page = nav.Page.GetType().Name.Replace("ViewModel", string.Empty);
+            Snapshot(window, "Light-English-compact-" + page);
+
+            // No card is squeezed into a column too narrow to read.
+            var squeezed = window.GetVisualDescendants().OfType<Border>()
+                .Where(b => b.IsEffectivelyVisible && b.Classes.Contains("card") && b.Bounds.Width < 200)
+                .Select(b => $"{page}: {b.Name ?? "a card"} {b.Bounds.Width:0} wide");
+            Assert.Empty(squeezed);
         }
 
         Assert.True(Named<Border>(window, "TabBar").IsEffectivelyVisible);

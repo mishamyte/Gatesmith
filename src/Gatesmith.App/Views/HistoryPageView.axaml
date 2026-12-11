@@ -2,10 +2,155 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Gatesmith.App.Controls"
              xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:v="using:Gatesmith.App.Views"
              xmlns:vm="using:Gatesmith.App.ViewModels"
              x:Class="Gatesmith.App.Views.HistoryPageView"
              x:DataType="vm:HistoryPageViewModel">
+    <!-- The lists' rows: a table's on a wide screen, small cards on a phone (MainView's compact class). -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="ChangeRow" x:DataType="vm:HistoryRow">
+            <Border Classes="row">
+                <Grid ColumnDefinitions="70,170,*,130,Auto">
+                    <TextBlock Classes="muted" Text="{Binding When}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Reader}" TextWrapping="Wrap"
+                               Margin="0,0,12,0"/>
+                    <StackPanel Grid.Column="2" Spacing="2" Margin="0,0,12,0">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}"/>
+                        <TextBlock Classes="optional muted small" Text="{Binding Detail}"
+                                   TextWrapping="Wrap"/>
+                        <SelectableTextBlock Classes="optional muted small"
+                                             Text="{Binding Technical}" TextWrapping="Wrap"
+                                             FontFamily="{DynamicResource Gs.MonoFont}"/>
+                    </StackPanel>
+                    <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
+                            Classes.warn="{Binding IsWarn}">
+                        <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
+                    </Border>
+                    <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Top"
+                            Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
+                            IsVisible="{Binding CanRestore}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="SessionRow" x:DataType="vm:ArchiveRow">
+            <Border Classes="row">
+                <Grid ColumnDefinitions="190,*,140,170,Auto">
+                    <StackPanel Spacing="2">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Date}"/>
+                        <TextBlock Classes="muted small" Text="{Binding Span}"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Readers}" TextWrapping="Wrap"
+                               Margin="0,0,12,0"/>
+                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding What}"
+                               TextWrapping="Wrap" Margin="0,0,12,0"/>
+                    <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
+                            Classes.warn="{Binding IsWarn}">
+                        <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Outcome}"/>
+                    </Border>
+                    <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Center"
+                            Content="{l:Tr History_Open}" Command="{Binding OpenCommand}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="TimelineRow" x:DataType="vm:HistoryRow">
+            <Border Classes="row">
+                <Grid ColumnDefinitions="60,Auto,*,Auto,Auto" ColumnSpacing="14">
+                    <TextBlock Classes="muted" Text="{Binding When}"/>
+                    <Ellipse Grid.Column="1" Classes="dot" Classes.ok="{Binding IsOk}"
+                             Classes.warn="{Binding IsWarn}"/>
+                    <StackPanel Grid.Column="2" Spacing="2">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}"/>
+                        <TextBlock Classes="optional muted small" Text="{Binding Detail}"
+                                   TextWrapping="Wrap"/>
+                        <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}"
+                                             TextWrapping="Wrap"
+                                             FontFamily="{DynamicResource Gs.MonoFont}"/>
+                    </StackPanel>
+                    <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
+                            Classes.warn="{Binding IsWarn}" IsVisible="{Binding IsWrite}">
+                        <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
+                    </Border>
+                    <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Top"
+                            Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
+                            IsVisible="{Binding CanRestore}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+        <!-- A phone: each row is a small card, its words first and how it ended beside them. -->
+        <DataTemplate x:Key="RowCompact" x:DataType="vm:HistoryRow">
+            <Border Classes="row">
+                <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap"/>
+                        <Border Grid.Column="1" Classes="chip badge" Classes.ok="{Binding IsOk}"
+                                Classes.warn="{Binding IsWarn}" IsVisible="{Binding IsWrite}" VerticalAlignment="Top">
+                            <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
+                        </Border>
+                    </Grid>
+                    <WrapPanel ItemSpacing="12">
+                        <TextBlock Classes="muted small" Text="{Binding When}"/>
+                        <TextBlock Classes="optional muted small" Text="{Binding Reader}"/>
+                    </WrapPanel>
+                    <TextBlock Classes="optional muted small" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                    <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}" TextWrapping="Wrap"
+                                         FontFamily="{DynamicResource Gs.MonoFont}"/>
+                    <Button Classes="quiet" Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
+                            IsVisible="{Binding CanRestore}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="SessionCompact" x:DataType="vm:ArchiveRow">
+            <Border Classes="row">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="2">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Date}"/>
+                        <TextBlock Classes="muted small" Text="{Binding Span}"/>
+                        <TextBlock Text="{Binding Readers}" TextWrapping="Wrap"/>
+                        <TextBlock Classes="muted" Text="{Binding What}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <Border Classes="chip badge" Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}"
+                                HorizontalAlignment="Right">
+                            <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Outcome}"/>
+                        </Border>
+                        <Button Classes="quiet" HorizontalAlignment="Right" Content="{l:Tr History_Open}"
+                                Command="{Binding OpenCommand}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <UserControl.Styles>
+        <Style Selector="ItemsControl#Changes">
+            <Setter Property="ItemTemplate" Value="{StaticResource ChangeRow}"/>
+        </Style>
+        <Style Selector="ItemsControl#Sessions">
+            <Setter Property="ItemTemplate" Value="{StaticResource SessionRow}"/>
+        </Style>
+        <Style Selector="ItemsControl#Timeline">
+            <Setter Property="ItemTemplate" Value="{StaticResource TimelineRow}"/>
+        </Style>
+        <!-- The opened session's date: between its buttons, or under them on a phone. A style sets both, as a
+             value set in place would win over the phone's. -->
+        <Style Selector="StackPanel#OpenedHead">
+            <Setter Property="Grid.Column" Value="1"/>
+        </Style>
+        <Style Selector="v|MainView.compact StackPanel#OpenedHead">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Grid.Column" Value="0"/>
+            <Setter Property="Grid.ColumnSpan" Value="3"/>
+            <Setter Property="Margin" Value="0,12,0,0"/>
+        </Style>
+        <Style Selector="v|MainView.compact Grid.head">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="v|MainView.compact ItemsControl#Changes, v|MainView.compact ItemsControl#Timeline">
+            <Setter Property="ItemTemplate" Value="{StaticResource RowCompact}"/>
+        </Style>
+        <Style Selector="v|MainView.compact ItemsControl#Sessions">
+            <Setter Property="ItemTemplate" Value="{StaticResource SessionCompact}"/>
+        </Style>
         <Style Selector="Grid.head TextBlock">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -77,34 +222,7 @@
                         <TextBlock Grid.Column="2" Text="{l:Tr History_Change}"/>
                         <TextBlock Grid.Column="3" Text="{l:Tr History_Result}"/>
                     </Grid>
-                    <ItemsControl Name="Changes" ItemsSource="{Binding Changes}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:HistoryRow">
-                                <Border Classes="row">
-                                    <Grid ColumnDefinitions="70,170,*,130,Auto">
-                                        <TextBlock Classes="muted" Text="{Binding When}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Reader}" TextWrapping="Wrap"
-                                                   Margin="0,0,12,0"/>
-                                        <StackPanel Grid.Column="2" Spacing="2" Margin="0,0,12,0">
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}"/>
-                                            <TextBlock Classes="optional muted small" Text="{Binding Detail}"
-                                                       TextWrapping="Wrap"/>
-                                            <SelectableTextBlock Classes="optional muted small"
-                                                                 Text="{Binding Technical}" TextWrapping="Wrap"
-                                                                 FontFamily="{DynamicResource Gs.MonoFont}"/>
-                                        </StackPanel>
-                                        <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
-                                                Classes.warn="{Binding IsWarn}">
-                                            <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
-                                        </Border>
-                                        <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Top"
-                                                Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
-                                                IsVisible="{Binding CanRestore}"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl Name="Changes" ItemsSource="{Binding Changes}"/>
                     <Border Classes="row" IsVisible="{Binding HasNoChanges}">
                         <TextBlock Name="NoChanges" Classes="muted" Text="{l:Tr History_NoChanges}"
                                    TextWrapping="Wrap"/>
@@ -144,79 +262,30 @@
                         <TextBlock Grid.Column="2" Text="{l:Tr History_WhatHappened}"/>
                         <TextBlock Grid.Column="3" Text="{l:Tr History_Outcome}"/>
                     </Grid>
-                    <ItemsControl Name="Sessions" ItemsSource="{Binding Sessions}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ArchiveRow">
-                                <Border Classes="row">
-                                    <Grid ColumnDefinitions="190,*,140,170,Auto">
-                                        <StackPanel Spacing="2">
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding Date}"/>
-                                            <TextBlock Classes="muted small" Text="{Binding Span}"/>
-                                        </StackPanel>
-                                        <TextBlock Grid.Column="1" Text="{Binding Readers}" TextWrapping="Wrap"
-                                                   Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="2" Classes="muted" Text="{Binding What}"
-                                                   TextWrapping="Wrap" Margin="0,0,12,0"/>
-                                        <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
-                                                Classes.warn="{Binding IsWarn}">
-                                            <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Outcome}"/>
-                                        </Border>
-                                        <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Center"
-                                                Content="{l:Tr History_Open}" Command="{Binding OpenCommand}"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl Name="Sessions" ItemsSource="{Binding Sessions}"/>
                     <Border Classes="row" IsVisible="{Binding HasNoSessions}">
                         <TextBlock Name="NoSessions" Classes="muted" Text="{l:Tr History_Empty}"/>
                     </Border>
                 </StackPanel>
             </Border>
-            <TextBlock Name="Kept" Classes="muted small" Text="{Binding Kept}"/>
+            <TextBlock Name="Kept" Classes="muted small" Text="{Binding Kept}" TextWrapping="Wrap"/>
         </StackPanel>
 
         <!-- One session of the archive, step by step. -->
         <StackPanel Name="Opened" Spacing="16" IsVisible="{Binding IsOpened}">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
                 <Button Name="Back" Classes="quiet" Content="{l:Tr History_Back}" Command="{Binding BackCommand}"/>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Name="OpenedTitle" FontWeight="SemiBold" FontSize="16" Text="{Binding OpenedTitle}"/>
-                    <TextBlock Classes="optional muted small" Text="{Binding OpenedReaders}"/>
+                <StackPanel Name="OpenedHead" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Name="OpenedTitle" FontWeight="SemiBold" FontSize="16" Text="{Binding OpenedTitle}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Classes="optional muted small" Text="{Binding OpenedReaders}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <Button Grid.Column="2" Name="Export" Classes="accent" Content="{l:Tr History_Export}"
                         Command="{Binding ExportCommand}"/>
             </Grid>
             <TextBlock Name="Exported" Classes="optional" Text="{Binding Exported}" TextWrapping="Wrap"/>
             <Border Classes="card" Padding="0">
-                <ItemsControl Name="Timeline" ItemsSource="{Binding Timeline}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:HistoryRow">
-                            <Border Classes="row">
-                                <Grid ColumnDefinitions="60,Auto,*,Auto,Auto" ColumnSpacing="14">
-                                    <TextBlock Classes="muted" Text="{Binding When}"/>
-                                    <Ellipse Grid.Column="1" Classes="dot" Classes.ok="{Binding IsOk}"
-                                             Classes.warn="{Binding IsWarn}"/>
-                                    <StackPanel Grid.Column="2" Spacing="2">
-                                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}"/>
-                                        <TextBlock Classes="optional muted small" Text="{Binding Detail}"
-                                                   TextWrapping="Wrap"/>
-                                        <SelectableTextBlock Classes="optional muted small" Text="{Binding Technical}"
-                                                             TextWrapping="Wrap"
-                                                             FontFamily="{DynamicResource Gs.MonoFont}"/>
-                                    </StackPanel>
-                                    <Border Grid.Column="3" Classes="chip badge" Classes.ok="{Binding IsOk}"
-                                            Classes.warn="{Binding IsWarn}" IsVisible="{Binding IsWrite}">
-                                        <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding Badge}"/>
-                                    </Border>
-                                    <Button Grid.Column="4" Classes="quiet" VerticalAlignment="Top"
-                                            Content="{l:Tr History_Restore}" Command="{Binding RestoreCommand}"
-                                            IsVisible="{Binding CanRestore}"/>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <ItemsControl Name="Timeline" ItemsSource="{Binding Timeline}"/>
             </Border>
             <TextBlock Classes="muted small" Text="{l:Tr History_ExportAbout}" TextWrapping="Wrap"/>
         </StackPanel>

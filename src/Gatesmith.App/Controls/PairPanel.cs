@@ -4,9 +4,9 @@ using Avalonia;
 using Avalonia.Controls;
 
 /// <summary>
-/// Cards in pairs: side by side in two equal columns, each pair as tall as its taller card; or, when
-/// <see cref="Stacked"/> (a phone), one under another at their own heights, as equal heights would leave a short card
-/// half empty. Hidden cards take no place.
+/// Cards in pairs: side by side, each pair as tall as its taller card, in two equal columns or with the second
+/// <see cref="SideWidth"/> wide; or, when <see cref="Stacked"/> (a phone), one under another at their own heights, as
+/// a squeezed column or equal heights would leave a card unreadable or half empty. Hidden cards take no place.
 /// </summary>
 public sealed class PairPanel : Panel
 {
@@ -16,9 +16,12 @@ public sealed class PairPanel : Panel
     public static readonly StyledProperty<double> SpacingProperty =
         AvaloniaProperty.Register<PairPanel, double>(nameof(Spacing), 16);
 
+    public static readonly StyledProperty<double> SideWidthProperty =
+        AvaloniaProperty.Register<PairPanel, double>(nameof(SideWidth), double.NaN);
+
     static PairPanel()
     {
-        AffectsMeasure<PairPanel>(StackedProperty, SpacingProperty);
+        AffectsMeasure<PairPanel>(StackedProperty, SpacingProperty, SideWidthProperty);
     }
 
     /// <summary>Gets or sets a value indicating whether the cards stack instead of standing in pairs.</summary>
@@ -35,38 +38,47 @@ public sealed class PairPanel : Panel
         set => SetValue(SpacingProperty, value);
     }
 
+    /// <summary>Gets or sets the second card's width side by side; NaN (the default) halves the width.</summary>
+    public double SideWidth
+    {
+        get => GetValue(SideWidthProperty);
+        set => SetValue(SideWidthProperty, value);
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
-        var rows = Rows();
-        var columns = Columns(rows);
-        var cell = new Size(CellWidth(availableSize.Width, columns), double.PositiveInfinity);
-        double widest = 0, height = 0;
+        var widths = ColumnWidths(availableSize.Width);
+        var widest = new double[widths.Length];
+        var rows = Rows(widths.Length);
+        double height = 0;
         foreach (var row in rows)
         {
-            foreach (var card in row)
+            for (var i = 0; i < row.Length; i++)
             {
-                card.Measure(cell);
-                widest = Math.Max(widest, card.DesiredSize.Width);
+                row[i].Measure(new Size(widths[i], double.PositiveInfinity));
+                widest[i] = Math.Max(widest[i], row[i].DesiredSize.Width);
             }
 
             height += RowHeight(row);
         }
 
-        var gaps = Spacing * Math.Max(0, rows.Length - 1);
-        return new Size((widest * columns) + (Spacing * Math.Max(0, columns - 1)), height + gaps);
+        var width = widths.Length == 1 ? widest[0]
+            : double.IsNaN(SideWidth) ? (2 * widest.Max()) + Spacing
+            : widest[0] + Spacing + SideWidth;
+        return new Size(width, height + (Spacing * Math.Max(0, rows.Length - 1)));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var rows = Rows();
-        var width = CellWidth(finalSize.Width, Columns(rows));
+        var widths = ColumnWidths(finalSize.Width);
         double y = 0;
-        foreach (var row in rows)
+        foreach (var row in Rows(widths.Length))
         {
             var height = RowHeight(row);
             for (var i = 0; i < row.Length; i++)
             {
-                row[i].Arrange(new Rect(i * (width + Spacing), y, width, height));
+                var x = i == 0 ? 0 : widths[0] + Spacing;
+                row[i].Arrange(new Rect(x, y, widths[i], height));
             }
 
             y += height + Spacing;
@@ -77,12 +89,19 @@ public sealed class PairPanel : Panel
 
     private static double RowHeight(Control[] row) => row.Max(c => c.DesiredSize.Height);
 
-    private static int Columns(Control[][] rows) => rows.Length == 0 ? 0 : rows.Max(r => r.Length);
+    private Control[][] Rows(int columns) => [.. Children.Where(c => c.IsVisible).Chunk(columns)];
 
-    private Control[][] Rows() => [.. Children.Where(c => c.IsVisible).Chunk(Stacked ? 1 : 2)];
+    /// <summary>One column when stacked; otherwise two, the second <see cref="SideWidth"/> wide or half.</summary>
+    private double[] ColumnWidths(double width)
+    {
+        if (Stacked)
+        {
+            return [width];
+        }
 
-    private double CellWidth(double width, int columns) =>
-        double.IsInfinity(width) || columns == 0
-            ? width
-            : Math.Max(0, (width - (Spacing * (columns - 1))) / columns);
+        var side = !double.IsNaN(SideWidth) ? SideWidth
+            : double.IsInfinity(width) ? width
+            : Math.Max(0, (width - Spacing) / 2);
+        return [double.IsInfinity(width) ? width : Math.Max(0, width - Spacing - side), side];
+    }
 }

@@ -27,6 +27,9 @@
   <data name="Nav_History" xml:space="preserve">
     <value>Історія</value>
   </data>
+  <data name="Nav_More" xml:space="preserve">
+    <value>Більше</value>
+  </data>
   <data name="Nav_Preferences" xml:space="preserve">
     <value>Параметри</value>
   </data>

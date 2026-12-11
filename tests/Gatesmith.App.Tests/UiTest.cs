@@ -53,7 +53,8 @@ public abstract class UiTest(UiSession ui)
         }
     }
 
-    protected static void Click(Window window, Control control)
+    /// <summary>Clicks <paramref name="control"/> in <paramref name="window"/>, or in the popup it is in.</summary>
+    protected static void Click(TopLevel window, Control control)
     {
         control.BringIntoView();
         Dispatcher.UIThread.RunJobs();

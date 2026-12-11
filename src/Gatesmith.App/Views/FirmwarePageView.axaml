@@ -114,8 +114,8 @@
         </Border>
 
         <!-- Step 1: the file and whether it fits; what happens next. -->
-        <Grid Name="Choose" ColumnDefinitions="*,340" IsVisible="{Binding IsChoosing}">
-            <StackPanel Spacing="16" Margin="0,0,24,0">
+        <c:PairPanel Name="Choose" SideWidth="340" Spacing="24" IsVisible="{Binding IsChoosing}">
+            <StackPanel Spacing="16">
                 <Border Classes="card">
                     <StackPanel Spacing="12">
                         <TextBlock Classes="muted" Text="{l:Tr Firmware_ChooseHelp}" TextWrapping="Wrap"/>
@@ -164,7 +164,7 @@
                 </Border>
             </StackPanel>
 
-            <Border Grid.Column="1" Classes="card" VerticalAlignment="Top">
+            <Border Classes="card" VerticalAlignment="Top">
                 <StackPanel Spacing="12">
                     <TextBlock Classes="h2" Text="{l:Tr Firmware_NextTitle}"/>
                     <TextBlock Text="{l:Tr Firmware_NextEnter}" TextWrapping="Wrap"/>
@@ -179,7 +179,7 @@
                             Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}"/>
                 </StackPanel>
             </Border>
-        </Grid>
+        </c:PairPanel>
 
         <!-- Step 2: how far the update is. -->
         <Border Name="Progress" Classes="card" IsVisible="{Binding IsUpdating}">
@@ -217,8 +217,8 @@
         </Border>
 
         <!-- The stages, while updating and after; Stop while updating. -->
-        <Grid ColumnDefinitions="*,340" IsVisible="{Binding ShowsStages}">
-            <Border Classes="card" Margin="0,0,24,0" VerticalAlignment="Top">
+        <c:PairPanel SideWidth="340" Spacing="24" IsVisible="{Binding ShowsStages}">
+            <Border Classes="card" VerticalAlignment="Top">
                 <ItemsControl Name="Stages" ItemsSource="{Binding Stages}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:FlashStageRow">
@@ -232,7 +232,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Border>
-            <StackPanel Grid.Column="1" Spacing="12" IsVisible="{Binding IsUpdating}">
+            <StackPanel Spacing="12" IsVisible="{Binding IsUpdating}">
                 <TextBlock Classes="h2" Text="{l:Tr Firmware_KeepPluggedTitle}" TextWrapping="Wrap"/>
                 <TextBlock Text="{l:Tr Firmware_KeepPluggedHelp}" TextWrapping="Wrap"/>
                 <Button Name="Stop" Classes="quiet" Content="{l:Tr Firmware_Stop}" Command="{Binding StopCommand}"
@@ -240,6 +240,6 @@
                 <TextBlock Classes="muted small" Text="{l:Tr Firmware_StopHelp}" TextWrapping="Wrap"
                            IsVisible="{Binding CanStop}"/>
             </StackPanel>
-        </Grid>
+        </c:PairPanel>
     </StackPanel>
 </UserControl>
