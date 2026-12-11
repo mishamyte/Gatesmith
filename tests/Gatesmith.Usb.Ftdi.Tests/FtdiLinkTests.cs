@@ -39,6 +39,28 @@ public sealed class FtdiLinkTests
     }
 
     [Fact]
+    public void Packets_that_cannot_hold_data_fail_the_open()
+    {
+        var usb = new FakeUsb { PacketSize = 2 };
+
+        var e = Assert.Throws<DeviceException>(() => FtdiLink.Open(usb));
+
+        Assert.Equal(ErrorCode.PortError, e.Code);
+        Assert.True(usb.Disposed);
+    }
+
+    [Fact]
+    public void A_platform_exception_while_setting_up_is_a_lost_link()
+    {
+        var usb = new FakeUsb { RequestThrows = new InvalidOperationException("device gone") };
+
+        var e = Assert.Throws<DeviceException>(() => FtdiLink.Open(usb));
+
+        Assert.Equal(ErrorCode.LinkLost, e.Code);
+        Assert.True(usb.Disposed);
+    }
+
+    [Fact]
     public async Task Reads_give_the_data_without_status_bytes()
     {
         var usb = new FakeUsb();

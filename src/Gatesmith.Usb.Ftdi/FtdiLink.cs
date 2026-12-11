@@ -18,13 +18,15 @@ public sealed class FtdiLink : ILink
     private const int WriteTimeoutMs = 1000;
 
     private readonly IUsbConnection usb;
+    private readonly int packetSize;
     private readonly ReceiveQueue received;
     private readonly Thread readerThread;
     private volatile bool disposed;
 
-    private FtdiLink(IUsbConnection usb)
+    private FtdiLink(IUsbConnection usb, int packetSize)
     {
         this.usb = usb;
+        this.packetSize = packetSize;
         received = new ReceiveQueue(usb.Name);
         readerThread = new Thread(ReadLoop) { IsBackground = true, Name = $"Gatesmith USB {usb.Name}" };
         readerThread.Start();
@@ -36,7 +38,9 @@ public sealed class FtdiLink : ILink
     /// Sets the chip up and starts reading it: reset, speed, 8N1, no flow control, DTR and RTS off, then both buffers
     /// purged, as opening a serial port does. Owns <paramref name="usb"/> from here, also when it throws.
     /// </summary>
-    /// <exception cref="DeviceException">PortError when the chip refuses a request.</exception>
+    /// <exception cref="DeviceException">
+    /// PortError when the chip refuses a request or its packets cannot hold data; LinkLost when it goes away.
+    /// </exception>
     public static FtdiLink Open(IUsbConnection usb)
     {
         ArgumentNullException.ThrowIfNull(usb);
@@ -53,15 +57,21 @@ public sealed class FtdiLink : ILink
         ];
         try
         {
+            var packetSize = usb.PacketSize;
+            if (packetSize <= 2)
+            {
+                throw new DeviceException(ErrorCode.PortError, $"{usb.Name}: {packetSize}-byte packets hold no data");
+            }
+
             foreach (var (what, request, value, index) in setup)
             {
-                if (usb.ControlOut(request, value, index, ControlTimeoutMs) < 0)
+                if (Transfer(usb.Name, () => usb.ControlOut(request, value, index, ControlTimeoutMs)) < 0)
                 {
                     throw new DeviceException(ErrorCode.PortError, $"{usb.Name}: the converter did not {what}");
                 }
             }
 
-            return new FtdiLink(usb);
+            return new FtdiLink(usb, packetSize);
         }
         catch
         {
@@ -81,7 +91,7 @@ public sealed class FtdiLink : ILink
             {
                 for (var sent = 0; sent < bytes.Length;)
                 {
-                    var n = Transfer(() => usb.BulkOut(bytes, sent, bytes.Length - sent, WriteTimeoutMs));
+                    var n = Transfer(Name, () => usb.BulkOut(bytes, sent, bytes.Length - sent, WriteTimeoutMs));
                     if (n <= 0)
                     {
                         throw new DeviceException(ErrorCode.LinkLost, $"{Name}: write failed");
@@ -116,7 +126,7 @@ public sealed class FtdiLink : ILink
     }
 
     /// <summary>Runs one transfer: a platform's exception means the device is gone, as a failed one does.</summary>
-    private int Transfer(Func<int> transfer)
+    private static int Transfer(string name, Func<int> transfer)
     {
         try
         {
@@ -124,26 +134,31 @@ public sealed class FtdiLink : ILink
         }
         catch (Exception e) when (e is not DeviceException)
         {
-            throw new DeviceException(ErrorCode.LinkLost, $"{Name} was disconnected: {e.Message}", e);
+            throw new DeviceException(ErrorCode.LinkLost, $"{name} was disconnected: {e.Message}", e);
         }
     }
 
     /// <summary>Whether the chip still answers a status poll.</summary>
     private bool Answers() =>
-        Transfer(() => usb.ControlIn(Ftdi.PollModemStatus, 0, 0, new byte[2], ControlTimeoutMs)) >= 0;
+        Transfer(Name, () => usb.ControlIn(Ftdi.PollModemStatus, 0, 0, new byte[2], ControlTimeoutMs)) >= 0;
 
     private void ReadLoop()
     {
-        var transfer = new byte[usb.PacketSize * 16];
+        var transfer = new byte[packetSize * 16];
         var data = new byte[transfer.Length];
         try
         {
             while (!disposed)
             {
-                var n = Transfer(() => usb.BulkIn(transfer, ReadTimeoutMs));
+                var n = Transfer(Name, () => usb.BulkIn(transfer, ReadTimeoutMs));
+                if (n > transfer.Length)
+                {
+                    throw new DeviceException(ErrorCode.LinkLost, $"{Name} read {n} bytes into {transfer.Length}");
+                }
+
                 if (n >= 0)
                 {
-                    received.Post(data.AsSpan(0, Ftdi.Payload(transfer.AsSpan(0, n), usb.PacketSize, data)));
+                    received.Post(data.AsSpan(0, Ftdi.Payload(transfer.AsSpan(0, n), packetSize, data)));
                 }
                 else if (!disposed && !Answers())
                 {
@@ -153,16 +168,17 @@ public sealed class FtdiLink : ILink
 
             received.Complete();
         }
-        catch (DeviceException e)
+        catch (Exception e)
         {
-            // An exception escaping this thread would kill the process.
+            // Any failure ends the link: an exception escaping this thread would kill the process.
             if (disposed)
             {
                 received.Complete();
             }
             else
             {
-                received.Fail(e);
+                received.Fail(e as DeviceException
+                    ?? new DeviceException(ErrorCode.LinkLost, $"{Name} failed: {e.Message}", e));
             }
         }
     }

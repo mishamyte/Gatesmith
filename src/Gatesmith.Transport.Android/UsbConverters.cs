@@ -16,6 +16,9 @@ public sealed class UsbConverters(Context context)
     /// <summary>FTDI's USB vendor ID.</summary>
     public const int FtdiVendor = 0x0403;
 
+    /// <summary>How long Android's permission dialog may stay unanswered before the connection gives up.</summary>
+    private static readonly TimeSpan PermissionWait = TimeSpan.FromMinutes(2);
+
     /// <exception cref="DeviceException">PortError: the device has no USB host.</exception>
     private UsbManager Usb => context.GetSystemService(Context.UsbService) as UsbManager
         ?? throw new DeviceException(ErrorCode.PortError, "this device has no USB host");
@@ -35,25 +38,39 @@ public sealed class UsbConverters(Context context)
     {
         try
         {
-            var device = Ftdi().FirstOrDefault(d => NameOf(d) == name)
-                ?? throw new DeviceException(ErrorCode.LinkLost, $"{name} is not plugged in");
-            if (!Usb.HasPermission(device) && !await AskAsync(device, ct))
+            var device = Find(name) ?? throw new DeviceException(ErrorCode.LinkLost, $"{name} is not plugged in");
+            if (!Usb.HasPermission(device) && await AskAsync(device, ct) is not true and var answer)
             {
-                throw new DeviceException(ErrorCode.PortDenied, $"{name}: the user did not allow USB access");
+                throw new DeviceException(
+                    ErrorCode.PortDenied,
+                    answer is null ? $"{name}: no answer to the USB permission request" : $"{name}: USB access denied");
             }
 
             // Opening sets the chip up, which blocks for a moment.
             return await Task.Run(() => Open(device, name), CancellationToken.None);
         }
-        catch (Java.Lang.Exception e)
+        catch (Exception e) when (e is DeviceException { Code: not ErrorCode.LinkLost } or Java.Lang.Exception)
         {
+            // Unplugged while asked or set up: refusals and failed requests then say only that it went away.
+            if (!IsPluggedIn(name))
+            {
+                throw new DeviceException(ErrorCode.LinkLost, $"{name} was unplugged", e);
+            }
+
+            if (e is DeviceException)
+            {
+                throw;
+            }
+
             throw new DeviceException(ErrorCode.PortError, $"cannot open {name}: {e.Message}", e);
         }
     }
 
-    /// <summary>"USB 001/004" for /dev/bus/usb/001/004.</summary>
+    /// <summary>"USB 001/004" for /dev/bus/usb/001/004; the whole name when it has no bus and device number.</summary>
     private static string NameOf(UsbDevice d) =>
-        "USB " + string.Join('/', (d.DeviceName ?? "?").Split('/', StringSplitOptions.RemoveEmptyEntries)[^2..]);
+        (d.DeviceName ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries) is [.., var bus, var number]
+            ? $"USB {bus}/{number}"
+            : "USB " + d.DeviceName;
 
     /// <summary>Opens, claims and sets up the converter; the connection does not stay open behind an error.</summary>
     private ILink Open(UsbDevice device, string name)
@@ -95,8 +112,27 @@ public sealed class UsbConverters(Context context)
     private IEnumerable<UsbDevice> Ftdi() =>
         (Usb.DeviceList?.Values ?? []).Where(d => d.VendorId == FtdiVendor);
 
-    /// <summary>Shows Android's permission dialog for <paramref name="device"/> and waits for the answer.</summary>
-    private async Task<bool> AskAsync(UsbDevice device, CancellationToken ct)
+    private UsbDevice? Find(string name) => Ftdi().FirstOrDefault(d => NameOf(d) == name);
+
+    /// <summary>Whether the converter is still listed; true when Android cannot say, so the error stands.</summary>
+    private bool IsPluggedIn(string name)
+    {
+        try
+        {
+            return Find(name) is not null;
+        }
+        catch (Java.Lang.Exception)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Shows Android's permission dialog for <paramref name="device"/> and waits for the answer: true, false, or null
+    /// when none came in <see cref="PermissionWait"/>. Access granted another way (the "converter plugged in" prompt)
+    /// counts as soon as Android has it, as the dialog may then stay unanswered behind the app.
+    /// </summary>
+    private async Task<bool?> AskAsync(UsbDevice device, CancellationToken ct)
     {
         var action = context.PackageName + ".USB_PERMISSION";
         var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -123,10 +159,24 @@ public sealed class UsbConverters(Context context)
 
             var pending = PendingIntent.GetBroadcast(context, 0, intent, flags);
             Usb.RequestPermission(device, pending);
-            using (ct.Register(() => answer.TrySetCanceled(ct)))
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (!answer.Task.IsCompleted)
             {
-                return await answer.Task.ConfigureAwait(false);
+                if (Usb.HasPermission(device))
+                {
+                    return true;
+                }
+
+                if (waited.Elapsed > PermissionWait)
+                {
+                    return null;
+                }
+
+                await Task.WhenAny(answer.Task, Task.Delay(500, ct)).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
             }
+
+            return await answer.Task.ConfigureAwait(false);
         }
         finally
         {

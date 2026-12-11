@@ -13,7 +13,7 @@ internal sealed class FakeUsb : IUsbConnection
 
     public string Name => "usb-test";
 
-    public int PacketSize => 64;
+    public int PacketSize { get; init; } = 64;
 
     public ConcurrentQueue<(byte Request, ushort Value, ushort Index)> Requests { get; } = [];
 
@@ -29,6 +29,9 @@ internal sealed class FakeUsb : IUsbConnection
     public int WriteChunk { get; set; } = int.MaxValue;
 
     public bool Disposed { get; private set; }
+
+    /// <summary>Gets or sets what every request throws, as a platform's USB call may when the device goes.</summary>
+    public Exception? RequestThrows { get; set; }
 
     /// <summary>How many status polls the link sent.</summary>
     public int Polls => Volatile.Read(ref polls);
@@ -64,6 +67,11 @@ internal sealed class FakeUsb : IUsbConnection
 
     public int ControlOut(byte request, ushort value, ushort index, int timeoutMs)
     {
+        if (RequestThrows is { } e)
+        {
+            throw e;
+        }
+
         Requests.Enqueue((request, value, index));
         return Unplugged || request == Refuses ? -1 : 0;
     }
