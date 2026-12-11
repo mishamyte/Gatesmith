@@ -29,6 +29,9 @@ public sealed class SettingRow : LocalizedObject
 
     public string Caption => ParamTexts.Caption(Field);
 
+    /// <summary>What the setting does, where Gatesmith can say it.</summary>
+    public string? Help => ParamTexts.Help(Field);
+
     public bool IsTime => Field == ParamField.OpenTime;
 
     public bool IsChoice => Field is ParamField.Protocol or ParamField.Interface or ParamField.CodeType;

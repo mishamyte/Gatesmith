@@ -1,0 +1,30 @@
+<!-- A button's label with a spinner while busy (Controls/BusyLabel.cs). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls">
+    <ControlTheme x:Key="{x:Type c:BusyLabel}" TargetType="c:BusyLabel">
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <c:LineIcon Name="PART_Spinner" Classes="spinner" Width="16" Height="16"
+                                VerticalAlignment="Center" IsVisible="{TemplateBinding IsBusy}"/>
+                    <TextBlock Text="{TemplateBinding Shown}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^[IsBusy=True] /template/ c|LineIcon#PART_Spinner">
+            <Style.Animations>
+                <Animation Duration="0:0:0.9" IterationCount="Infinite">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0"/>
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360"/>
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

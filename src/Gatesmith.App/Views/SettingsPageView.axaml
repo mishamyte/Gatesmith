@@ -46,23 +46,20 @@
 
         <!-- Edit -->
         <StackPanel Name="Edit" Spacing="16" IsVisible="{Binding IsEditing}">
-            <TextBlock Classes="muted" Text="{l:Tr Settings_Intro}" TextWrapping="Wrap"/>
             <TextBlock Name="RecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
             <Border Classes="card" Padding="8">
                 <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SettingRow">
-                            <Border Classes="setting" Classes.changed="{Binding IsChanged}">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <StackPanel VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Text="{Binding Caption}" TextWrapping="Wrap"/>
-                                        <TextBlock Classes="optional muted small" Text="{Binding Was}"/>
-                                        <TextBlock Classes="problem small" Text="{Binding Problem}"/>
-                                    </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"
+                            <c:FieldRow Caption="{Binding Caption}" Help="{Binding Help}" Was="{Binding Was}"
+                                        Problem="{Binding Problem}" IsChanged="{Binding IsChanged}"
+                                        ControlBelow="{Binding !IsSwitch}">
+                                <Panel>
+                                    <ToggleSwitch OnContent="" OffContent="" MinWidth="0"
                                                   IsVisible="{Binding IsSwitch}" IsChecked="{Binding IsOn}"
                                                   AutomationProperties.Name="{Binding Caption}"/>
-                                    <ComboBox Grid.Column="1" MinWidth="220" IsVisible="{Binding IsChoice}"
+                                    <ComboBox MinWidth="220" HorizontalAlignment="Stretch"
+                                              IsVisible="{Binding IsChoice}"
                                               ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}"
                                               AutomationProperties.Name="{Binding Caption}">
                                         <ComboBox.ItemTemplate>
@@ -71,22 +68,25 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <NumericUpDown Grid.Column="1" MinWidth="220" IsVisible="{Binding IsTime}"
-                                                   Minimum="0" Maximum="{Binding MaxMilliseconds}" Increment="100"
+                                    <NumericUpDown MinWidth="220" HorizontalAlignment="Stretch"
+                                                   IsVisible="{Binding IsTime}" Minimum="0"
+                                                   Maximum="{Binding MaxMilliseconds}" Increment="100"
                                                    FormatString="0" Value="{Binding Milliseconds}"
                                                    AutomationProperties.Name="{Binding Caption}"/>
-                                </Grid>
-                            </Border>
+                                </Panel>
+                            </c:FieldRow>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Border>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Name="Review" Classes="accent signal" Content="{l:Tr Settings_Review}"
-                        Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}"/>
-                <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
-                        Command="{Binding DiscardCommand}" IsEnabled="{Binding HasChanges}"/>
-            </StackPanel>
+            <c:PendingBar Name="Pending" Text="{Binding PendingText}" IsPending="{Binding HasChanges}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Name="Discard" Classes="quiet" Content="{l:Tr Settings_Discard}"
+                            Command="{Binding DiscardCommand}" IsEnabled="{Binding HasChanges}"/>
+                    <Button Name="Review" Classes="accent signal" Content="{l:Tr Settings_Review}"
+                            Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}"/>
+                </StackPanel>
+            </c:PendingBar>
         </StackPanel>
 
         <!-- Review -->
@@ -104,12 +104,14 @@
                            IsVisible="{Binding HidesBits}"/>
                 <TextBlock Classes="muted" Text="{l:Tr Settings_ReviewHelp}" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Button Name="Apply" Classes="accent" Content="{l:Tr Settings_Apply}"
-                            Command="{Binding ApplyCommand}" IsEnabled="{Binding !IsBusy}"/>
+                    <Button Name="Apply" Classes="accent" Command="{Binding ApplyCommand}"
+                            IsEnabled="{Binding !IsBusy}">
+                        <c:BusyLabel Text="{l:Tr Settings_Apply}" BusyText="{l:Tr Settings_Applying}"
+                                     IsBusy="{Binding IsBusy}"/>
+                    </Button>
                     <Button Name="Back" Classes="quiet" Content="{l:Tr Settings_Back}"
                             Command="{Binding BackCommand}" IsEnabled="{Binding !IsBusy}"/>
                 </StackPanel>
-                <TextBlock Classes="muted small" Text="{l:Tr Settings_Applying}" IsVisible="{Binding IsBusy}"/>
             </StackPanel>
         </Border>
 

@@ -42,7 +42,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         var gate = new TaskCompletionSource();
         var (window, _, _) = Connect(temp, new SimReader { Gate = gate.Task });
         Dispatch();
-        var connecting = Named<TextBlock>(window, "ConnectText").Text;
+        var connecting = Named<BusyLabel>(window, "ConnectText").Shown;
         var shown = (Named<Border>(window, "ConnectCard").IsEffectivelyVisible,
             Named<Button>(window, "Connect").IsEffectivelyEnabled,
             Named<Faceplate>(window, "Faceplate").IsEffectivelyVisible);
@@ -181,7 +181,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Assert.Equal("Z-397 Guard on COM11: port in use", Named<TextBlock>(window, "Status").Text);
         Assert.False(vm.IsConnected);
         Assert.True(Named<Button>(window, "Connect").IsEffectivelyVisible);
-        Assert.Equal("Try now", Named<TextBlock>(window, "ConnectText").Text);
+        Assert.Equal("Try now", Named<BusyLabel>(window, "ConnectText").Shown);
 
         ports.OpenFailure = null;
         Watch(vm);

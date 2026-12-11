@@ -1,38 +1,25 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Gatesmith.App.Controls"
              xmlns:vm="using:Gatesmith.App.ViewModels"
              x:Class="Gatesmith.App.Views.ChangeResultView"
              x:DataType="vm:ChangeResult">
-    <UserControl.Styles>
-        <Style Selector="Ellipse.step">
-            <Setter Property="Width" Value="10"/>
-            <Setter Property="Height" Value="10"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Fill" Value="{DynamicResource Gs.Off}"/>
-        </Style>
-        <Style Selector="Ellipse.step.done">
-            <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
-        </Style>
-        <Style Selector="Ellipse.step.failed">
-            <Setter Property="Fill" Value="{DynamicResource Gs.Danger}"/>
-        </Style>
-    </UserControl.Styles>
-
-    <!-- How a change went: one sentence, then each step of applying it, then why it stopped. -->
+    <!-- How a change went: its mark and one sentence, then each step of applying it, then why it stopped. -->
     <StackPanel Spacing="14">
-        <TextBlock Name="Headline" Classes="h2" Text="{Binding Headline}" TextWrapping="Wrap"/>
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <c:OutcomeMark Name="Mark" Classes.ok="{Binding IsOk}" Classes.bad="{Binding IsBad}"/>
+            <TextBlock Name="Headline" Grid.Column="1" Classes="h2" Text="{Binding Headline}" TextWrapping="Wrap"
+                       VerticalAlignment="Center"/>
+        </Grid>
         <ItemsControl Name="Steps" ItemsSource="{Binding Steps}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:StepRow">
-                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,5">
-                        <Ellipse Classes="step" Classes.done="{Binding IsDone}" Classes.failed="{Binding IsFailed}"/>
-                        <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding Label}" TextWrapping="Wrap"
-                                   Classes.muted="{Binding IsNotReached}"/>
-                        <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding StateText}"/>
-                    </Grid>
+                    <c:StepLine Label="{Binding Label}" Detail="{Binding StateText}" Classes.done="{Binding IsDone}"
+                                Classes.failed="{Binding IsFailed}" Classes.unknown="{Binding IsUnknown}"
+                                Classes.waiting="{Binding IsNotReached}"/>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding Problem}"/>
+        <TextBlock Name="ResultProblem" Classes="problem" Classes.warn="{Binding IsWarn}" Text="{Binding Problem}"/>
     </StackPanel>
 </UserControl>

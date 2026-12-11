@@ -1,0 +1,51 @@
+<!-- What is not sent yet, and the buttons that review or drop it (Controls/PendingBar.cs). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls">
+    <ControlTheme x:Key="{x:Type c:PendingBar}" TargetType="c:PendingBar">
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Padding" Value="18,12"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                        <Ellipse Name="PART_Dot" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center"
+                                 Fill="{DynamicResource Gs.Signal}" IsVisible="{TemplateBinding IsPending}"/>
+                        <TextBlock Name="PART_Text" Grid.Column="1" Text="{TemplateBinding Text}" TextWrapping="Wrap"
+                                   VerticalAlignment="Center"/>
+                        <ContentPresenter Name="PART_Actions" Content="{TemplateBinding Actions}"
+                                          VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <!-- Set by styles, not in the template, so Stacked can change them. -->
+        <Style Selector="^ /template/ ContentPresenter#PART_Actions">
+            <Setter Property="Grid.Column" Value="2"/>
+            <Setter Property="Margin" Value="16,0,0,0"/>
+        </Style>
+        <Style Selector="^ /template/ TextBlock#PART_Text">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+        </Style>
+        <Style Selector="^[IsPending=True]">
+            <Setter Property="Background" Value="{DynamicResource Gs.Changed}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.ChangedLine}"/>
+        </Style>
+        <Style Selector="^[IsPending=True] /template/ TextBlock#PART_Text">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style Selector="^[Stacked=True] /template/ ContentPresenter#PART_Actions">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Grid.Column" Value="1"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Margin" Value="0,12,0,0"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

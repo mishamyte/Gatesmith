@@ -1,0 +1,48 @@
+<!-- One setting the user can change (Controls/FieldRow.cs). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls">
+    <ControlTheme x:Key="{x:Type c:FieldRow}" TargetType="c:FieldRow">
+        <Setter Property="BorderThickness" Value="3,0,0,0"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Padding" Value="14,10"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Name="PART_Caption" Text="{TemplateBinding Caption}" TextWrapping="Wrap"/>
+                            <TextBlock Classes="optional muted small" Text="{TemplateBinding Help}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Classes="optional muted small" Text="{TemplateBinding Was}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Classes="problem small" Text="{TemplateBinding Problem}"/>
+                        </StackPanel>
+                        <ContentPresenter Name="PART_Control" Content="{TemplateBinding Control}"
+                                          VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <!-- Set by styles, not in the template, so Stacked can change them. -->
+        <Style Selector="^ /template/ ContentPresenter#PART_Control">
+            <Setter Property="Grid.Column" Value="1"/>
+            <Setter Property="Margin" Value="16,0,0,0"/>
+        </Style>
+        <Style Selector="^[IsChanged=True]">
+            <Setter Property="Background" Value="{DynamicResource Gs.Changed}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.ChangedLine}"/>
+        </Style>
+        <Style Selector="^.dimmed /template/ TextBlock#PART_Caption">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+        </Style>
+        <Style Selector="^[Stacked=True][ControlBelow=True] /template/ ContentPresenter#PART_Control">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Grid.Column" Value="0"/>
+            <Setter Property="Grid.ColumnSpan" Value="2"/>
+            <Setter Property="Margin" Value="0,10,0,0"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

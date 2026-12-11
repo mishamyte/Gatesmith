@@ -216,6 +216,9 @@
   <data name="Settings_Intro" xml:space="preserve">
     <value>Ничего не отправляется, пока вы не просмотрите изменение и не примените его.</value>
   </data>
+  <data name="Settings_NotSent" xml:space="preserve">
+    <value>Ещё не отправлено: {0}.</value>
+  </data>
   <data name="Settings_Was" xml:space="preserve">
     <value>было {0}</value>
   </data>
@@ -365,6 +368,21 @@
   </data>
   <data name="Field_Length" xml:space="preserve">
     <value>Длина</value>
+  </data>
+  <data name="Help_Protocol" xml:space="preserve">
+    <value>Формат Wiegand, в котором выходит номер карты.</value>
+  </data>
+  <data name="Help_Interface" xml:space="preserve">
+    <value>Выход, по которому считыватель передаёт номер карты.</value>
+  </data>
+  <data name="Help_CodeType" xml:space="preserve">
+    <value>Как номер карты превращается в код, который отправляет считыватель.</value>
+  </data>
+  <data name="Help_WiegandNoParity" xml:space="preserve">
+    <value>Код Wiegand передаётся без битов чётности.</value>
+  </data>
+  <data name="Help_RestrictTm" xml:space="preserve">
+    <value>Код TM становится того же размера, что и код Wiegand.</value>
   </data>
   <data name="Value_On" xml:space="preserve">
     <value>Вкл.</value>

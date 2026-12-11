@@ -37,6 +37,17 @@ internal static class ParamTexts
     /// A field's value as the user knows it. <paramref name="noParity"/> picks the Wiegand names without parity bits,
     /// as the reader's own Wiegand-without-parity switch does.
     /// </summary>
+    /// <summary>What a setting does, in a line; null where no capture or document says it plainly.</summary>
+    public static string? Help(ParamField field) => field switch
+    {
+        ParamField.Protocol => L["Help_Protocol"],
+        ParamField.Interface => L["Help_Interface"],
+        ParamField.CodeType => L["Help_CodeType"],
+        ParamField.WiegandNoParity => L["Help_WiegandNoParity"],
+        ParamField.RestrictTm => L["Help_RestrictTm"],
+        _ => null,
+    };
+
     public static string Value(ParamField field, int? value, bool noParity) => value switch
     {
         null => L["Value_Absent"],

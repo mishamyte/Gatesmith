@@ -216,6 +216,9 @@
   <data name="Settings_Intro" xml:space="preserve">
     <value>Нічого не надсилається, доки ви не переглянете зміну й не застосуєте її.</value>
   </data>
+  <data name="Settings_NotSent" xml:space="preserve">
+    <value>Ще не надіслано: {0}.</value>
+  </data>
   <data name="Settings_Was" xml:space="preserve">
     <value>було {0}</value>
   </data>
@@ -365,6 +368,21 @@
   </data>
   <data name="Field_Length" xml:space="preserve">
     <value>Довжина</value>
+  </data>
+  <data name="Help_Protocol" xml:space="preserve">
+    <value>Формат Wiegand, у якому виходить номер картки.</value>
+  </data>
+  <data name="Help_Interface" xml:space="preserve">
+    <value>Вихід, яким зчитувач передає номер картки.</value>
+  </data>
+  <data name="Help_CodeType" xml:space="preserve">
+    <value>Як номер картки перетворюється на код, який надсилає зчитувач.</value>
+  </data>
+  <data name="Help_WiegandNoParity" xml:space="preserve">
+    <value>Код Wiegand передається без бітів парності.</value>
+  </data>
+  <data name="Help_RestrictTm" xml:space="preserve">
+    <value>Код TM стає такого ж розміру, як код Wiegand.</value>
   </data>
   <data name="Value_On" xml:space="preserve">
     <value>Увімк.</value>

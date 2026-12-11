@@ -139,11 +139,7 @@
                                   Classes.warn="{Binding ProblemIsWait}" Classes.bad="{Binding !ProblemIsWait}"/>
                     <Button Name="Connect" Classes="accent" Command="{Binding ConnectCommand}"
                             IsEnabled="{Binding !IsBusy}">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <c:LineIcon Classes="spinner" Classes.spin="{Binding IsConnecting}" Width="16" Height="16"
-                                        VerticalAlignment="Center" IsVisible="{Binding IsConnecting}"/>
-                            <TextBlock Name="ConnectText" Text="{Binding ConnectText}" VerticalAlignment="Center"/>
-                        </StackPanel>
+                        <c:BusyLabel Name="ConnectText" Text="{Binding ConnectText}" IsBusy="{Binding IsConnecting}"/>
                     </Button>
                 </StackPanel>
             </Border>

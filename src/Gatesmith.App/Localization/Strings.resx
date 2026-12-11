@@ -216,6 +216,9 @@
   <data name="Settings_Intro" xml:space="preserve">
     <value>Nothing is sent until you review the change and apply it.</value>
   </data>
+  <data name="Settings_NotSent" xml:space="preserve">
+    <value>Not sent yet: {0}.</value>
+  </data>
   <data name="Settings_Was" xml:space="preserve">
     <value>was {0}</value>
   </data>
@@ -365,6 +368,21 @@
   </data>
   <data name="Field_Length" xml:space="preserve">
     <value>Length</value>
+  </data>
+  <data name="Help_Protocol" xml:space="preserve">
+    <value>The Wiegand format the card number goes out in.</value>
+  </data>
+  <data name="Help_Interface" xml:space="preserve">
+    <value>The output the reader sends the card number on.</value>
+  </data>
+  <data name="Help_CodeType" xml:space="preserve">
+    <value>How the card's number becomes the code the reader sends.</value>
+  </data>
+  <data name="Help_WiegandNoParity" xml:space="preserve">
+    <value>Leaves the parity bits out of the Wiegand code.</value>
+  </data>
+  <data name="Help_RestrictTm" xml:space="preserve">
+    <value>Makes the TM code the same size as the Wiegand code.</value>
   </data>
   <data name="Value_On" xml:space="preserve">
     <value>On</value>

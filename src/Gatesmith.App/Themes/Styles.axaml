@@ -25,6 +25,10 @@
         <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static ObjectConverters.IsNotNull}}"/>
     </Style>
+    <!-- A problem that leaves the reader as it was or unknown, under a yellow mark: a warning, not a fault. -->
+    <Style Selector="TextBlock.problem.warn">
+        <Setter Property="Foreground" Value="{DynamicResource Gs.WarnText}"/>
+    </Style>
     <!-- Text that is there only sometimes: hidden while null. -->
     <Style Selector=":is(TextBlock).optional">
         <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static ObjectConverters.IsNotNull}}"/>
@@ -131,8 +135,9 @@
         <Setter Property="Background" Value="{DynamicResource Gs.AccentHover}"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.OnAccent}"/>
     </Style>
-    <!-- The step that sends what is not sent yet (Review): signal yellow, the colour of unsent changes. -->
-    <Style Selector="Button.accent.signal">
+    <!-- The step that sends what is not sent yet (Review): signal yellow, the colour of unsent changes. Fluent's own
+         accent class paints the template's presenter, so this paints it too. -->
+    <Style Selector="Button.accent.signal:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Gs.Signal}"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.OnSignal}"/>
     </Style>
@@ -174,16 +179,6 @@
     <Style Selector="ItemsControl.also TextBlock.caption, ItemsControl.also TextBlock.after">
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
-    </Style>
-    <!-- A setting row: tinted, with a yellow bar on the left, while it differs from what the reader holds. -->
-    <Style Selector="Border.setting">
-        <Setter Property="BorderThickness" Value="3,0,0,0"/>
-        <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="Padding" Value="14,10"/>
-    </Style>
-    <Style Selector="Border.setting.changed">
-        <Setter Property="Background" Value="{DynamicResource Gs.Changed}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Gs.ChangedLine}"/>
     </Style>
     <!-- Under a change's words, as long as its language makes it: it wraps rather than pushing the row wide. -->
     <Style Selector="Button.restore">

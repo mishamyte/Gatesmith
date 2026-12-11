@@ -119,39 +119,30 @@
             <TextBlock Name="RecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
             <Border Classes="card" Padding="8">
                 <StackPanel>
-                    <Border Classes="setting">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock VerticalAlignment="Center" Text="{l:Tr Filters_Mode}"/>
-                            <ItemsControl Grid.Column="1" Name="Modes" ItemsSource="{Binding Modes}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="16"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:Choice">
-                                        <RadioButton GroupName="filterMode" Content="{Binding Label}"
-                                                     IsChecked="{Binding IsSelected}"/>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </Grid>
-                    </Border>
+                    <c:FieldRow Caption="{l:Tr Filters_Mode}" ControlBelow="True">
+                        <ItemsControl Name="Modes" ItemsSource="{Binding Modes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="16"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:Choice">
+                                    <RadioButton GroupName="filterMode" Content="{Binding Label}"
+                                                 IsChecked="{Binding IsSelected}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </c:FieldRow>
                     <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:FilterRow">
-                                <Border Classes="setting" Classes.changed="{Binding IsChanged}">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <StackPanel VerticalAlignment="Center" Spacing="2">
-                                            <TextBlock Text="{Binding Caption}" TextWrapping="Wrap"
-                                                       Classes.muted="{Binding !IsEnabled}"/>
-                                            <TextBlock Classes="optional muted small" Text="{Binding Was}"/>
-                                        </StackPanel>
-                                        <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" MinWidth="0"
-                                                      IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}"
-                                                      AutomationProperties.Name="{Binding Caption}"/>
-                                    </Grid>
-                                </Border>
+                                <c:FieldRow Caption="{Binding Caption}" Was="{Binding Was}"
+                                            IsChanged="{Binding IsChanged}" Classes.dimmed="{Binding !IsEnabled}">
+                                    <ToggleSwitch OnContent="" OffContent="" MinWidth="0"
+                                                  IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}"
+                                                  AutomationProperties.Name="{Binding Caption}"/>
+                                </c:FieldRow>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

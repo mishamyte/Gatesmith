@@ -11,6 +11,8 @@ using Gatesmith.Device;
 public sealed class ChangeResult : LocalizedObject
 {
     private readonly string headline;
+    private readonly WriteOutcome? outcome;
+    private readonly bool readBack;
     private readonly Problem? problem;
     private readonly bool unrecorded;
     private readonly Func<bool> technical;
@@ -19,11 +21,14 @@ public sealed class ChangeResult : LocalizedObject
         string headline,
         ApplyStep? stoppedAt,
         WriteOutcome? outcome,
+        bool readBack,
         Problem? problem,
         bool unrecorded,
         Func<bool> technical)
     {
         this.headline = headline;
+        this.outcome = outcome;
+        this.readBack = readBack;
         this.problem = problem;
         this.unrecorded = unrecorded;
         this.technical = technical;
@@ -40,6 +45,19 @@ public sealed class ChangeResult : LocalizedObject
 
     /// <summary>What the change did, in one sentence.</summary>
     public string Headline => Localizer.Instance[headline];
+
+    /// <summary>The reader holds the change, as read back (or as it said, for a write it does not read back).</summary>
+    public bool IsOk => outcome is WriteOutcome.Verified or WriteOutcome.Applied;
+
+    /// <summary>
+    /// The reader holds something other than what was asked: the read-back differs, or it refused yet changed. Any
+    /// other end (nothing sent, refused, no answer, no read-back) is a warning: the reader holds what it held, or
+    /// reading it again tells.
+    /// </summary>
+    public bool IsBad => outcome is WriteOutcome.RefusedButChanged || (outcome is WriteOutcome.NotVerified && readBack);
+
+    /// <summary>Neither: nothing sent, refused, no answer or no read-back.</summary>
+    public bool IsWarn => !IsOk && !IsBad;
 
     /// <summary>How each step of the change went.</summary>
     public IReadOnlyList<StepRow> Steps { get; }
@@ -60,6 +78,7 @@ public sealed class ChangeResult : LocalizedObject
             headline ?? UsualHeadline(applied.Outcome, applied.ReadBack),
             applied.StoppedAt,
             applied.Outcome,
+            applied.ReadBack,
             applied.Problem,
             applied.Unrecorded,
             technical);

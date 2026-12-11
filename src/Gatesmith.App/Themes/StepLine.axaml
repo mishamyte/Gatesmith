@@ -1,0 +1,48 @@
+<!-- One step of a write or an update, and how it went (Controls/StepLine.cs). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls">
+    <ControlTheme x:Key="{x:Type c:StepLine}" TargetType="c:StepLine">
+        <Setter Property="Padding" Value="0,5"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="{TemplateBinding Padding}">
+                    <Ellipse Name="PART_Dot" Width="10" Height="10" VerticalAlignment="Top" Margin="0,5,0,0"
+                             Fill="{DynamicResource Gs.Off}"/>
+                    <TextBlock Name="PART_Label" Grid.Column="1" Margin="12,0" Text="{TemplateBinding Label}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Name="PART_Detail" Grid.Column="2" Classes="optional small"
+                               Foreground="{DynamicResource Gs.Muted}" Text="{TemplateBinding Detail}"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^.done /template/ Ellipse#PART_Dot">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
+        </Style>
+        <Style Selector="^.done /template/ TextBlock#PART_Detail">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.OkText}"/>
+        </Style>
+        <Style Selector="^.active /template/ Ellipse#PART_Dot">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Signal}"/>
+        </Style>
+        <Style Selector="^.active /template/ TextBlock#PART_Label">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="^.failed /template/ Ellipse#PART_Dot">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Danger}"/>
+        </Style>
+        <Style Selector="^.failed /template/ TextBlock#PART_Detail">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.DangerText}"/>
+        </Style>
+        <Style Selector="^.unknown /template/ Ellipse#PART_Dot">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Warn}"/>
+        </Style>
+        <Style Selector="^.unknown /template/ TextBlock#PART_Detail">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.WarnText}"/>
+        </Style>
+        <Style Selector="^.waiting /template/ TextBlock#PART_Label">
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

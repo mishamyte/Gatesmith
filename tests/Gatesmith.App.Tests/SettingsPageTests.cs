@@ -48,8 +48,11 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, ports) = Connected(temp);
 
+        Assert.Equal(
+            "Nothing is sent until you review the change and apply it.", Named<PendingBar>(window, "Pending").Text);
         Pick(window, "Protocol", "Wiegand 26");
         Assert.Contains("was Factory settings", Texts(Named<ItemsControl>(window, "Rows")));
+        Assert.Equal("Not sent yet: Protocol.", Named<PendingBar>(window, "Pending").Text);
         Click(window, Named<Button>(window, "Review"));
 
         Assert.Equal(["Protocol", "Factory settings", "Wiegand 26"], Texts(Named<ItemsControl>(window, "Asked")));
@@ -64,6 +67,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
             Texts(Named<ItemsControl>(window, "Steps")));
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
         Assert.True(Named<Button>(window, "Undo").IsEffectivelyVisible);
+        Assert.Equal(["ok"], Named<OutcomeMark>(window, "Mark").Classes.Where(c => !c.StartsWith(':')));
     });
 
     [Fact]
@@ -73,6 +77,10 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Pick(window, "Protocol", "Wiegand 26");
         Click(window, Toggle(window, "Restrict TM"));
         Snapshot(window, "Light-English-settings-edit");
+        Resize(window, 360);
+        Snapshot(window, "Light-English-360-settings-edit");
+        Assert.Empty(Clipped(window));
+        Resize(window, 1180, 780);
 
         Click(window, Named<Button>(window, "Review"));
         Snapshot(window, "Light-English-settings-review");
@@ -147,6 +155,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal("The reader did not confirm the change.", Named<TextBlock>(window, "Headline").Text);
         Assert.Contains("No answer", Texts(Named<ItemsControl>(window, "Steps")));
+        Assert.DoesNotContain(Named<OutcomeMark>(window, "Mark").Classes, c => c is "ok" or "bad");
         Assert.StartsWith("The reader did not confirm the change, so", Named<TextBlock>(window, "ResultProblem").Text);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
         Assert.True(Named<Button>(window, "Undo").IsEffectivelyVisible);

@@ -88,6 +88,12 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     /// <summary>Some setting differs from what the reader holds.</summary>
     public bool HasChanges => edits.Count > 0;
 
+    /// <summary>The settings changed and not sent yet, or that nothing is sent before a review.</summary>
+    public string PendingText => HasChanges
+        ? Localizer.Instance.Format(
+            "Settings_NotSent", string.Join(", ", Rows.Where(r => r.IsChanged).Select(r => r.Caption)))
+        : Localizer.Instance["Settings_Intro"];
+
     /// <summary>Why no change can be made now: the session record or its log stopped.</summary>
     public string? RecordProblem => reader.RecordProblem is { } why
         ? new Problem("Settings_NoRecord", why).Text(preferences.Current.ShowTechnical)

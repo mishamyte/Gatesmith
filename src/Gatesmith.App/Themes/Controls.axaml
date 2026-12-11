@@ -1,0 +1,16 @@
+<!-- The app's own controls (Controls/): each control's look, one file each. Use these before writing markup a page
+     already has. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/Badge.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/BusyLabel.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/Faceplate.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/FieldRow.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/HoldRow.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/NoticeCard.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/OutcomeMark.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/PendingBar.axaml"/>
+        <ResourceInclude Source="avares://Gatesmith.App/Themes/StepLine.axaml"/>
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

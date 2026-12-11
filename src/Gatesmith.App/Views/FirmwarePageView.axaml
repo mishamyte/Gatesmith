@@ -40,21 +40,6 @@
         <Style Selector="TextBlock.verdict.bad">
             <Setter Property="Foreground" Value="{DynamicResource Gs.Danger}"/>
         </Style>
-        <Style Selector="Ellipse.stage">
-            <Setter Property="Width" Value="10"/>
-            <Setter Property="Height" Value="10"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Fill" Value="{DynamicResource Gs.Off}"/>
-        </Style>
-        <Style Selector="Ellipse.stage.done">
-            <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
-        </Style>
-        <Style Selector="Ellipse.stage.active">
-            <Setter Property="Fill" Value="{DynamicResource Gs.Accent}"/>
-        </Style>
-        <Style Selector="Ellipse.stage.failed">
-            <Setter Property="Fill" Value="{DynamicResource Gs.Danger}"/>
-        </Style>
         <Style Selector="ProgressBar">
             <Setter Property="Height" Value="12"/>
             <Setter Property="CornerRadius" Value="999"/>
@@ -213,12 +198,9 @@
                 <ItemsControl Name="Stages" ItemsSource="{Binding Stages}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:FlashStageRow">
-                            <Grid ColumnDefinitions="Auto,*" Margin="0,5">
-                                <Ellipse Classes="stage" Classes.done="{Binding IsDone}"
-                                         Classes.active="{Binding IsActive}" Classes.failed="{Binding IsFailed}"/>
-                                <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding Label}" TextWrapping="Wrap"
-                                           Classes.muted="{Binding IsNotReached}"/>
-                            </Grid>
+                            <c:StepLine Label="{Binding Label}" Classes.done="{Binding IsDone}"
+                                        Classes.active="{Binding IsActive}" Classes.failed="{Binding IsFailed}"
+                                        Classes.waiting="{Binding IsNotReached}"/>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
