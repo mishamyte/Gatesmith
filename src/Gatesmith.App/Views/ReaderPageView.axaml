@@ -8,11 +8,12 @@
     <StackPanel Spacing="24">
         <Grid ColumnDefinitions="*,Auto">
             <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsConnected}">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsReader}">
                 <Button Name="ReadAgain" Classes="quiet icon"
                         Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
                         ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
-                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"/>
+                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"
+                                Classes.spin="{Binding IsBusy}"/>
                 </Button>
                 <Button Name="Disconnect" Classes="quiet" Content="{l:Tr Reader_Disconnect}"
                         Command="{Binding DisconnectCommand}" IsEnabled="{Binding !IsBusy}"/>
@@ -48,11 +49,21 @@
                     <Button Name="LookAgainPorts" Classes="quiet" Content="{l:Tr Reader_LookAgain}"
                             Command="{Binding LookAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
                 </StackPanel>
-                <TextBlock Classes="muted small" Text="{l:Tr Reader_Connecting}" IsVisible="{Binding IsBusy}"/>
             </StackPanel>
         </Border>
 
-        <StackPanel Spacing="24" IsVisible="{Binding IsConnected}">
+        <Border Name="ConnectingCard" Classes="card" IsVisible="{Binding IsConnecting}">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <c:LineIcon Classes="spin" Data="{StaticResource Icon.Spinner}" Width="28" Height="28"
+                            StrokeThickness="2.4" Foreground="{DynamicResource Gs.Accent}" VerticalAlignment="Center"/>
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Name="ConnectingTo" Classes="h2" Text="{Binding ConnectingTo}"/>
+                    <TextBlock Classes="muted" Text="{l:Tr Reader_Connecting}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="24" IsVisible="{Binding ShowsReader}">
             <Border Classes="card" Padding="24">
                 <Grid ColumnDefinitions="Auto,*">
                     <Border Width="72" Height="72" CornerRadius="16" Background="{DynamicResource Gs.AccentSoft}"

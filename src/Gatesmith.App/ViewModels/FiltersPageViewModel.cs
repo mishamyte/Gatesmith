@@ -59,7 +59,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     }
 
     /// <summary>No reader was read: there is nothing to show.</summary>
-    public bool NotConnected => Last is null;
+    public bool NotConnected => Last is null && reader.Connecting is null;
 
     /// <summary>A change was sent but the read after it failed: read again before anything else.</summary>
     public bool IsStale => reader.IsStale;

@@ -34,6 +34,33 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task Connecting_shows_a_spinner_until_the_first_read_ends() => Run(temp =>
+    {
+        var reader = new SimReader();
+        var (window, _) = Open(temp, ports: new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = reader });
+        var gate = new TaskCompletionSource();
+        reader.Gate = gate.Task;
+
+        Click(window, Named<Button>(window, "Connect"));
+        Dispatch();
+        var connecting = Named<TextBlock>(window, "ConnectingTo").Text;
+        var shown = (Named<Border>(window, "ConnectingCard").IsEffectivelyVisible,
+            Named<Border>(window, "ConnectCard").IsEffectivelyVisible,
+            Named<Control>(window, "Model").IsEffectivelyVisible);
+        var status = Named<TextBlock>(window, "Status").Text;
+        Snapshot(window, "Light-English-reader-connecting");
+        gate.SetResult();
+        Dispatch();
+
+        Assert.Equal("Connecting to Z-397 Guard on COM11…", connecting);
+        Assert.Equal((true, false, false), shown);
+        Assert.Equal("Connecting…", status);
+        Assert.False(Named<Border>(window, "ConnectingCard").IsEffectivelyVisible);
+        Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
+        Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
+    });
+
+    [Fact]
     public Task A_watch_keeps_the_port_the_user_picked_while_it_is_there() => Run(temp =>
     {
         Store(temp).Save(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false, AutoConnect: false));

@@ -37,9 +37,10 @@ public sealed partial class MainViewModel : LocalizedObject
         Current = ReaderNav.Page;
         reader.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ReaderService.Port))
+            if (e.PropertyName is nameof(ReaderService.Port) or nameof(ReaderService.Connecting))
             {
                 OnPropertyChanged(nameof(IsConnected));
+                OnPropertyChanged(nameof(IsConnecting));
                 OnPropertyChanged(nameof(Status));
             }
         };
@@ -55,6 +56,9 @@ public sealed partial class MainViewModel : LocalizedObject
 
     public bool IsConnected => reader.Port is not null;
 
+    /// <summary>A connection is opening and reading the reader for the first time: the status shows a spinner.</summary>
+    public bool IsConnecting => reader.Connecting is not null;
+
     /// <summary>
     /// That the saved preferences could not be read, on every page but Preferences (which says so itself) until
     /// dismissed; null otherwise.
@@ -62,7 +66,9 @@ public sealed partial class MainViewModel : LocalizedObject
     public string? Notice => noticeDismissed || Current == PreferencesNav.Page ? null : Preferences.ReadProblem;
 
     /// <summary>The connection, as the sidebar shows it.</summary>
-    public string Status => reader.Port is { } p ? ReaderPageViewModel.Label(p) : Localizer.Instance["Status_NoReader"];
+    public string Status => IsConnecting ? Localizer.Instance["Status_Connecting"]
+        : reader.Port is { } p ? ReaderPageViewModel.Label(p)
+        : Localizer.Instance["Status_NoReader"];
 
     public NavItem ReaderNav { get; }
 

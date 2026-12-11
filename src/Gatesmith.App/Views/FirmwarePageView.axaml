@@ -70,7 +70,8 @@
                         Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
                         IsVisible="{Binding IsConnected}"
                         ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
-                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"/>
+                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"
+                                Classes.spin="{Binding IsBusy}"/>
                 </Button>
             </Grid>
             <TextBlock Name="Subtitle" Classes="optional muted" Text="{Binding Subtitle}"/>

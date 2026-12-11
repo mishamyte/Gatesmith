@@ -32,6 +32,10 @@ public sealed partial class ReaderService(
     [ObservableProperty]
     public partial ReaderPort? Port { get; private set; }
 
+    /// <summary>The port being connected to, until its first read ends (the pages show a spinner meanwhile).</summary>
+    [ObservableProperty]
+    public partial ReaderPort? Connecting { get; private set; }
+
     /// <summary>The last read of the connected reader, or null before one worked.</summary>
     [ObservableProperty]
     public partial ReadResult? Last { get; private set; }
@@ -104,10 +108,19 @@ public sealed partial class ReaderService(
     /// <summary>Opens <paramref name="port"/> and reads the reader on it. Read-only.</summary>
     public Task ConnectAsync(ReaderPort port) => Run(async () =>
     {
-        await CloseAsync(0, null);
-        connection = await ReaderConnection.OpenAsync(store, ports, port, tool, sessions.Add, CancellationToken.None);
-        Port = port;
-        await ReadCoreAsync();
+        Connecting = port;
+        try
+        {
+            await CloseAsync(0, null);
+            connection =
+                await ReaderConnection.OpenAsync(store, ports, port, tool, sessions.Add, CancellationToken.None);
+            Port = port;
+            await ReadCoreAsync();
+        }
+        finally
+        {
+            Connecting = null;
+        }
     });
 
     /// <summary>Reads the connected reader again. Read-only.</summary>

@@ -52,7 +52,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     }
 
     /// <summary>No reader was read: there is nothing to edit.</summary>
-    public bool NotConnected => Last is null;
+    public bool NotConnected => Last is null && reader.Connecting is null;
 
     /// <summary>The reader's parameters were refused or came too short: why, and to read again.</summary>
     public string? ParamsNote => Last is { } r ? ReaderPageViewModel.ParamsNote(r) : null;

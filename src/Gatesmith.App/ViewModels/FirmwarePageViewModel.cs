@@ -54,7 +54,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     /// <summary>No reader was read, and no update is running or ended: there is nothing to check a file against.
     /// </summary>
-    public bool NotConnected => reader.Last is null && !ShowsStages;
+    public bool NotConnected => reader.Last is null && reader.Connecting is null && !ShowsStages;
 
     /// <summary>Step 1: choosing a file and checking it.</summary>
     public bool IsChoosing => reader.Last is not null && !ShowsStages;

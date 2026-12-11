@@ -100,7 +100,10 @@
                         </RadioButton>
                         <StackPanel Orientation="Horizontal" Spacing="10" Margin="12,8">
                             <Ellipse Name="StatusDot" Classes.connected="{Binding IsConnected}" Width="8" Height="8"
-                                     VerticalAlignment="Center"/>
+                                     VerticalAlignment="Center" IsVisible="{Binding !IsConnecting}"/>
+                            <c:LineIcon Name="StatusSpinner" Classes="spin" Data="{StaticResource Icon.Spinner}"
+                                        Width="12" Height="12" StrokeThickness="2.4" VerticalAlignment="Center"
+                                        Foreground="{DynamicResource Gs.Accent}" IsVisible="{Binding IsConnecting}"/>
                             <TextBlock Name="Status" Classes="muted small" Text="{Binding Status}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </StackPanel>

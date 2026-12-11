@@ -1,6 +1,7 @@
 <!-- Text and surface classes shared by every page. -->
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Gatesmith.App.Controls">
     <Style Selector="TextBlock.h1">
         <Setter Property="FontSize" Value="26"/>
         <Setter Property="FontWeight" Value="Bold"/>
@@ -67,6 +68,19 @@
     </Style>
     <Style Selector="Button.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Gs.Border}"/>
+    </Style>
+    <!-- An icon that turns while something runs: the spinner, and the refresh icon while the reader is busy. -->
+    <Style Selector="c|LineIcon.spin">
+        <Style.Animations>
+            <Animation Duration="0:0:0.9" IterationCount="Infinite">
+                <KeyFrame Cue="0%">
+                    <Setter Property="RotateTransform.Angle" Value="0"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="RotateTransform.Angle" Value="360"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
     </Style>
     <!-- A quiet button that shows only an icon (Read again in a page's header); its tooltip and
          AutomationProperties.Name say what it does. -->

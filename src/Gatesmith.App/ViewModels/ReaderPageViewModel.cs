@@ -72,13 +72,23 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
     public bool IsConnected => reader.Port is not null;
 
+    /// <summary>A connection is opening and reading the reader for the first time.</summary>
+    public bool IsConnecting => reader.Connecting is not null;
+
+    /// <summary>What is being connected to, beside a spinner; null when nothing is.</summary>
+    public string? ConnectingTo =>
+        reader.Connecting is { } p ? Localizer.Instance.Format("Reader_ConnectingTo", Label(p)) : null;
+
+    /// <summary>The reader as read, once a connection has read it.</summary>
+    public bool ShowsReader => IsConnected && !IsConnecting;
+
     public bool IsBusy => reader.IsBusy;
 
     /// <summary>No reader is connected and no converter was found.</summary>
-    public bool NoPorts => !IsConnected && reader.Ports.Count == 0;
+    public bool NoPorts => !IsConnected && !IsConnecting && reader.Ports.Count == 0;
 
     /// <summary>No reader is connected, and there is a port to connect on.</summary>
-    public bool CanConnect => !IsConnected && reader.Ports.Count > 0;
+    public bool CanConnect => !IsConnected && !IsConnecting && reader.Ports.Count > 0;
 
     /// <summary>The converter ports to pick from; one is always picked while there are any, a Z-397 first.</summary>
     public IReadOnlyList<Choice> Ports { get; private set; } = [];
