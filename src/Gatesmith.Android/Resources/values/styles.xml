@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window behind the app while it starts: the app's own background, light or dark as the system is. -->
+    <style name="Gatesmith.Theme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/gatesmith_background</item>
+    </style>
+</resources>

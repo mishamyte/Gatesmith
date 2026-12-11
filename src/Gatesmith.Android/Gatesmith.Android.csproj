@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>Gatesmith.Android</RootNamespace>
+
+        <!-- A placeholder until the project has a home: it cannot change once an APK is installed or published. -->
+        <ApplicationId>org.gatesmith.app</ApplicationId>
+        <ApplicationTitle>Gatesmith</ApplicationTitle>
+        <ApplicationVersion>1</ApplicationVersion>
+        <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+        <AndroidPackageFormat>apk</AndroidPackageFormat>
+
+        <!-- F# assemblies carry trimming hints that remove resources the F# compiler no longer embeds; the trimmer
+             warns that it found nothing to remove. -->
+        <NoWarn>$(NoWarn);IL2040</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Android"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Gatesmith.App\Gatesmith.App.csproj"/>
+        <ProjectReference Include="..\Gatesmith.Transport.Android\Gatesmith.Transport.Android.csproj"/>
+    </ItemGroup>
+
+</Project>

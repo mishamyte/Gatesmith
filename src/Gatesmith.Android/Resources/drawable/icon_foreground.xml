@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon.Gate of Themes/Icons.axaml (24 units) drawn 2.5 times larger in the middle of the 108 dp adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24" android:translateY="24" android:scaleX="2.5" android:scaleY="2.5">
+        <path android:pathData="M5 21V9a7 7 0 0 1 14 0v12M9 21v-8M15 21v-8M5 13h14"
+              android:strokeColor="#FFFFFF" android:strokeWidth="2"
+              android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    </group>
+</vector>

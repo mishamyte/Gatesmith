@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+        <RootNamespace>Gatesmith.Transport.Android</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Gatesmith.Usb.Ftdi\Gatesmith.Usb.Ftdi.csproj"/>
+    </ItemGroup>
+
+</Project>

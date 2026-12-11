@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Gs.Bg and Gs.Accent of Themes/Tokens.axaml, light. -->
+    <color name="gatesmith_background">#F4F3F0</color>
+    <color name="gatesmith_icon_background">#B5561A</color>
+</resources>

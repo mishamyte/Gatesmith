@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Converters that offer to open Gatesmith when plugged in (vendor 0x0403 = 1027, FTDI). The app lists every FTDI
+     converter; these are the ones a reader is usually behind. -->
+<resources>
+    <!-- Iron Logic Z-397 Guard, 0x1237 -->
+    <usb-device vendor-id="1027" product-id="4663"/>
+    <!-- Iron Logic Z-2 USB desktop readers, 0x1234 -->
+    <usb-device vendor-id="1027" product-id="4660"/>
+    <!-- A plain FT232R, 0x6001 -->
+    <usb-device vendor-id="1027" product-id="24577"/>
+</resources>

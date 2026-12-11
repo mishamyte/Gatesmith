@@ -15,6 +15,11 @@
         <SatelliteResourceLanguages>uk;ru</SatelliteResourceLanguages>
     </PropertyGroup>
 
+    <!-- Android: use the JDK where the workload's InstallAndroidDependencies puts it, unless the build names one. -->
+    <PropertyGroup Condition="'$(JavaSdkDirectory)' == '' and Exists('$(LOCALAPPDATA)\Android\openjdk')">
+        <JavaSdkDirectory>$(LOCALAPPDATA)\Android\openjdk</JavaSdkDirectory>
+    </PropertyGroup>
+
     <!-- $(Language) is not set yet while this file's properties are read, so property
          conditions use the project extension. Item conditions can use $(Language). -->
     <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">

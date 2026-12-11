@@ -19,6 +19,8 @@
         <Project Path="src/Gatesmith.Cli/Gatesmith.Cli.csproj"/>
         <Project Path="src/Gatesmith.App/Gatesmith.App.csproj"/>
         <Project Path="src/Gatesmith.Desktop/Gatesmith.Desktop.csproj"/>
+        <Project Path="src/Gatesmith.Transport.Android/Gatesmith.Transport.Android.csproj"/>
+        <Project Path="src/Gatesmith.Android/Gatesmith.Android.csproj"/>
     </Folder>
     <Folder Name="/tests/">
         <Project Path="tests/Gatesmith.Protocol.Tests/Gatesmith.Protocol.Tests.fsproj"/>
