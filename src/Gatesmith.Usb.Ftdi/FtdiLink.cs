@@ -52,8 +52,8 @@ public sealed class FtdiLink : ILink
             ("set 8N1", Ftdi.SetData, Ftdi.EightNoneOne, 0),
             ("turn flow control off", Ftdi.SetFlowControl, 0, 0),
             ("turn DTR and RTS off", Ftdi.SetModemControl, Ftdi.DtrRtsOff, 0),
-            ("purge what it received", Ftdi.Reset, Ftdi.PurgeReceived, 0),
-            ("purge what it was to send", Ftdi.Reset, Ftdi.PurgeToSend, 0),
+            ("drop what it was to send", Ftdi.Reset, Ftdi.PurgeHostToChip, 0),
+            ("drop what it received", Ftdi.Reset, Ftdi.PurgeChipToHost, 0),
         ];
         try
         {

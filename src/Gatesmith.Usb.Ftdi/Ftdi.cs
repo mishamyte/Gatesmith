@@ -25,11 +25,17 @@ public static class Ftdi
     /// <summary>SIO_POLL_MODEM_STATUS: 2 status bytes back, for any chip that is still there.</summary>
     public const byte PollModemStatus = 0x05;
 
-    /// <summary>The value of <see cref="Reset"/> that purges what the chip received.</summary>
-    public const ushort PurgeReceived = 1;
+    /// <summary>
+    /// The value of <see cref="Reset"/> that purges the bytes the host wrote and the chip has not sent on yet
+    /// (libftdi 1.5's SIO_TCOFLUSH; older libftdi and Linux call it "purge RX").
+    /// </summary>
+    public const ushort PurgeHostToChip = 1;
 
-    /// <summary>The value of <see cref="Reset"/> that purges what the chip was to send.</summary>
-    public const ushort PurgeToSend = 2;
+    /// <summary>
+    /// The value of <see cref="Reset"/> that purges the bytes the chip received and the host has not read yet
+    /// (SIO_TCIFLUSH; "purge TX" in older names).
+    /// </summary>
+    public const ushort PurgeChipToHost = 2;
 
     /// <summary>The value of <see cref="SetData"/> for 8 data bits, no parity, 1 stop bit.</summary>
     public const ushort EightNoneOne = 0x0008;
