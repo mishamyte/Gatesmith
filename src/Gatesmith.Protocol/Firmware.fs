@@ -31,7 +31,7 @@ type RomFit =
     /// Made for another product.
     | OtherProduct = 2
     /// For this reader, or possibly for it, but Gatesmith does not install it yet: the 32-bit family (no capture
-    /// yet), or a Z-2 desktop reader (read-only in v1).
+    /// yet), or a Z-2 desktop reader (no updates in v1).
     | NotYet = 3
     /// The banner names no product Gatesmith knows, or the reader's model is unknown.
     | Unknown = 4

@@ -68,6 +68,36 @@ public static class FilterEdits
         return (locked, asked);
     }
 
+    /// <summary>
+    /// The switches of a Z-2 parameters card: the factory defaults with the options applied. Only the switches a card
+    /// carries (<see cref="FilterFields.OnCard"/>) may be given, and OTP 2 Plus on needs OTP 2 on: a reader keeps it
+    /// off without OTP 2.
+    /// </summary>
+    public static FilterSet Card(IEnumerable<OptionEdit> edits)
+    {
+        var card = FilterSet.Default;
+        var asked = new HashSet<FilterField>();
+        foreach (var (option, value) in edits)
+        {
+            if (!Fields.TryGetValue(option, out var field) || !FilterFields.OnCard.Contains(field))
+            {
+                var carried = Fields.Where(f => FilterFields.OnCard.Contains(f.Value)).Select(f => f.Key);
+                throw new ArgumentException(
+                    $"{option} is not on a parameters card; it carries {string.Join(", ", carried)}");
+            }
+
+            card = card.With(field, OnOff(option, value));
+            asked.Add(field);
+        }
+
+        if (asked.Contains(FilterField.Otp2Plus) && card.Otp2Plus && !card.Otp2)
+        {
+            throw new ArgumentException("--otp2-plus on needs --otp2 on: a reader keeps OTP 2 Plus off without OTP 2");
+        }
+
+        return card;
+    }
+
     private static bool OnOff(string option, string value) => value.ToLowerInvariant() switch
     {
         "on" or "1" or "true" => true,

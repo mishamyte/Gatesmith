@@ -1,0 +1,127 @@
+/// A parameters card on a Z-2 desktop reader (B §5.5): its 1F codes, each once, in order, up to the first refusal.
+module Gatesmith.Device.Tests.ParametersCardTests
+
+open System
+open System.Threading
+open Xunit
+open Swensen.Unquote
+open Gatesmith.Protocol
+open Gatesmith.Device
+open Gatesmith.Device.Tests.FakeLink
+
+let private ct = CancellationToken.None
+
+/// The user's Z2USB-MF 0.6.5 (hardware, SPEC §8 row 25).
+let private z2 = (DeviceInfo.tryDecode (hex "05 06 00 0A")).Value
+let private version = replyFrame Command.Version Status.Ok (hex "05 06 00 0A")
+let private ok = replyFrame Command.Z2FilterCode Status.Ok [||]
+
+/// MF3 and OTP 1 off: 01 04 11 08 0D 13 19 17, the codes a card took on hardware (B §2.1).
+let private card =
+    { FilterSet.Default with
+        Otp1 = false
+        Mf3 = false
+    }
+
+/// A Z-2 that answers 28, and the n-th 1F (from 1) with `answer n`.
+let private z2Answering (answer: int -> byte[] list) =
+    let mutable n = 0
+
+    fun (request: byte[]) ->
+        if request[3] = Command.Version then
+            [ version ]
+        elif request[3] = Command.Z2FilterCode then
+            n <- n + 1
+            answer n
+        else
+            []
+
+let private codesOf (link: FakeLink) =
+    link.Written
+    |> List.filter (fun f -> f.Split(' ')[3] = "1F")
+    |> List.map (fun f -> f.Split(' ')[4])
+
+[<Fact>]
+let ``every code accepted: 28, then each code once and in order; the Z-2 waits for a card`` () =
+    task {
+        let s, link, _, _ = session (z2Answering (fun _ -> [ ok ]))
+        let! r = Reader(s).ArmParametersCardAsync(z2, card, ct)
+
+        test <@ link.Written.Head = "02 07 07 28 00 38 00" @>
+        test <@ codesOf link = [ "01"; "04"; "11"; "08"; "0D"; "13"; "19"; "17" ] @>
+        test <@ r.Armed && r.Outcome = WriteOutcome.Applied && not r.NeedsObjectCard @>
+    }
+
+[<Fact>]
+let ``status 20 on the first code: nothing more is sent, and the Z-2 needs its Object card (hardware)`` () =
+    task {
+        let s, link, _, _ =
+            session (z2Answering (fun _ -> [ replyFrame Command.Z2FilterCode Status.CardMustBeRegistered [||] ]))
+
+        let! r = Reader(s).ArmParametersCardAsync(z2, card, ct)
+
+        test <@ codesOf link = [ "01" ] @>
+        test <@ r.NeedsObjectCard && r.Accepted = 0 && r.Outcome = WriteOutcome.Refused @>
+    }
+
+[<Fact>]
+let ``a later code refused stops the list: whether the Z-2 waits is not known`` () =
+    task {
+        let refusedThird =
+            z2Answering (fun n ->
+                [
+                    (if n = 3 then
+                         replyFrame Command.Z2FilterCode 0x02uy [||]
+                     else
+                         ok)
+                ])
+
+        let s, link, _, _ = session refusedThird
+        let! r = Reader(s).ArmParametersCardAsync(z2, card, ct)
+
+        test <@ codesOf link = [ "01"; "04"; "11" ] @>
+
+        test
+            <@
+                r.Accepted = 2
+                && r.Outcome = WriteOutcome.RefusedUnchecked
+                && not r.NeedsObjectCard
+            @>
+    }
+
+[<Fact>]
+let ``no reply to a code: WriteUnconfirmed, and that code is not sent again`` () =
+    task {
+        let s, link, _, _ = session (z2Answering (fun n -> if n = 2 then [] else [ ok ]))
+
+        let! e =
+            Assert.ThrowsAsync<DeviceException>(fun () -> Reader(s).ArmParametersCardAsync(z2, card, ct) :> _)
+
+        test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf link = [ "01"; "04" ] @>
+    }
+
+[<Fact>]
+let ``another reader on the port: nothing but 28 is sent`` () =
+    task {
+        let other = replyFrame Command.Version Status.Ok (hex "05 06 00 0B")
+
+        let s, link, _, _ =
+            session (fun request -> if request[3] = Command.Version then [ other ] else [ ok ])
+
+        let! e =
+            Assert.ThrowsAsync<DeviceException>(fun () -> Reader(s).ArmParametersCardAsync(z2, card, ct) :> _)
+
+        test <@ e.Code = ErrorCode.ReaderChanged && link.Written = [ "02 07 07 28 00 38 00" ] @>
+    }
+
+[<Fact>]
+let ``only a Z-2 makes parameters cards: nothing is sent to a CP-Z-2`` () =
+    task {
+        let s, link, _, _ = session (z2Answering (fun _ -> [ ok ]))
+
+        let! _ =
+            Assert.ThrowsAsync<InvalidOperationException>(fun () ->
+                Reader(s).ArmParametersCardAsync(Cpz2.info, card, ct) :> _)
+
+        test <@ link.Written = [] @>
+    }

@@ -42,11 +42,12 @@ dotnet tool restore && dotnet fantomas src tests                                
    of an update.
 2. `Gatesmith.Device` (F#): `ILink` (a byte pipe), `Session` (one exchange at a time, owns all timeouts, resync,
    logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys, `WriteParamsAsync`,
-   `WriteFiltersAsync`, `AutoSetFiltersAsync`), `IFlasher` (firmware updates; its doc is the contract;
-   `OldTypeFlasher` installs the 8-bit family over `Session.BootExchangeAsync`, paced as the original; the desktop head
-   gets it, Android not yet; App tests use a fake), `Backup` (versioned JSON restore point, no
-   reflection), `SessionStore` (one folder per session: `steps.jsonl`, `traffic.jsonl`, backups; the archive reads it;
-   `ImportLegacy` copies the old `logs`/`backups` folders in, once every old file could be read).
+   `WriteFiltersAsync`, `AutoSetFiltersAsync`, `ArmParametersCardAsync`: a Z-2's parameters card, B §5.5), `IFlasher`
+   (firmware updates; its doc is the contract; `OldTypeFlasher` installs the 8-bit family over
+   `Session.BootExchangeAsync`, paced as the original; the desktop head gets it, Android not yet; App tests use a fake),
+   `Backup` (versioned JSON restore point, no reflection), `SessionStore` (one folder per session: `steps.jsonl`,
+   `traffic.jsonl`, backups; the archive reads it; `ImportLegacy` copies the old `logs`/`backups` folders in, once
+   every old file could be read).
    `SessionRecorder.RecordWriteAsync` records a write as sent only once it went out. A session's log is a
    `RecordedTrafficLog`, so the session sends no write once the record or the traffic log stopped
    (`WriteNotRecordedException`); `RecordedFlash` records a firmware update's start and end for the app and the CLI.
@@ -134,8 +135,10 @@ dotnet tool restore && dotnet fantomas src tests                                
   relies on the backup saved before that one.
 - **Hardware write tests run behind the TX allowlist** (`frida_v15.py --allow` for the original) and only with
   the user's OK for that test.
-- Z-2 desktop readers (models 10–12) are read-only in v1. `2C 00` after a flash and filter writes on
-  models the original does not support stay out until a capture proves them.
+- Z-2 desktop readers (models 10–12) take only a parameters card's `1F` codes (`Reader.ArmParametersCardAsync`, the
+  user's OK of 2026-12-12): each code once, in the original's order, stopping at the first refusal; no parameter writes
+  or updates in v1. `2C 00` after a flash and filter writes on models the original does not support stay out until a
+  capture proves them.
 - Never commit vendor binaries, `.rom` images, the original's exe or USB serial numbers. Fixtures redact the
   converter's serial number.
 

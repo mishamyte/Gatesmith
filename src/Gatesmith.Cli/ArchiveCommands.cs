@@ -146,6 +146,7 @@ public static class ArchiveCommands
         WriteKind.FiltersRestore => "filters from a backup",
         WriteKind.FilterAutoSet => "automatic filter setup",
         WriteKind.Firmware => "a firmware update",
+        WriteKind.ParametersCard => "a parameters card",
         _ => "a write frame",
     };
 

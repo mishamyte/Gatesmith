@@ -180,6 +180,34 @@ type AutoSetResult =
         else
             WriteOutcomes.classify r.Accepted false r.NothingWritten (not (isNull r.After))
 
+/// What a parameters card's codes did on a Z-2 (B §5.5): sent in order, each once, up to the first the Z-2 did not
+/// accept. Nothing can be read back: the switches show on the reader that later takes the card.
+type ParametersCardResult =
+    {
+        /// The switches the codes were made from; a reader that takes the card holds FilterWrite.cardResult of them.
+        Card: FilterSet
+        /// The 1F frames, in send order.
+        Frames: byte[][]
+        /// How many frames the Z-2 accepted, from the first.
+        Accepted: int
+        /// The last reply's status: Ok when every code was accepted.
+        ReplyStatus: byte
+    }
+
+    /// Every code accepted: the Z-2 writes the switches on the next card shown to it.
+    member r.Armed = r.Accepted = r.Frames.Length
+
+    /// The Z-2 has no Object card registered (status 20; it forgets it when it loses power): show it the Object
+    /// card, then make the card again.
+    member r.NeedsObjectCard = r.ReplyStatus = Status.CardMustBeRegistered
+
+    /// Applied when armed (nothing to compare with), Refused when the first code was refused, RefusedUnchecked when a
+    /// later one was: whether the Z-2 waits for a card then is not known.
+    member r.Outcome =
+        if r.Armed then WriteOutcome.Applied
+        elif r.Accepted = 0 then WriteOutcome.Refused
+        else WriteOutcome.RefusedUnchecked
+
 /// Operations built from the protocol core. Each holds the session lock for its whole run.
 [<Sealed>]
 type Reader(session: Session) =
@@ -493,9 +521,53 @@ type Reader(session: Session) =
                 }
         }
 
+    /// A parameters card (B §5.5): `card`'s 1F codes to a Z-2 desktop reader, after 28 shows it is still `device`.
+    /// Each frame goes once, in order, and the first reply that is not Ok stops them, as the original does. Once the
+    /// first went out the rest are not cancelled, so the Z-2 is not left with part of a list. A code that gets no
+    /// reply ends in WriteUnconfirmed: the Z-2 may or may not wait for a card.
+    member _.ArmParametersCardAsync
+        (device: DeviceInfo, card: FilterSet, ct: CancellationToken)
+        : Task<ParametersCardResult> =
+        task {
+            use! _lock = session.LockAsync ct
+
+            let plan =
+                FilterPlan.decide
+                    {
+                        Device = device
+                        Auto = false
+                        FiltersRead = false
+                    }
+
+            if plan.Path <> FilterWritePath.ParametersCard then
+                invalidOp $"no parameters card here: {plan.Reason}"
+
+            do! requireSameReader device ct
+            let frames = FilterWrite.z2Frames card
+            session.Note $"parameters card: codes {Hex.format (FilterWrite.z2OpCodes card)}"
+            let mutable accepted = 0
+            let mutable status = Status.Ok
+            let mutable go = true
+
+            while go && accepted < frames.Length do
+                let token = if accepted = 0 then ct else CancellationToken.None
+                let! r = session.TransactAsync(frames[accepted], token)
+                status <- r.Status
+
+                if r.IsOk then accepted <- accepted + 1 else go <- false
+
+            return
+                {
+                    Card = card
+                    Frames = frames
+                    Accepted = accepted
+                    ReplyStatus = status
+                }
+        }
+
     /// Automatic filter setup (2C 00, B §3): model 4's Set filter, or 13–16 when asked for. Reads 2B before and
-    /// after (read-only, refused on some models) so the effect shows. Known so far: on a CP-Z-2 1.7.28 in master
-    /// mode it sets bit 0x11.6 and check byte 0x1F (SPEC §8 row 19); other models are unmeasured.
+    /// after (read-only, refused on some models) so the effect shows. On a CP-Z-2 in master mode it sets the factory
+    /// defaults (B §2.1; 1.7.28 also set bit 0x11.6, SPEC §8 row 19); other models are unmeasured.
     member this.AutoSetFiltersAsync(device: DeviceInfo, ct: CancellationToken) : Task<AutoSetResult> =
         task {
             use! _lock = session.LockAsync ct

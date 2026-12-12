@@ -52,6 +52,9 @@ type WriteKind =
     | Other = 5
     /// A firmware update (E0, records, E1).
     | Firmware = 6
+    /// A Z-2 parameters card: 1F codes, one frame each. Its changes are the card's switches that differ from the
+    /// factory defaults (FilterSet.Default), as the reader that takes the card holds them.
+    | ParametersCard = 7
 
 /// One field a write changes, or did not set as sent, as the session record keeps it: English text, so records of
 /// every kind of write, and copied-in ones, read the same.
@@ -209,6 +212,7 @@ module internal StepJson =
             "filter-auto-set"
             "other"
             "firmware"
+            "parameters-card"
         |]
 
     let private outcomes =
@@ -601,6 +605,25 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         recordWrite WriteKind.FilterAutoSet [] frame write (fun a ->
             let after = a.After |> Option.ofObj |> Option.map _.Raw
             result WriteKind.FilterAutoSet a.Outcome [] a.ReplyStatus after a.ReadBackProblem)
+
+    /// As above, for a parameters card: its frames are recorded together, and no read-back follows.
+    member _.RecordWriteAsync(write: Task<ParametersCardResult>, card: FilterSet) : Task<ParametersCardResult> =
+        let changes =
+            FilterPlan.changes FilterSet.Default (FilterWrite.cardResult card)
+            |> Array.map (fun (c: FilterChange) -> StepChange.Of c)
+
+        let frames = FilterWrite.z2Frames card |> Array.concat
+
+        recordWrite WriteKind.ParametersCard changes frames write (fun c ->
+            let problem =
+                if c.Armed then
+                    null
+                elif c.NeedsObjectCard then
+                    "the Z-2 has no Object card registered"
+                else
+                    $"the Z-2 refused code {c.Frames[c.Accepted][4]:X2}"
+
+            result WriteKind.ParametersCard c.Outcome [] c.ReplyStatus None problem)
 
     member _.Refused(why: string) =
         record (SessionStep.Of(now (), StepKind.Refused, why))

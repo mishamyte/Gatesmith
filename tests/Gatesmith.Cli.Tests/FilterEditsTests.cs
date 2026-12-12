@@ -35,6 +35,45 @@ public class FilterEditsTests
     }
 
     [Fact]
+    public void A_parameters_card_starts_from_the_factory_defaults()
+    {
+        var card = FilterEdits.Card([new OptionEdit("--otp1", "off"), new OptionEdit("--mf3", "off")]);
+
+        Assert.Equal(FilterSet.Default.With(FilterField.Otp1, false).With(FilterField.Mf3, false), card);
+    }
+
+    [Theory]
+    [InlineData("--counter")]
+    [InlineData("--filter2-exc")]
+    [InlineData("--mode")]
+    public void A_parameters_card_refuses_switches_it_does_not_carry(string option)
+    {
+        var e = Assert.Throws<ArgumentException>(() => FilterEdits.Card([new OptionEdit(option, "on")]));
+
+        Assert.Contains("not on a parameters card", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_parameters_card_refuses_OTP_2_Plus_on_without_OTP_2()
+    {
+        var e = Assert.Throws<ArgumentException>(
+            () => FilterEdits.Card([new OptionEdit("--otp2", "off"), new OptionEdit("--otp2-plus", "on")]));
+
+        Assert.Contains("needs --otp2 on", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_parameters_card_with_OTP_2_off_keeps_OTP_2_Plus_as_the_original_sends_it()
+    {
+        // OTP 2 Plus stays on in the card, so the codes are the original's; the reader that takes it holds it off.
+        var card = FilterEdits.Card([new OptionEdit("--otp2", "off")]);
+
+        Assert.True(card.Otp2Plus);
+        Assert.Equal("01 05 08 0D 13 19 17", Hex.Format(FilterWrite.Z2OpCodes(card)));
+        Assert.False(FilterWrite.CardResult(card).Otp2Plus);
+    }
+
+    [Fact]
     public void Switches_are_set_and_reported_as_asked()
     {
         var (set, asked) = FilterEdits.Apply(FilterSet.Default, [new OptionEdit("--zero", "on")]);

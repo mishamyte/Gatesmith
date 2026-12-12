@@ -51,6 +51,26 @@ module FilterFields =
     [<CompiledName("All")>]
     let all: FilterField[] = [| for i in 0..16 -> enum<FilterField> i |]
 
+    /// The switches a Z-2 parameters card carries in Gatesmith (B §5.5), in display order: the original's six boxes
+    /// on a Z-2 (OTP 1, OTP 2, Only ILogic, Only MPlus and the two local filters) and five it hides there and always
+    /// sends as the defaults (OTP 2 Plus, MF3, Zero, SMK, SMK Plus), each switched alone on a CP-Z-2 by a card
+    /// (hardware, B §2.1). The filter mode and the counters stay as the original sends them.
+    [<CompiledName("OnCard")>]
+    let onCard: FilterField[] =
+        [|
+            FilterField.Otp1
+            FilterField.Otp2
+            FilterField.Otp2Plus
+            FilterField.Mf3
+            FilterField.Zero
+            FilterField.SmKey
+            FilterField.SmKeyPlus
+            FilterField.ILogic
+            FilterField.MPlus
+            FilterField.LocalFilterEn
+            FilterField.AllowAllLocalFilterWork
+        |]
+
 /// One filter switch that differs between two sets.
 type FilterChange =
     {
@@ -306,6 +326,15 @@ module FilterWrite =
         z2OpCodes s
         |> Array.map (fun code -> Frame.request Command.Z2FilterCode [| code |])
 
+    /// The switches a reader holds after taking a parameters card made from `s`: OTP 2 Plus stays off without OTP 2
+    /// (hardware, B §2.1). The card's codes are made from `s` as it is, so an untouched OTP 2 Plus sends what the
+    /// original sends.
+    [<CompiledName("CardResult")>]
+    let cardResult (s: FilterSet) =
+        { s with
+            Otp2Plus = s.Otp2Plus && s.Otp2
+        }
+
     /// 2C 00: automatic setup. Known effect: SPEC §8 row 19, B §2.1; open question B §7.1.
     [<CompiledName("AutoSet")>]
     let autoSet () = Requests.filterAutoSet ()
@@ -316,9 +345,13 @@ type FilterWritePath =
     | Refused = 0
     /// The 17-tag TLV frame with the edited switches.
     | Tlv = 1
-    /// The parameterless 2C 00 (automatic setup): no switches are sent. On a CP-Z-2 1.7.28 in master mode it set
-    /// only bit 0x11.6 and check byte 0x1F (SPEC §8 row 19); other models are unmeasured.
+    /// The parameterless 2C 00 (automatic setup): no switches are sent. On a CP-Z-2 in master mode it sets the
+    /// factory defaults (1.7.20, from every filter off; 1.7.28 also set bit 0x11.6: B §2.1, SPEC §8 row 19); other
+    /// models are unmeasured.
     | AutoSet = 2
+    /// One 1F frame per op-code to a Z-2 desktop reader, which then writes the switches on the next card shown to it:
+    /// a parameters card, which a reader in protected mode takes in master mode (B §5.5). Nothing can be read back.
+    | ParametersCard = 3
 
 type FilterWritePlan =
     {
@@ -357,7 +390,8 @@ module FilterPlan =
     [<CompiledName("Decide")>]
     let decide (input: FilterPlanInput) =
         match (Capabilities.ofDevice input.Device).FilterWrite with
-        | FilterWriteKind.OpCodes -> plan FilterWritePath.Refused "Z-2 desktop readers are read-only in Gatesmith"
+        | FilterWriteKind.OpCodes ->
+            plan FilterWritePath.ParametersCard "a Z-2 writes the switches on a parameters card for another reader"
         | FilterWriteKind.NotSupported -> plan FilterWritePath.Refused "filter writes are not supported on this model"
         | _ when input.Device.Is Model.Cpz2Mfi ->
             plan FilterWritePath.AutoSet "CP-Z-2 sets its filters only automatically"

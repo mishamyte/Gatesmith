@@ -71,6 +71,7 @@ internal static class RecordTexts
         WriteKind.FiltersRestore => "Write_FiltersRestore",
         WriteKind.FilterAutoSet => "Write_FilterAutoSet",
         WriteKind.Firmware => "Write_Firmware",
+        WriteKind.ParametersCard => "Write_ParametersCard",
         _ => "Write_Other",
     }];
 

@@ -175,7 +175,7 @@ public static class Commands
 
         if (!r.Capabilities.ReadsParams)
         {
-            Refuse("Write", "Z-2 desktop readers are read-only in Gatesmith");
+            Refuse("Write", "a Z-2 desktop reader takes no parameter writes ('filters' makes a parameters card)");
             return null;
         }
 

@@ -575,6 +575,66 @@ let ``filter writes and automatic setup are recorded with their own kinds`` () =
             @>)
 
 [<Fact>]
+let ``a parameters card is recorded with its frames and the switches that are not the factory settings`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("filters", "COM14")
+
+        let card =
+            { FilterSet.Default with
+                Otp1 = false
+                Otp2 = false
+            }
+
+        let frames = FilterWrite.z2Frames card
+
+        let refused: ParametersCardResult =
+            {
+                Card = card
+                Frames = frames
+                Accepted = 0
+                ReplyStatus = Status.CardMustBeRegistered
+            }
+
+        s
+            .RecordWriteAsync(
+                Task.FromResult
+                    { refused with
+                        Accepted = frames.Length
+                        ReplyStatus = Status.Ok
+                    },
+                card
+            )
+            .Result
+        |> ignore
+
+        s.RecordWriteAsync(Task.FromResult refused, card).Result |> ignore
+        let steps = (store.Load s.Id).Steps
+        let sent = steps |> Array.find (fun x -> x.Kind = StepKind.Sent)
+
+        let results =
+            steps
+            |> Array.filter (fun x -> x.Kind = StepKind.Result)
+            |> Array.map (fun x -> x.Write, x.Outcome, x.Text, x.Technical)
+
+        // OTP 2 off takes OTP 2 Plus with it on the reader, so the record shows it off too.
+        test <@ sent.Write = Nullable WriteKind.ParametersCard @>
+        test <@ sent.Changes |> Array.map _.Field = [| "OTP 1"; "OTP 2"; "OTP 2 Plus" |] @>
+        test <@ sent.Technical = (frames |> Array.map Hex.format |> String.concat " ") @>
+
+        test
+            <@
+                results =
+                    [|
+                        Nullable WriteKind.ParametersCard, Nullable WriteOutcome.Applied, "", "reply 55; no read-back"
+                        Nullable WriteKind.ParametersCard,
+                        Nullable WriteOutcome.Refused,
+                        "the Z-2 has no Object card registered",
+                        "reply 20; no read-back"
+                    |]
+            @>)
+
+[<Fact>]
 let ``the words on disk never change`` () =
     let words (name: string) (steps: SessionStep list) =
         [
@@ -631,6 +691,7 @@ let ``the words on disk never change`` () =
                     "filter-auto-set"
                     "other"
                     "firmware"
+                    "parameters-card"
                 ]
         @>
 

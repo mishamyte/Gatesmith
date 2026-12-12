@@ -699,6 +699,9 @@
   <data name="Write_Firmware" xml:space="preserve">
     <value>Firmware update</value>
   </data>
+  <data name="Write_ParametersCard" xml:space="preserve">
+    <value>Parameters card</value>
+  </data>
   <data name="Write_Other" xml:space="preserve">
     <value>Another change</value>
   </data>

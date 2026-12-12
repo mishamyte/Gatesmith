@@ -26,6 +26,7 @@
         <Compile Include="ReaderTests.fs"/>
         <Compile Include="WriteTests.fs"/>
         <Compile Include="FilterWriteTests.fs"/>
+        <Compile Include="ParametersCardTests.fs"/>
         <Compile Include="FlasherTests.fs"/>
         <Compile Include="SessionStoreTests.fs"/>
     </ItemGroup>

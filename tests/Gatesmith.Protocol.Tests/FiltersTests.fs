@@ -84,6 +84,75 @@ let ``all-installed mask`` () =
 let ``Z-2 op-codes for the default Z-2 state (reference-traffic, harness)`` () =
     test <@ FilterWrite.z2OpCodes FilterSet.Default = [| 0x01uy; 0x08uy; 0x0Duy; 0x13uy; 0x19uy; 0x17uy |] @>
 
+/// One switch changed from the defaults on a parameters card, and the codes it sends: the seven clone filters were each
+/// made into a card and read on a CP-Z-2 (hardware, B §2.1); the other four are the original's boxes (harness).
+[<Theory>]
+[<InlineData(FilterField.Otp1, "01 04 08 0D 13 19 17")>]
+[<InlineData(FilterField.Otp2, "01 05 08 0D 13 19 17")>]
+[<InlineData(FilterField.Otp2Plus, "01 07 08 0D 13 19 17")>]
+[<InlineData(FilterField.Mf3, "01 11 08 0D 13 19 17")>]
+[<InlineData(FilterField.Zero, "01 03 08 0D 13 19 17")>]
+[<InlineData(FilterField.SmKey, "01 0A 0D 13 19 17")>]
+[<InlineData(FilterField.SmKeyPlus, "01 08 0B 0D 13 19 17")>]
+[<InlineData(FilterField.ILogic, "01 08 0C 13 19 17")>]
+[<InlineData(FilterField.MPlus, "01 08 0D 12 19 17")>]
+[<InlineData(FilterField.AllowAllLocalFilterWork, "01 08 0D 13 18 17")>]
+[<InlineData(FilterField.LocalFilterEn, "01 08 0D 13 19 16")>]
+let ``a parameters card switch flipped from the defaults sends its own code`` (field: FilterField, codes: string) =
+    let card = FilterSet.Default.With(field, not (FilterSet.Default.Get field))
+    test <@ Hex.format (FilterWrite.z2OpCodes card) = codes @>
+
+[<Fact>]
+let ``a parameters card carries eleven switches: not the filter mode or the counters`` () =
+    let left = set FilterFields.all - set FilterFields.onCard
+
+    test
+        <@
+            FilterFields.onCard.Length = 11
+            && (Array.distinct FilterFields.onCard).Length = 11
+        @>
+
+    test
+        <@
+            left =
+                set
+                    [
+                        FilterField.Filter1
+                        FilterField.Filter2
+                        FilterField.Filter2Exception
+                        FilterField.Counter
+                        FilterField.CounterMake
+                        FilterField.CounterDelete
+                    ]
+        @>
+
+[<Fact>]
+let ``a reader keeps OTP 2 Plus off without OTP 2, whatever the card says (hardware)`` () =
+    let card otp2 plus =
+        { FilterSet.Default with
+            Otp2 = otp2
+            Otp2Plus = plus
+        }
+
+    test <@ not (FilterWrite.cardResult (card false true)).Otp2Plus @>
+    test <@ (FilterWrite.cardResult (card true true)).Otp2Plus @>
+    test <@ not (FilterWrite.cardResult (card true false)).Otp2Plus @>
+    test <@ FilterWrite.cardResult (card false true) = card false false @>
+
+[<Fact>]
+let ``Z-2 desktop readers make parameters cards, and the plan says so`` () =
+    let z2 = (DeviceInfo.tryDecode (Hex.parse "05 06 00 0A")).Value
+
+    let p =
+        FilterPlan.decide
+            {
+                Device = z2
+                Auto = false
+                FiltersRead = false
+            }
+
+    test <@ p.Path = FilterWritePath.ParametersCard && p.Reason.Contains "parameters card" @>
+
 [<Fact>]
 let ``Z-2 op-codes: Filter 2 with exception, counter, everything off (spec-only)`` () =
     let s =
@@ -159,7 +228,7 @@ let ``Set filter decision table matches the original (B §3; reference-traffic, 
     test <@ plan 15uy 1uy false true = FilterWritePath.Tlv @>
     test <@ plan 15uy 1uy false false = FilterWritePath.Refused @>
     test <@ plan 15uy 1uy true true = FilterWritePath.AutoSet @> // auto wins over the TLV
-    test <@ plan 10uy 1uy false false = FilterWritePath.Refused @> // Z-2: read-only in Gatesmith
+    test <@ plan 10uy 1uy false false = FilterWritePath.ParametersCard @> // Z-2: a parameters card
     test <@ plan 6uy 1uy true false = FilterWritePath.Refused @>
     test <@ plan 3uy 1uy true true = FilterWritePath.Refused @> // unknown model
 

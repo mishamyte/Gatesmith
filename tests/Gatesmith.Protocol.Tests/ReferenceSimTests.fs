@@ -128,23 +128,18 @@ let predict (r: SimRun) : string list option =
         | s when s.Contains ':' && z2Boxes.ContainsKey(s[s.IndexOf ':' + 1 ..]) ->
             z2 <- z2.With(z2Boxes[s[s.IndexOf ':' + 1 ..]], s.StartsWith "check:")
         | "click:Set filter" ->
-            match caps.FilterWrite with
-            // The original sends inferred 1F codes; Gatesmith refuses Z-2 writes, so the codes are modelled here only.
-            | FilterWriteKind.OpCodes -> sent.AddRange(FilterWrite.z2Frames z2)
-            | _ ->
-                let filtersRead = filters |> Option.exists _.HasValidHeader
+            let input =
+                {
+                    Device = info
+                    Auto = auto
+                    FiltersRead = filters |> Option.exists _.HasValidHeader
+                }
 
-                let input =
-                    {
-                        Device = info
-                        Auto = auto
-                        FiltersRead = filtersRead
-                    }
-
-                match (FilterPlan.decide input).Path with
-                | FilterWritePath.AutoSet -> sent.Add(FilterWrite.autoSet ())
-                | FilterWritePath.Tlv -> sent.Add(FilterWrite.tlv (filters.Value.Decode caps.FilterLayout))
-                | _ -> () // "not supported" / "The filter parameters were not read."
+            match (FilterPlan.decide input).Path with
+            | FilterWritePath.AutoSet -> sent.Add(FilterWrite.autoSet ())
+            | FilterWritePath.Tlv -> sent.Add(FilterWrite.tlv (filters.Value.Decode caps.FilterLayout))
+            | FilterWritePath.ParametersCard -> sent.AddRange(FilterWrite.z2Frames z2)
+            | _ -> () // "not supported" / "The filter parameters were not read."
         | other -> failwith $"no prediction for step '{other}'"
 
     if modelled then

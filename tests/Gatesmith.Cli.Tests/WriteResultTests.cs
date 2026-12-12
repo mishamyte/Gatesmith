@@ -2,6 +2,7 @@ namespace Gatesmith.Cli.Tests;
 
 using Gatesmith.Protocol;
 using DeviceAutoSet = Gatesmith.Device.AutoSetResult;
+using DeviceCard = Gatesmith.Device.ParametersCardResult;
 using DeviceFilterWrite = Gatesmith.Device.FilterWriteResult;
 using DeviceParamWrite = Gatesmith.Device.ParamWriteResult;
 
@@ -84,6 +85,19 @@ public class WriteResultTests
             after ? null : "no reply");
 
         Assert.Equal(code, FilterCommands.PrintAutoSetResult(a, FilterLayout.Standard));
+    }
+
+    [Theory]
+    [InlineData(6, Ok, 0)]
+    [InlineData(0, 0x20, 1)]
+    [InlineData(0, Refused, 1)]
+    [InlineData(2, Refused, 3)]
+    public void Parameters_card(int accepted, byte status, int code)
+    {
+        var frames = FilterWrite.Z2Frames(FilterSet.Default);
+        var c = new DeviceCard(FilterSet.Default, frames, accepted, status);
+
+        Assert.Equal(code, FilterCommands.PrintCardResult(c));
     }
 
     private static DeviceParamWrite Param(

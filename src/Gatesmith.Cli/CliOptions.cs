@@ -14,7 +14,8 @@ public sealed class CliOptions
                                                 read back and verify
           gatesmith restore <backup.json>       write a backup's parameters back (same model only)
           gatesmith filters [switches] [options]  change filter switches (Matrix3-NFC / CPZ3NFC in protected
-                                                mode), or run automatic setup with --auto (CP-Z-2, NFC models)
+                                                mode), run automatic setup with --auto (CP-Z-2, NFC models), or
+                                                make a parameters card on a Z-2 desktop reader
           gatesmith flash <file.rom> [options]  install firmware (CP-Z-2, Matrix-II MF-I): check the file, backup,
                                                 confirm, update, read again
           gatesmith archive [<session>]         earlier sessions, newest first; with a session, its steps
@@ -34,6 +35,8 @@ public sealed class CliOptions
         switches (filters; models 15/16): --mode <1|2>, and <on|off> for
           --zero --otp1 --otp2 --otp2-plus --mf3 --smk --smk-plus --filter2-exc --counter --counter-make
           --counter-delete --ilogic --mplus --local-filter --allow-all-local
+          on a Z-2 (a parameters card, from the factory defaults): --otp1 --otp2 --otp2-plus --mf3 --zero --smk
+          --smk-plus --ilogic --mplus --local-filter --allow-all-local
           --auto               automatic setup (2C 00): sends no switches; its effect is only partly known
           --from <backup>      write the filter block saved in a backup
 
