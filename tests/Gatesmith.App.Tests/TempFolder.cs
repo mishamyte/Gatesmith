@@ -13,12 +13,10 @@ public sealed class TempFolder : IDisposable
     public string File(string name) => System.IO.Path.Combine(Path, name);
 
     /// <summary>The steps file of the one session recorded under this folder.</summary>
-    public string StepsFile() =>
-        Directory.GetFiles(Path, SessionFiles.Steps, SearchOption.AllDirectories).Single();
+    public string StepsFile() => SessionFile(SessionFiles.Steps);
 
     /// <summary>The traffic log of the one session recorded under this folder.</summary>
-    public string TrafficFile() =>
-        Directory.GetFiles(Path, SessionFiles.Traffic, SearchOption.AllDirectories).Single();
+    public string TrafficFile() => SessionFile(SessionFiles.Traffic);
 
     /// <summary>A failed cleanup must not replace the test's own result.</summary>
     public void Dispose()
@@ -31,4 +29,7 @@ public sealed class TempFolder : IDisposable
         {
         }
     }
+
+    private string SessionFile(string name) =>
+        Directory.GetFiles(Path, name, SearchOption.AllDirectories).Single();
 }

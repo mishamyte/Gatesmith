@@ -11,9 +11,10 @@ using global::Android.OS;
 /// Keeps the app running and the phone awake while a firmware update runs (<see cref="Show"/>), so neither Android
 /// stopping an app in the background nor sleep stops the update halfway: a foreground service for the connected
 /// converter, whose notification shows how far the update is (tapping it brings the app back), and a partial wake
-/// lock. It starts as an update starts, from a tap, while the app is on screen, so Android allows it. When Android
-/// refuses the foreground anyway, the service stops (in the background only, Android would stop it soon after the app
-/// left the screen, and the update with it), app.log and logcat record why, and the app is told to stay on screen.
+/// lock. It starts as an update starts, from a tap, while the app is on screen, so Android allows it. When it cannot
+/// start, or Android refuses the foreground or the wake lock anyway, the service stops (in the background only,
+/// Android would stop it soon after the app left the screen, and the update with it), app.log and logcat record why,
+/// and the app is told to stay on screen.
 /// Used on the UI thread (Android's main thread), as the service's own calls are.
 /// </summary>
 [Service(Exported = false, ForegroundServiceType = ForegroundService.TypeConnectedDevice)]
@@ -55,9 +56,8 @@ public sealed class UpdateService : Service
     }
 
     /// <summary>
-    /// Starts the service as an update starts, shows how far it is, and stops it as it ends (null); calls
-    /// <paramref name="unguarded"/> when the service cannot start, or Android does not let it keep the update going
-    /// off screen.
+    /// Starts the service as an update starts, shows how far it is, and stops it as it ends (null): the platform's
+    /// part of <see cref="IPlatform.ShowUpdate"/>, whose contract it keeps.
     /// </summary>
     /// <returns>Whether an update started or ended.</returns>
     public static bool Show(UpdateNotice? notice, Action unguarded)
@@ -77,12 +77,8 @@ public sealed class UpdateService : Service
             {
                 case (null, not null):
                     // Null when Android found no such service: nothing keeps the update going then.
-                    if (context.StartService(new Intent(context, typeof(UpdateService))) is null)
-                    {
-                        Warn("Android did not find the update service", null);
-                        unguarded();
-                    }
-
+                    _ = context.StartService(new Intent(context, typeof(UpdateService)))
+                        ?? throw new InvalidOperationException("Android did not find the update service");
                     break;
                 case (not null, null):
                     context.StopService(new Intent(context, typeof(UpdateService)));
@@ -94,12 +90,16 @@ public sealed class UpdateService : Service
         }
         catch (Exception e)
         {
-            // Called as the update starts, goes and ends: nothing may throw into it. Only a failed start leaves the
-            // update unguarded; a failed progress or end leaves the notification as it was.
+            // Called as the update starts, goes and ends: nothing may throw into it. A failed start leaves the update
+            // unguarded; a failed progress leaves the notification as it was; a failed end stops the service itself.
             Warn("The update service could not start, stop or show the update", e);
             if (starting)
             {
                 unguarded();
+            }
+            else if (notice is null)
+            {
+                service?.StopItself();
             }
         }
 
@@ -137,9 +137,10 @@ public sealed class UpdateService : Service
         }
         catch (Exception e)
         {
-            Warn("Android did not let the update run in the foreground", e);
-            StopSelf();
+            // Android's refusal, or the notification could not be built: either way nothing keeps the update going.
+            Warn("The update could not run in the foreground", e);
             unguarded?.Invoke();
+            StopSelf();
             return StartCommandResult.NotSticky;
         }
 
@@ -148,11 +149,23 @@ public sealed class UpdateService : Service
             running = this;
         }
 
-        if (wake is null && GetSystemService(PowerService) is PowerManager power)
+        try
         {
-            wake = power.NewWakeLock(WakeLockFlags.Partial, "Gatesmith:update");
-            wake?.SetReferenceCounted(false);
-            wake?.Acquire((long)WakeLimit.TotalMilliseconds);
+            // A lock from an earlier update may have run out (WakeLimit).
+            if (wake is not { IsHeld: true })
+            {
+                wake = (GetSystemService(PowerService) as PowerManager)
+                    ?.NewWakeLock(WakeLockFlags.Partial, "Gatesmith:update")
+                    ?? throw new InvalidOperationException("Android gave no wake lock");
+                wake.SetReferenceCounted(false);
+                wake.Acquire((long)WakeLimit.TotalMilliseconds);
+            }
+        }
+        catch (Exception e)
+        {
+            // The phone may sleep off screen, and the update stall with it.
+            Warn("The update could not keep the phone awake", e);
+            unguarded?.Invoke();
         }
 
         return StartCommandResult.NotSticky;
@@ -180,10 +193,25 @@ public sealed class UpdateService : Service
     }
 
     /// <summary>Records in app.log and logcat what Android refused for an update, which goes on without it.</summary>
-    internal static void Warn(string what, Exception? e)
+    internal static void Warn(string what, Exception e)
     {
         Logger.TryGet(LogEventLevel.Warning, "Android")?.Log(null, "{What}: {Error}", what, e);
         global::Android.Util.Log.Warn("Gatesmith", $"{what}: {e}");
+    }
+
+    /// <summary>
+    /// Stops the service when stopping it from outside failed: its wake lock and notification go too.
+    /// </summary>
+    private void StopItself()
+    {
+        try
+        {
+            StopSelf();
+        }
+        catch (Exception e)
+        {
+            Warn("The update service could not stop", e);
+        }
     }
 
     private void Notify(UpdateNotice notice) => NotificationManager.FromContext(this)?.Notify(NoticeId, Build(notice));

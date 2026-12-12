@@ -6,8 +6,8 @@ using Avalonia.Controls;
 /// <summary>
 /// The notices a page about the reader shares (<see cref="ViewModels.ConnectedPageViewModel"/>): connect a reader first
 /// (<see cref="ConnectText"/>), read it again (<see cref="StaleText"/>), an update running or unfinished
-/// (<c>UpdateNote</c>, with a way to the Firmware page), or what the read lacks for the page (<c>ReadNote</c>, with a
-/// read-again button).
+/// (<c>UpdateNote</c>; a way to the Firmware page when an update may start again here), or what the read lacks for the
+/// page (<c>ReadNote</c>, with a read-again button).
 /// </summary>
 public partial class ReaderNoticesView : UserControl
 {
@@ -22,7 +22,10 @@ public partial class ReaderNoticesView : UserControl
         InitializeComponent();
     }
 
-    /// <summary>Gets or sets the notice shown while no reader was read: what connecting one gives the page.</summary>
+    /// <summary>
+    /// Gets or sets the notice shown while no reader was read and none is connecting: what connecting one gives the
+    /// page.
+    /// </summary>
     public string? ConnectText
     {
         get => GetValue(ConnectTextProperty);

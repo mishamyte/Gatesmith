@@ -5,7 +5,6 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Gatesmith.App.Controls;
 using Gatesmith.App.ViewModels;
-using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
@@ -77,8 +76,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var review = Named<ReviewCard>(window, "CardReviewCard");
         review.IsEffectivelyVisible.ShouldBeTrue();
         Rows(window, "CardChanges").ShouldBe(["OTP 1", "On", "Off", "MF3", "On", "Off"]);
-        var caption = Named<TextBlock>(Named<ChangeList>(window, "CardChanges"), "PART_Caption");
-        (caption.IsEffectivelyVisible, caption.Text).ShouldBe((true, "Not at the factory setting:"));
+        Texts(Named<ChangeList>(window, "CardChanges")).ShouldContain("Not at the factory setting:");
         ports.Reader!.Commands.ShouldNotContain(Command.Z2FilterCode);
         Snapshot(window, "Light-English-filters-card-review");
 
@@ -225,10 +223,28 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         sim.Codes.ShouldBe("01");
         Said(window, "CardHeadline")
-            .ShouldStartWith("Some codes went out, then the session record stopped");
+            .ShouldStartWith("Some codes went out, then the session record or its log stopped");
 
         // The headline says the record stopped: the note does not say it again.
         Named<TextBlock>(window, "CardNote").IsEffectivelyVisible.ShouldBeFalse();
+    });
+
+    [Fact]
+    public Task A_card_sent_whole_as_the_record_stopped_says_it_is_ready_and_unrecorded() => Run(temp =>
+    {
+        var sim = new SimReader(SimReader.Z2);
+        var (window, _, _) = Connect(temp, sim);
+        using var steps = ReadOnlyFile.Later(temp.StepsFile());
+        sim.AfterWrite = _ => steps.Take();
+        ShowFilters(window);
+
+        Click(window, CardBar(window, "Review"));
+        SendCard(window);
+
+        Said(window, "CardHeadline").ShouldBe("The Z-2 is ready to write the card: its light turns yellow.");
+        var note = Named<TextBlock>(window, "CardNote");
+        (note.IsEffectivelyVisible, note.Text).ShouldBe(
+            (true, "The session record or its log stopped during the change, so the record of it is incomplete."));
     });
 
     [Fact]

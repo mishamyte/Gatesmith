@@ -16,8 +16,8 @@
         </MultiBinding>
     </UserControl.IsVisible>
     <!-- A page about the reader: no reader yet (the way to the Reader page), one that may be out of date, one being
-         updated or that may wait in update mode (the way to the Firmware page), or what the read lacks for this
-         page. -->
+         updated or that may wait in update mode (the way to the Firmware page when an update may start again here),
+         or what the read lacks for this page. -->
     <StackPanel Spacing="24">
         <c:NoticeCard Name="NotConnected" Classes="muted" Text="{Binding $parent[v:ReaderNoticesView].ConnectText}"
                       IsVisible="{Binding NotConnected}">

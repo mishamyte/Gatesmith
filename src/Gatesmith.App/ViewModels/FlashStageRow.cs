@@ -14,7 +14,7 @@ public sealed class FlashStageRow(FirmwarePageViewModel owner, FlashStage stage)
         _ => "Firmware_StageReadAgain",
     }];
 
-    /// <summary>Where the update is: Active at this stage now, Failed when it ended here without finishing.</summary>
+    /// <summary>How far the update got at this stage (<see cref="FirmwarePageViewModel.StageOf"/>).</summary>
     public StepState State => owner.StageOf(stage);
 
     public void Refresh() => OnPropertyChanged(string.Empty);

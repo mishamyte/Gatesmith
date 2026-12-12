@@ -1228,7 +1228,7 @@
     <value>The Z-2 accepted some codes, then refused one, so the rest were not sent. Send the card again, and show the Z-2 no card until a send is accepted in full.</value>
   </data>
   <data name="Card_RecordStopped" xml:space="preserve">
-    <value>Some codes went out, then the session record stopped, so Gatesmith sent no more. The Z-2 may wait for a card with only part of it: disconnect, connect again and send the card again before showing the Z-2 a card.</value>
+    <value>Some codes went out, then the session record or its log stopped, so Gatesmith sends no more on this connection. The Z-2 may wait for a card with only part of it: disconnect, connect again and send the card again before showing the Z-2 a card.</value>
   </data>
   <data name="Card_NoAnswer" xml:space="preserve">
     <value>The Z-2's answer was lost, so it may or may not wait for a card, perhaps with only part of it. Send the card again before showing the Z-2 a card.</value>

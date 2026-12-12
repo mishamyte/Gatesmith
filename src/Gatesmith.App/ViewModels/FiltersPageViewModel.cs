@@ -74,7 +74,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     /// <summary>
     /// The filters as read, beside a page that cannot switch them one by one; not while the read may be out of date.
     /// </summary>
-    public bool ShowsFiltersNow => NowSet is not null && !CanSwitch && !IsStale;
+    public bool ShowsFiltersNow => NowSet is not null && !CanSwitch && !reader.IsStale;
 
     /// <summary>
     /// Why no filters show though the read asked for them, where no note already says why: a refusal, which a CP-Z-2
@@ -113,11 +113,11 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     /// <summary>
     /// The page shows the parameters card (<see cref="Card"/>): a Z-2 that makes cards (model 10 or 11) was read and is
-    /// up to date, or a card's result shows, which stays until another reader is read (after a failed read or a lost
-    /// link too).
+    /// up to date, or a card's result shows, which stays until Done, or until another reader is read (after a failed
+    /// read or a lost link too).
     /// </summary>
     public bool IsCard =>
-        (ReadNote is null && Last is { } r && r.Capabilities.MakesCards && !IsStale) || Card.IsResult;
+        (ReadNote is null && Last is { } r && r.Capabilities.MakesCards && !reader.IsStale) || Card.IsResult;
 
     /// <summary>The parameters card a Z-2 desktop reader makes.</summary>
     public ParametersCardViewModel Card { get; }
@@ -239,16 +239,18 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     /// otherwise.
     /// </summary>
     private BlockRead? Missing =>
-        Last is { FiltersRead: not BlockRead.NotSent and var read } && NowSet is null && ReadNote is null && !IsStale
+        Last is { FiltersRead: not BlockRead.NotSent and var read } && NowSet is null && ReadNote is null
+            && !reader.IsStale
             ? read
             : null;
 
-    private bool CanSwitch => ReadNote is null && Last is { Capabilities.FilterWrite: FilterWriteKind.Tlv } && !IsStale;
+    private bool CanSwitch =>
+        ReadNote is null && Last is { Capabilities.FilterWrite: FilterWriteKind.Tlv } && !reader.IsStale;
 
     private bool CanAutoSet =>
         ReadNote is null
         && Last is { Capabilities.FilterWrite: FilterWriteKind.AutoOnly, Params: not null }
-        && !IsStale;
+        && !reader.IsStale;
 
     /// <summary>Gets a value indicating whether the last read is not the reader the edits were made for.</summary>
     private bool OtherReader => Last is not { } r || (editsFor is { } d && !d.Equals(r.Device));

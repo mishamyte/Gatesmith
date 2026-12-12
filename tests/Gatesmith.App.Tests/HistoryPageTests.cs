@@ -410,25 +410,18 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     public Task A_write_the_record_stopped_before_noting_still_shows_with_its_backup() => Run(temp =>
     {
         var (window, vm, ports) = Connect(temp);
-        var steps = temp.StepsFile();
-        ports.Reader!.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
-        try
-        {
-            ChangeProtocol(window);
-            ShowHistory(window);
+        using var steps = ReadOnlyFile.Later(temp.StepsFile());
+        ports.Reader!.AfterWrite = _ => steps.Take();
+        ChangeProtocol(window);
+        ShowHistory(window);
 
-            var row = ((HistoryPageViewModel)vm.HistoryNav.Page).Changes.ShouldHaveSingleItem();
-            row.Title.ShouldBe("A change that may not have finished");
-            row.Badge.ShouldBe("Unfinished");
-            Click(window, RestoreButton(window, "Changes"));
-            Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeTrue();
-            Click(window, Named<Button>(window, "GoOn"));
-            vm.Current.ShouldBeSameAs(vm.SettingsNav.Page);
-        }
-        finally
-        {
-            File.SetAttributes(steps, FileAttributes.Normal);
-        }
+        var row = ((HistoryPageViewModel)vm.HistoryNav.Page).Changes.ShouldHaveSingleItem();
+        row.Title.ShouldBe("A change that may not have finished");
+        row.Badge.ShouldBe("Unfinished");
+        Click(window, RestoreButton(window, "Changes"));
+        Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeTrue();
+        Click(window, Named<Button>(window, "GoOn"));
+        vm.Current.ShouldBeSameAs(vm.SettingsNav.Page);
     });
 
     [Fact]

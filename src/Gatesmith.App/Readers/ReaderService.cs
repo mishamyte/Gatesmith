@@ -1,5 +1,6 @@
 namespace Gatesmith.App.Readers;
 
+using Avalonia.Logging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gatesmith.App.ViewModels;
 using Gatesmith.Device;
@@ -111,11 +112,18 @@ public sealed partial class ReaderService(
     public bool CanFlash => flasher is not null;
 
     /// <summary>
-    /// Gets what the reader read last may be doing now: as read, changed since (<see cref="IsStale"/>), or waiting in
-    /// update mode after an update that did not finish, where it is not expected to answer reads (an update may start
-    /// again on it while it is the reader read last and the record works).
+    /// Gets what the reader read last may be doing now: being updated (<see cref="IsFlashing"/>), as read, changed
+    /// since (<see cref="IsStale"/>), or waiting in update mode after an update that did not finish, where it is not
+    /// expected to answer reads (an update may start again on it while it is the reader read last and the record
+    /// works).
     /// </summary>
-    public ReaderState State => updating is null ? IsStale ? ReaderState.Stale : ReaderState.Current
+    public ReaderState State => IsFlashing ? ReaderState.Updating : ReadState;
+
+    /// <summary>
+    /// <see cref="State"/> but for an update running: what an update starts from, as it checks the reader once it
+    /// runs.
+    /// </summary>
+    private ReaderState ReadState => updating is null ? IsStale ? ReaderState.Stale : ReaderState.Current
         : Last is not null && RecordProblem is null ? ReaderState.UpdateMode
         : ReaderState.UpdateModeStuck;
 
@@ -352,7 +360,7 @@ public sealed partial class ReaderService(
             : connection is null || Last is null ? ("Firmware_Connect", "no reader was read")
             : !Last.Device.Equals(device)
                 ? ("Firmware_ReaderChanged", "another reader was read since the file was checked")
-            : State == ReaderState.Stale ? ("Reader_NoteStale", "the last read may not be what the reader runs")
+            : ReadState == ReaderState.Stale ? ("Reader_NoteStale", "the last read may not be what the reader runs")
             : fit is not (RomFit.Fits or RomFit.Unsure)
                 ? ("Firmware_NotForReader", $"the file is not for this reader ({fit})")
             : Last.Params is null ? ("Apply_NoBackup", "the last read has no settings to back up")
@@ -532,8 +540,14 @@ public sealed partial class ReaderService(
         }
         catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
         {
-            // The record or its traffic log stopped while the write ran (a parameters card sends no more codes then):
-            // what it did is not all recorded.
+            // A parameters card wraps what stopped it after its first code: a bug shows only its message there.
+            if (e.InnerException is { } inner and not (DeviceException or WriteNotRecordedException))
+            {
+                Logger.TryGet(LogEventLevel.Error, LogArea.Control)
+                    ?.Log(this, "A change stopped unconfirmed: {Error}", inner);
+            }
+
+            // Unrecorded: the record or its traffic log stopped meanwhile, so what the write did is not all recorded.
             return ChangeApply<T>.Unconfirmed(device, before, Describe(e), c.WriteBlocker is not null);
         }
         catch (DeviceException e)
@@ -611,12 +625,14 @@ public sealed partial class ReaderService(
             {
                 // Inside the try: whatever its handlers throw, the update ends as not flashing.
                 OnPropertyChanged(nameof(IsFlashing));
+                OnPropertyChanged(nameof(State));
                 await UpdateAsync();
             }
             finally
             {
                 (flashStop, flashing) = (null, null);
                 OnPropertyChanged(nameof(IsFlashing));
+                OnPropertyChanged(nameof(State));
             }
         });
         return run;

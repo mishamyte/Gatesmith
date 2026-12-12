@@ -587,23 +587,16 @@ public sealed class ReaderServiceTests : IDisposable
     public async Task A_record_that_stops_during_the_write_marks_it_unrecorded_and_stops_the_next()
     {
         var service = await Connected();
-        var steps = temp.StepsFile();
-        ports.Reader.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
-        try
-        {
-            var applied = await Apply(service, ParamField.Protocol, 1);
+        using var steps = ReadOnlyFile.Later(temp.StepsFile());
+        ports.Reader.AfterWrite = _ => steps.Take();
+        var applied = await Apply(service, ParamField.Protocol, 1);
 
-            applied!.Outcome.ShouldBe(WriteOutcome.Verified);
-            applied.Unrecorded.ShouldBeTrue();
-            var next = await Apply(service, ParamField.Protocol, 2);
-            next!.StoppedAt.ShouldBe(ApplyStep.Save);
-            next.Problem!.Key.ShouldBe("Apply_NoRecord");
-            ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
-        }
-        finally
-        {
-            File.SetAttributes(steps, FileAttributes.Normal);
-        }
+        applied!.Outcome.ShouldBe(WriteOutcome.Verified);
+        applied.Unrecorded.ShouldBeTrue();
+        var next = await Apply(service, ParamField.Protocol, 2);
+        next!.StoppedAt.ShouldBe(ApplyStep.Save);
+        next.Problem!.Key.ShouldBe("Apply_NoRecord");
+        ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -946,23 +939,16 @@ public sealed class ReaderServiceTests : IDisposable
     {
         ports.Reader = new SimReader(SimReader.Z2);
         var service = await Connected();
-        var steps = temp.StepsFile();
-        ports.Reader.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
-        try
-        {
-            var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
+        using var steps = ReadOnlyFile.Later(temp.StepsFile());
+        ports.Reader.AfterWrite = _ => steps.Take();
+        var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
 
-            made!.Outcome.ShouldBe(WriteOutcome.Applied);
-            made.Unrecorded.ShouldBeTrue();
-            var codes = ports.Reader.Codes;
-            var next = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
-            next!.Problem!.Key.ShouldBe("Apply_NoRecord");
-            ports.Reader.Codes.ShouldBe(codes);
-        }
-        finally
-        {
-            File.SetAttributes(steps, FileAttributes.Normal);
-        }
+        made!.Outcome.ShouldBe(WriteOutcome.Applied);
+        made.Unrecorded.ShouldBeTrue();
+        var codes = ports.Reader.Codes;
+        var next = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
+        next!.Problem!.Key.ShouldBe("Apply_NoRecord");
+        ports.Reader.Codes.ShouldBe(codes);
     }
 
     [WindowsFact]

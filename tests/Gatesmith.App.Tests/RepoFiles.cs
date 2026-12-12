@@ -7,6 +7,17 @@ public static class RepoFiles
 
     public static string AppSource => Path.Combine(Root, "src", "Gatesmith.App");
 
+    public static string Tests => Path.Combine(Root, "tests");
+
+    /// <summary>The files under <paramref name="folder"/> named by <paramref name="pattern"/>, build output left out.
+    /// </summary>
+    public static IEnumerable<string> Sources(string folder, string pattern)
+    {
+        var sep = Path.DirectorySeparatorChar;
+        string[] skip = [$"{sep}obj{sep}", $"{sep}bin{sep}"];
+        return Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories).Where(f => !skip.Any(f.Contains));
+    }
+
     private static string FindRoot()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)

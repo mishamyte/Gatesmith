@@ -105,11 +105,12 @@ dotnet tool restore && dotnet fantomas src tests                                
    runs the app tells the platform how far it is (`FirmwarePageViewModel` calls `IPlatform.ShowUpdate`, an
    `UpdateNotice`): on Android the screen stays on and `UpdateService`, a foreground service of type `connectedDevice`
    with a partial wake lock, shows it as a notification and keeps the app running and the phone awake off screen
-   (started with `StartService` from the tap; a refused foreground stops it, is logged, and the Firmware page says to
-   stay on screen); the back button goes back to the update (`MainViewModel.Back`, which on Preferences, at any time,
-   goes back to the page shown before). History copies in the folders an older Gatesmith kept (`ImportLegacy`, as the
-   CLI does) and reads the session store each time it is shown; the Reader page lists this run's last changes
-   (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`), and the archive, a
+   (started with `StartService` from the tap; when it cannot start, or Android refuses the foreground or the wake lock,
+   that is logged and the Firmware page says to stay on screen); the back button goes back to the update
+   (`MainViewModel.Back`, which on Preferences, at any time, goes back to the page shown before). History copies in the
+   folders an older Gatesmith kept (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown;
+   the Reader page lists this run's last changes (`HistoryRow.ThisRun`). History shows: this run's writes
+   (`ReaderService.Sessions`), and the archive, a
    session opened as a timeline and exported as a zip; the record keeps English text, which `RecordTexts` reads back
    into the app's words. Its restore stages the change back to a backup on the Settings page (`StageRestore`), only for
    a reader of the backup's model and firmware, checked again on Go on, and asks first unless the change's recorded
@@ -156,9 +157,10 @@ dotnet tool restore && dotnet fantomas src tests                                
 
 - xUnit + **Unquote** (`test <@ … @>`, `raises<…>`), FsCheck for invariants. The C# test projects (App, Cli, Usb.Ftdi)
   assert with **Shouldly** (`x.ShouldBe(y)`, `Should.Throw<…>`, which also takes a derived exception). Its string
-  `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case, so `tests/Shared/CaseSensitiveStrings.cs` (linked
-  into each C# test project by `Directory.Build.props`) makes the calls given only the expected text case-sensitive, so
-  no test file may add its own `using Shouldly;` (`TestSourceTests` checks); keep `?.` out of a receiver
+  `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case, so `tests/Shared/CaseSensitiveStrings.cs` (with
+  Shouldly, compiled into each C# test project by `Directory.Build.props`) makes the calls given only the expected text
+  case-sensitive. It sits in the `Gatesmith` namespace, searched before the global using; a test file's own
+  `using Shouldly;` would be searched first, so none may add one (`TestSourceTests` checks); keep `?.` out of a receiver
   (`(a?.B).ShouldBe(c)`, or the assertion is skipped when `a` is null); `ShouldBeAssignableTo` passes on null, so chain
   `ShouldNotBeNull()` first. `Gatesmith.Cli.Tests` reaches `internal` helpers
   (`Run.PickPort`, `SerialPorts.RealPath`) through `InternalsVisibleTo`.

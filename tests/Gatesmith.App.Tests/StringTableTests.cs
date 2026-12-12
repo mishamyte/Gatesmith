@@ -166,12 +166,8 @@ public sealed partial class StringTableTests
         return used;
     }
 
-    private static IEnumerable<string> AppFiles(string extension)
-    {
-        var skip = new[] { "obj", "bin" }.Select(d => $"{Path.DirectorySeparatorChar}{d}{Path.DirectorySeparatorChar}");
-        return Directory.EnumerateFiles(RepoFiles.AppSource, "*" + extension, SearchOption.AllDirectories)
-            .Where(f => !skip.Any(f.Contains));
-    }
+    private static IEnumerable<string> AppFiles(string extension) =>
+        RepoFiles.Sources(RepoFiles.AppSource, "*" + extension);
 
     [GeneratedRegex(@"\{\d+\}")]
     private static partial Regex PlaceholderPattern();

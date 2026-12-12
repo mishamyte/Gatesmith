@@ -5,9 +5,9 @@ using Shouldly;
 /// <summary>
 /// Shouldly's ShouldContain, ShouldStartWith and ShouldEndWith given only the expected text, case-sensitive: Shouldly's
 /// own ignore case unless given <see cref="Case.Sensitive"/>. In <c>Gatesmith</c>, which encloses every test namespace,
-/// so these are found before Shouldly's global using (a test file must not add its own <c>using Shouldly;</c>); a
-/// call that names a <see cref="Case"/> or a message still reaches Shouldly's. Every C# test project compiles it
-/// (Directory.Build.props).
+/// so these are found before Shouldly's global using; a test file's own <c>using Shouldly;</c>, inside its namespace,
+/// would be searched first, so none may add one. A call that names a <see cref="Case"/> or a message still reaches
+/// Shouldly's. Every C# test project compiles it (Directory.Build.props).
 /// </summary>
 [ShouldlyMethods]
 public static class CaseSensitiveStrings

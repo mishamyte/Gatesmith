@@ -219,7 +219,7 @@ type ParametersCardResult =
 
 /// A parameters card that stopped with no answer, or after its first code went out (WriteUnconfirmed): its message
 /// says how many codes the Z-2 accepted, and `Sent` lists the 1F frames that went out or may have, for the record.
-type ParametersCardUnconfirmedException(message: string, sent: byte[][], inner: exn) =
+type ParametersCardUnconfirmedException internal (message: string, sent: byte[][], inner: exn) =
     inherit DeviceException(ErrorCode.WriteUnconfirmed, message, inner)
 
     member _.Sent = sent
@@ -571,8 +571,8 @@ type Reader(session: Session) =
             let mutable accepted = 0
             let mutable status = Status.Ok
 
-            // `out`: how many frames went out: the one being sent too when it got no answer; not when it failed
-            // before going out.
+            // `out`: how many frames went out or may have: the one being sent too once it started out
+            // (WriteUnconfirmed); not when it failed before going out.
             let partly (why: string) (inner: exn) (out: int) =
                 ParametersCardUnconfirmedException(
                     $"{accepted} of {frames.Length} codes accepted, then {why}",
@@ -595,11 +595,11 @@ type Reader(session: Session) =
                         | e when accepted > 0 ->
                             let why =
                                 match e with
-                                | :? DeviceException -> e.Message
-                                | :? WriteNotRecordedException -> $"nothing more was sent: {e.Message}"
+                                | :? DeviceException
+                                | :? WriteNotRecordedException -> e.Message
                                 | _ -> $"{e.GetType().Name}: {e.Message}"
 
-                            return raise (partly why e accepted)
+                            return raise (partly $"nothing more was sent: {why}" e accepted)
                     }
 
                 status <- r.Status

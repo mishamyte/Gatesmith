@@ -33,9 +33,8 @@ public sealed class MainActivity : AvaloniaMainActivity
     private static MainActivity? shown;
 
     /// <summary>
-    /// Shows a running firmware update (<see cref="UpdateService"/>, which keeps the app running) and keeps the screen
-    /// on for it; null when it ended. Calls <paramref name="unguarded"/> when the update cannot go on off screen.
-    /// Called on the UI thread.
+    /// Android's <see cref="IPlatform.ShowUpdate"/>: <see cref="UpdateService"/> keeps the app running, and the screen
+    /// stays on while an update runs.
     /// </summary>
     public static void ShowUpdate(UpdateNotice? notice, Action unguarded)
     {
@@ -45,28 +44,28 @@ public sealed class MainActivity : AvaloniaMainActivity
             return;
         }
 
-        MainActivity? activity;
-        lock (Gate)
-        {
-            activity = shown;
-        }
-
         // On the UI thread this runs at once, inside the update's start or end: nothing here may throw into it.
-        activity?.RunOnUiThread(() =>
+        try
         {
-            try
+            MainActivity? activity;
+            lock (Gate)
+            {
+                activity = shown;
+            }
+
+            activity?.RunOnUiThread(() =>
             {
                 activity.ApplyAwake();
                 if (notice is not null)
                 {
                     activity.AskToNotify();
                 }
-            }
-            catch (Exception e)
-            {
-                UpdateService.Warn("The screen could not be kept on, or notifications asked for", e);
-            }
-        });
+            });
+        }
+        catch (Exception e)
+        {
+            UpdateService.Warn("The screen could not be kept on, or notifications asked for", e);
+        }
     }
 
     protected override void OnCreate(Bundle? savedInstanceState)

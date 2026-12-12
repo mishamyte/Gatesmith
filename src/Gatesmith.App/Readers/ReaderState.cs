@@ -19,4 +19,7 @@ public enum ReaderState
     /// connection closed, or its record stopped.
     /// </summary>
     UpdateModeStuck,
+
+    /// <summary>A firmware update runs on it now: nothing else may start until it ends.</summary>
+    Updating,
 }

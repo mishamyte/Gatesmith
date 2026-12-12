@@ -1,6 +1,7 @@
 namespace Gatesmith.App.ViewModels;
 
 using System.Globalization;
+using Avalonia.Logging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Gatesmith.App.Localization;
@@ -12,7 +13,7 @@ using Gatesmith.Protocol;
 /// The firmware page, in three steps: choose a file and see whether it is for the reader read last
 /// (<see cref="Rom.Fit"/>, worked out each time it is shown); install it, with progress, time left and Stop; see how
 /// that ended. Installing needs a flasher (<see cref="ReaderService.CanFlash"/>); without one the page checks files
-/// only.
+/// only. While an update runs it tells the platform how far it is (<see cref="IPlatform.ShowUpdate"/>).
 /// </summary>
 public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
 {
@@ -22,8 +23,12 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     private readonly ReaderService reader;
     private readonly IPlatform platform;
 
-    /// <summary>What the platform calls when it cannot keep the running update going off screen.</summary>
+    /// <summary>
+    /// What the platform calls when it cannot keep the running update going off screen: posted to the UI thread, as it
+    /// may come from any thread, or from inside <see cref="IPlatform.ShowUpdate"/>.
+    /// </summary>
     private readonly Action unguardedOffScreen;
+
     private string? fileName;
     private RomImage? image;
     private Problem? fileProblem;
@@ -75,7 +80,10 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     /// </summary>
     public bool StayOnScreen => unguarded && IsUpdating;
 
-    /// <summary>The last read may not be what the reader runs: read it again before choosing a file.</summary>
+    /// <summary>
+    /// While choosing a file: the last read may not be what the reader runs, so read it again before starting an
+    /// update.
+    /// </summary>
     public override bool ShowsStale => IsChoosing && base.ShowsStale;
 
     /// <summary>
@@ -83,7 +91,7 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     /// may start again here.
     /// </summary>
     public override string? UpdateNote =>
-        IsChoosing ? ReaderPageViewModel.UpdateNoteOf(reader, "Firmware_InUpdateMode") : null;
+        IsChoosing ? ReaderPageViewModel.UpdateNoteOf(reader.State, "Firmware_InUpdateMode") : null;
 
     /// <summary>Why no update can start on this connection (the record or its log stopped), or null.</summary>
     public override string? RecordProblem => IsChoosing ? reader.NoRecord?.Text(Technical) : null;
@@ -209,7 +217,7 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     /// <summary>What the reader runs now, or that it may still be in update mode.</summary>
     public string? ResultText => run is not { } r || !IsFinished ? null
         : IsDone ? r.After is { } after ? L.Format("Firmware_DoneVersion", after.Firmware) : L["Firmware_DoneReadAgain"]
-        : ReaderPageViewModel.UpdateNoteOf(reader, "Firmware_BootMode") ?? L["Firmware_NothingSent"];
+        : ReaderPageViewModel.UpdateNoteOf(reader.State, "Firmware_BootMode") ?? L["Firmware_NothingSent"];
 
     public string? ResultProblem => IsFinished ? run?.Problem?.Text(Technical) : null;
 
@@ -294,10 +302,25 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
             ? new UpdateNotice(
                 L["Firmware_NoticeChannel"], L["Firmware_NoticeTitle"], L["Firmware_NoticeText"], (int)Percent)
             : null;
-        if (notice != updateShown)
+        if (notice == updateShown)
         {
-            updateShown = notice;
+            return;
+        }
+
+        updateShown = notice;
+        try
+        {
             platform.ShowUpdate(notice, unguardedOffScreen);
+        }
+        catch (Exception e)
+        {
+            // Called inside the update's start and end, and as it goes: an error here would stop the update halfway.
+            // A platform that failed may not keep the update going off screen.
+            Logger.TryGet(LogEventLevel.Error, LogArea.Platform)?.Log(this, "Could not show the update: {Error}", e);
+            if (notice is not null)
+            {
+                unguardedOffScreen();
+            }
         }
     }
 

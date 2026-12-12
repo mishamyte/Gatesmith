@@ -83,14 +83,9 @@ public sealed class PreferencesStoreTests
         File.ReadAllText(store.Path).ShouldContain($"\"theme\": \"{word}\"");
     }
 
-    [Fact]
+    [WindowsFact]
     public void A_file_another_program_holds_reads_as_the_defaults_with_the_problem()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return; // Only Windows enforces FileShare.None.
-        }
-
         using var temp = new TempFolder();
         var store = Store(temp);
         store.Save(new AppPreferences(LanguageChoice.Ukrainian, ThemeChoice.Dark, true));

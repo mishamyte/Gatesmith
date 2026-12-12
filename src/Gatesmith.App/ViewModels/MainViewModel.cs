@@ -33,16 +33,13 @@ public sealed partial class MainViewModel : LocalizedObject
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage, ShowFirmwarePage));
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
         PreferencesNav = Nav(preferences);
-        var settings = SettingsNav;
-        var filters = FiltersNav;
-        var history = HistoryNav;
         ReaderNav = Nav(new ReaderPageViewModel(
             reader,
             preferences,
-            () => Show(settings),
-            () => Show(filters),
+            () => Show(SettingsNav),
+            () => Show(FiltersNav),
             ShowFirmwarePage,
-            () => Show(history)));
+            () => Show(HistoryNav)));
         Items = [ReaderNav, SettingsNav, FiltersNav, FirmwareNav, HistoryNav, PreferencesNav];
         Current = ReaderNav.Page;
         reader.PropertyChanged += (_, e) =>
@@ -55,13 +52,10 @@ public sealed partial class MainViewModel : LocalizedObject
                 OnPropertyChanged(nameof(Status));
             }
 
-            if (e.PropertyName is nameof(ReaderService.IsFlashing))
+            // An update that ended while the question showed leaves nothing to stop: its result shows instead.
+            if (e.PropertyName is nameof(ReaderService.IsFlashing) && !reader.IsFlashing && !IsClosing)
             {
-                // An update that ended while the question showed leaves nothing to stop: its result shows instead.
-                if (!reader.IsFlashing && !IsClosing)
-                {
-                    AsksToClose = false;
-                }
+                AsksToClose = false;
             }
         };
 
