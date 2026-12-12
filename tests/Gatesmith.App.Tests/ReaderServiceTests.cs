@@ -830,7 +830,7 @@ public sealed class ReaderServiceTests : IDisposable
 
         Assert.Equal(WriteOutcome.Applied, made!.Outcome);
         Assert.True(made.Write!.Armed);
-        Assert.Equal(FilterWrite.Z2Frames(card).Select(Hex.Format), ports.Reader.Written.Where(f => f[9..11] == "1F"));
+        Assert.Equal(Hex.Format(FilterWrite.CardCodes(card)), ports.Reader.Codes);
         var store = new SessionStore(temp.Path);
         var session = Assert.Single(store.List());
         Assert.Equal(WriteKind.ParametersCard, session.LastWrite);
@@ -855,7 +855,7 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_parameters_card_whose_answer_is_lost_is_unconfirmed_and_the_Z2_is_read_again()
+    public async Task A_parameters_card_whose_answer_is_lost_is_recorded_unconfirmed_and_the_lost_link_closes()
     {
         ports.Reader = new SimReader(SimReader.Z2);
         var service = await Connected();
@@ -864,9 +864,117 @@ public sealed class ReaderServiceTests : IDisposable
         var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
 
         Assert.Equal(WriteOutcome.Unconfirmed, made!.Outcome);
-        Assert.Single(ports.Reader.Commands, c => c == Command.Z2FilterCode);
+        Assert.Equal("01", ports.Reader.Codes);
         Assert.Equal("Error_LinkLost", service.Problem!.Key);
         Assert.Null(service.Port);
+        var session = Assert.Single(new SessionStore(temp.Path).List());
+        Assert.Equal((WriteKind.ParametersCard, WriteOutcome.Unconfirmed), (session.LastWrite, session.Outcome));
+    }
+
+    [Fact]
+    public async Task A_parameters_card_cut_off_between_codes_is_unconfirmed_not_nothing_sent()
+    {
+        ports.Reader = new SimReader(SimReader.Z2) { UnplugAfterCodes = 1 };
+        var service = await Connected();
+
+        var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
+
+        Assert.True(made!.WasSent);
+        Assert.Equal(WriteOutcome.Unconfirmed, made.Outcome);
+        Assert.Equal("01", ports.Reader.Codes);
+        Assert.Equal(0, Refusals());
+        var session = Assert.Single(new SessionStore(temp.Path).List());
+        Assert.Equal((WriteKind.ParametersCard, WriteOutcome.Unconfirmed), (session.LastWrite, session.Outcome));
+    }
+
+    [Fact]
+    public async Task A_parameters_card_for_a_Z2_swapped_since_the_read_is_refused_by_the_Z2_check()
+    {
+        ports.Reader = new SimReader(SimReader.Z2);
+        var service = await Connected();
+        var device = service.Last!.Device;
+        ports.Reader.Identity = "05 06 00 0B";
+
+        var made = await service.MakeCardAsync(device, FilterSet.Default);
+
+        Assert.False(made!.WasSent);
+        Assert.Equal("Error_ReaderChanged", made.Problem!.Key);
+        Assert.Equal(string.Empty, ports.Reader.Codes);
+        Assert.Equal(1, Refusals());
+        Assert.NotEqual(device, service.Last!.Device);
+    }
+
+    [Fact]
+    public async Task A_parameters_card_whose_following_read_fails_leaves_the_read_stale_and_refuses_the_next()
+    {
+        ports.Reader = new SimReader(SimReader.Z2);
+        var service = await Connected();
+        var device = service.Last!.Device;
+        var codes = FilterWrite.CardCodes(FilterSet.Default).Length;
+        var sent = 0;
+        ports.Reader.AfterWrite = sim => sim.Silent |= ++sent == codes;
+
+        var made = await service.MakeCardAsync(device, FilterSet.Default);
+
+        Assert.Equal(WriteOutcome.Applied, made!.Outcome);
+        Assert.True(service.IsStale);
+        var next = await service.MakeCardAsync(device, FilterSet.Default);
+        Assert.Equal("Reader_NoteStale", next!.Problem!.Key);
+        Assert.Equal(codes, ports.Reader.Commands.Count(c => c == Command.Z2FilterCode));
+
+        ports.Reader.Silent = false;
+        await service.ReadAsync();
+        Assert.False(service.IsStale);
+    }
+
+    [Fact]
+    public async Task A_parameters_card_is_refused_once_the_record_has_stopped()
+    {
+        ports.Reader = new SimReader(SimReader.Z2);
+        var service = await Connected();
+        using var steps = new ReadOnlyFile(temp.StepsFile());
+        await service.ReadAsync();
+
+        var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
+
+        Assert.False(made!.WasSent);
+        Assert.Equal("Apply_NoRecord", made.Problem!.Key);
+        Assert.Equal(string.Empty, ports.Reader.Codes);
+    }
+
+    [Fact]
+    public async Task A_record_that_stops_during_a_parameters_card_marks_it_unrecorded_and_stops_the_next()
+    {
+        ports.Reader = new SimReader(SimReader.Z2);
+        var service = await Connected();
+        var steps = Path.Combine(Assert.Single(new SessionStore(temp.Path).List()).Folder, SessionFiles.Steps);
+        ports.Reader.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
+        try
+        {
+            var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
+
+            Assert.Equal(WriteOutcome.Applied, made!.Outcome);
+            Assert.True(made.Unrecorded);
+            var codes = ports.Reader.Codes;
+            var next = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
+            Assert.Equal("Apply_NoRecord", next!.Problem!.Key);
+            Assert.Equal(codes, ports.Reader.Codes);
+        }
+        finally
+        {
+            File.SetAttributes(steps, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public async Task A_parameters_card_with_a_switch_no_card_carries_is_the_callers_mistake()
+    {
+        ports.Reader = new SimReader(SimReader.Z2);
+        var service = await Connected();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.MakeCardAsync(service.Last!.Device, FilterSet.Default.With(FilterField.Counter, true)));
+        Assert.Equal(string.Empty, ports.Reader.Codes);
     }
 
     [Fact]

@@ -63,14 +63,16 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.False(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
         Assert.Equal(FilterFields.OnCard.Length, rows.GetVisualDescendants().OfType<ToggleSwitch>().Count());
         Assert.True(Toggle(rows, "OTP 1").IsChecked);
-        Assert.False(Named<Button>(window, "CardReset").IsVisible);
+        Assert.False(CardBar(window, "Discard").IsEffectivelyEnabled);
+        Assert.Contains("Every filter at its factory setting.", Texts(Named<PendingBar>(window, "CardPending")));
         Snapshot(window, "Light-English-filters-card");
 
         Toggle(rows, "OTP 1").IsChecked = false;
         Toggle(rows, "MF3").IsChecked = false;
         Dispatch();
         Assert.Contains("factory: On", Texts(rows));
-        Click(window, Named<Button>(window, "CardReview"));
+        Assert.Contains("Not at the factory setting: OTP 1, MF3.", Texts(Named<PendingBar>(window, "CardPending")));
+        Click(window, CardBar(window, "Review"));
 
         var review = Named<ReviewCard>(window, "CardReviewCard");
         Assert.True(review.IsEffectivelyVisible);
@@ -80,7 +82,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(review, "Apply"));
 
-        Assert.Equal("01 04 11 08 0D 13 19 17", Codes(ports.Reader));
+        Assert.Equal("01 04 11 08 0D 13 19 17", ports.Reader.Codes);
         Assert.Equal("The Z-2 is ready to write the card: its light turns yellow.", Said(window, "CardHeadline"));
         Assert.True(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
         Snapshot(window, "Light-English-filters-card-result");
@@ -103,19 +105,108 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Assert.False(Toggle(rows, "OTP 2 Plus").IsChecked);
         Assert.False(Toggle(rows, "OTP 2 Plus").IsEffectivelyEnabled);
-        Click(window, Named<Button>(window, "CardReview"));
+        Click(window, CardBar(window, "Review"));
         Assert.Equal(
             ["OTP 2", "On", "Off", "OTP 2 Plus", "On", "Off"], Texts(Named<ItemsControl>(window, "CardChanges")));
 
-        Click(window, Named<Button>(Named<ReviewCard>(window, "CardReviewCard"), "Apply"));
+        SendCard(window);
 
         // OTP 2 Plus goes as the original sends it: a reader keeps it off without OTP 2 (hardware).
-        Assert.Equal("01 05 08 0D 13 19 17", Codes(ports.Reader!));
+        Assert.Equal("01 05 08 0D 13 19 17", ports.Reader!.Codes);
         Click(window, Named<Button>(window, "CardDone"));
         Toggle(rows, "OTP 2").IsChecked = true;
         Dispatch();
         Assert.True(Toggle(rows, "OTP 2 Plus").IsChecked);
         Assert.True(Toggle(rows, "OTP 2 Plus").IsEffectivelyEnabled);
+
+        // OTP 2 Plus off first, then OTP 2 off: the same review, so the same codes.
+        Toggle(rows, "OTP 2 Plus").IsChecked = false;
+        Toggle(rows, "OTP 2").IsChecked = false;
+        Dispatch();
+        ports.Reader.Written.Clear();
+        Click(window, CardBar(window, "Review"));
+        SendCard(window);
+        Assert.Equal("01 05 08 0D 13 19 17", ports.Reader.Codes);
+    });
+
+    [Fact]
+    public Task A_Z2_that_takes_only_part_of_the_card_says_to_send_it_again() => Run(temp =>
+    {
+        var codes = 0;
+        var sim = new SimReader(SimReader.Z2)
+        {
+            AfterWrite = s => s.CardStatus = ++codes == 2 ? (byte)0x02 : s.CardStatus,
+        };
+        var (window, _, _) = Connect(temp, sim);
+        ShowFilters(window);
+
+        Click(window, CardBar(window, "Review"));
+        SendCard(window);
+
+        Assert.Equal("01 08 0D", sim.Codes);
+        Assert.StartsWith("The Z-2 accepted some codes, then refused one", Said(window, "CardHeadline"));
+        Assert.False(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
+        Assert.Empty(Marks(window, "CardHeadline"));
+    });
+
+    [Fact]
+    public Task A_Z2_that_refuses_the_first_code_says_no_more_was_sent() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Z2) { CardStatus = 0x02 });
+        ShowFilters(window);
+
+        Click(window, CardBar(window, "Review"));
+        SendCard(window);
+
+        Assert.Equal("01", ports.Reader!.Codes);
+        Assert.Equal("The Z-2 refused the card's first code, so Gatesmith sent no more.", Said(window, "CardHeadline"));
+        Assert.False(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task A_Z2_that_stops_answering_keeps_its_result_on_show_though_the_read_after_it_failed() => Run(temp =>
+    {
+        var codes = 0;
+        var sim = new SimReader(SimReader.Z2) { AfterWrite = s => s.Silent |= ++codes == 2 };
+        var (window, vm, _) = Connect(temp, sim);
+        ShowFilters(window);
+
+        Click(window, CardBar(window, "Review"));
+        SendCard(window);
+
+        Assert.Equal("01 08 0D", sim.Codes);
+        Assert.True(vm.Reader.IsStale);
+        Assert.True(Named<Border>(window, "CardResult").IsEffectivelyVisible);
+        Assert.StartsWith("The Z-2's answer was lost", Said(window, "CardHeadline"));
+        Assert.False(Named<TextBlock>(window, "CardProblem").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Another_reader_read_drops_the_card_review_and_the_same_Z2_read_again_keeps_the_result() => Run(temp =>
+    {
+        var sim = new SimReader(SimReader.Z2);
+        var (window, _, _) = Connect(temp, sim);
+        ShowFilters(window);
+        var rows = Named<ItemsControl>(window, "CardRows");
+        Toggle(rows, "MF3").IsChecked = false;
+        Dispatch();
+        Click(window, CardBar(window, "Review"));
+
+        sim.Identity = "05 06 00 0B";
+        Click(window, Named<Button>(window, "Refresh"));
+
+        Assert.False(Named<ReviewCard>(window, "CardReviewCard").IsEffectivelyVisible);
+        Assert.False(Toggle(rows, "MF3").IsChecked);
+        Assert.Equal(string.Empty, sim.Codes);
+
+        sim.Identity = SimReader.Z2;
+        Click(window, Named<Button>(window, "Refresh"));
+        Click(window, CardBar(window, "Review"));
+        SendCard(window);
+        Click(window, Named<Button>(window, "Refresh"));
+
+        Assert.True(Named<Border>(window, "CardResult").IsEffectivelyVisible);
+        Assert.True(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -124,12 +215,12 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, _, ports) = Connect(temp, new SimReader(SimReader.Z2) { CardStatus = 0x20 });
         ShowFilters(window);
 
-        Click(window, Named<Button>(window, "CardReview"));
-        Assert.Equal(["Every filter at its factory setting."], Texts(Named<ReviewCard>(window, "CardReviewCard"))
-            .Where(t => t is not null && t.StartsWith("Every", StringComparison.Ordinal)).ToList());
-        Click(window, Named<Button>(Named<ReviewCard>(window, "CardReviewCard"), "Apply"));
+        Click(window, CardBar(window, "Review"));
+        Assert.Contains("Every filter at its factory setting.", Texts(Named<ReviewCard>(window, "CardReviewCard")));
+        Assert.Empty(Named<ItemsControl>(window, "CardChanges").Items);
+        SendCard(window);
 
-        Assert.Equal("01", Codes(ports.Reader!));
+        Assert.Equal("01", ports.Reader!.Codes);
         Assert.StartsWith("The Z-2 has not seen the Object card", Said(window, "CardHeadline"));
         Assert.False(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
         Assert.Empty(Marks(window, "CardHeadline"));
@@ -459,8 +550,11 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
     });
 
-    /// <summary>The parameters card codes the Z-2 was sent, in order.</summary>
-    private static string Codes(SimReader sim) =>
-        string.Join(
-            ' ', sim.Written.Select(Hex.Parse).Where(f => f[3] == Command.Z2FilterCode).Select(f => $"{f[4]:X2}"));
+    /// <summary>A button of the parameters card's bar: Review, or Discard (factory settings).</summary>
+    internal static Button CardBar(Window window, string name) =>
+        Named<Button>(Named<PendingBar>(window, "CardPending"), name);
+
+    /// <summary>Sends the parameters card under review.</summary>
+    internal static void SendCard(Window window) =>
+        Click(window, Named<Button>(Named<ReviewCard>(window, "CardReviewCard"), "Apply"));
 }

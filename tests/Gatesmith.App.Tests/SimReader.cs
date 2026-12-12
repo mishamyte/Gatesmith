@@ -51,6 +51,7 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
 
     private readonly Queue<byte[]> incoming = new();
     private byte[] data = Hex.Parse(parameters);
+    private int codesRead;
 
     public string Name => "sim";
 
@@ -60,11 +61,24 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// <summary>Gets the command bytes sent, in order.</summary>
     public IEnumerable<byte> Commands => Written.Select(f => Hex.Parse(f)[3]);
 
+    /// <summary>Gets the parameters card codes (1F) sent, in order, as hex.</summary>
+    public string Codes => string.Join(
+        ' ', Written.Select(Hex.Parse).Where(f => f[3] == Command.Z2FilterCode).Select(f => $"{f[4]:X2}"));
+
     /// <summary>Gets or sets the 28 identity, as hex: changing it swaps the reader on the converter.</summary>
     public string Identity { get; set; } = identity;
 
     /// <summary>Gets or sets a value indicating whether reads throw LinkLost, as when unplugged.</summary>
     public bool Unplugged { get; set; }
+
+    /// <summary>
+    /// Gets or sets how many 1F replies are read before the link is lost, as a converter unplugged between two codes;
+    /// null never.
+    /// </summary>
+    public int? UnplugAfterCodes { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether nothing is answered, as from a reader that stopped.</summary>
+    public bool Silent { get; set; }
 
     /// <summary>Gets or sets a value indicating whether the reply to 1C comes with a bad checksum.</summary>
     public bool GarbleWrites { get; set; }
@@ -88,8 +102,8 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     public string? StoresInstead { get; set; }
 
     /// <summary>
-    /// Gets or sets what happens once the 1C, 2C or 1F reply is queued, before it is read: <see cref="Unplugged"/>
-    /// loses the reply, and the read settings shape the read-back.
+    /// Gets or sets what happens once a write's reply is queued, before it is read (each 1F code's: once a code):
+    /// <see cref="Unplugged"/> loses the reply, and the read settings shape the read-back.
     /// </summary>
     public Action<SimReader>? AfterWrite { get; set; }
 
@@ -126,8 +140,12 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     {
         var request = frame.ToArray();
         Written.Add(Hex.Format(request));
-        incoming.Enqueue(Reply(request));
-        if (request[3] is Command.WriteParams or Command.WriteFilters or Command.Z2FilterCode)
+        if (!Silent)
+        {
+            incoming.Enqueue(Reply(request));
+        }
+
+        if (Requests.RiskOf(request[3]) == Risk.ConfigWrite)
         {
             AfterWrite?.Invoke(this);
         }
@@ -150,6 +168,11 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
         if (!incoming.TryDequeue(out var chunk))
         {
             return 0;
+        }
+
+        if (chunk[3] == Command.Z2FilterCode && ++codesRead == UnplugAfterCodes)
+        {
+            Unplugged = true;
         }
 
         chunk.CopyTo(buffer);

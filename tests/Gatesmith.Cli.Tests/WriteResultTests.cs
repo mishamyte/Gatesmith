@@ -94,10 +94,20 @@ public class WriteResultTests
     [InlineData(2, Refused, 3)]
     public void Parameters_card(int accepted, byte status, int code)
     {
-        var frames = FilterWrite.Z2Frames(FilterSet.Default);
-        var c = new DeviceCard(FilterSet.Default, frames, accepted, status);
+        var c = new DeviceCard(FilterSet.Default, accepted, status);
 
         Assert.Equal(code, FilterCommands.PrintCardResult(c));
+    }
+
+    [Theory]
+    [InlineData("--auto")]
+    [InlineData("--from", "backup.json")]
+    public void A_Z2_makes_a_parameters_card_only_from_switches(params string[] option)
+    {
+        var options = CliOptions.Parse(["filters", "--port", "COM14", .. option]);
+
+        Assert.NotNull(FilterCommands.CardRefusal(options));
+        Assert.Null(FilterCommands.CardRefusal(CliOptions.Parse(["filters", "--port", "COM14", "--otp1", "off"])));
     }
 
     private static DeviceParamWrite Param(

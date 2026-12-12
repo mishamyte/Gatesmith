@@ -4,7 +4,8 @@ using Gatesmith.Protocol;
 
 /// <summary>
 /// Applies <c>filters</c> options to the switches read from the reader, then the interlock (Filter 2 clears
-/// Filter 1, Filter 1 clears Filter 2 Exc). An option the interlock would undo is refused, not dropped.
+/// Filter 1, Filter 1 clears Filter 2 Exc), or, for a parameters card, to the factory settings. An option the
+/// interlock or the card would undo is refused, not dropped.
 /// </summary>
 public static class FilterEdits
 {
@@ -90,7 +91,8 @@ public static class FilterEdits
             asked.Add(field);
         }
 
-        if (asked.Contains(FilterField.Otp2Plus) && card.Otp2Plus && !card.Otp2)
+        var plus = FilterField.Otp2Plus;
+        if (asked.Contains(plus) && card.Otp2Plus && !FilterWrite.CardAllows(card, plus))
         {
             throw new ArgumentException("--otp2-plus on needs --otp2 on: a reader keeps OTP 2 Plus off without OTP 2");
         }

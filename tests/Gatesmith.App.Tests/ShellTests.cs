@@ -216,9 +216,9 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             vm.Show(vm.FiltersNav);
             Dispatch();
             wrong.AddRange(Misfits(window).Select(t => $"{language} switches: {t}"));
-            Click(window, Named<Button>(window, "CardReview"));
+            Click(window, FiltersPageTests.CardBar(window, "Review"));
             wrong.AddRange(Misfits(window).Select(t => $"{language} review: {t}"));
-            Click(window, Named<Button>(Named<ReviewCard>(window, "CardReviewCard"), "Apply"));
+            FiltersPageTests.SendCard(window);
             wrong.AddRange(Misfits(window).Select(t => $"{language} result: {t}"));
             Snapshot(window, $"Light-{language}-{width}-card-result");
             Click(window, Named<Button>(window, "CardDone"));

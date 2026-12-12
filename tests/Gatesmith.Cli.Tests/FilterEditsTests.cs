@@ -69,8 +69,12 @@ public class FilterEditsTests
         var card = FilterEdits.Card([new OptionEdit("--otp2", "off")]);
 
         Assert.True(card.Otp2Plus);
-        Assert.Equal("01 05 08 0D 13 19 17", Hex.Format(FilterWrite.Z2OpCodes(card)));
+        Assert.Equal("01 05 08 0D 13 19 17", Hex.Format(FilterWrite.CardCodes(card)));
         Assert.False(FilterWrite.CardResult(card).Otp2Plus);
+
+        // Asking for OTP 2 Plus off too changes nothing the reader takes, so the codes stay the same.
+        var both = FilterEdits.Card([new OptionEdit("--otp2", "off"), new OptionEdit("--otp2-plus", "off")]);
+        Assert.Equal(FilterWrite.CardCodes(card), FilterWrite.CardCodes(both));
     }
 
     [Fact]

@@ -8,8 +8,9 @@ using Avalonia.Controls.Primitives;
 /// The bar under what the user edits: its <see cref="Text"/> says what is not sent yet, on a yellow tint while
 /// <see cref="IsPending"/>, or that nothing is sent until reviewed. Its Discard button drops the edits
 /// (<see cref="DiscardCommand"/>, while pending) and its Review button opens their review
-/// (<see cref="ReviewCommand"/>, while <see cref="CanReview"/>). When <see cref="Stacked"/> (a phone) the buttons go
-/// under the text. Themes/PendingBar.axaml draws it.
+/// (<see cref="ReviewCommand"/>, while <see cref="CanReview"/>); <see cref="ReviewText"/> and
+/// <see cref="DiscardText"/> name them where Review and Discard do not fit (a parameters card). When
+/// <see cref="Stacked"/> (a phone) the buttons go under the text. Themes/PendingBar.axaml draws it.
 /// </summary>
 public sealed class PendingBar : TemplatedControl
 {
@@ -27,6 +28,12 @@ public sealed class PendingBar : TemplatedControl
 
     public static readonly StyledProperty<ICommand?> DiscardCommandProperty =
         AvaloniaProperty.Register<PendingBar, ICommand?>(nameof(DiscardCommand));
+
+    public static readonly StyledProperty<string?> ReviewTextProperty =
+        AvaloniaProperty.Register<PendingBar, string?>(nameof(ReviewText));
+
+    public static readonly StyledProperty<string?> DiscardTextProperty =
+        AvaloniaProperty.Register<PendingBar, string?>(nameof(DiscardText));
 
     public static readonly StyledProperty<bool> StackedProperty =
         NarrowLayout.StackedProperty.AddOwner<PendingBar>();
@@ -61,6 +68,20 @@ public sealed class PendingBar : TemplatedControl
     {
         get => GetValue(DiscardCommandProperty);
         set => SetValue(DiscardCommandProperty, value);
+    }
+
+    /// <summary>Gets or sets the Review button's label (the theme's default: Review).</summary>
+    public string? ReviewText
+    {
+        get => GetValue(ReviewTextProperty);
+        set => SetValue(ReviewTextProperty, value);
+    }
+
+    /// <summary>Gets or sets the Discard button's label (the theme's default: Discard).</summary>
+    public string? DiscardText
+    {
+        get => GetValue(DiscardTextProperty);
+        set => SetValue(DiscardTextProperty, value);
     }
 
     /// <summary>Gets or sets a value indicating whether the bar is laid out for a narrow screen.</summary>

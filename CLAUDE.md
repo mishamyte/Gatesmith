@@ -93,7 +93,7 @@ dotnet tool restore && dotnet fantomas src tests                                
    another reader is read (a refused change keeps its result), and its undo stages the reverse change for a new review.
    The Filters page follows `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are),
    automatic setup in master mode (Start, or Enter), a parameters card on a Z-2 (`ParametersCardViewModel`: from the
-   factory settings, reviewed, sent by `ReaderService.MakeCardAsync`, a `CardRun` with no backup or read-back), or
+   factory settings, reviewed, sent by `ReaderService.MakeCardAsync` down the same path with no backup or read-back), or
    the filters as read (on and off badges); when none came, a card says why and the way forward (newer firmware, or
    reading again). The Firmware page checks a file against the reader
    read last and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date
@@ -139,10 +139,12 @@ dotnet tool restore && dotnet fantomas src tests                                
   relies on the backup saved before that one.
 - **Hardware write tests run behind the TX allowlist** (`frida_v15.py --allow` for the original) and only with
   the user's OK for that test.
-- Z-2 desktop readers (models 10–12) take only a parameters card's `1F` codes (`Reader.ArmParametersCardAsync`, the
-  user's OK of 2026-12-12): each code once, in the original's order, stopping at the first refusal; no parameter writes
-  or updates in v1. `2C 00` after a flash and filter writes on models the original does not support stay out until a
-  capture proves them.
+- Z-2 desktop readers (models 10–12) take no parameter writes or updates in v1. Models 10 and 11 take only a
+  parameters card's `1F` codes (`Reader.ArmParametersCardAsync`, the user's OK of 2026-12-12): each code once, in the
+  original's order, stopping at the first refusal; model 12 takes none, as in the original. At the default switches the
+  codes are the original's; the five switches it hides on a Z-2 (codes `03 07 0A 0B 11`) are a deliberate deviation,
+  each proven by a card on a CP-Z-2 1.7.20 (B §2.1). `2C 00` after a flash and filter writes on models the original
+  does not support stay out until a capture proves them.
 - Never commit vendor binaries, `.rom` images, the original's exe or USB serial numbers. Fixtures redact the
   converter's serial number.
 

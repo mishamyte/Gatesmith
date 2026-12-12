@@ -104,6 +104,9 @@ public sealed partial class ReaderService(
     /// <summary>Gets why no change can be made on this connection (the record or its log stopped), or null.</summary>
     public string? RecordProblem => connection?.WriteBlocker;
 
+    /// <summary>Gets <see cref="RecordProblem"/> as a problem to show, or null while the record works.</summary>
+    public Problem? NoRecord => RecordProblem is { } why ? new Problem("Settings_NoRecord", why) : null;
+
     /// <summary>Gets a value indicating whether this app can install firmware.</summary>
     public bool CanFlash => flasher is not null;
 
@@ -115,6 +118,12 @@ public sealed partial class ReaderService(
     public ReaderState State => updating is null ? IsStale ? ReaderState.Stale : ReaderState.Current
         : Last is not null && RecordProblem is null ? ReaderState.UpdateMode
         : ReaderState.UpdateModeStuck;
+
+    /// <summary>
+    /// Gets whether <paramref name="device"/> makes parameters cards for other readers: a Z-2 (models 10 and 11).
+    /// </summary>
+    public static bool MakesCards(DeviceInfo device) =>
+        CapabilitiesModule.Of(device).FilterWrite == FilterWriteKind.OpCodes;
 
     /// <summary>Lists the converter ports again.</summary>
     public void ListPorts()
@@ -249,76 +258,34 @@ public sealed partial class ReaderService(
 
     /// <summary>
     /// Sends <paramref name="card"/>'s codes to the Z-2 last read as <paramref name="device"/>, which then writes the
-    /// switches on the next card shown to it: a parameters card. Refuses (recorded, nothing sent) unless the last read
-    /// is up to date and still that reader; 28 is sent again first. Each code goes once, stopping at the first the
-    /// Z-2 refuses; nothing is backed up or read back, as the Z-2 holds nothing of the card. Afterwards the Z-2 is read
-    /// again, as after a change.
+    /// switches on the next key card made with its Object card, or old parameters card, shown to it: a parameters
+    /// card (B §5.5). It runs as a change does, without a backup or a read-back, as the Z-2's state cannot be read (it
+    /// answers only 28, SPEC §8 row 25): refused (recorded, nothing sent) unless the last read is up to date and still
+    /// that reader and the session record works; 28 is sent again first; each code goes once, stopping at the first
+    /// the Z-2 refuses; then the Z-2 is read again.
     /// </summary>
     /// <returns>What the codes did, or null when another operation was running and nothing started.</returns>
-    /// <exception cref="ArgumentException">The reader makes no parameters cards (Z-2 desktop readers do).</exception>
-    public async Task<CardRun?> MakeCardAsync(DeviceInfo device, FilterSet card)
+    /// <exception cref="ArgumentException">
+    /// The reader makes no parameters cards (a Z-2 does), or the card sets a switch no card carries.
+    /// </exception>
+    public Task<ChangeApply<ParametersCardResult>?> MakeCardAsync(DeviceInfo device, FilterSet card)
     {
-        if (FilterPlan.Decide(new FilterPlanInput(device, false, false)).Path != FilterWritePath.ParametersCard)
+        if (!MakesCards(device))
         {
             throw new ArgumentException("this reader makes no parameters cards", nameof(device));
         }
 
-        CardRun? made = null;
-        await Run(async () =>
+        if (!FilterPlan.IsCard(card))
         {
-            CardRun Stopped(Problem problem, string why)
-            {
-                connection?.Steps.Refused($"nothing sent: {why}");
-                return new(device, null, null, problem, false);
-            }
+            throw new ArgumentException("a parameters card carries only its own switches", nameof(card));
+        }
 
-            if (connection is not { } c || Last is not { } r || IsStale || !r.Device.Equals(device))
-            {
-                var (key, why) = IsStale
-                    ? ("Reader_NoteStale", "the last read may not be what the reader holds now")
-                    : ("Error_ReaderChanged", "the reader was read again since the card was reviewed");
-                made = Stopped(new Problem(key, why), why);
-                return;
-            }
-
-            if (c.WriteBlocker is { } blocker)
-            {
-                made = Stopped(new Problem("Apply_NoRecord", blocker), blocker);
-                return;
-            }
-
-            try
-            {
-                var w = await c.Steps.RecordWriteAsync(
-                    c.Reader.ArmParametersCardAsync(device, card, CancellationToken.None), card);
-                made = new(device, w, w.Outcome, null, c.Steps.Failure is not null);
-            }
-            catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
-            {
-                made = new(device, null, WriteOutcome.Unconfirmed, Describe(e), c.Steps.Failure is not null);
-            }
-            catch (DeviceException e)
-            {
-                // Any failure after a code went out is WriteUnconfirmed: this one came before the first.
-                made = Stopped(Describe(e), e.Message);
-            }
-            catch (WriteNotRecordedException e)
-            {
-                made = Stopped(new Problem("Apply_NoRecord", c.WriteBlocker ?? e.Message), e.Message);
-            }
-
-            try
-            {
-                await ReadCoreAsync();
-            }
-            catch (DeviceException) when (made.WasSent)
-            {
-                // Until a read works, the last one may not be what the reader holds.
-                IsStale = true;
-                throw;
-            }
-        });
-        return made;
+        return ChangeAsync(
+            device,
+            null,
+            _ => true,
+            c => c.Steps.RecordWriteAsync(c.Reader.ArmParametersCardAsync(device, card, CancellationToken.None), card),
+            w => (w.Outcome, false));
     }
 
     /// <summary>
@@ -489,12 +456,12 @@ public sealed partial class ReaderService(
 
     /// <summary>
     /// Runs a change: refuses unless the last read is up to date, still <paramref name="device"/> with
-    /// <paramref name="before"/>, and passes <paramref name="holds"/>; then writes, then reads the reader again
-    /// (marking the last read stale if that fails after a send).
+    /// <paramref name="before"/> (any settings, for a parameters card: null), and passes <paramref name="holds"/>; then
+    /// writes, then reads the reader again (marking the last read stale if that fails after a send).
     /// </summary>
     private async Task<ChangeApply<T>?> ChangeAsync<T>(
         DeviceInfo device,
-        ParamBlock before,
+        ParamBlock? before,
         Func<ReadResult, bool> holds,
         Func<ReaderConnection, Task<T>> send,
         Func<T, (WriteOutcome Outcome, bool ReadBack)> outcome)
@@ -507,7 +474,8 @@ public sealed partial class ReaderService(
             var (key, why) = IsStale
                 ? ("Reader_NoteStale", "the last read may not be what the reader holds now")
                 : ("Error_ReaderChanged", "the reader was read again since the change was reviewed");
-            if (connection is not { } c || Last is not { } r || IsStale || !Holds(device, before) || !holds(r))
+            var same = before is null ? Last?.Device.Equals(device) == true : Holds(device, before);
+            if (connection is not { } c || Last is not { } r || IsStale || !same || !holds(r))
             {
                 connection?.Steps.Refused($"nothing sent: {why}");
                 applied = ChangeApply<T>.NotSent(device, before, ApplyStep.Save, new Problem(key, why));
@@ -531,13 +499,14 @@ public sealed partial class ReaderService(
     }
 
     /// <summary>
-    /// Saves <paramref name="before"/> (and the filters, when read) as a backup, then sends once: every stop before
-    /// sending is recorded and says where it stopped; any failure after sending is unconfirmed, never resent.
+    /// Saves <paramref name="before"/> (and the filters, when read) as a backup, unless null (a parameters card), then
+    /// sends once: every stop before sending is recorded and says where it stopped; any failure after sending is
+    /// unconfirmed, never resent.
     /// </summary>
     private async Task<ChangeApply<T>> WriteAsync<T>(
         ReaderConnection c,
         ReadResult r,
-        ParamBlock before,
+        ParamBlock? before,
         Func<ReaderConnection, Task<T>> send,
         Func<T, (WriteOutcome Outcome, bool ReadBack)> outcome)
         where T : class
@@ -554,7 +523,7 @@ public sealed partial class ReaderService(
             return Stopped(ApplyStep.Save, new Problem("Apply_NoRecord", blocker), blocker);
         }
 
-        if (SaveBackup(c, device, before, r.Filters) is { } unsaved)
+        if (before is not null && SaveBackup(c, device, before, r.Filters) is { } unsaved)
         {
             return Stopped(ApplyStep.Save, unsaved, unsaved.Cause ?? string.Empty);
         }

@@ -54,7 +54,8 @@ type WriteOutcome =
     /// Accepted, and the read-back shows every field as sent (parameters: and nothing else changed; filters: every
     /// switch but Filter 1).
     | Verified = 0
-    /// Automatic setup accepted and read back. There is nothing to compare the result with.
+    /// Accepted, with nothing to compare the result with: automatic setup (read back), or every code of a
+    /// parameters card (nothing to read back).
     | Applied = 1
     /// Accepted, but the read-back differs from what was sent, another field changed, or the read-back failed.
     | NotVerified = 2
@@ -186,16 +187,26 @@ type ParametersCardResult =
     {
         /// The switches the codes were made from; a reader that takes the card holds FilterWrite.cardResult of them.
         Card: FilterSet
-        /// The 1F frames, in send order.
-        Frames: byte[][]
-        /// How many frames the Z-2 accepted, from the first.
+        /// How many codes the Z-2 accepted, from the first.
         Accepted: int
         /// The last reply's status: Ok when every code was accepted.
         ReplyStatus: byte
     }
 
-    /// Every code accepted: the Z-2 writes the switches on the next card shown to it.
-    member r.Armed = r.Accepted = r.Frames.Length
+    /// Every code of the card (FilterWrite.cardCodes), in send order; those after a refused one were not sent.
+    member r.Codes = FilterWrite.cardCodes r.Card
+
+    /// The 1F frames that went out: every one when armed, else up to the refused one.
+    member r.Sent =
+        let frames = FilterWrite.cardFrames r.Card
+        frames[.. min r.Accepted (frames.Length - 1)]
+
+    /// Every code accepted: the Z-2 writes the switches on the next key card made with its Object card, or old
+    /// parameters card, shown to it.
+    member r.Armed = r.Accepted = r.Codes.Length
+
+    /// The code the Z-2 refused, or null when it accepted every one.
+    member r.RefusedCode = if r.Armed then Nullable() else Nullable r.Codes[r.Accepted]
 
     /// The Z-2 has no Object card registered (status 20; it forgets it when it loses power): show it the Object
     /// card, then make the card again.
@@ -243,6 +254,19 @@ type Reader(session: Session) =
         | Error m -> m
 
     /// 28 again: refuses when the model or firmware changed since `device` was read.
+    /// Refuses (InvalidOperation) unless the Set filter decision for `device` is `path`.
+    let requirePath (device: DeviceInfo) auto path (what: string) =
+        let plan =
+            FilterPlan.decide
+                {
+                    Device = device
+                    Auto = auto
+                    FiltersRead = false
+                }
+
+        if plan.Path <> path then
+            invalidOp $"{what}: {plan.Reason}"
+
     let requireSameReader (device: DeviceInfo) (ct: CancellationToken) : Task =
         task {
             let! v = session.TransactAsync(Requests.version (), ct)
@@ -522,67 +546,69 @@ type Reader(session: Session) =
         }
 
     /// A parameters card (B §5.5): `card`'s 1F codes to a Z-2 desktop reader, after 28 shows it is still `device`.
-    /// Each frame goes once, in order, and the first reply that is not Ok stops them, as the original does. Once the
-    /// first went out the rest are not cancelled, so the Z-2 is not left with part of a list. A code that gets no
-    /// reply ends in WriteUnconfirmed: the Z-2 may or may not wait for a card.
+    /// Each code goes once, in order, and the first reply that is not Ok stops them, as the original does. Once the
+    /// first went out, cancelling no longer stops the rest. Any failure once a code went out (no reply, a lost link, a
+    /// log that stopped before the next code) ends in WriteUnconfirmed, saying how many codes were accepted: the Z-2
+    /// may or may not wait for a card, perhaps with only part of the list.
     member _.ArmParametersCardAsync
         (device: DeviceInfo, card: FilterSet, ct: CancellationToken)
         : Task<ParametersCardResult> =
         task {
             use! _lock = session.LockAsync ct
+            requirePath device false FilterWritePath.ParametersCard "no parameters card here"
 
-            let plan =
-                FilterPlan.decide
-                    {
-                        Device = device
-                        Auto = false
-                        FiltersRead = false
-                    }
-
-            if plan.Path <> FilterWritePath.ParametersCard then
-                invalidOp $"no parameters card here: {plan.Reason}"
+            if not (FilterPlan.isCard card) then
+                invalidArg (nameof card) "a parameters card carries only the switches of FilterFields.onCard"
 
             do! requireSameReader device ct
-            let frames = FilterWrite.z2Frames card
-            session.Note $"parameters card: codes {Hex.format (FilterWrite.z2OpCodes card)}"
+            let frames = FilterWrite.cardFrames card
+            session.Note $"parameters card: codes {Hex.format (FilterWrite.cardCodes card)}"
             let mutable accepted = 0
             let mutable status = Status.Ok
-            let mutable go = true
 
-            while go && accepted < frames.Length do
+            let partly (why: string) (inner: exn) =
+                DeviceException(
+                    ErrorCode.WriteUnconfirmed,
+                    $"{accepted} of {frames.Length} codes accepted, then {why}",
+                    inner
+                )
+
+            while status = Status.Ok && accepted < frames.Length do
                 let token = if accepted = 0 then ct else CancellationToken.None
-                let! r = session.TransactAsync(frames[accepted], token)
+
+                let! r =
+                    task {
+                        try
+                            return! session.TransactAsync(frames[accepted], token)
+                        with
+                        | :? DeviceException as e when accepted > 0 || e.Code = ErrorCode.WriteUnconfirmed ->
+                            return raise (partly e.Message e)
+                        | :? WriteNotRecordedException as e when accepted > 0 ->
+                            return raise (partly $"nothing more was sent: {e.Message}" e)
+                    }
+
                 status <- r.Status
 
-                if r.IsOk then accepted <- accepted + 1 else go <- false
+                if r.IsOk then
+                    accepted <- accepted + 1
 
             return
                 {
                     Card = card
-                    Frames = frames
                     Accepted = accepted
                     ReplyStatus = status
                 }
         }
 
     /// Automatic filter setup (2C 00, B §3): model 4's Set filter, or 13–16 when asked for. Reads 2B before and
-    /// after (read-only, refused on some models) so the effect shows. On a CP-Z-2 in master mode it sets the factory
-    /// defaults (B §2.1; 1.7.28 also set bit 0x11.6, SPEC §8 row 19); other models are unmeasured.
+    /// after (read-only, refused on some models) so the effect shows. On a CP-Z-2 1.7.20 in master mode it set the
+    /// factory defaults from every clone filter off (B §2.1); on 1.7.28, already at the defaults, it set only bit
+    /// 0x11.6 (SPEC §8 row 19). Other firmware and models are unmeasured.
     member this.AutoSetFiltersAsync(device: DeviceInfo, ct: CancellationToken) : Task<AutoSetResult> =
         task {
             use! _lock = session.LockAsync ct
+            requirePath device true FilterWritePath.AutoSet "no 2C 00 here"
             do! requireSameReader device ct
-
-            let plan =
-                FilterPlan.decide
-                    {
-                        Device = device
-                        Auto = true
-                        FiltersRead = false
-                    }
-
-            if plan.Path <> FilterWritePath.AutoSet then
-                invalidOp $"no 2C 00 here: {plan.Reason}"
 
             // Before: a refusal or silence (a model that may not implement 2B) leaves it null; a broken reply or a
             // lost link stops here, before anything is sent.

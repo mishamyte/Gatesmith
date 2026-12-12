@@ -28,6 +28,11 @@ module Cpz2 =
     let keyRefused = hex "02 07 07 5E 02 70 00"
     let info = (DeviceInfo.tryDecode (hex "1C 07 01 04")).Value
 
+/// Z2USB-MF 0.6.5, the user's Z-2 desktop reader (hardware, SPEC §8 row 25).
+module Z2 =
+    let version = replyFrame Command.Version Status.Ok (hex "05 06 00 0A")
+    let info = (DeviceInfo.tryDecode (hex "05 06 00 0A")).Value
+
 [<Sealed>]
 type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
     let incoming = Queue<byte[]>()
@@ -36,6 +41,13 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
     let mutable writeFailure: exn | null = null
 
     member _.Written = written |> Seq.map Hex.format |> List.ofSeq
+
+    /// The frames written with command `cmd`, as hex.
+    member _.WrittenWith(cmd: byte) =
+        written
+        |> Seq.filter (fun f -> f.Length > 3 && f[0] = 0x02uy && f[3] = cmd)
+        |> Seq.map Hex.format
+        |> List.ofSeq
 
     /// The clock the link's silence advances.
     member _.Time = time

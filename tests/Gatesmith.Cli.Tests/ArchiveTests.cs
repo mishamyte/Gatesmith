@@ -10,7 +10,7 @@ public class ArchiveTests
     public static TheoryData<WriteOutcome?, int?, int, bool, string> Results => new()
     {
         { WriteOutcome.Verified, 0, 1, false, "verified" },
-        { WriteOutcome.Applied, 0, 1, false, "applied and read back" },
+        { WriteOutcome.Applied, 0, 1, false, "accepted; nothing to compare it with" },
         { WriteOutcome.NotVerified, 3, 2, false, "written, NOT verified (the last of 2 writes)" },
         { WriteOutcome.Refused, 1, 1, false, "refused: nothing written" },
         { WriteOutcome.RefusedButChanged, 3, 1, false, "refused, but the reader changed" },

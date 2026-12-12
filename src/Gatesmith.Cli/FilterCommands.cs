@@ -4,7 +4,10 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 using static Gatesmith.Cli.Commands;
 
-/// <summary>The <c>filters</c> command: Set filter, with a backup, a diff and a read-back.</summary>
+/// <summary>
+/// The <c>filters</c> command: Set filter, as switches (with a backup, a diff and a read-back) or automatic setup; on a
+/// Z-2 desktop reader, a parameters card.
+/// </summary>
 public static class FilterCommands
 {
     public static async Task<int> FiltersAsync(CliOptions options, CancellationToken ct)
@@ -30,8 +33,8 @@ public static class FilterCommands
                 return await AutoSetAsync(run, reader, r, plan, options, ct);
             case FilterWritePath.Tlv when r.Filters is { } before:
                 return await TlvAsync(run, reader, r, before, source, options, ct);
-            case FilterWritePath.ParametersCard when source is not null:
-                Refuse("Set filter", "a parameters card is made from switches, not from a backup");
+            case FilterWritePath.ParametersCard when CardRefusal(options) is { } why:
+                Refuse("Set filter", why);
                 return 1;
             case FilterWritePath.ParametersCard:
                 return await CardAsync(run, reader, r, options, ct);
@@ -134,15 +137,24 @@ public static class FilterCommands
         return ExitCode(a.Outcome);
     }
 
+    /// <summary>Why the options make no parameters card on a Z-2, or null when they do.</summary>
+    internal static string? CardRefusal(CliOptions options) => options switch
+    {
+        { BackupFile: not null } => "a parameters card is made from switches, not from a backup",
+        { Auto: true } => "a Z-2 has no automatic setup: leave out --auto to make a parameters card",
+        _ => null,
+    };
+
     /// <summary>Prints what a parameters card's codes did and returns the exit code.</summary>
     internal static int PrintCardResult(ParametersCardResult c)
     {
-        TechRow("Sent", $"{c.Accepted} of {c.Frames.Length} codes accepted");
+        TechRow("Sent", $"{c.Accepted} of {c.Codes.Length} codes accepted");
         if (c.Armed)
         {
             Row("Reply", "every code accepted: the Z-2's light turns yellow");
-            Row("Next", "show the Z-2 a key card made with this Object card, or a parameters card, and wait for red");
-            Row(string.Empty, "then show the reader the Object card and, within about 15 s, the parameters card");
+            Row("Next", "show the Z-2 a key card made with the same Object card, or an old parameters card, and wait");
+            Row(string.Empty, "for red; then, with the reader in protected mode, show it the Object card and, within");
+            Row(string.Empty, "about 15 s, the parameters card");
             Row("Result", "nothing to read back here: read the reader after it took the card");
             return ExitCode(c.Outcome);
         }
@@ -154,15 +166,15 @@ public static class FilterCommands
         }
         else
         {
-            Row("Reply", $"refused: the Z-2 did not accept code {c.Frames[c.Accepted][4]:X2}");
+            Row("Reply", $"refused: the Z-2 did not accept code {c.Accepted + 1} of {c.Codes.Length}");
         }
 
+        TechField("Code", $"{c.RefusedCode.GetValueOrDefault():X2}");
         TechField("Status", $"{c.ReplyStatus:X2}");
         if (c.Outcome == WriteOutcome.RefusedUnchecked)
         {
-            const string note = "earlier codes were accepted: if the Z-2's light is yellow, the next card shown to it "
-                + "becomes a parameters card";
-            Row("Note", note);
+            Row("Note", "earlier codes were accepted, so the Z-2 may wait for a card with only part of the switches:");
+            Row(string.Empty, "show it no card until a run has every code accepted");
         }
 
         return ExitCode(c.Outcome);
@@ -276,43 +288,49 @@ public static class FilterCommands
     }
 
     /// <summary>
-    /// A parameters card: the Z-2 is sent the switches' codes and writes them on the next card shown to it. The Z-2 has
-    /// nothing to back up or read back; the reader that takes the card shows the result.
+    /// A parameters card: the Z-2 is sent the switches' codes and writes them on the next key card made with its Object
+    /// card, or old parameters card, shown to it. The Z-2's state cannot be read, so nothing is backed up or read back;
+    /// the reader that takes the card shows the result.
     /// </summary>
     private static async Task<int> CardAsync(
         Run run, Reader reader, ReadResult r, CliOptions options, CancellationToken ct)
     {
         var card = FilterEdits.Card(options.Edits);
         var holds = FilterWrite.CardResult(card);
-        Row("Card", "a parameters card: the Z-2 writes these switches on the next card shown to it");
+        Row("Card", "a parameters card: the Z-2 writes these switches on the next key card made with its Object card");
         foreach (var f in FilterFields.OnCard)
         {
             var note = holds.Get(f) == FilterSet.Default.Get(f) ? string.Empty : "   (not the factory setting)";
-            var needs = f == FilterField.Otp2Plus && !card.Otp2 ? "   (needs OTP 2)" : string.Empty;
+            var needs = FilterWrite.CardAllows(card, f) ? string.Empty : "   (needs OTP 2)";
             Field(FilterFields.Caption(f), $"{OnOff(holds.Get(f))}{needs}{note}");
         }
 
-        TechRow("Codes", Hex.Format(FilterWrite.Z2OpCodes(card)));
+        TechRow("Codes", Hex.Format(FilterWrite.CardCodes(card)));
         if (options.DryRun)
         {
             Row("Dry run", "nothing sent");
             return 0;
         }
 
-        if (LogStopped(run))
+        var question = $"Make a parameters card on {ModelName.Of(r.Device)} on {run.Session.Name}?";
+        if (ConfirmWrite(run, options, question, "parameters card confirmed") is { } stop)
         {
-            return 1;
+            return stop;
         }
 
-        if (!Confirm(options, $"Make a parameters card on {ModelName.Of(r.Device)} on {run.Session.Name}?"))
+        try
         {
-            Row("Cancelled", "nothing sent");
-            return 130;
+            var c = await run.Steps.RecordWriteAsync(reader.ArmParametersCardAsync(r.Device, card, ct), card);
+            return PrintCardResult(c);
         }
-
-        run.Session.Note("parameters card confirmed");
-        var c = await run.Steps.RecordWriteAsync(reader.ArmParametersCardAsync(r.Device, card, ct), card);
-        return PrintCardResult(c);
+        catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
+        {
+            Row("Reply", "no confirmed answer, and the codes are not sent again");
+            TechField("Error", e.Message);
+            Row("Next", "the Z-2 may wait for a card with only part of the switches: run this again, and show the Z-2");
+            Row(string.Empty, "no card until a run has every code accepted");
+            return 3;
+        }
     }
 
     /// <summary><see cref="ArmWrite"/> with the parameter block as the backup; without one the write is refused.</summary>

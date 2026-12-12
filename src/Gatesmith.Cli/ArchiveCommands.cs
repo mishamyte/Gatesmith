@@ -128,7 +128,7 @@ public static class ArchiveCommands
     internal static string OutcomeText(WriteOutcome outcome) => outcome switch
     {
         WriteOutcome.Verified => "verified",
-        WriteOutcome.Applied => "applied and read back",
+        WriteOutcome.Applied => "accepted; nothing to compare it with",
         WriteOutcome.NotVerified => "written, NOT verified",
         WriteOutcome.Refused => "refused: nothing written",
         WriteOutcome.RefusedButChanged => "refused, but the reader changed",

@@ -10,15 +10,15 @@ using Gatesmith.Protocol;
 /// write), or sent without a confirmed answer (<see cref="WriteOutcome.Unconfirmed"/>, with a problem).
 /// </summary>
 /// <typeparam name="TWrite">
-/// What the write returns: <see cref="ParamWriteResult"/>, <see cref="FilterWriteResult"/> or
-/// <see cref="AutoSetResult"/>.
+/// What the write returns: <see cref="ParamWriteResult"/>, <see cref="FilterWriteResult"/>,
+/// <see cref="AutoSetResult"/> or <see cref="ParametersCardResult"/>.
 /// </typeparam>
 public sealed class ChangeApply<TWrite>
     where TWrite : class
 {
     private ChangeApply(
         DeviceInfo device,
-        ParamBlock before,
+        ParamBlock? before,
         ApplyStep? stoppedAt,
         WriteOutcome? outcome,
         TWrite? write,
@@ -41,9 +41,9 @@ public sealed class ChangeApply<TWrite>
 
     /// <summary>
     /// Gets the settings (2A) the change started from, for a filter change too: the backup holds them once Save is
-    /// done.
+    /// done. Null for a parameters card: a Z-2 has no settings to read or back up.
     /// </summary>
-    public ParamBlock Before { get; }
+    public ParamBlock? Before { get; }
 
     /// <summary>Gets the step that failed, or null when every step worked.</summary>
     public ApplyStep? StoppedAt { get; }
@@ -67,17 +67,18 @@ public sealed class ChangeApply<TWrite>
     public bool WasSent => Outcome is not null;
 
     /// <summary>Nothing was sent: the change stopped at <paramref name="at"/> (Save or Check).</summary>
-    internal static ChangeApply<TWrite> NotSent(DeviceInfo device, ParamBlock before, ApplyStep at, Problem why) =>
+    internal static ChangeApply<TWrite> NotSent(DeviceInfo device, ParamBlock? before, ApplyStep at, Problem why) =>
         at is ApplyStep.Save or ApplyStep.Check
             ? new(device, before, at, null, null, why, false, false)
             : throw new ArgumentOutOfRangeException(nameof(at), at, "a change stops before sending at Save or Check");
 
     /// <summary>
     /// The write went out and the reader answered: a check that failed stops at Confirm, a refusal at Send. Automatic
-    /// filter setup has nothing to check, so <see cref="WriteOutcome.Applied"/> finishes every step.
+    /// filter setup and a parameters card have nothing to check, so <see cref="WriteOutcome.Applied"/> finishes every
+    /// step.
     /// </summary>
     internal static ChangeApply<TWrite> Sent(
-        DeviceInfo device, ParamBlock before, TWrite write, WriteOutcome outcome, bool readBack, bool unrecorded)
+        DeviceInfo device, ParamBlock? before, TWrite write, WriteOutcome outcome, bool readBack, bool unrecorded)
     {
         ApplyStep? at = outcome switch
         {
@@ -90,6 +91,6 @@ public sealed class ChangeApply<TWrite>
 
     /// <summary>The write went out and no answer confirmed it.</summary>
     internal static ChangeApply<TWrite> Unconfirmed(
-        DeviceInfo device, ParamBlock before, Problem why, bool unrecorded) =>
+        DeviceInfo device, ParamBlock? before, Problem why, bool unrecorded) =>
         new(device, before, ApplyStep.Send, WriteOutcome.Unconfirmed, null, why, false, unrecorded);
 }

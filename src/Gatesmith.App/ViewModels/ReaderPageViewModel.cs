@@ -208,8 +208,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// with it for other readers.
     /// </summary>
     public bool MakesCards =>
-        reader.Last is { Device.Model: not null, Capabilities.FilterWrite: FilterWriteKind.OpCodes }
-        && reader.State == ReaderState.Current;
+        reader.Last is { } r && ReaderService.MakesCards(r.Device) && reader.State == ReaderState.Current;
 
     /// <summary>Gatesmith knows the model and changes it: the list of what it holds leads to the pages.</summary>
     public bool CanChange => reader.Last is { Device.Model: not null, Capabilities.ReadsParams: true };
@@ -223,6 +222,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         (null, _) => null,
         (_, ReaderState.Stale) => L["Reader_NoteStale"],
         ({ Device.Model: null }, _) => L["Reader_NoteUnknown"],
+        ({ } r, _) when ReaderService.MakesCards(r.Device) => L["Reader_NoteCard"],
         ({ Capabilities.ReadsParams: false }, _) => L["Reader_NoteDesktop"],
         ({ } r, _) => ParamsNote(r),
     };

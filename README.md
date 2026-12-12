@@ -45,7 +45,10 @@ written.
 `filters` sets filter switches as the original does: one frame with every switch on Matrix3-NFC / CPZ3NFC after a
 filter read in protected mode (with the filter interlock applied), automatic setup with `--auto` on CP-Z-2 and the
 NFC models, and "not supported" everywhere else, including Matrix-II/III. What automatic setup changes is only
-partly known, so `--auto` reads the filter block before and after it.
+partly known, so `--auto` reads the filter block before and after it. On a Z-2 USB MF desktop reader it makes a
+parameters card instead: the switches you set (from the factory settings) go to the Z-2 as codes, each once, and the
+Z-2 writes them on the next key card made with its Object card; a reader in protected mode takes that card after its
+Object card. Nothing on the Z-2 can be read back, so the reader that takes the card shows the result.
 
 ## Layout
 

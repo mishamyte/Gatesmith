@@ -142,6 +142,9 @@
     <value>Gatesmith does not know this model, so it only shows what it read and changes nothing.</value>
   </data>
   <data name="Reader_NoteDesktop" xml:space="preserve">
+    <value>A desktop reader: Gatesmith reads it but does not change its settings.</value>
+  </data>
+  <data name="Reader_NoteCard" xml:space="preserve">
     <value>A desktop reader: Gatesmith reads it and makes parameters cards with it, but does not change its settings.</value>
   </data>
   <data name="Reader_Technical" xml:space="preserve">
@@ -544,7 +547,7 @@
     <value>Filters not shown</value>
   </data>
   <data name="Filters_ParamsCard" xml:space="preserve">
-    <value>To switch these filters one by one, make a parameters card: connect a Z-2 USB MF desktop reader and open this page. Then show this reader its Object card and then the parameters card.</value>
+    <value>To switch these filters one by one, make a parameters card: connect a Z-2 USB MF desktop reader and open this page, which leads you through it. Then, with this reader in protected mode, show it its Object card and, within about 15 seconds, the parameters card.</value>
   </data>
   <data name="Filters_Bytes" xml:space="preserve">
     <value>Bytes changed: {0}</value>
@@ -1171,7 +1174,7 @@
     <value>Review the parameters card</value>
   </data>
   <data name="Card_ReviewHelp" xml:space="preserve">
-    <value>Gatesmith checks that the Z-2 is the one it read, then sends it each filter once. Nothing is written until a card is shown to the Z-2.</value>
+    <value>Gatesmith checks that the Z-2 is the one it read, then sends it the card's codes, each once, stopping at the first it refuses. Nothing is written until a card is shown to the Z-2.</value>
   </data>
   <data name="Card_Send" xml:space="preserve">
     <value>Send to the Z-2</value>
@@ -1182,6 +1185,9 @@
   <data name="Card_Differs" xml:space="preserve">
     <value>Not at the factory setting:</value>
   </data>
+  <data name="Card_NotFactory" xml:space="preserve">
+    <value>Not at the factory setting: {0}.</value>
+  </data>
   <data name="Card_AllFactory" xml:space="preserve">
     <value>Every filter at its factory setting.</value>
   </data>
@@ -1189,7 +1195,7 @@
     <value>The Z-2 is ready to write the card: its light turns yellow.</value>
   </data>
   <data name="Card_Next1" xml:space="preserve">
-    <value>Show the Z-2 a key card made with this Object card, or an old parameters card. When its light turns red, that card is the parameters card.</value>
+    <value>Show the Z-2 a key card made with the same Object card, or an old parameters card. When its light turns red, that card is the parameters card.</value>
   </data>
   <data name="Card_Next2" xml:space="preserve">
     <value>At the reader, in protected mode: show it the Object card, then the parameters card within about 15 seconds.</value>
@@ -1201,13 +1207,13 @@
     <value>The Z-2 has not seen the Object card since it was plugged in. Show it the Object card, then send the card again.</value>
   </data>
   <data name="Card_Refused" xml:space="preserve">
-    <value>The Z-2 refused the card. Nothing will be written.</value>
+    <value>The Z-2 refused the card's first code, so Gatesmith sent no more.</value>
   </data>
   <data name="Card_Partly" xml:space="preserve">
-    <value>The Z-2 took only part of the card. Send it again before showing the Z-2 a card.</value>
+    <value>The Z-2 accepted some codes, then refused one, so the rest were not sent. Send the card again, and show the Z-2 no card until a send is accepted in full.</value>
   </data>
   <data name="Card_NoAnswer" xml:space="preserve">
-    <value>The Z-2 did not answer, so it may or may not be ready. Send the card again before showing the Z-2 a card.</value>
+    <value>The Z-2's answer was lost, so it may or may not wait for a card, perhaps with only part of it. Send the card again before showing the Z-2 a card.</value>
   </data>
   <data name="Card_Codes" xml:space="preserve">
     <value>Codes: {0} ({1} of {2} accepted)</value>

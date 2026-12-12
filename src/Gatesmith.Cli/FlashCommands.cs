@@ -62,18 +62,11 @@ public static class FlashCommands
             + "the reader waits in update mode until one finishes.";
         if (r is null)
         {
-            if (LogStopped(run))
+            var note = $"firmware update confirmed; resuming from {Path.GetFileName(options.ResumeFrom)}";
+            if (ConfirmWrite(run, options, question, note) is { } stop)
             {
-                return 1;
+                return stop;
             }
-
-            if (!Confirm(options, question))
-            {
-                Row("Cancelled", "nothing sent");
-                return 130;
-            }
-
-            run.Session.Note($"firmware update confirmed; resuming from {Path.GetFileName(options.ResumeFrom)}");
         }
         else if (r.Params is not { } settings)
         {

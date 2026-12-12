@@ -134,24 +134,57 @@ let ``a reader keeps OTP 2 Plus off without OTP 2, whatever the card says (hardw
             Otp2Plus = plus
         }
 
-    test <@ not (FilterWrite.cardResult (card false true)).Otp2Plus @>
     test <@ (FilterWrite.cardResult (card true true)).Otp2Plus @>
     test <@ not (FilterWrite.cardResult (card true false)).Otp2Plus @>
     test <@ FilterWrite.cardResult (card false true) = card false false @>
 
 [<Fact>]
-let ``Z-2 desktop readers make parameters cards, and the plan says so`` () =
-    let z2 = (DeviceInfo.tryDecode (Hex.parse "05 06 00 0A")).Value
+let ``without OTP 2 a card sends OTP 2 Plus as the original does, so the order switches were set in does not matter``
+    ()
+    =
+    let card otp2 plus =
+        { FilterSet.Default with
+            Otp2 = otp2
+            Otp2Plus = plus
+        }
 
-    let p =
-        FilterPlan.decide
-            {
-                Device = z2
-                Auto = false
-                FiltersRead = false
-            }
+    test <@ Hex.format (FilterWrite.cardCodes (card false false)) = "01 05 08 0D 13 19 17" @>
+    test <@ FilterWrite.cardCodes (card false true) = FilterWrite.cardCodes (card false false) @>
+    test <@ Hex.format (FilterWrite.cardCodes (card true false)) = "01 07 08 0D 13 19 17" @>
+    test <@ FilterWrite.cardCodes FilterSet.Default = FilterWrite.z2OpCodes FilterSet.Default @>
 
-    test <@ p.Path = FilterWritePath.ParametersCard && p.Reason.Contains "parameters card" @>
+[<Fact>]
+let ``a card sets only its own switches, and OTP 2 Plus only with OTP 2 on`` () =
+    let noOtp2 = { FilterSet.Default with Otp2 = false }
+
+    test <@ FilterFields.onCard |> Array.forall (FilterWrite.cardAllows FilterSet.Default) @>
+
+    test
+        <@
+            not (FilterWrite.cardAllows noOtp2 FilterField.Otp2Plus)
+            && FilterWrite.cardAllows noOtp2 FilterField.Otp1
+        @>
+
+    test <@ not (FilterWrite.cardAllows FilterSet.Default FilterField.Filter2) @>
+    test <@ not (FilterWrite.cardAllows FilterSet.Default FilterField.Counter) @>
+
+[<Fact>]
+let ``a card's changes are what the reader takes, and only card switches make a card`` () =
+    let noOtp2 = { FilterSet.Default with Otp2 = false }
+
+    test <@ FilterPlan.cardChanges noOtp2 |> Array.map _.Field = [| FilterField.Otp2; FilterField.Otp2Plus |] @>
+    test <@ FilterPlan.cardChanges FilterSet.Default = [||] @>
+    test <@ FilterPlan.isCard noOtp2 @>
+
+    test
+        <@
+            not (
+                FilterPlan.isCard
+                    { FilterSet.Default with
+                        Filter2 = true
+                    }
+            )
+        @>
 
 [<Fact>]
 let ``Z-2 op-codes: Filter 2 with exception, counter, everything off (spec-only)`` () =

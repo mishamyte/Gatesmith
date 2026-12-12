@@ -4,8 +4,8 @@ using Gatesmith.Protocol;
 
 /// <summary>
 /// One filter switch: on the Filters page, or on a parameters card. Its owner holds the switches; the row asks it and
-/// tells it what the user set. A switch the others rule out is shown but cannot be changed, as the original
-/// configurator's interlocks have it (B §5.3), except that Filter 2 also locks OTP 2 Plus.
+/// tells it what the user set. A switch the owner rules out is shown but cannot be changed (see
+/// <see cref="IFilterSwitches.Allows"/>).
 /// </summary>
 public sealed class FilterRow : LocalizedObject
 {
@@ -30,7 +30,7 @@ public sealed class FilterRow : LocalizedObject
     public bool IsEnabled => owner.Allows(filter);
 
     /// <summary>The switch differs from what it is compared with.</summary>
-    public bool IsChanged => owner.IsChanged(filter);
+    public bool IsChanged => Was is not null;
 
     /// <summary>What the switch is compared with, while it differs from it.</summary>
     public string? Was => owner.Was(filter);

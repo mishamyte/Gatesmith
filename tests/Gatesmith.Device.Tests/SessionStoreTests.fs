@@ -575,7 +575,7 @@ let ``filter writes and automatic setup are recorded with their own kinds`` () =
             @>)
 
 [<Fact>]
-let ``a parameters card is recorded with its frames and the switches that are not the factory settings`` () =
+let ``a parameters card is recorded with the frames that went out and the switches not at the factory settings`` () =
     withRoot (fun root ->
         let store = SessionStore(root, FakeTimeProvider start)
         let s = store.Start("filters", "COM14")
@@ -586,12 +586,11 @@ let ``a parameters card is recorded with its frames and the switches that are no
                 Otp2 = false
             }
 
-        let frames = FilterWrite.z2Frames card
+        let frames = FilterWrite.cardFrames card
 
         let refused: ParametersCardResult =
             {
                 Card = card
-                Frames = frames
                 Accepted = 0
                 ReplyStatus = Status.CardMustBeRegistered
             }
@@ -609,8 +608,22 @@ let ``a parameters card is recorded with its frames and the switches that are no
         |> ignore
 
         s.RecordWriteAsync(Task.FromResult refused, card).Result |> ignore
+
+        s
+            .RecordWriteAsync(
+                Task.FromResult
+                    { refused with
+                        Accepted = 2
+                        ReplyStatus = 0x02uy
+                    },
+                card
+            )
+            .Result
+        |> ignore
+
         let steps = (store.Load s.Id).Steps
-        let sent = steps |> Array.find (fun x -> x.Kind = StepKind.Sent)
+        let sents = steps |> Array.filter (fun x -> x.Kind = StepKind.Sent)
+        let sent = sents[0]
 
         let results =
             steps
@@ -621,6 +634,8 @@ let ``a parameters card is recorded with its frames and the switches that are no
         test <@ sent.Write = Nullable WriteKind.ParametersCard @>
         test <@ sent.Changes |> Array.map _.Field = [| "OTP 1"; "OTP 2"; "OTP 2 Plus" |] @>
         test <@ sent.Technical = (frames |> Array.map Hex.format |> String.concat " ") @>
+        test <@ sents[1].Technical = Hex.format frames[0] @>
+        test <@ sents[2].Technical = (frames[..2] |> Array.map Hex.format |> String.concat " ") @>
 
         test
             <@
@@ -629,8 +644,12 @@ let ``a parameters card is recorded with its frames and the switches that are no
                         Nullable WriteKind.ParametersCard, Nullable WriteOutcome.Applied, "", "reply 55; no read-back"
                         Nullable WriteKind.ParametersCard,
                         Nullable WriteOutcome.Refused,
-                        "the Z-2 has no Object card registered",
+                        "0 of 8 codes accepted: the Z-2 has no Object card registered",
                         "reply 20; no read-back"
+                        Nullable WriteKind.ParametersCard,
+                        Nullable WriteOutcome.RefusedUnchecked,
+                        "2 of 8 codes accepted: the Z-2 refused code 05",
+                        "reply 02; no read-back"
                     |]
             @>)
 

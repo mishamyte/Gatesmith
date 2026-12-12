@@ -65,7 +65,7 @@ let names () : obj[] seq =
     runs.Value |> Seq.map (fun r -> [| r.Name :> obj |])
 
 /// Runs Gatesmith does not model on purpose: the original writes parameters to a Z-2 desktop reader from UI defaults,
-/// without reading them first. Gatesmith keeps Z-2 readers read-only.
+/// without reading them first. Gatesmith sends a Z-2 no parameter writes, only a parameters card's 1F codes.
 let private notModelled = set [ "m10-1.0.1-write" ]
 
 /// The Z-2 filter boxes the original shows after Read param, by its own captions (B §4).

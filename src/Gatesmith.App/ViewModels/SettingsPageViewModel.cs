@@ -92,9 +92,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     public string PendingText => NotSentText(Rows.Where(r => r.IsChanged).Select(r => r.Caption));
 
     /// <summary>Why no change can be made now: the session record or its log stopped.</summary>
-    public string? RecordProblem => reader.RecordProblem is { } why
-        ? new Problem("Settings_NoRecord", why).Text(preferences.Current.ShowTechnical)
-        : null;
+    public string? RecordProblem => reader.NoRecord?.Text(preferences.Current.ShowTechnical);
 
     public bool CanReview => HasChanges && reader.RecordProblem is null && !reader.IsBusy;
 
@@ -434,9 +432,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel
     [RelayCommand]
     private Task UndoAsync()
     {
-        if (CanUndo && applied is { } a)
+        if (CanUndo && applied is { Before: { } before })
         {
-            StageBack(a.Before, Staged.Undo);
+            StageBack(before, Staged.Undo);
         }
 
         return Task.CompletedTask;

@@ -90,9 +90,7 @@ let private nfcReader (mode: byte) (start: FilterSet) (writeReply: byte[] list o
                 [ replyFrame Command.WriteFilters 0x55uy [||] ]
         | _ -> []
 
-let private writesOf (link: FakeLink) =
-    link.Written
-    |> List.filter (fun f -> f.StartsWith "02 07" && f.Split(' ')[3] = "2C")
+let private writesOf (link: FakeLink) = link.WrittenWith Command.WriteFilters
 
 let private block (s: FilterSet) = FilterBlock(encode s)
 
@@ -245,7 +243,7 @@ let ``2C 00 on CP-Z-2 is framed by 2B reads, sent once`` () =
     }
 
 [<Fact>]
-let ``2C 00 is refused on a Matrix-II`` () =
+let ``2C 00 is refused on a Matrix-II, before anything is sent`` () =
     task {
         let matrix2 = (DeviceInfo.tryDecode (hex "0F 00 00 01")).Value
 
@@ -255,7 +253,7 @@ let ``2C 00 is refused on a Matrix-II`` () =
         let! _ =
             Assert.ThrowsAsync<InvalidOperationException>(fun () -> Reader(s).AutoSetFiltersAsync(matrix2, ct) :> _)
 
-        test <@ link.Written = [ "02 07 07 28 00 38 00" ] @>
+        test <@ link.Written = [] @>
     }
 
 /// Answers the n-th 2B with `nth` instead of the reader's block.

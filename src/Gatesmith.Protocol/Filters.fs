@@ -53,7 +53,7 @@ module FilterFields =
 
     /// The switches a Z-2 parameters card carries in Gatesmith (B §5.5), in display order: the original's six boxes
     /// on a Z-2 (OTP 1, OTP 2, Only ILogic, Only MPlus and the two local filters) and five it hides there and always
-    /// sends as the defaults (OTP 2 Plus, MF3, Zero, SMK, SMK Plus), each switched alone on a CP-Z-2 by a card
+    /// sends as the defaults (OTP 2 Plus, MF3, Zero, SMK, SMK Plus), each switched alone on a CP-Z-2 1.7.20 by a card
     /// (hardware, B §2.1). The filter mode and the counters stay as the original sends them.
     [<CompiledName("OnCard")>]
     let onCard: FilterField[] =
@@ -326,14 +326,41 @@ module FilterWrite =
         z2OpCodes s
         |> Array.map (fun code -> Frame.request Command.Z2FilterCode [| code |])
 
-    /// The switches a reader holds after taking a parameters card made from `s`: OTP 2 Plus stays off without OTP 2
-    /// (hardware, B §2.1). The card's codes are made from `s` as it is, so an untouched OTP 2 Plus sends what the
-    /// original sends.
+    /// What a reader is expected to hold after taking a parameters card made from `s` (CP-Z-2 1.7.20, B §2.1): `s`,
+    /// except that OTP 2 Plus stays off without OTP 2. ILogic, MPlus, the local filters and the filter mode are
+    /// untested there.
     [<CompiledName("CardResult")>]
     let cardResult (s: FilterSet) =
         { s with
             Otp2Plus = s.Otp2Plus && s.Otp2
         }
+
+    /// A parameters card's codes (B §5.5): those of `s`, except that without OTP 2, OTP 2 Plus goes as the original
+    /// sends it (on), since a reader keeps it off then either way. So two cards a reader takes alike send the same
+    /// codes, whatever order their switches were set in.
+    [<CompiledName("CardCodes")>]
+    let cardCodes (s: FilterSet) =
+        z2OpCodes (
+            if s.Otp2 then
+                s
+            else
+                { s with
+                    Otp2Plus = FilterSet.Default.Otp2Plus
+                }
+        )
+
+    /// One 1F frame per code of the card: 02 07 07 1F code SUM16.
+    [<CompiledName("CardFrames")>]
+    let cardFrames (s: FilterSet) =
+        cardCodes s
+        |> Array.map (fun code -> Frame.request Command.Z2FilterCode [| code |])
+
+    /// Whether a parameters card made from `s` can set `field`: only a switch the card carries, and OTP 2 Plus only
+    /// while OTP 2 is on, as a reader keeps it off without OTP 2 (B §2.1).
+    [<CompiledName("CardAllows")>]
+    let cardAllows (s: FilterSet) (field: FilterField) =
+        Array.contains field FilterFields.onCard
+        && (field <> FilterField.Otp2Plus || s.Otp2)
 
     /// 2C 00: automatic setup. Known effect: SPEC §8 row 19, B §2.1; open question B §7.1.
     [<CompiledName("AutoSet")>]
@@ -345,12 +372,13 @@ type FilterWritePath =
     | Refused = 0
     /// The 17-tag TLV frame with the edited switches.
     | Tlv = 1
-    /// The parameterless 2C 00 (automatic setup): no switches are sent. On a CP-Z-2 in master mode it sets the
-    /// factory defaults (1.7.20, from every filter off; 1.7.28 also set bit 0x11.6: B §2.1, SPEC §8 row 19); other
-    /// models are unmeasured.
+    /// The parameterless 2C 00 (automatic setup): no switches are sent. On a CP-Z-2 1.7.20 in master mode it set the
+    /// factory defaults from every clone filter off (B §2.1); on 1.7.28, already at the defaults, it set only bit
+    /// 0x11.6 (SPEC §8 row 19). Other firmware and models are unmeasured.
     | AutoSet = 2
-    /// One 1F frame per op-code to a Z-2 desktop reader, which then writes the switches on the next card shown to it:
-    /// a parameters card, which a reader in protected mode takes in master mode (B §5.5). Nothing can be read back.
+    /// One 1F frame per code to a Z-2 desktop reader (models 10 and 11), which then writes the switches on the next
+    /// key card made with its Object card, or old parameters card, shown to it: a parameters card, which a reader in
+    /// protected mode takes after its Object card (B §5.5). Nothing can be read back.
     | ParametersCard = 3
 
 type FilterWritePlan =
@@ -383,10 +411,24 @@ module FilterPlan =
                     { Field = f; Before = a; After = b }
         |]
 
+    /// What a parameters card made from `card` changes on the reader that takes it: the switches of
+    /// FilterWrite.cardResult that differ from the factory settings. The review lists them and the record keeps them.
+    [<CompiledName("CardChanges")>]
+    let cardChanges (card: FilterSet) =
+        changes FilterSet.Default (FilterWrite.cardResult card)
+
+    /// Whether `card` differs from the factory settings only in switches a parameters card carries.
+    [<CompiledName("IsCard")>]
+    let isCard (card: FilterSet) =
+        changes FilterSet.Default card
+        |> Array.forall (fun c -> Array.contains c.Field FilterFields.onCard)
+
     let private plan path reason = { Path = path; Reason = reason }
 
-    /// The Set filter decision tree (B §3): model 4 always gets 2C 00 (the CLI still asks for --auto), models 13–16
-    /// get it when automatic setup is asked for; otherwise only 15/16 get the TLV, and only after a filter read.
+    /// The Set filter decision tree (B §3): a Z-2 desktop reader (models 10 and 11) always makes a parameters card,
+    /// whatever Auto says, as the original sends it the codes; model 4 always gets 2C 00 (the CLI still asks for
+    /// --auto), models 13–16 get it when automatic setup is asked for; otherwise only 15/16 get the TLV, and only
+    /// after a filter read.
     [<CompiledName("Decide")>]
     let decide (input: FilterPlanInput) =
         match (Capabilities.ofDevice input.Device).FilterWrite with

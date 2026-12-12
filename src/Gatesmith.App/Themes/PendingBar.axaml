@@ -9,6 +9,8 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="12"/>
         <Setter Property="Padding" Value="18,12"/>
+        <Setter Property="ReviewText" Value="{l:Tr Settings_Review}"/>
+        <Setter Property="DiscardText" Value="{l:Tr Settings_Discard}"/>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
@@ -22,9 +24,9 @@
                         <!-- Named for UI Automation (a name is its AutomationId) and tests; one bar a page. -->
                         <StackPanel Name="PART_Actions" Orientation="Horizontal" Spacing="10"
                                     VerticalAlignment="Center">
-                            <Button Name="Discard" Content="{l:Tr Settings_Discard}"
+                            <Button Name="Discard" Content="{TemplateBinding DiscardText}"
                                     Command="{TemplateBinding DiscardCommand}" IsEnabled="{TemplateBinding IsPending}"/>
-                            <Button Name="Review" Classes="accent signal" Content="{l:Tr Settings_Review}"
+                            <Button Name="Review" Classes="accent signal" Content="{TemplateBinding ReviewText}"
                                     Command="{TemplateBinding ReviewCommand}" IsEnabled="{TemplateBinding CanReview}"/>
                         </StackPanel>
                     </Grid>

@@ -171,8 +171,9 @@ type BootMode =
     | New = 1
 
 /// The original configurator's per-model rules (A §3, B §2–3, C §4.1), checked against the reference runs where
-/// they show. Gatesmith is stricter for Z-2 filter writes, can probe beyond the read rules, and reads 2B on the CP-Z-2
-/// MF-I (`AlsoReadsFilters`). They are not proof of what a reader accepts: read-only probes can show more.
+/// they show. Gatesmith sends a Z-2 a parameters card's codes only (with five switches the original hides there, each
+/// proven on hardware, B §2.1), can probe beyond the read rules, and reads 2B on the CP-Z-2 MF-I (`AlsoReadsFilters`).
+/// They are not proof of what a reader accepts: read-only probes can show more.
 type Capabilities =
     {
         /// Parameters (2A) are read. False for Z-2 desktop readers (10, 11, 12).

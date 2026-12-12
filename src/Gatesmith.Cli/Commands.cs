@@ -175,7 +175,10 @@ public static class Commands
 
         if (!r.Capabilities.ReadsParams)
         {
-            Refuse("Write", "a Z-2 desktop reader takes no parameter writes ('filters' makes a parameters card)");
+            var instead = r.Capabilities.FilterWrite == FilterWriteKind.OpCodes
+                ? " ('filters' makes a parameters card)"
+                : string.Empty;
+            Refuse("Write", $"a Z-2 desktop reader takes no parameter writes{instead}");
             return null;
         }
 
@@ -348,13 +351,27 @@ public static class Commands
             return 1;
         }
 
+        return ConfirmWrite(run, options, question, $"{note}; backup {Path.GetFileName(backupPath)}");
+    }
+
+    /// <summary>
+    /// <see cref="ArmWrite"/> for a write with nothing to back up (a parameters card) or whose backup was saved before
+    /// (a resumed update): a working log and record, the user's yes, a note. The exit code to stop with, or null.
+    /// </summary>
+    internal static int? ConfirmWrite(Run run, CliOptions options, string question, string note)
+    {
+        if (LogStopped(run))
+        {
+            return 1;
+        }
+
         if (!Confirm(options, question))
         {
             Row("Cancelled", "nothing sent");
             return 130;
         }
 
-        run.Session.Note($"{note}; backup {Path.GetFileName(backupPath)}");
+        run.Session.Note(note);
         return null;
     }
 

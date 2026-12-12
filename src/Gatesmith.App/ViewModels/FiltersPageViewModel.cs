@@ -53,6 +53,9 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IFilterSwitche
         ];
         Rows = [.. Listed.Select(f => new FilterRow(this, f))];
         Card = new ParametersCardViewModel(reader, () => preferences.Current.ShowTechnical);
+
+        // A card's result stays on show after a read that failed: the page follows the card's state too.
+        Card.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsCard));
         reader.PropertyChanged += (_, e) => ReaderChanged(e.PropertyName);
         preferences.PropertyChanged += (_, _) =>
         {
@@ -130,7 +133,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IFilterSwitche
     public bool NoneOn => NowSet is { } s && !FilterFields.All.Any(s.Get);
 
     /// <summary>A Z-2 desktop reader was read: the page makes parameters cards with it (<see cref="Card"/>).</summary>
-    public bool IsCard => Note is null && Last is { Capabilities.FilterWrite: FilterWriteKind.OpCodes } && !IsStale;
+    public bool IsCard =>
+        (Note is null && Last is { } r && ReaderService.MakesCards(r.Device) && !IsStale) || Card.IsResult;
 
     /// <summary>The parameters card a Z-2 desktop reader makes.</summary>
     public ParametersCardViewModel Card { get; }
@@ -172,9 +176,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IFilterSwitche
     public string PendingText => NotSentText(FilterFields.All.Where(IsChanged).Select(FilterTexts.Caption));
 
     /// <summary>Why no change can be made now: the session record or its log stopped.</summary>
-    public string? RecordProblem => reader.RecordProblem is { } why
-        ? new Problem("Settings_NoRecord", why).Text(preferences.Current.ShowTechnical)
-        : null;
+    public string? RecordProblem => reader.NoRecord?.Text(preferences.Current.ShowTechnical);
 
     public bool CanReview => HasChanges && reader.RecordProblem is null && !reader.IsBusy;
 
@@ -278,8 +280,6 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IFilterSwitche
     private bool OtherReader => Last is not { } r || (editsFor is { } d && !d.Equals(r.Device));
 
     bool IFilterSwitches.Allows(FilterField field) => Allows(field);
-
-    bool IFilterSwitches.IsChanged(FilterField field) => IsChanged(field);
 
     string? IFilterSwitches.Was(FilterField field) => IsChanged(field) && Current is { } c
         ? L.Format("Settings_Was", FilterTexts.Value(c.Get(field)))

@@ -464,18 +464,19 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
                 Technical = $"reply {status:X2}; {readBack}"
             }
 
-    /// Awaits the write, then records it as sent and its result. A write that ended unconfirmed is recorded as sent
-    /// with an Unconfirmed result, and its exception rethrown; one that stopped before sending (the reader changed,
-    /// a failed re-read, a model without that write, a stopped traffic log, cancellation) records nothing here.
-    let recordWrite (kind: WriteKind) (changes: StepChange seq) (frame: byte[]) (write: Task<'T>) (ended: 'T -> unit) =
+    /// Awaits the write, then records it as sent (`sentOf` its result: what went out) and its result. A write that
+    /// ended unconfirmed is recorded as sent `planned` with an Unconfirmed result, and its exception rethrown; one
+    /// that stopped before sending (the reader changed, a failed re-read, a model without that write, a stopped
+    /// traffic log, cancellation) records nothing here.
+    let recordWrite kind changes (planned: byte[]) (sentOf: 'T -> byte[]) (write: Task<'T>) (ended: 'T -> unit) =
         task {
             try
                 let! r = write
-                sent kind changes frame
+                sent kind changes (sentOf r)
                 ended r
                 return r
             with :? DeviceException as e when e.Code = ErrorCode.WriteUnconfirmed ->
-                sent kind changes frame
+                sent kind changes planned
 
                 record
                     { SessionStep.Of(now (), StepKind.Result, e.Message) with
@@ -576,7 +577,9 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     member _.RecordWriteAsync
         (kind: WriteKind, changes: ParamChange seq, frame: byte[], write: Task<ParamWriteResult>)
         : Task<ParamWriteResult> =
-        recordWrite kind (changes |> Seq.map (fun (c: ParamChange) -> StepChange.Of c)) frame write (fun w ->
+        let changes = changes |> Seq.map (fun (c: ParamChange) -> StepChange.Of c)
+
+        recordWrite kind changes frame (fun _ -> frame) write (fun w ->
             let after = w.After |> Option.ofObj |> Option.map _.Raw
 
             let wrong =
@@ -589,7 +592,9 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     member _.RecordWriteAsync
         (kind: WriteKind, changes: FilterChange seq, frame: byte[], write: Task<FilterWriteResult>)
         : Task<FilterWriteResult> =
-        recordWrite kind (changes |> Seq.map (fun (c: FilterChange) -> StepChange.Of c)) frame write (fun w ->
+        let changes = changes |> Seq.map (fun (c: FilterChange) -> StepChange.Of c)
+
+        recordWrite kind changes frame (fun _ -> frame) write (fun w ->
             let after = w.After |> Option.ofObj |> Option.map _.Raw
 
             result
@@ -602,26 +607,29 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
 
     /// As above, for automatic filter setup.
     member _.RecordWriteAsync(frame: byte[], write: Task<AutoSetResult>) : Task<AutoSetResult> =
-        recordWrite WriteKind.FilterAutoSet [] frame write (fun a ->
+        recordWrite WriteKind.FilterAutoSet [] frame (fun _ -> frame) write (fun a ->
             let after = a.After |> Option.ofObj |> Option.map _.Raw
             result WriteKind.FilterAutoSet a.Outcome [] a.ReplyStatus after a.ReadBackProblem)
 
-    /// As above, for a parameters card: its frames are recorded together, and no read-back follows.
+    /// As above, for a parameters card: the frames that went out are recorded together (all of the card's when no
+    /// answer confirmed them), with how many codes were accepted; no read-back follows.
     member _.RecordWriteAsync(write: Task<ParametersCardResult>, card: FilterSet) : Task<ParametersCardResult> =
         let changes =
-            FilterPlan.changes FilterSet.Default (FilterWrite.cardResult card)
+            FilterPlan.cardChanges card
             |> Array.map (fun (c: FilterChange) -> StepChange.Of c)
 
-        let frames = FilterWrite.z2Frames card |> Array.concat
+        let planned = FilterWrite.cardFrames card |> Array.concat
 
-        recordWrite WriteKind.ParametersCard changes frames write (fun c ->
+        recordWrite WriteKind.ParametersCard changes planned (fun c -> Array.concat c.Sent) write (fun c ->
+            let accepted = $"{c.Accepted} of {c.Codes.Length} codes accepted"
+
             let problem =
                 if c.Armed then
                     null
                 elif c.NeedsObjectCard then
-                    "the Z-2 has no Object card registered"
+                    $"{accepted}: the Z-2 has no Object card registered"
                 else
-                    $"the Z-2 refused code {c.Frames[c.Accepted][4]:X2}"
+                    $"{accepted}: the Z-2 refused code {c.RefusedCode.Value:X2}"
 
             result WriteKind.ParametersCard c.Outcome [] c.ReplyStatus None problem)
 

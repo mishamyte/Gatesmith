@@ -255,7 +255,7 @@ let ``Z2USB-MF: a read sends 28 only; probeParams and probeFilters add 2A and 2B
         let z2 =
             byCommand
                 [
-                    Command.Version, [ replyFrame Command.Version 0x55uy (hex "05 06 00 0A") ]
+                    Command.Version, [ Z2.version ]
                     Command.ReadParams, [ refused Command.ReadParams ]
                     Command.ReadFilters, [ refused Command.ReadFilters ]
                 ]
