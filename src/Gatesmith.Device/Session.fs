@@ -60,12 +60,13 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     let mutable inFlight = 0
 
     /// What the log's own Write threw, the first time: a log that broke its contract (JsonlTrafficLog keeps its
-    /// failures in its Failure instead). Nothing more is written from then on, and no write goes out, as for a log
-    /// that stopped.
+    /// failures in its Failure instead). From then on the session writes no line into it and, as for a log that
+    /// stopped, sends no write.
     let mutable broken: exn | null = null
 
     /// Writes a line and never throws: lines are written mid-exchange and while a write's outcome is reported, and
-    /// what the log throws must replace neither. The first exception stops the log (broken).
+    /// what the log throws must neither break off the exchange nor replace the outcome. The first exception stops the
+    /// log (broken).
     let entry dir cmd hex note =
         if isNull broken then
             try
@@ -154,17 +155,10 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     let fail code (message: string) = DeviceException(code, message)
 
-    /// Writes `e` whole (its stack trace too) into the traffic log after `what`, as the app and the record keep only
-    /// the message of the error that reports it; its type alone when its text cannot be made. Never throws: it runs
-    /// while that error is made.
+    /// Writes `e` whole (ErrorText.whole) into the traffic log after `what`, as the app and the record keep only the
+    /// message of the error that reports it. Never throws: it runs while that error is made.
     let noteError (what: string) (e: exn) =
-        let text =
-            try
-                $"{what}: {e}"
-            with _ ->
-                $"{what}: {e.GetType().FullName}"
-
-        entry TrafficDirection.Note lastCommand "" text
+        entry TrafficDirection.Note lastCommand "" (ErrorText.whole what e)
 
     /// Writes a bug whole into the traffic log (noteError).
     let noteBug (e: exn) = noteError "not a device failure" e
@@ -173,7 +167,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     /// of the link, noted whole (noteBug), then made a LinkLost all the same, as what reached the reader is unknown.
     let lost (e: exn) =
         noteBug e
-        DeviceException(ErrorCode.LinkLost, $"{link.Name}: {e.GetType().Name}: {e.Message}", e)
+        DeviceException(ErrorCode.LinkLost, $"{link.Name}: {ErrorText.short e}", e)
 
     /// Any failure after a write frame went out: the reader may have stored it.
     let unconfirmed (cmd: byte) (e: DeviceException) =

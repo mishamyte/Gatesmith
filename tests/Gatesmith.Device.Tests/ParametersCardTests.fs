@@ -42,6 +42,14 @@ let private onReply hook =
         if isLine TrafficDirection.Rx Command.Z2FilterCode entry then
             hook log)
 
+/// A session with a Z-2 that takes every code, whose link `act` changes as each 1F reply is logged.
+let private onReplyLink (act: FakeLink -> unit) =
+    let link = ref None
+    let log = onReply (fun _ -> act (Option.get link.Value))
+    let s, l = sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
+    link.Value <- Some l
+    s, l, log
+
 [<Fact>]
 let ``every code accepted: 28, then each code once and in order; the Z-2 waits for a card`` () =
     task {
@@ -139,10 +147,7 @@ let ``no reply to the first code: WriteUnconfirmed too`` () =
 [<Fact>]
 let ``the link lost between two codes: WriteUnconfirmed, as the first went out`` () =
     task {
-        let mutable link: FakeLink option = None
-        let log = onReply (fun _ -> link.Value.Unplug())
-        let s, l = sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
-        link <- Some l
+        let s, l, log = onReplyLink _.Unplug()
 
         let! e =
             Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
@@ -188,13 +193,7 @@ let ``a log that throws as the second code is logged: WriteUnconfirmed, the firs
 [<Fact>]
 let ``a bug of the link as the second code goes out: WriteUnconfirmed, that code maybe sent, the bug logged whole`` () =
     task {
-        let mutable link: FakeLink option = None
-
-        let log =
-            onReply (fun _ -> link.Value.FailWrites(InvalidOperationException "a bug"))
-
-        let s, l = sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
-        link <- Some l
+        let s, l, log = onReplyLink _.FailWrites(InvalidOperationException "a bug")
 
         let! e =
             Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
@@ -211,10 +210,7 @@ let ``a bug of the link before the second code goes out: WriteUnconfirmed, the f
     ()
     =
     task {
-        let mutable link: FakeLink option = None
-        let log = onReply (fun _ -> link.Value.FailReads(InvalidOperationException "a bug"))
-        let s, l = sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
-        link <- Some l
+        let s, l, log = onReplyLink _.FailReads(InvalidOperationException "a bug")
 
         let! e =
             Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->

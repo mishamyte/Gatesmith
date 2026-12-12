@@ -75,7 +75,7 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
 
     /// <summary>
     /// Gets a value indicating whether the app must stay on screen until the running update ends, as it may not go on
-    /// in the background: the phone refused, or what keeps the update going could not start
+    /// in the background: the phone refused, or what keeps the update going could not start or stopped
     /// (<see cref="IPlatform.ShowUpdate"/>).
     /// </summary>
     public bool StayOnScreen => unguarded && IsUpdating;
@@ -311,7 +311,7 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
 
     /// <summary>
     /// The running update may not go on off screen (the phone refused, or what keeps the update going could not
-    /// start): say to stay on screen.
+    /// start or stopped): say to stay on screen.
     /// </summary>
     private void Unguarded()
     {

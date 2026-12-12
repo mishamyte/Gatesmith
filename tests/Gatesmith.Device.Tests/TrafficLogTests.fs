@@ -51,6 +51,11 @@ let ``a log that cannot write records why, stops, and closes without throwing`` 
     (log :> IDisposable).Dispose()
     test <@ isNull before && not (isNull failure) && stream.Writes = 2 @>
 
+/// A stream with a bug as it closes.
+type private BadCloseStream() =
+    inherit MemoryStream()
+    override _.Dispose(_: bool) = invalidOp "a bug on close"
+
 [<Fact>]
 let ``a log that fails for any reason, not only the disk, records it instead of throwing`` () =
     let closed = new MemoryStream()
@@ -61,12 +66,25 @@ let ``a log that fails for any reason, not only the disk, records it instead of 
         new JsonlTrafficLog(new MemoryStream([||], false), "y.jsonl", Map.empty)
 
     (readOnly :> ITrafficLog).Write(entry "not tried")
+
+    let unnamed =
+        new JsonlTrafficLog(new MemoryStream(), "z.jsonl", Map.ofList [ Unchecked.defaultof<string>, "x" ])
+
+    let badClose = new JsonlTrafficLog(new BadCloseStream(), "w.jsonl", Map.empty)
+    (badClose :> IDisposable).Dispose()
     let earlyFailure, readOnlyFailure = early.Failure, readOnly.Failure
+    let unnamedFailure, closeFailure = unnamed.Failure, badClose.Failure
 
     test
         <@
             earlyFailure :? ObjectDisposedException
             && readOnlyFailure :? NotSupportedException
+        @>
+
+    test
+        <@
+            unnamedFailure :? ArgumentNullException
+            && closeFailure :? InvalidOperationException
         @>
 
 [<Fact>]

@@ -281,8 +281,8 @@ type Reader(session: Session) =
         }
 
     /// A read after a write already happened: not cancellable (the user must learn what the reader holds), and any
-    /// failure becomes Error (a bug with its type), so it cannot hide the write's outcome. The log keeps the full
-    /// exception while it works.
+    /// failure becomes Error (its message, after its type for a bug: ErrorText.short), so it cannot hide the write's
+    /// outcome. The log keeps the full exception while it works.
     let readBack (request: byte[]) : Task<Result<Reply, string>> =
         task {
             try
@@ -290,13 +290,7 @@ type Reader(session: Session) =
                 return Ok r
             with e ->
                 session.NoteError("read-back after the write failed", e)
-
-                return
-                    Error(
-                        match e with
-                        | :? DeviceException -> e.Message
-                        | _ -> $"{e.GetType().Name}: {e.Message}"
-                    )
+                return Error(ErrorText.short e)
         }
 
     member _.Session = session
@@ -600,15 +594,10 @@ type Reader(session: Session) =
                         // Session makes whatever a started write throws WriteUnconfirmed: anything else came before
                         // this frame went out (a lost link, the record or its log stopped, a bug).
                         | e when accepted > 0 ->
-                            let why =
-                                match e with
-                                | :? DeviceException
-                                | :? WriteNotRecordedException -> e.Message
-                                | _ ->
-                                    session.NoteBug e
-                                    $"{e.GetType().Name}: {e.Message}"
+                            if ErrorText.isBug e then
+                                session.NoteBug e
 
-                            return raise (partly $"nothing more was sent: {why}" e accepted)
+                            return raise (partly $"nothing more was sent: {ErrorText.short e}" e accepted)
                     }
 
                 status <- r.Status

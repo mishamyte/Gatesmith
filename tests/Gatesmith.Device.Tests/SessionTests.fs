@@ -384,11 +384,6 @@ let ``once the log threw, the session writes no more lines into it, and reads st
         test <@ r.IsOk && log.Memory.Entries = [||] && failure :? InvalidOperationException @>
     }
 
-/// An exception whose text cannot be made.
-type private Untellable() =
-    inherit Exception("untellable")
-    override _.ToString() = invalidOp "no text"
-
 [<Fact>]
 let ``a bug whose text cannot be made is noted by its type, and the write is still WriteUnconfirmed`` () =
     task {

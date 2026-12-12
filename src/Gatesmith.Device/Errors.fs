@@ -64,3 +64,41 @@ module DiskErrors =
             System.IO.File.Delete path
         with DiskError _ ->
             ()
+
+/// An error's text, made while a failure is reported: it never throws, as an exception's text may (its Message or
+/// its ToString).
+module ErrorText =
+
+    /// Whether `e` is a bug: none of the failures Gatesmith reports (a DeviceException, a WriteNotRecordedException, a
+    /// DiskError).
+    [<CompiledName("IsBug")>]
+    let isBug (e: exn) =
+        match e with
+        | :? DeviceException
+        | :? WriteNotRecordedException
+        | DiskError _ -> false
+        | _ -> true
+
+    /// What the user reads of `e`: a failure's message, or a bug's type and message; its type alone when that text
+    /// cannot be made.
+    [<CompiledName("Short")>]
+    let short (e: exn) =
+        try
+            if isBug e then
+                $"{e.GetType().Name}: {e.Message}"
+            else
+                e.Message
+        with _ ->
+            e.GetType().Name
+
+    /// `e` whole (its stack trace too) after `what`, for a log; when that text cannot be made, its type and message,
+    /// or its type alone.
+    [<CompiledName("Whole")>]
+    let whole (what: string) (e: exn) =
+        try
+            $"{what}: {e}"
+        with _ ->
+            try
+                $"{what}: {e.GetType().FullName}: {e.Message}"
+            with _ ->
+                $"{what}: {e.GetType().FullName}"

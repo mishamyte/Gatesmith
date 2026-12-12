@@ -421,27 +421,35 @@ let ``a log that throws after the write still reports the write and its read-bac
         raises<WriteNotRecordedException> <@ s.RequireRecorded "the next write" @>
     }
 
-[<Fact>]
-let ``a link lost during the read-back leaves After null, and the accepted write is still reported`` () =
+/// A Matrix-II write whose read-back fails as `fail` breaks the link, once the read-back's request went out.
+let private readBackFailing (fail: FakeLink -> unit) =
     task {
         let reads = ref 0
-        let unplug = ref ignore
+        let failNow = ref ignore
         let fresh = honest ()
 
-        let s, link, _, _ =
+        let s, link, log, _ =
             session (fun request ->
                 if request[3] = Command.ReadParams then
                     reads.Value <- reads.Value + 1
 
                     if reads.Value = 2 then
-                        unplug.Value()
+                        failNow.Value()
 
                 fresh request)
 
-        unplug.Value <- fun () -> link.Unplug()
+        failNow.Value <- fun () -> fail link
 
         let! r =
             Reader(s).WriteParamsAsync(Matrix2.info, Matrix2.block, Matrix2.block, WritePolicy.Compatible, ct)
+
+        return r, link, log
+    }
+
+[<Fact>]
+let ``a link lost during the read-back leaves After null, and the accepted write is still reported`` () =
+    task {
+        let! r, link, _ = readBackFailing _.Unplug()
 
         test
             <@
@@ -452,7 +460,35 @@ let ``a link lost during the read-back leaves After null, and the accepted write
             @>
 
         let problem = r.ReadBackProblem
-        test <@ not (isNull problem) @>
+        test <@ problem = "fake was disconnected" @>
+    }
+
+[<Fact>]
+let ``a bug during the read-back is its problem, by type and message, and logged whole; the write is still reported``
+    ()
+    =
+    task {
+        let! r, link, log = readBackFailing _.FailReads(InvalidOperationException "a bug")
+        let problem = r.ReadBackProblem
+
+        let noted =
+            log.Entries
+            |> Array.exists (fun e ->
+                e.Note.StartsWith "read-back after the write failed: System.InvalidOperationException: a bug"
+                && e.Note.Contains "   at ")
+
+        test <@ r.Accepted && not r.Verified && (writes link).Length = 1 @>
+        test <@ problem = "InvalidOperationException: a bug" && noted @>
+    }
+
+[<Fact>]
+let ``a read-back bug whose text cannot be made is reported and logged by its type`` () =
+    task {
+        let! r, _, log = readBackFailing _.FailReads(Untellable())
+        let problem = r.ReadBackProblem
+        let notes = log.Entries |> Array.map _.Note
+        let byType = $"read-back after the write failed: {typeof<Untellable>.FullName}"
+        test <@ r.Accepted && problem = "Untellable" && Array.contains byType notes @>
     }
 
 [<Fact>]

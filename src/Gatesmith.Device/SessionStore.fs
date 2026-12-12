@@ -410,8 +410,9 @@ module internal StepJson =
 
 /// Records one session's steps in its folder (a line each, appended as they happen) and saves its backups there; the
 /// session's traffic log usually goes there too (`TrafficLogPath`). Recording never stops the session: the first
-/// failure stops the record, and Failure says why. SaveBackup is the exception: it throws when the backup cannot be
-/// saved or the record has stopped (before or while saving it), so no write starts without both.
+/// failure, whatever it is (a full disk or a bug), stops the record, and Failure says why. SaveBackup is the exception:
+/// it throws when the backup cannot be saved or the record has stopped (before or while saving it), so no write starts
+/// without both.
 [<Sealed>]
 type SessionRecorder internal (folder: string, time: TimeProvider, initialFailure: exn | null) =
     let gate = obj ()
@@ -433,13 +434,11 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             append line (tries - 1)
 
     let record (step: SessionStep) =
-        let line = Encoding.UTF8.GetBytes(StepJson.write step + "\n")
-
         lock gate (fun () ->
             if isNull failure then
                 try
-                    append line 5
-                with DiskError e ->
+                    append (Encoding.UTF8.GetBytes(StepJson.write step + "\n")) 5
+                with e ->
                     failure <- e)
 
     let sent (kind: WriteKind) (changes: StepChange seq) (frame: byte[]) =

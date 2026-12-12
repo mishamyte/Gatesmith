@@ -37,7 +37,6 @@ module Z2 =
 type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
     let incoming = Queue<byte[]>()
     let written = ResizeArray<byte[]>()
-    let mutable lost = false
     let mutable writeFailure: exn | null = null
     let mutable readFailure: exn | null = null
 
@@ -57,7 +56,8 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
     member _.Push(chunk: byte[]) = incoming.Enqueue chunk
 
     /// From now on every read throws LinkLost (the converter was unplugged).
-    member _.Unplug() = lost <- true
+    member this.Unplug() =
+        this.FailReads(DeviceException(ErrorCode.LinkLost, "fake was disconnected"))
 
     /// From now on every write throws `e`, as a port can throw something that is not a DeviceException.
     member _.FailWrites(e: exn) = writeFailure <- e
@@ -90,9 +90,6 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
             | null -> ()
             | e -> raise e
 
-            if lost then
-                raise (DeviceException(ErrorCode.LinkLost, "fake was disconnected"))
-
             if incoming.Count = 0 then
                 time.Advance timeout
                 Task.FromResult 0
@@ -115,8 +112,8 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
 
         member _.DisposeAsync() = ValueTask.CompletedTask
 
-/// A traffic log for tests: `onWrite` runs at each line before `Memory` keeps it. It may throw (a log with a bug) or
-/// set `Failure` (a log that stopped).
+/// A traffic log for tests: `onWrite` runs at each line before `Memory` keeps it. It may throw (a log with a bug: the
+/// line is not kept) or set `Failure` (a log that stopped), which a test may also set itself.
 [<Sealed>]
 type ScriptedLog(onWrite: ScriptedLog -> TrafficEntry -> unit) =
     member val Failure: exn | null = null with get, set
@@ -129,7 +126,12 @@ type ScriptedLog(onWrite: ScriptedLog -> TrafficEntry -> unit) =
 
         member this.Failure = this.Failure
 
-/// Whether a line went `dir` with command `cmd`.
+/// An exception whose text cannot be made: its Message throws, so its ToString does too.
+type Untellable() =
+    inherit Exception("untellable")
+    override _.Message = invalidOp "no text"
+
+/// Whether `entry` is a `dir` line for command `cmd`.
 let isLine (dir: TrafficDirection) (cmd: byte) (entry: TrafficEntry) =
     entry.Direction = dir && entry.Command = cmd
 

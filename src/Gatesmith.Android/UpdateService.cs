@@ -2,6 +2,7 @@ namespace Gatesmith.Android;
 
 using Avalonia.Logging;
 using Gatesmith.App;
+using Gatesmith.Device;
 using global::Android.App;
 using global::Android.Content;
 using global::Android.Content.PM;
@@ -15,8 +16,8 @@ using global::Android.OS;
 /// start, nothing keeps the update going. When it cannot run in the foreground anyway (Android refuses, or its
 /// notification cannot be built), the service stops itself: in the background only, Android would stop it soon after
 /// the app left the screen, and the update with it. When Android gives no wake lock, the service stays, but the phone
-/// may sleep; when Android ends the service, nothing keeps the update going either. In each case app.log and logcat
-/// record why, and the app is told to stay on screen.
+/// may sleep. When Android ends the service while the update runs, nothing keeps the update going. In each case
+/// app.log and logcat record it, and the app is told to stay on screen.
 /// Used on the UI thread (Android's main thread), as the service's own calls are.
 /// </summary>
 [Service(Exported = false, ForegroundServiceType = ForegroundService.TypeConnectedDevice)]
@@ -31,12 +32,10 @@ public sealed class UpdateService : Service
     private static readonly Lock Gate = new();
 
     /// <summary>
-    /// The update shown last, and whom to tell that it cannot go on off screen; null while none runs.
+    /// The update shown last, with the service that keeps it going once that runs in the foreground; null while none
+    /// runs, so a service never speaks for an update that started after its own ended.
     /// </summary>
-    private static (UpdateNotice Notice, Action Unguarded)? asked;
-
-    /// <summary>The service, once Android started it in the foreground.</summary>
-    private static UpdateService? running;
+    private static Update? asked;
 
     /// <summary>
     /// Whether a failed progress (or language change) of the running update was logged: the next ones are not. Only
@@ -66,8 +65,8 @@ public sealed class UpdateService : Service
     /// Starts the service as an update starts, shows how far it is, and stops it as it ends (null): the service's part
     /// of <see cref="MainActivity.ShowUpdate"/>, and throws nothing. It calls <paramref name="unguarded"/> when the
     /// start fails; <see cref="OnStartCommand"/> calls it when the service cannot run in the foreground (Android
-    /// refused, or its notification could not be built) or gets no wake lock, and <see cref="OnDestroy"/> when Android
-    /// ends the service while the update runs.
+    /// refused, or its notification could not be built) or gets no wake lock, and <see cref="OnDestroy"/> when the
+    /// service ends while the update runs.
     /// </summary>
     /// <returns>Whether an update started or ended.</returns>
     public static bool Show(UpdateNotice? notice, Action unguarded)
@@ -76,7 +75,8 @@ public sealed class UpdateService : Service
         UpdateService? service;
         lock (Gate)
         {
-            (before, asked, service) = (asked?.Notice, notice is null ? null : (notice, unguarded), running);
+            (before, service) = (asked?.Notice, asked?.Service);
+            asked = notice is null ? null : new Update(notice, unguarded, service);
         }
 
         // Called as the update starts, goes and ends: nothing may throw into it.
@@ -124,7 +124,7 @@ public sealed class UpdateService : Service
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-        (UpdateNotice Notice, Action Unguarded)? update;
+        Update? update;
         lock (Gate)
         {
             update = asked;
@@ -147,7 +147,10 @@ public sealed class UpdateService : Service
 
         lock (Gate)
         {
-            running = this;
+            if (asked is { } still)
+            {
+                asked = still with { Service = this };
+            }
         }
 
         // The phone may sleep off screen, and the update stall with it.
@@ -161,23 +164,21 @@ public sealed class UpdateService : Service
 
     public override void OnDestroy()
     {
-        (UpdateNotice Notice, Action Unguarded)? update;
-        bool ran;
+        Action? unguarded = null;
         lock (Gate)
         {
-            (update, ran) = (asked, running == this);
-            if (ran)
+            if (asked is { } update && update.Service == this)
             {
-                running = null;
+                (asked, unguarded) = (update with { Service = null }, update.Unguarded);
             }
         }
 
-        // The service may end while an update runs (it stopped itself, or Android ended it): nothing here may throw
-        // into Android's call. Once it ran in the foreground, only Android ends it before the update does.
-        if (ran && update is { } now)
+        // The service may end while the update it keeps going runs (Android ended it): nothing here may throw into
+        // Android's call. The update that ended, or one that did not reach the foreground, was dealt with already.
+        if (unguarded is not null)
         {
-            Warn("Android ended the update service while the update runs");
-            TellUnguarded(now.Unguarded);
+            Warn("The update service ended while the update runs");
+            TellUnguarded(unguarded);
         }
 
         Quietly("The update's wake lock could not be let go", () =>
@@ -215,22 +216,13 @@ public sealed class UpdateService : Service
     }
 
     /// <summary>
-    /// Records in logcat and app.log what failed around an update on Android, and the error when there is one (its
-    /// type alone when its text cannot be made); called before what is done about it. It throws nothing, and one log
-    /// that fails does not keep the other from recording it.
+    /// Records in logcat and app.log what failed around an update on Android, and the error whole when there is one
+    /// (<see cref="ErrorText.Whole"/>); called before what is done about it. It throws nothing, and one log that fails
+    /// does not keep the other from recording it.
     /// </summary>
     internal static void Warn(string what, Exception? e = null)
     {
-        string text;
-        try
-        {
-            text = e is null ? what : $"{what}: {e}";
-        }
-        catch (Exception)
-        {
-            text = $"{what}: {e!.GetType().FullName}";
-        }
-
+        var text = e is null ? what : ErrorText.Whole(what, e);
         try
         {
             global::Android.Util.Log.Warn("Gatesmith", text);
@@ -253,7 +245,7 @@ public sealed class UpdateService : Service
     /// <summary>An intent for this service.</summary>
     private static Intent Self() => new(Application.Context, typeof(UpdateService));
 
-    /// <summary>Starts the service; Android answers null when it found no such service.</summary>
+    /// <summary>Starts the service; throws when Android answers null (it found no such service).</summary>
     private static void Start() =>
         _ = Application.Context.StartService(Self())
             ?? throw new InvalidOperationException("Android did not find the update service");
@@ -288,10 +280,12 @@ public sealed class UpdateService : Service
     {
         if (wake is null)
         {
-            wake = (GetSystemService(PowerService) as PowerManager)
+            // Kept only once set up, so a lock that stayed reference counted is never acquired again.
+            var made = (GetSystemService(PowerService) as PowerManager)
                 ?.NewWakeLock(WakeLockFlags.Partial, "Gatesmith:update")
                 ?? throw new InvalidOperationException("Android gave no wake lock");
-            wake.SetReferenceCounted(false);
+            made.SetReferenceCounted(false);
+            wake = made;
         }
 
         wake.Acquire((long)WakeLimit.TotalMilliseconds);
@@ -331,4 +325,10 @@ public sealed class UpdateService : Service
             .SetProgress(100, notice.Percent, false)
             .Build();
     }
+
+    /// <summary>
+    /// A running update: its notice, whom to tell that it cannot go on off screen, and the service that keeps it going
+    /// once that runs in the foreground.
+    /// </summary>
+    private readonly record struct Update(UpdateNotice Notice, Action Unguarded, UpdateService? Service);
 }

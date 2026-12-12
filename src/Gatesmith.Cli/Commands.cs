@@ -526,13 +526,14 @@ public static class Commands
     internal static string OnOff(bool on) => on ? "on" : "off";
 
     /// <summary>
-    /// Refuses a write while the traffic log or the session record is broken: the record of what was sent would be
-    /// missing.
+    /// Refuses a write while the traffic log or the session record is broken, or the session's log stopped otherwise
+    /// (<see cref="Session.LogFailure"/>): the record of what was sent would be missing.
     /// </summary>
     internal static bool LogStopped(Run run)
     {
         var why = run.LogProblem is { } log ? $"the traffic log is not working ({log})"
-            : run.Steps.Failure is { } steps ? $"the session record stopped ({steps.Message})"
+            : run.Steps.Failure is { } steps ? $"the session record stopped ({ErrorText.Short(steps)})"
+            : run.Session.LogFailure is { } other ? $"the traffic log is not working ({ErrorText.Short(other)})"
             : null;
         if (why is null)
         {

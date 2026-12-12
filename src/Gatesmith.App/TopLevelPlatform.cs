@@ -8,7 +8,7 @@ using Gatesmith.App.Localization;
 /// The platform behind the app's window or view, found when needed (an Android view can be re-attached). The head
 /// shows a running firmware update through <paramref name="showUpdate"/> (Android's does); without one, nothing does.
 /// The call goes to the head as it is: the head keeps <see cref="IPlatform.ShowUpdate"/>'s contract, as only it knows
-/// which of its failures leave the update unguarded. It catches nothing.
+/// which of its failures leave the update unguarded. <see cref="ShowUpdate"/> catches nothing.
 /// </summary>
 internal sealed class TopLevelPlatform(
     Func<TopLevel?> topLevel, Action<UpdateNotice?, Action>? showUpdate = null) : IPlatform

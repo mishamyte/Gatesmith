@@ -389,13 +389,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Files_for_other_readers_and_files_that_are_not_firmware_cannot_start() => Run(temp =>
     {
-        var platform = new FakePlatform
-        {
-            Firmware = new("m3nfc.rom", FakeFlasher.File("cpz2nfc_2(1-65535) /build 10:00 01.02.24", 3 * 262)),
-        };
-        var (window, _, _) = Connect(temp, new SimReader(SimReader.Cpz2), platform, new FakeFlasher());
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
+        var nfc = new PickedFile("m3nfc.rom", FakeFlasher.File("cpz2nfc_2(1-65535) /build 10:00 01.02.24", 3 * 262));
+        var platform = new FakePlatform();
+        var (window, _) = Chosen(temp, new FakeFlasher(), new SimReader(SimReader.Cpz2), nfc, platform);
 
         Said(window, "Verdict").ShouldStartWith("This file is for Matrix-III NFC");
         Marks(window, "Verdict").ShouldBe(["bad"]);
@@ -443,10 +439,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task An_update_keeps_the_screen_on_and_the_back_button_goes_back_to_it() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
-        var (window, vm, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
+        var platform = new FakePlatform();
+        var (window, vm) = Chosen(temp, new FakeFlasher { PauseAt = 10 }, platform: platform);
         platform.Awake.ShouldBeEmpty();
 
         Click(window, Named<Button>(window, "Start"));
@@ -603,19 +597,14 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [InlineData("lost")]
     public Task The_screen_may_sleep_again_however_an_update_ends(string end) => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
+        var platform = new FakePlatform();
         var flasher = end switch
         {
             "failed" => new FakeFlasher { Fails = true },
             "lost" => new FakeFlasher { Throws = new DeviceException(ErrorCode.LinkLost, "COM11 is gone"), FailAt = 3 },
             _ => new FakeFlasher(),
         };
-        var (window, vm, _) = Connect(temp, null, platform, flasher);
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
-
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
+        var (window, vm, _) = Started(temp, flasher, platform: platform);
 
         vm.Reader.IsFlashing.ShouldBeFalse();
         platform.Awake.ShouldBe([true, false]);
@@ -748,8 +737,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
     /// <summary>
     /// The app on <paramref name="platform"/> (a new one unless given) with <paramref name="sim"/> (a Matrix-II unless
-    /// given) read, and a file chosen on the firmware page: <paramref name="file"/>, else the platform's, else one for
-    /// the reader.
+    /// given) read, and <paramref name="file"/> (else <see cref="MatrixFile"/>) chosen on the firmware page.
     /// </summary>
     private (Window Window, MainViewModel Vm) Chosen(
         TempFolder temp,
@@ -759,14 +747,17 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         FakePlatform? platform = null)
     {
         platform ??= new FakePlatform();
-        platform.Firmware = file ?? platform.Firmware ?? MatrixFile;
+        platform.Firmware = file ?? MatrixFile;
         var (window, vm, _) = Connect(temp, sim, platform, flasher);
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
         return (window, vm);
     }
 
-    /// <summary>An update of a file for the reader, running: by default paused after record 10.</summary>
+    /// <summary>
+    /// An update of a file for the reader, running on <paramref name="platform"/> (a new one unless given): by default
+    /// paused after record 10.
+    /// </summary>
     private (Window Window, MainViewModel Vm, FakeFlasher Flasher) Started(
         TempFolder temp, FakeFlasher? flasher = null, SimReader? sim = null, FakePlatform? platform = null)
     {

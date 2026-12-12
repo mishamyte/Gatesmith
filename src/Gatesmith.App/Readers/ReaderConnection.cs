@@ -29,7 +29,7 @@ internal sealed class ReaderConnection
     /// Gets why no write may start: the record or its traffic log stopped, as the session sees it. Null while both
     /// work.
     /// </summary>
-    public string? WriteBlocker => Reader.Session.LogFailure?.Message;
+    public string? WriteBlocker => Reader.Session.LogFailure is { } e ? ErrorText.Short(e) : null;
 
     /// <summary>
     /// Starts a session in <paramref name="store"/>, tells <paramref name="started"/> its id once its folder exists,

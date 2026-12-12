@@ -30,7 +30,7 @@ public sealed class Run : IAsyncDisposable
     /// <summary>
     /// Gets why the traffic log stopped or could not start, or null while it works (or with <c>--no-log</c>).
     /// </summary>
-    public string? LogProblem => traffic.Failure?.Message;
+    public string? LogProblem => traffic.Failure is { } e ? ErrorText.Short(e) : null;
 
     public static Run Start(CliOptions options, CancellationToken ct)
     {

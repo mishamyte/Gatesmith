@@ -255,6 +255,14 @@ let ``a session whose folder cannot be made still runs, records nothing and cann
         raises<IOException> <@ s.SaveBackup(backupAt start) @>)
 
 [<Fact>]
+let ``a step that fails for any reason, not only the disk, stops the record instead of throwing`` () =
+    let s = SessionRecorder("no\000folder", FakeTimeProvider start, null)
+    s.Refused "nothing sent"
+    s.Closed(0, null)
+    let failure = s.Failure
+    test <@ failure :? ArgumentException @>
+
+[<Fact>]
 let ``the archive reads a session while it is recorded, and lists one it cannot read with why`` () =
     withRoot (fun root ->
         let store = SessionStore(root, FakeTimeProvider start)
