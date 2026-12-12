@@ -6,7 +6,10 @@ namespace Gatesmith.App.ViewModels;
 /// </summary>
 public enum Tone
 {
-    /// <summary>Neither good nor bad: nothing sent, or refused with nothing changed.</summary>
+    /// <summary>
+    /// Neither good nor bad: a write refused with nothing changed, a session that wrote nothing, a file that may fit, a
+    /// note that only informs.
+    /// </summary>
     None,
 
     /// <summary>It worked: green.</summary>

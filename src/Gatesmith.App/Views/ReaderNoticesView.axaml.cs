@@ -21,7 +21,8 @@ public partial class ReaderNoticesView : UserControl
         InitializeComponent();
     }
 
-    /// <summary>Gets or sets what the page shows once a reader is connected.</summary>
+    /// <summary>Gets or sets the notice shown while no reader is connected: what connecting one gives the page.
+    /// </summary>
     public string? ConnectText
     {
         get => GetValue(ConnectTextProperty);

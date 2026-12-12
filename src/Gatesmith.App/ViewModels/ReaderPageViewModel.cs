@@ -114,7 +114,8 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         : reader.Problem is not null ? "Reader_ConnectAgain"
         : "Reader_Connect"];
 
-    /// <summary>The problem beside Connect is a port in use, which clears by itself: a warning, not a fault.</summary>
+    /// <summary>A port in use, which clears by itself, is a warning; any other problem beside Connect, a fault.
+    /// </summary>
     public Tone ProblemTone => reader.BusyPort is not null ? Tone.Warn : Tone.Bad;
 
     /// <summary>
@@ -227,7 +228,10 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         ({ } r, _) => ParamsNote(r),
     };
 
-    /// <summary>The note warns: what is shown may be out of date, or the reader may wait in update mode.</summary>
+    /// <summary>
+    /// The note warns while what is shown may be out of date or the reader may wait in update mode; otherwise it only
+    /// informs.
+    /// </summary>
     public Tone NoteTone => reader.State is not ReaderState.Current ? Tone.Warn : Tone.None;
 
     /// <summary>Reading again mends what the note says: a stale read, or settings refused or cut short.</summary>

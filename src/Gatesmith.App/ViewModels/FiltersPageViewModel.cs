@@ -113,7 +113,10 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     /// <summary>No filter is on, as read.</summary>
     public bool NoneOn => NowSet is { } s && !FilterFields.All.Any(s.Get);
 
-    /// <summary>A Z-2 desktop reader was read: the page makes parameters cards with it (<see cref="Card"/>).</summary>
+    /// <summary>
+    /// The page shows the parameters card (<see cref="Card"/>): a Z-2 desktop reader was read and is up to date, or the
+    /// card's result stays on show after a read that failed.
+    /// </summary>
     public bool IsCard =>
         (ReadNote is null && Last is { } r && r.Capabilities.MakesCards && !IsStale) || Card.IsResult;
 

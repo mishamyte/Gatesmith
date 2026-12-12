@@ -110,7 +110,10 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
         _ => L["Firmware_UnknownHelp"],
     };
 
-    /// <summary>The file's verdict: green when it is for this reader, red when it is not or cannot be read.</summary>
+    /// <summary>
+    /// The file's verdict: green when it is for this reader, plain when it may be, red when it is not, cannot be read,
+    /// or is one Gatesmith does not install yet.
+    /// </summary>
     public Tone VerdictTone =>
         fileProblem is not null || Fit is RomFit.OtherProduct or RomFit.NotYet or RomFit.Unknown ? Tone.Bad
         : Fit == RomFit.Fits ? Tone.Ok

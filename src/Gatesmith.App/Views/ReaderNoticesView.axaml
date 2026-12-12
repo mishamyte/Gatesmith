@@ -6,7 +6,7 @@
              xmlns:vm="using:Gatesmith.App.ViewModels"
              x:Class="Gatesmith.App.Views.ReaderNoticesView"
              x:DataType="vm:ConnectedPageViewModel">
-    <!-- Hidden while neither shows, so the page's spacing has no gap for it. -->
+    <!-- Hidden while none of them shows, so the page's spacing has no gap for it. -->
     <UserControl.IsVisible>
         <MultiBinding Converter="{x:Static BoolConverters.Or}">
             <Binding Path="NotConnected"/>

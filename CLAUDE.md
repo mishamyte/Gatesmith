@@ -104,8 +104,9 @@ dotnet tool restore && dotnet fantomas src tests                                
    at most `MainViewModel.StopLimit`, then closes. While an update runs the app tells the platform how far it is
    (`IPlatform.ShowUpdate`, an `UpdateNotice`): on Android the screen stays on and `UpdateService`, a foreground service
    of type `connectedDevice` with a partial wake lock, shows it as a notification and keeps the app running and the
-   phone awake off screen (started with `StartService` from the tap, so a refused foreground only logs); the back
-   button stays in the app (`MainViewModel.Back`, which on Preferences goes back to the page shown before). History
+   phone awake off screen (started with `StartService` from the tap; a refused foreground stops it, is logged, and the
+   Firmware page says to stay on screen); the back button goes back to the update (`MainViewModel.Back`, which on
+   Preferences, at any time, goes back to the page shown before). History
    copies in the folders an older Gatesmith kept
    (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown; the Reader page lists this run's
    last changes (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`), and the archive, a
