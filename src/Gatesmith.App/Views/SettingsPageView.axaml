@@ -8,9 +8,7 @@
              x:DataType="vm:SettingsPageViewModel">
     <StackPanel Spacing="24">
         <c:PageHeader Title="{Binding Title}" Subtitle="{Binding Subtitle}" RefreshCommand="{Binding ReadAgainCommand}"
-                      ShowsRefresh="{Binding IsConnected}" CanRefresh="{Binding !IsBusy}">
-            <TextBlock Name="ModeNow" Classes="optional muted small" Text="{Binding ModeNow}" TextWrapping="Wrap"/>
-        </c:PageHeader>
+                      ShowsRefresh="{Binding IsConnected}" CanRefresh="{Binding !IsBusy}" Note="{Binding ModeNow}"/>
 
         <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
         <TextBlock Name="SettingsNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
@@ -19,12 +17,6 @@
 
         <c:NoticeCard Name="Unsupported" Classes="muted" Text="{l:Tr Settings_Unsupported}"
                       IsVisible="{Binding Unsupported}"/>
-
-        <c:NoticeCard Name="NotRead" Classes="muted" Text="{Binding ParamsNote}">
-            <Button Name="NotReadAgain" Content="{l:Tr Reader_ReadAgain}"
-                    Command="{Binding ReadAgainCommand}"
-                    IsEnabled="{Binding !IsBusy}"/>
-        </c:NoticeCard>
 
         <!-- Edit -->
         <StackPanel Name="Edit" Spacing="16" IsVisible="{Binding IsEditing}">
@@ -70,13 +62,9 @@
                       ApplyCommand="{Binding ApplyCommand}" BackCommand="{Binding BackCommand}"
                       IsBusy="{Binding IsBusy}" IsVisible="{Binding IsReviewing}">
             <StackPanel Spacing="14">
-                <ItemsControl Name="Asked" Classes="changes asked" ItemsSource="{Binding Asked}"
-                              ItemTemplate="{StaticResource ChangeRowTemplate}"/>
-                <StackPanel Spacing="6" IsVisible="{Binding HasAlso}">
-                    <TextBlock Classes="muted small" Text="{l:Tr Settings_AlsoChanges}"/>
-                    <ItemsControl Name="Also" Classes="changes also" ItemsSource="{Binding Also}"
-                                  ItemTemplate="{StaticResource ChangeRowTemplate}"/>
-                </StackPanel>
+                <c:ChangeList Name="Asked" Classes="asked" ItemsSource="{Binding Asked}"/>
+                <c:ChangeList Name="Also" Classes="also" Caption="{l:Tr Settings_AlsoChanges}"
+                              ItemsSource="{Binding Also}"/>
                 <TextBlock Classes="muted small" Text="{l:Tr Settings_HiddenBits}" TextWrapping="Wrap"
                            IsVisible="{Binding HidesBits}"/>
             </StackPanel>
@@ -86,11 +74,7 @@
         <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsResult}">
             <StackPanel Spacing="14">
                 <v:ChangeResultView DataContext="{Binding Result}"/>
-                <StackPanel Spacing="6" IsVisible="{Binding HasDiffers}">
-                    <TextBlock Classes="muted small" Text="{l:Tr Result_Differs}"/>
-                    <ItemsControl Name="Differs" Classes="changes" ItemsSource="{Binding Differs}"
-                                  ItemTemplate="{StaticResource ChangeRowTemplate}"/>
-                </StackPanel>
+                <c:ChangeList Name="Differs" Caption="{l:Tr Result_Differs}" ItemsSource="{Binding Differs}"/>
                 <TextBlock Classes="muted small" Text="{l:Tr Result_HiddenBits}" TextWrapping="Wrap"
                            IsVisible="{Binding DiffersHidesBits}"/>
                 <TextBlock Name="ResultNote" Classes="optional" Text="{Binding ResultNote}" TextWrapping="Wrap"/>

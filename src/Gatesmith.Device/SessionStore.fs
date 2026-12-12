@@ -495,6 +495,10 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
                 return Unchecked.defaultof<'T>
         }
 
+    /// recordWrite for a write of one frame, which went out whether it was confirmed or not.
+    let recordFrame kind changes (frame: byte[]) write ended =
+        recordWrite kind changes (fun _ -> frame) (fun _ -> frame) write ended
+
     member _.Folder = folder
 
     member _.Id = Path.GetFileName folder
@@ -586,7 +590,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         : Task<ParamWriteResult> =
         let changes = changes |> Seq.map (fun (c: ParamChange) -> StepChange.Of c)
 
-        recordWrite kind changes (fun _ -> frame) (fun _ -> frame) write (fun w ->
+        recordFrame kind changes frame write (fun w ->
             let after = w.After |> Option.ofObj |> Option.map _.Raw
 
             let wrong =
@@ -601,7 +605,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         : Task<FilterWriteResult> =
         let changes = changes |> Seq.map (fun (c: FilterChange) -> StepChange.Of c)
 
-        recordWrite kind changes (fun _ -> frame) (fun _ -> frame) write (fun w ->
+        recordFrame kind changes frame write (fun w ->
             let after = w.After |> Option.ofObj |> Option.map _.Raw
 
             result
@@ -614,7 +618,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
 
     /// As above, for automatic filter setup.
     member _.RecordWriteAsync(frame: byte[], write: Task<AutoSetResult>) : Task<AutoSetResult> =
-        recordWrite WriteKind.FilterAutoSet [] (fun _ -> frame) (fun _ -> frame) write (fun a ->
+        recordFrame WriteKind.FilterAutoSet [] frame write (fun a ->
             let after = a.After |> Option.ofObj |> Option.map _.Raw
             result WriteKind.FilterAutoSet a.Outcome [] a.ReplyStatus after a.ReadBackProblem)
 

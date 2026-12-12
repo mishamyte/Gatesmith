@@ -87,7 +87,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.Equal(["ok"], Marks(window, "ResultTitle"));
         Assert.Equal("Your reader now runs firmware 0.0.16.", Named<TextBlock>(window, "ResultText").Text);
         Assert.Equal(MatrixFile.Bytes, Assert.Single(flasher.Sent).Stream.ToArray());
-        Assert.All(Page(vm).Stages, s => Assert.True(s.IsDone));
+        Assert.All(Page(vm).Stages, s => Assert.Equal(StepState.Done, s.State));
         Snapshot(window, "Light-English-firmware-done");
         vm.Reader.ReadAsync().GetAwaiter().GetResult();
         Dispatch();
@@ -112,7 +112,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Assert.Empty(Marks(window, "ResultTitle"));
         Assert.Equal(
             "Read the reader again to see the firmware it runs now.", Named<TextBlock>(window, "ResultText").Text);
-        Assert.True(Page(vm).Stages[^1].IsFailed);
+        Assert.Equal(StepState.Failed, Page(vm).Stages[^1].State);
         Assert.NotNull(Named<TextBlock>(window, "Problem").Text);
     });
 
@@ -405,6 +405,16 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         Assert.Equal([true], platform.Awake);
         Assert.True(PressBack(window));
+        Dispatch();
+        Assert.Same(vm.FirmwareNav.Page, vm.Current);
+        Assert.True(vm.Reader.IsFlashing);
+
+        // Preferences opened during the update: back goes back to the update.
+        ShowPreferences(window);
+        Assert.True(vm.ShowsPreferences);
+        Assert.True(PressBack(window));
+        Dispatch();
+        Assert.Same(vm.FirmwareNav.Page, vm.Current);
         Assert.True(vm.Reader.IsFlashing);
 
         Click(window, Named<Button>(window, "Stop"));

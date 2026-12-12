@@ -5,15 +5,17 @@
              xmlns:v="using:Gatesmith.App.Views"
              xmlns:vm="using:Gatesmith.App.ViewModels"
              x:Class="Gatesmith.App.Views.ReaderNoticesView"
-             x:DataType="vm:IReaderPage">
+             x:DataType="vm:ConnectedPageViewModel">
     <!-- Hidden while neither shows, so the page's spacing has no gap for it. -->
     <UserControl.IsVisible>
         <MultiBinding Converter="{x:Static BoolConverters.Or}">
             <Binding Path="NotConnected"/>
             <Binding Path="IsStale"/>
+            <Binding Path="ReadNote" Converter="{x:Static ObjectConverters.IsNotNull}"/>
         </MultiBinding>
     </UserControl.IsVisible>
-    <!-- A page about the reader: no reader yet (the way to the Reader page), or one that may be out of date. -->
+    <!-- A page about the reader: no reader yet (the way to the Reader page), one that may be out of date, or what the
+         read lacks for this page. -->
     <StackPanel Spacing="24">
         <c:NoticeCard Name="NotConnected" Classes="muted" Text="{Binding $parent[v:ReaderNoticesView].ConnectText}"
                       IsVisible="{Binding NotConnected}">
@@ -22,6 +24,10 @@
         <c:NoticeCard Name="Stale" Text="{Binding $parent[v:ReaderNoticesView].StaleText}"
                       IsVisible="{Binding IsStale}">
             <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
+                    Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
+        </c:NoticeCard>
+        <c:NoticeCard Name="ReadNote" Classes="muted" Text="{Binding ReadNote}">
+            <Button Name="ReadNoteAgain" Content="{l:Tr Reader_ReadAgain}"
                     Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
         </c:NoticeCard>
     </StackPanel>

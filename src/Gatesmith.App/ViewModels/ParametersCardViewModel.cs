@@ -59,9 +59,6 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
     /// <summary>The switches under review that are not at their factory settings.</summary>
     public IReadOnlyList<ChangeRow> Changes { get; private set; } = [];
 
-    /// <summary>What the review lists: the switches that differ, or that every one is at its factory setting.</summary>
-    public string ChangesCaption => L[Changes.Count > 0 ? "Card_Differs" : "Card_AllFactory"];
-
     /// <summary>Every code was accepted: the Z-2 waits for a card to write.</summary>
     public bool IsArmed => made?.Outcome == WriteOutcome.Applied;
 

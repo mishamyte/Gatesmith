@@ -10,9 +10,7 @@
         <ItemsControl Name="Steps" ItemsSource="{Binding Steps}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:StepRow">
-                    <c:StepLine Label="{Binding Label}" Detail="{Binding StateText}" Classes.done="{Binding IsDone}"
-                                Classes.failed="{Binding IsFailed}" Classes.unknown="{Binding IsUnknown}"
-                                Classes.waiting="{Binding IsNotReached}"/>
+                    <c:StepLine Label="{Binding Label}" Detail="{Binding StateText}" State="{Binding State}"/>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>

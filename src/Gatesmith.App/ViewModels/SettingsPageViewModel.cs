@@ -13,24 +13,19 @@ using Gatesmith.Protocol;
 /// last result belong to one reader: reading another one drops them, except the result of a change whose own read
 /// found the other reader, which stays (without undo) until Done.
 /// </summary>
-public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
+public sealed partial class SettingsPageViewModel : ConnectedPageViewModel
 {
     private readonly ReaderService reader;
-    private readonly PreferencesViewModel preferences;
-    private readonly Action showReader;
     private readonly Dictionary<ParamField, int> edits = [];
     private DeviceInfo? editsFor;
     private ParamReview? review;
     private ChangeApply<ParamWriteResult>? applied;
     private bool applying;
-    private string? notice;
 
     public SettingsPageViewModel(ReaderService reader, PreferencesViewModel preferences, Action showReader)
-        : base("Nav_Settings")
+        : base("Nav_Settings", reader, preferences, showReader)
     {
         this.reader = reader;
-        this.preferences = preferences;
-        this.showReader = showReader;
         reader.PropertyChanged += (_, e) => ReaderChanged(e.PropertyName);
         preferences.PropertyChanged += (_, _) =>
         {
@@ -51,17 +46,11 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
         Restore,
     }
 
-    /// <summary>No reader was read: there is nothing to edit.</summary>
-    public bool NotConnected => Last is null && reader.Connecting is null;
-
     /// <summary>The reader's parameters were refused or came too short: why, and to read again.</summary>
-    public string? ParamsNote => Last is { } r ? ReaderPageViewModel.ParamsNote(r) : null;
+    public override string? ReadNote => Last is { } r ? ReaderPageViewModel.ParamsNote(r) : null;
 
     /// <summary>The reader was read, but Gatesmith offers none of its settings.</summary>
-    public bool Unsupported => Last is not null && Rows.Count == 0 && ParamsNote is null && !reader.IsStale;
-
-    /// <summary>A change was sent but the read after it failed: read again before anything else.</summary>
-    public bool IsStale => reader.IsStale;
+    public bool Unsupported => Last is not null && Rows.Count == 0 && ReadNote is null && !reader.IsStale;
 
     public bool IsEditing => Editing && Rows.Count > 0 && !reader.IsStale;
 
@@ -69,14 +58,6 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
 
     /// <summary>The result of the last change is shown (a review of its undo or a restore shows instead).</summary>
     public bool IsResult => review is null && applied is not null;
-
-    /// <summary>That a reader is connected, so it can be read again from the page's header.</summary>
-    public bool IsConnected => reader.Port is not null;
-
-    public bool IsBusy => reader.IsBusy;
-
-    /// <summary>The reader the settings belong to: its model and firmware.</summary>
-    public string? Subtitle => Last?.Device is { } d ? ReaderPageViewModel.Identity(d) : null;
 
     /// <summary>The reader's mode and what it means; the mode is not set here.</summary>
     public string? ModeNow => Last?.Params is { } p && ParamTexts.ModeHelp(p.Mode) is { } help
@@ -91,9 +72,6 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
     /// <summary>The settings changed and not sent yet, or that nothing is sent before a review.</summary>
     public string PendingText => NotSentText(Rows.Where(r => r.IsChanged).Select(r => r.Caption));
 
-    /// <summary>Why no change can be made now: the session record or its log stopped.</summary>
-    public string? RecordProblem => reader.NoRecord?.Text(preferences.Current.ShowTechnical);
-
     public bool CanReview => HasChanges && reader.RecordProblem is null && !reader.IsBusy;
 
     /// <summary>The fields the user changed, as the review lists them.</summary>
@@ -102,8 +80,6 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
     /// <summary>The fields this write changes that the user did not ask for (bits only with technical details).
     /// </summary>
     public IReadOnlyList<ChangeRow> Also { get; private set; } = [];
-
-    public bool HasAlso => Also.Count > 0;
 
     /// <summary>The write also clears bits no setting uses, which only technical details list.</summary>
     public bool HidesBits { get; private set; }
@@ -128,8 +104,6 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
     /// </summary>
     public IReadOnlyList<ChangeRow> Differs { get; private set; } = [];
 
-    public bool HasDiffers => Differs.Count > 0;
-
     /// <summary>Bits no setting uses read back other than expected, which only technical details list.</summary>
     public bool DiffersHidesBits { get; private set; }
 
@@ -137,11 +111,6 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
     public bool CanUndo =>
         applied is { WasSent: true, Outcome: not WriteOutcome.Refused } a && review is null && !reader.IsStale
         && Last is { Params: not null } r && r.Device.Equals(a.Device);
-
-    /// <summary>A note about the last action, such as that there was nothing to undo.</summary>
-    public string? Notice => notice is { } key ? Localizer.Instance[key] : null;
-
-    public string? Problem => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
     private ReadResult? Last => reader.Last;
 
@@ -181,7 +150,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
             edits[field] = value;
         }
 
-        notice = null;
+        NoticeKey = null;
         RefreshRows();
         Refresh();
     }
@@ -232,7 +201,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
 
         if (review is null)
         {
-            notice = null;
+            NoticeKey = null;
         }
 
         // Another reader, or none, drops the last result too (Rebuild drops the edits).
@@ -300,13 +269,13 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
         var plan = ReaderService.Plan(r.Device, before, list);
         if (plan.Unmet.Length > 0)
         {
-            notice = "Settings_NotWritten";
+            NoticeKey = "Settings_NotWritten";
             Refresh();
             return false;
         }
 
         review = new ParamReview(r.Device, plan, kind);
-        notice = null;
+        NoticeKey = null;
         ListReview();
         Refresh();
         return true;
@@ -319,7 +288,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
     private (IReadOnlyList<ChangeRow> Rows, bool Hidden) Shown(
         IEnumerable<ParamChange> changes, bool beforeNoParity, bool afterNoParity)
     {
-        var technical = preferences.Current.ShowTechnical;
+        var technical = Technical;
         var all = changes.ToList();
         return (
             [.. all.Where(c => technical || !ParamTexts.IsTechnical(c.Field))
@@ -349,9 +318,9 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
     private void ShowResult(ChangeApply<ParamWriteResult> result, ParamEdit[] reviewed)
     {
         applied = result;
-        Result = ChangeResult.Of(result, () => preferences.Current.ShowTechnical);
+        Result = ChangeResult.Of(result, () => Technical);
         review = null;
-        notice = null;
+        NoticeKey = null;
         ListDiffers();
 
         // A change that went out is done with; one that was not sent (an undo too) stays, to review again.
@@ -382,7 +351,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
     private Task DiscardAsync()
     {
         edits.Clear();
-        notice = null;
+        NoticeKey = null;
         Rebuild();
         return Task.CompletedTask;
     }
@@ -392,7 +361,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
     private Task BackAsync()
     {
         review = null;
-        notice = null;
+        NoticeKey = null;
         Rebuild();
         return Task.CompletedTask;
     }
@@ -420,7 +389,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
 
         if (result is null)
         {
-            notice = "Settings_Busy";
+            NoticeKey = "Settings_Busy";
             Refresh();
             return;
         }
@@ -457,7 +426,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
         ParamEdit[] back = [.. all.Edits.Except(all.Unmet)];
         if (back.Length == 0)
         {
-            notice = (ParamWrite.Differences(now, target).Length == 0, kind) switch
+            NoticeKey = (ParamWrite.Differences(now, target).Length == 0, kind) switch
             {
                 (true, Staged.Undo) => "Settings_NothingToUndo",
                 (true, _) => "Settings_NothingToRestore",
@@ -470,7 +439,7 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
             && ParamWrite.NotRestorable(now, review!.Plan.Frame, target).Length > 0)
         {
             // Some earlier settings stay out of reach (an open time of 0, settings not offered here, unused bits).
-            notice = kind == Staged.Undo ? "Settings_UndoPartial" : "Settings_RestorePartial";
+            NoticeKey = kind == Staged.Undo ? "Settings_UndoPartial" : "Settings_RestorePartial";
             Refresh();
         }
     }
@@ -479,18 +448,8 @@ public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
     private Task DoneAsync()
     {
         (applied, Result) = (null, null);
-        notice = null;
+        NoticeKey = null;
         Rebuild();
-        return Task.CompletedTask;
-    }
-
-    [RelayCommand]
-    private Task ReadAgainAsync() => reader.ReadAsync();
-
-    [RelayCommand]
-    private Task GoToReaderAsync()
-    {
-        showReader();
         return Task.CompletedTask;
     }
 

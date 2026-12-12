@@ -1,6 +1,7 @@
 namespace Gatesmith.App.Tests;
 
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -40,7 +41,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("Wiegand without parity", captions);
         Assert.DoesNotContain("Lock", captions);
         Assert.Equal("Matrix-II MF-I · Firmware 0.0.15", Named<TextBlock>(window, "PART_Subtitle").Text);
-        Assert.StartsWith("Mode now: Protected mode. Only cards prepared", Named<TextBlock>(window, "ModeNow").Text);
+        Assert.StartsWith("Mode now: Protected mode. Only cards prepared", Named<TextBlock>(window, "PART_Note").Text);
     });
 
     [Fact]
@@ -55,7 +56,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.Equal("Not sent yet: Protocol.", Named<PendingBar>(window, "Pending").Text);
         Click(window, Named<Button>(window, "Review"));
 
-        Assert.Equal(["Protocol", "Factory settings", "Wiegand 26"], Texts(Named<ItemsControl>(window, "Asked")));
+        Assert.Equal(["Protocol", "Factory settings", "Wiegand 26"], Rows(window, "Asked"));
         Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
 
         Click(window, Named<Button>(window, "Apply"));
@@ -101,7 +102,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Undo"));
 
         Assert.Contains("Review the undo", Texts(Named<ReviewCard>(window, "ReviewCard")));
-        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Asked")));
+        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Rows(window, "Asked"));
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
 
         Click(window, Named<Button>(window, "Apply"));
@@ -255,8 +256,8 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Dispatcher.UIThread.RunJobs();
         Click(window, Named<Button>(window, "Review"));
 
-        Assert.Equal(["Open time", "1000 ms", "1500 ms"], Texts(Named<ItemsControl>(window, "Asked")));
-        Assert.Equal(["HID size analysis", "On", "Off"], Texts(Named<ItemsControl>(window, "Also")));
+        Assert.Equal(["Open time", "1000 ms", "1500 ms"], Rows(window, "Asked"));
+        Assert.Equal(["HID size analysis", "On", "Off"], Rows(window, "Also"));
 
         // The fields asked for stand out; those the write sets besides are muted.
         var (asked, also) = (RowText(window, "Asked"), RowText(window, "Also"));
@@ -283,14 +284,14 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, ports) = Connected(temp, new SimReader { ReadStatus = 0x02 });
 
-        Assert.True(Named<NoticeCard>(window, "NotRead").IsEffectivelyVisible);
-        Assert.StartsWith("The reader refused to give its settings.", Texts(Named<NoticeCard>(window, "NotRead"))[0]);
+        Assert.True(Named<NoticeCard>(window, "ReadNote").IsEffectivelyVisible);
+        Assert.StartsWith("The reader refused to give its settings.", Texts(Named<NoticeCard>(window, "ReadNote"))[0]);
         Assert.False(Named<NoticeCard>(window, "Unsupported").IsEffectivelyVisible);
 
         ports.Reader.ReadStatus = 0x55;
-        Click(window, Named<Button>(window, "NotReadAgain"));
+        Click(window, Named<Button>(window, "ReadNoteAgain"));
 
-        Assert.False(Named<NoticeCard>(window, "NotRead").IsEffectivelyVisible);
+        Assert.False(Named<NoticeCard>(window, "ReadNote").IsEffectivelyVisible);
         Assert.True(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
     });
 
@@ -377,7 +378,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Assert.StartsWith("The reader took the change, but", Said(window, "Headline"));
         Assert.Equal(["bad"], Marks(window, "Headline"));
-        var differs = Texts(Named<ItemsControl>(window, "Differs"));
+        var differs = Rows(window, "Differs");
         Assert.Equal(["Protocol", "Wiegand 26", "Wiegand 34"], differs.Take(3));
         Assert.Contains("Interface", differs);
     });
@@ -446,7 +447,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Undo"));
 
         Assert.True(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
-        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Asked")));
+        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Rows(window, "Asked"));
         Assert.StartsWith("Undo cannot set everything back", Named<TextBlock>(window, "SettingsNotice").Text);
 
         Click(window, Named<Button>(window, "Apply"));
@@ -542,7 +543,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Review"));
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Differs")));
+        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Rows(window, "Differs"));
         Assert.Contains(
             "Some bits no setting uses read back differently; technical details list them.",
             Texts(Named<Border>(window, "ResultCard")));
@@ -576,7 +577,8 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     private static Color Color(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
 
     private static List<TextBlock> RowText(Window window, string list) =>
-        [.. Named<ItemsControl>(window, list).GetVisualDescendants().OfType<TextBlock>()];
+        [.. Named<ItemsPresenter>(Named<ChangeList>(window, list), "PART_ItemsPresenter")
+            .GetVisualDescendants().OfType<TextBlock>()];
 
     /// <summary>The option a list setting shows.</summary>
     private static string? Selected(Window window, string caption) =>

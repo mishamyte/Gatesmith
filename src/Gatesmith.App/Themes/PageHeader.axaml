@@ -1,5 +1,5 @@
-<!-- The top of a page: title, read-again button, subtitle and lines under it (Controls/PageHeader.cs). The title row
-     keeps one height whether the button shows or not, so a title does not move between pages. -->
+<!-- The top of a page: title, read-again button, subtitle, lines under it and a note (Controls/PageHeader.cs). The
+     title row keeps one height whether the button shows or not, so a title does not move between pages. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:Gatesmith.App.Controls"
@@ -10,7 +10,7 @@
                 <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="44">
                         <TextBlock Name="PART_Title" Classes="h1" Text="{TemplateBinding Title}"
-                                   TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                   VerticalAlignment="Center"/>
                         <Button Name="PART_Refresh" Grid.Column="1" Classes="icon"
                                 Command="{TemplateBinding RefreshCommand}" IsEnabled="{TemplateBinding CanRefresh}"
                                 IsVisible="{TemplateBinding ShowsRefresh}"
@@ -24,6 +24,8 @@
                     <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                                       IsVisible="{TemplateBinding Content,
                                                   Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    <TextBlock Name="PART_Note" Classes="optional muted small" Text="{TemplateBinding Note}"
+                               TextWrapping="Wrap"/>
                 </StackPanel>
             </ControlTemplate>
         </Setter>

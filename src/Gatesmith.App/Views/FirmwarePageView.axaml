@@ -59,13 +59,9 @@
         <!-- Step 1: the file and whether it fits; what happens next. -->
         <c:PairPanel Name="Choose" SideWidth="340" Spacing="24" IsVisible="{Binding IsChoosing}">
             <StackPanel Spacing="16">
-                <Border Classes="card">
-                    <StackPanel Spacing="12">
-                        <TextBlock Classes="muted" Text="{l:Tr Firmware_ChooseHelp}" TextWrapping="Wrap"/>
-                        <Button Name="ChooseFile" Content="{l:Tr Firmware_Choose}"
-                                Command="{Binding ChooseFileCommand}"/>
-                    </StackPanel>
-                </Border>
+                <c:NoticeCard Classes="muted" Text="{l:Tr Firmware_ChooseHelp}">
+                    <Button Name="ChooseFile" Content="{l:Tr Firmware_Choose}" Command="{Binding ChooseFileCommand}"/>
+                </c:NoticeCard>
 
                 <Border Name="FileCard" Classes="card verdict" c:ToneClasses.Tone="{Binding VerdictTone}"
                         IsVisible="{Binding HasFile}">
@@ -160,9 +156,7 @@
                 <ItemsControl Name="Stages" ItemsSource="{Binding Stages}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:FlashStageRow">
-                            <c:StepLine Label="{Binding Label}" Classes.done="{Binding IsDone}"
-                                        Classes.active="{Binding IsActive}" Classes.failed="{Binding IsFailed}"
-                                        Classes.waiting="{Binding IsNotReached}"/>
+                            <c:StepLine Label="{Binding Label}" State="{Binding State}"/>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

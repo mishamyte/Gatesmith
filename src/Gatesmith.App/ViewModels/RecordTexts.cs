@@ -99,17 +99,15 @@ internal static class RecordTexts
     public static bool IsBad(WriteOutcome? outcome, bool readBack) =>
         outcome is WriteOutcome.RefusedButChanged || (outcome is WriteOutcome.NotVerified && readBack);
 
-    /// <summary>What the reader holds after the write is not known: neither as sent nor refused, and not bad.</summary>
-    public static bool IsWarn(WriteOutcome? outcome, bool readBack) =>
-        !IsOk(outcome) && !IsBad(outcome, readBack) && outcome is not WriteOutcome.Refused;
-
-    /// <summary>How a write's mark looks, as <see cref="IsOk"/>, <see cref="IsBad"/> and <see cref="IsWarn"/> say.
+    /// <summary>
+    /// How a write's mark looks: green as <see cref="IsOk"/>, red as <see cref="IsBad"/>, plain when refused with
+    /// nothing changed, otherwise yellow: what the reader holds after it is not known.
     /// </summary>
     public static Tone ToneOf(WriteOutcome? outcome, bool readBack) =>
         IsOk(outcome) ? Tone.Ok
         : IsBad(outcome, readBack) ? Tone.Bad
-        : IsWarn(outcome, readBack) ? Tone.Warn
-        : Tone.None;
+        : outcome is WriteOutcome.Refused ? Tone.None
+        : Tone.Warn;
 
     /// <summary>
     /// The bytes after <paramref name="label"/> in a step's technical text: "28 …; 2A …" for a ReaderRead step, "reply

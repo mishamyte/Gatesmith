@@ -14,15 +14,8 @@ public sealed class FlashStageRow(FirmwarePageViewModel owner, FlashStage stage)
         _ => "Firmware_StageReadAgain",
     }];
 
-    public bool IsDone => owner.StageOf(stage) == StepState.Done;
-
-    /// <summary>The update is at this stage now.</summary>
-    public bool IsActive => owner.StageOf(stage) is null;
-
-    /// <summary>The update ended here without finishing.</summary>
-    public bool IsFailed => owner.StageOf(stage) == StepState.Failed;
-
-    public bool IsNotReached => owner.StageOf(stage) == StepState.NotReached;
+    /// <summary>Where the update is: null at this stage now, Failed when it ended here without finishing.</summary>
+    public StepState? State => owner.StageOf(stage);
 
     public void Refresh() => OnPropertyChanged(string.Empty);
 }

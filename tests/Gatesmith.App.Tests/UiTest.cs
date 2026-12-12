@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -224,6 +225,10 @@ public abstract class UiTest(UiSession ui)
         root.GetVisualDescendants().OfType<TextBlock>()
             .Where(t => t.IsEffectivelyVisible && t.TextLayout.TextLines.Any(l => l.Width > t.Bounds.Width + 0.5))
             .Select(t => $"\"{t.Text}\" in {t.Bounds.Width:0}");
+
+    /// <summary>The texts of a change list's rows, without its caption.</summary>
+    protected static List<string?> Rows(Visual root, string name) =>
+        Texts(Named<ItemsPresenter>(Named<ChangeList>(root, name), "PART_ItemsPresenter"));
 
     protected static List<string?> Texts(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();

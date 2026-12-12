@@ -14,15 +14,13 @@ using Gatesmith.Protocol;
 /// <see cref="Card"/>), or the filters as read, with why they cannot be changed here. Nothing is sent before Apply,
 /// Start or Send. Edits, the review and the last result belong to one reader.
 /// </summary>
-public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, IFilterSwitches
+public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilterSwitches
 {
     /// <summary>The switches listed one by one; Filter 1 and Filter 2 are the filter mode.</summary>
     private static readonly FilterField[] Listed =
         [.. FilterFields.All.Where(f => f is not (FilterField.Filter1 or FilterField.Filter2))];
 
     private readonly ReaderService reader;
-    private readonly PreferencesViewModel preferences;
-    private readonly Action showReader;
     private readonly Action showFirmware;
     private FilterSet? edited;
     private DeviceInfo? editsFor;
@@ -30,15 +28,12 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
     private ChangeApply<FilterWriteResult>? applied;
     private ChangeApply<AutoSetResult>? autoSet;
     private bool applying;
-    private string? notice;
 
     public FiltersPageViewModel(
         ReaderService reader, PreferencesViewModel preferences, Action showReader, Action showFirmware)
-        : base("Nav_Filters")
+        : base("Nav_Filters", reader, preferences, showReader)
     {
         this.reader = reader;
-        this.preferences = preferences;
-        this.showReader = showReader;
         this.showFirmware = showFirmware;
         Modes =
         [
@@ -52,7 +47,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
                 () => Set(FilterField.Filter2, true)),
         ];
         Rows = [.. Listed.Select(f => new FilterRow(this, f))];
-        Card = new ParametersCardViewModel(reader, () => preferences.Current.ShowTechnical);
+        Card = new ParametersCardViewModel(reader, () => Technical);
 
         // A card's result stays on show after a read that failed: the page follows the card's state too.
         Card.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsCard));
@@ -67,20 +62,6 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
         Rebuild();
     }
 
-    /// <summary>No reader was read: there is nothing to show.</summary>
-    public bool NotConnected => Last is null && reader.Connecting is null;
-
-    /// <summary>A change was sent but the read after it failed: read again before anything else.</summary>
-    public bool IsStale => reader.IsStale;
-
-    /// <summary>That a reader is connected, so it can be read again from the page's header.</summary>
-    public bool IsConnected => reader.Port is not null;
-
-    public bool IsBusy => reader.IsBusy;
-
-    /// <summary>The reader the filters belong to: its model and firmware.</summary>
-    public string? Subtitle => Last?.Device is { } d ? ReaderPageViewModel.Identity(d) : null;
-
     /// <summary>Why this page cannot change the reader's filters; null when it can, or no reader was read.</summary>
     public string? Note => Last is not { } r || reader.IsStale ? null : r switch
     {
@@ -91,6 +72,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
         { Capabilities.FilterWrite: FilterWriteKind.Tlv } when ReadBlock is null => L["Filters_NotRead"],
         _ => null,
     };
+
+    public override string? ReadNote => Note;
 
     /// <summary>
     /// The filters as read, beside a page that cannot switch them one by one; not while the read may be out of date.
@@ -175,9 +158,6 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
     /// <summary>The switches changed and not sent yet, or that nothing is sent before a review.</summary>
     public string PendingText => NotSentText(FilterFields.All.Where(IsChanged).Select(FilterTexts.Caption));
 
-    /// <summary>Why no change can be made now: the session record or its log stopped.</summary>
-    public string? RecordProblem => reader.NoRecord?.Text(preferences.Current.ShowTechnical);
-
     public bool CanReview => HasChanges && reader.RecordProblem is null && !reader.IsBusy;
 
     /// <summary>Automatic setup can start now.</summary>
@@ -195,12 +175,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
     /// <summary>The switches the read-back shows other than sent.</summary>
     public IReadOnlyList<ChangeRow> Differs { get; private set; } = [];
 
-    public bool HasDiffers => Differs.Count > 0;
-
     /// <summary>The switches automatic setup changed, read before and after it.</summary>
     public IReadOnlyList<ChangeRow> AutoChanges { get; private set; } = [];
-
-    public bool HasAutoChanges => AutoChanges.Count > 0;
 
     /// <summary>
     /// What automatic setup did to the filters when no switch is listed: nothing, a setting no switch shows (as it
@@ -219,14 +195,15 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
     /// The switches were read on a model whose filter block Gatesmith knows only by assumption (the original reads
     /// only models 1, 2, 15 and 16).
     /// </summary>
-    public bool AutoUnsure => HasAutoChanges && autoSet?.Device is { } d && !CapabilitiesModule.Of(d).ReadsFilters;
+    public bool AutoUnsure =>
+        AutoChanges.Count > 0 && autoSet?.Device is { } d && !CapabilitiesModule.Of(d).ReadsFilters;
 
     /// <summary>The bytes of the filter block automatic setup changed, with technical details on.</summary>
     public string? AutoBytes
     {
         get
         {
-            if (!preferences.Current.ShowTechnical || autoSet?.Write is not { Before: { } b, After: { } a })
+            if (!Technical || autoSet?.Write is not { Before: { } b, After: { } a })
             {
                 return null;
             }
@@ -238,11 +215,6 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
             return changed.Count > 0 ? L.Format("Filters_Bytes", string.Join(", ", changed)) : null;
         }
     }
-
-    /// <summary>A note about the last action, such as that another operation was running.</summary>
-    public string? Notice => notice is { } key ? L[key] : null;
-
-    public string? Problem => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
     FilterSet? IFilterSwitches.Shown => Shown;
 
@@ -323,7 +295,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
 
         next = next.WithInterlocks();
         edited = next.Equals(current) ? null : next;
-        notice = null;
+        NoticeKey = null;
         RefreshRows();
         Refresh();
     }
@@ -346,7 +318,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
 
         if (review is null)
         {
-            notice = null;
+            NoticeKey = null;
         }
 
         // Another reader, or none, drops the last result too (Rebuild drops the edits).
@@ -413,7 +385,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
         {
             review = new FilterReview(r.Device, settings, before, e);
             Changes = [.. ReaderService.FilterChanges(r.Device, before, e).Select(c => ChangeRow.Of(c))];
-            notice = null;
+            NoticeKey = null;
             Refresh();
         }
 
@@ -424,7 +396,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
     private Task DiscardAsync()
     {
         edited = null;
-        notice = null;
+        NoticeKey = null;
         RefreshRows();
         Refresh();
         return Task.CompletedTask;
@@ -434,7 +406,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
     private Task BackAsync()
     {
         review = null;
-        notice = null;
+        NoticeKey = null;
         Refresh();
         return Task.CompletedTask;
     }
@@ -461,7 +433,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
 
         if (result is null)
         {
-            notice = "Settings_Busy";
+            NoticeKey = "Settings_Busy";
             Refresh();
             return;
         }
@@ -469,10 +441,10 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
         applied = result;
         Result = ChangeResult.Of(
             result,
-            () => preferences.Current.ShowTechnical,
+            () => Technical,
             result.Outcome == WriteOutcome.Verified ? "Filters_Verified" : null);
         review = null;
-        notice = null;
+        NoticeKey = null;
 
         // A change that went out is done with; one that was not sent stays, to review again.
         if (result.WasSent)
@@ -506,7 +478,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
 
         if (result is null)
         {
-            notice = "Settings_Busy";
+            NoticeKey = "Settings_Busy";
             Refresh();
             return;
         }
@@ -519,8 +491,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
             WriteOutcome.NotVerified => "Filters_AutoNotReadBack",
             _ => null,
         };
-        Result = ChangeResult.Of(result, () => preferences.Current.ShowTechnical, headline);
-        notice = null;
+        Result = ChangeResult.Of(result, () => Technical, headline);
+        NoticeKey = null;
         ListResult();
         Rebuild();
     }
@@ -529,19 +501,9 @@ public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, I
     private Task DoneAsync()
     {
         (applied, autoSet, Result) = (null, null, null);
-        notice = null;
+        NoticeKey = null;
         ListResult();
         Rebuild();
-        return Task.CompletedTask;
-    }
-
-    [RelayCommand]
-    private Task ReadAgainAsync() => reader.ReadAsync();
-
-    [RelayCommand]
-    private Task GoToReaderAsync()
-    {
-        showReader();
         return Task.CompletedTask;
     }
 

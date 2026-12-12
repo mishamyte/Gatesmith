@@ -4,8 +4,9 @@ using Avalonia;
 using Avalonia.Controls;
 
 /// <summary>
-/// The notices a page about the reader shares (<see cref="ViewModels.IReaderPage"/>): connect a reader first
-/// (<see cref="ConnectText"/>), or read it again (<see cref="StaleText"/>).
+/// The notices a page about the reader shares (<see cref="ViewModels.ConnectedPageViewModel"/>): connect a reader first
+/// (<see cref="ConnectText"/>), read it again (<see cref="StaleText"/>), or what the read lacks for the page
+/// (<c>ReadNote</c>, with a read-again button).
 /// </summary>
 public partial class ReaderNoticesView : UserControl
 {

@@ -13,7 +13,7 @@ using Gatesmith.Protocol;
 /// that ended. Installing needs a flasher (<see cref="ReaderService.CanFlash"/>); without one the page checks files
 /// only.
 /// </summary>
-public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
+public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
 {
     /// <summary>Far larger than any known image (about 110 kB).</summary>
     private const int MaxFileBytes = 4 * 1024 * 1024;
@@ -31,11 +31,10 @@ public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
 
     /// <summary>How many reads had worked (<see cref="ReaderService.Reads"/>) as <see cref="run"/> ended.</summary>
     private int readsAtEnd;
-    private string? notice;
 
     public FirmwarePageViewModel(
         ReaderService reader, PreferencesViewModel preferences, IPlatform platform, Action showReader)
-        : base("Nav_Firmware")
+        : base("Nav_Firmware", reader, preferences, showReader)
     {
         this.reader = reader;
         this.preferences = preferences;
@@ -46,12 +45,9 @@ public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
         preferences.PropertyChanged += (_, _) => Refresh();
     }
 
-    /// <summary>The reader read last: its product name and firmware.</summary>
-    public string? Subtitle => reader.Last?.Device is { } d ? ReaderPageViewModel.Identity(d) : null;
-
     /// <summary>No reader was read, and no update is running or ended: there is nothing to check a file against.
     /// </summary>
-    public bool NotConnected => reader.Last is null && reader.Connecting is null && !ShowsStages;
+    public override bool NotConnected => reader.Last is null && reader.Connecting is null && !ShowsStages;
 
     /// <summary>Step 1: choosing a file and checking it.</summary>
     public bool IsChoosing => reader.Last is not null && !ShowsStages;
@@ -65,25 +61,17 @@ public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
     /// <summary>The stages show while the update runs and after it ended.</summary>
     public bool ShowsStages => IsUpdating || IsFinished;
 
-    /// <summary>That a reader is connected, so it can be read again from the page's header.</summary>
-    public bool IsConnected => reader.Port is not null;
-
-    public bool IsBusy => reader.IsBusy;
-
     /// <summary>The last read may not be what the reader runs: read it again before starting an update.</summary>
-    public bool IsStale => IsChoosing && reader.State == ReaderState.Stale;
+    public override bool IsStale => IsChoosing && reader.State == ReaderState.Stale;
 
     /// <summary>The last update did not finish: the reader may wait in update mode, and one may start again.</summary>
     public bool InUpdateMode => IsChoosing && reader.State == ReaderState.UpdateMode;
 
     /// <summary>Why no update can start on this connection (the record or its log stopped), or null.</summary>
-    public string? RecordProblem => IsChoosing ? reader.NoRecord?.Text(Technical) : null;
+    public override string? RecordProblem => IsChoosing ? reader.NoRecord?.Text(Technical) : null;
 
-    public string? Problem => (run is { End: null, Problem: { } refused } ? refused : reader.Problem)
+    public override string? Problem => (run is { End: null, Problem: { } refused } ? refused : reader.Problem)
         ?.Text(Technical);
-
-    /// <summary>A note about the last action, such as that another operation was running.</summary>
-    public string? Notice => notice is { } key ? L[key] : null;
 
     public string? FileName => fileName;
 
@@ -117,14 +105,10 @@ public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
         _ => L["Firmware_UnknownHelp"],
     };
 
-    public bool FitsReader => Fit == RomFit.Fits;
-
-    public bool MayFit => Fit == RomFit.Unsure;
-
     /// <summary>The file's verdict: green when it is for this reader, red when it is not or cannot be read.</summary>
     public Tone VerdictTone =>
         fileProblem is not null || Fit is RomFit.OtherProduct or RomFit.NotYet or RomFit.Unknown ? Tone.Bad
-        : FitsReader ? Tone.Ok
+        : Fit == RomFit.Fits ? Tone.Ok
         : Tone.None;
 
     /// <summary>The products the file is made for, or may be, by name.</summary>
@@ -148,7 +132,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
     /// About how long sending the file takes (<see cref="Rom.Estimate"/>), rounded up to whole minutes and at least 1,
     /// for a file that fits or may fit.
     /// </summary>
-    public string? Estimate => (FitsReader || MayFit) && image is { Records: > 0 } i
+    public string? Estimate => Fit is RomFit.Fits or RomFit.Unsure && image is { Records: > 0 } i
         ? L.Format("Firmware_KeepPlugged", Math.Max(1, (int)Math.Ceiling(Rom.Estimate(i).TotalMinutes)))
         : null;
 
@@ -231,8 +215,6 @@ public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
 
     private static Localizer L => Localizer.Instance;
 
-    private bool Technical => preferences.Current.ShowTechnical;
-
     private bool IsDone => run is { End: FlashEnd.Done } && IsFinished;
 
     /// <summary>The stage the update is at, or got to.</summary>
@@ -285,7 +267,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
         Refresh();
     }
 
-    private void ForgetRun() => (progress, run, notice) = (null, null, null);
+    private void ForgetRun() => (progress, run, NoticeKey) = (null, null, null);
 
     private void Report(FlashProgress p)
     {
@@ -355,7 +337,7 @@ public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
             stop = null;
         }
 
-        notice = run is null ? "Settings_Busy" : null;
+        NoticeKey = run is null ? "Settings_Busy" : null;
         Refresh();
     }
 
@@ -392,15 +374,5 @@ public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
     {
         await ClearAsync();
         showReader();
-    }
-
-    [RelayCommand]
-    private Task ReadAgainAsync() => reader.ReadAsync();
-
-    [RelayCommand]
-    private Task GoToReaderAsync()
-    {
-        showReader();
-        return Task.CompletedTask;
     }
 }

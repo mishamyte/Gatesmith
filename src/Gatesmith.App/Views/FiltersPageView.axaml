@@ -20,11 +20,6 @@
 
         <v:ReaderNoticesView ConnectText="{l:Tr Filters_Connect}" StaleText="{l:Tr Reader_NoteStale}"/>
 
-        <c:NoticeCard Name="FiltersNote" Classes="muted" Text="{Binding Note}">
-            <Button Name="NoteReadAgain" Content="{l:Tr Reader_ReadAgain}"
-                    Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
-        </c:NoticeCard>
-
         <!-- Why no filters show, and the way forward: newer firmware, or reading again. -->
         <Border Name="FiltersMissingCard" Classes="card"
                 IsVisible="{Binding FiltersMissing, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -117,26 +112,17 @@
         <c:ReviewCard Name="ReviewCard" Title="{l:Tr Filters_ReviewTitle}"
                       ApplyCommand="{Binding ApplyCommand}" BackCommand="{Binding BackCommand}"
                       IsBusy="{Binding IsBusy}" IsVisible="{Binding IsReviewing}">
-            <ItemsControl Name="Changes" Classes="changes asked" ItemsSource="{Binding Changes}"
-                          ItemTemplate="{StaticResource ChangeRowTemplate}"/>
+            <c:ChangeList Name="Changes" Classes="asked" ItemsSource="{Binding Changes}"/>
         </c:ReviewCard>
 
         <!-- Result: of a switch change or of automatic setup. -->
         <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsResult}">
             <StackPanel Spacing="14">
                 <v:ChangeResultView DataContext="{Binding Result}"/>
-                <StackPanel Spacing="6" IsVisible="{Binding HasDiffers}">
-                    <TextBlock Classes="muted small" Text="{l:Tr Result_Differs}"/>
-                    <ItemsControl Name="Differs" Classes="changes" ItemsSource="{Binding Differs}"
-                                  ItemTemplate="{StaticResource ChangeRowTemplate}"/>
-                </StackPanel>
-                <StackPanel Spacing="6" IsVisible="{Binding HasAutoChanges}">
-                    <TextBlock Classes="muted small" Text="{l:Tr Filters_Changed}"/>
-                    <ItemsControl Name="AutoChanges" Classes="changes" ItemsSource="{Binding AutoChanges}"
-                                  ItemTemplate="{StaticResource ChangeRowTemplate}"/>
-                    <TextBlock Classes="muted small" Text="{l:Tr Filters_Unsure}" TextWrapping="Wrap"
-                               IsVisible="{Binding AutoUnsure}"/>
-                </StackPanel>
+                <c:ChangeList Name="Differs" Caption="{l:Tr Result_Differs}" ItemsSource="{Binding Differs}"/>
+                <c:ChangeList Name="AutoChanges" Caption="{l:Tr Filters_Changed}" ItemsSource="{Binding AutoChanges}"/>
+                <TextBlock Classes="muted small" Text="{l:Tr Filters_Unsure}" TextWrapping="Wrap"
+                           IsVisible="{Binding AutoUnsure}"/>
                 <TextBlock Name="AutoEffect" Classes="optional" Text="{Binding AutoEffect}" TextWrapping="Wrap"/>
                 <SelectableTextBlock Name="AutoBytes" Classes="optional muted small" Text="{Binding AutoBytes}"
                                      TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>

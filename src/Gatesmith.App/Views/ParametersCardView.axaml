@@ -28,11 +28,8 @@
                       ApplyText="{l:Tr Card_Send}" BusyText="{l:Tr Card_Sending}"
                       ApplyCommand="{Binding SendCommand}" BackCommand="{Binding BackCommand}"
                       IsBusy="{Binding IsBusy}" IsVisible="{Binding IsReviewing}">
-            <StackPanel Spacing="6">
-                <TextBlock Classes="muted small" Text="{Binding ChangesCaption}" TextWrapping="Wrap"/>
-                <ItemsControl Name="CardChanges" Classes="changes asked" ItemsSource="{Binding Changes}"
-                              ItemTemplate="{StaticResource ChangeRowTemplate}"/>
-            </StackPanel>
+            <c:ChangeList Name="CardChanges" Classes="asked" Caption="{l:Tr Card_Differs}"
+                          EmptyText="{l:Tr Card_AllFactory}" ItemsSource="{Binding Changes}"/>
         </c:ReviewCard>
 
         <Border Name="CardResult" Classes="card" IsVisible="{Binding IsResult}">

@@ -76,19 +76,19 @@
         <Setter Property="Foreground" Value="{DynamicResource Gs.Accent}"/>
     </Style>
     <!-- Change rows: the fields asked for stand out; those the write sets besides are muted. -->
-    <Style Selector="ItemsControl.changes Grid.change">
+    <Style Selector="c|ChangeList Grid.change">
         <Setter Property="Margin" Value="0,2"/>
     </Style>
-    <Style Selector="ItemsControl.changes TextBlock.after">
+    <Style Selector="c|ChangeList TextBlock.after">
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
-    <Style Selector="ItemsControl.asked Grid.change">
+    <Style Selector="c|ChangeList.asked Grid.change">
         <Setter Property="Margin" Value="0,4"/>
     </Style>
-    <Style Selector="ItemsControl.asked TextBlock.caption">
+    <Style Selector="c|ChangeList.asked TextBlock.caption">
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
-    <Style Selector="ItemsControl.also TextBlock.caption, ItemsControl.also TextBlock.after">
+    <Style Selector="c|ChangeList.also TextBlock.caption, c|ChangeList.also TextBlock.after">
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
     </Style>

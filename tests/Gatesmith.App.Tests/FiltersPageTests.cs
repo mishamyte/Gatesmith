@@ -37,7 +37,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ShowFilters(window);
 
         Assert.Contains(
-            "Gatesmith cannot change this reader's filters.", Texts(Named<NoticeCard>(window, "FiltersNote")));
+            "Gatesmith cannot change this reader's filters.", Texts(Named<NoticeCard>(window, "ReadNote")));
         var on = Texts(Named<ItemsControl>(window, "On"));
         Assert.Contains("Filter 1", on);
         Assert.Contains("MF3", on);
@@ -58,7 +58,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var rows = Named<ItemsControl>(window, "CardRows");
 
         Assert.True(Named<StackPanel>(window, "CardEdit").IsEffectivelyVisible);
-        Assert.False(Named<NoticeCard>(window, "FiltersNote").IsEffectivelyVisible);
+        Assert.False(Shows(window, "ReadNote"));
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
         Assert.False(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
         Assert.Equal(FilterFields.OnCard.Length, rows.GetVisualDescendants().OfType<ToggleSwitch>().Count());
@@ -76,7 +76,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         var review = Named<ReviewCard>(window, "CardReviewCard");
         Assert.True(review.IsEffectivelyVisible);
-        Assert.Equal(["OTP 1", "On", "Off", "MF3", "On", "Off"], Texts(Named<ItemsControl>(window, "CardChanges")));
+        Assert.Equal(["OTP 1", "On", "Off", "MF3", "On", "Off"], Rows(window, "CardChanges"));
         Assert.DoesNotContain(Command.Z2FilterCode, ports.Reader!.Commands);
         Snapshot(window, "Light-English-filters-card-review");
 
@@ -107,7 +107,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.False(Toggle(rows, "OTP 2 Plus").IsEffectivelyEnabled);
         Click(window, CardBar(window, "Review"));
         Assert.Equal(
-            ["OTP 2", "On", "Off", "OTP 2 Plus", "On", "Off"], Texts(Named<ItemsControl>(window, "CardChanges")));
+            ["OTP 2", "On", "Off", "OTP 2 Plus", "On", "Off"], Rows(window, "CardChanges"));
 
         SendCard(window);
 
@@ -217,7 +217,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, CardBar(window, "Review"));
         Assert.Contains("Every filter at its factory setting.", Texts(Named<ReviewCard>(window, "CardReviewCard")));
-        Assert.Empty(Named<ItemsControl>(window, "CardChanges").Items);
+        Assert.Empty(Named<ChangeList>(window, "CardChanges").Items);
         SendCard(window);
 
         Assert.Equal("01", ports.Reader!.Codes);
@@ -235,7 +235,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains(
             "The filters were not read: the reader gives them only in protected mode. Read it again once it is in "
             + "protected mode.",
-            Texts(Named<NoticeCard>(window, "FiltersNote")));
+            Texts(Named<NoticeCard>(window, "ReadNote")));
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
     });
 
@@ -252,7 +252,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Review"));
 
         Assert.True(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
-        Assert.Equal(["Counter", "Off", "On"], Texts(Named<ItemsControl>(window, "Changes")));
+        Assert.Equal(["Counter", "Off", "On"], Rows(window, "Changes"));
         Assert.DoesNotContain((byte)0x2C, ports.Reader!.Commands);
         Snapshot(window, "Light-English-filters-review");
 
@@ -430,7 +430,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Start"));
 
         Assert.Equal("Done: the reader accepted automatic setup.", Said(window, "Headline"));
-        Assert.Equal(["Counter", "Off", "On"], Texts(Named<ItemsControl>(window, "AutoChanges")));
+        Assert.Equal(["Counter", "Off", "On"], Rows(window, "AutoChanges"));
         Assert.Contains(
             "On this reader model, Gatesmith cannot yet confirm what every filter means.",
             Texts(Named<Border>(window, "ResultCard")));
@@ -457,7 +457,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Start"));
 
         Assert.Equal("The reader did not confirm the change.", Said(window, "Headline"));
-        Assert.False(Named<ItemsControl>(window, "AutoChanges").IsEffectivelyVisible);
+        Assert.False(Named<ChangeList>(window, "AutoChanges").IsEffectivelyVisible);
         Assert.Null(((FiltersPageViewModel)vm.FiltersNav.Page).AutoEffect);
         Press(window, Key.Enter, PhysicalKey.Enter);
         Assert.Single(reader.Commands, c => c == 0x2C);

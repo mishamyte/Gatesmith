@@ -1,0 +1,29 @@
+<!-- Changes as rows under a caption, or a line saying there are none (Controls/ChangeList.cs). Styles.axaml styles the
+     rows, which a ControlTheme cannot reach. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls">
+    <ControlTheme x:Key="{x:Type c:ChangeList}" TargetType="c:ChangeList">
+        <Setter Property="ItemTemplate" Value="{DynamicResource ChangeRowTemplate}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Spacing="6">
+                    <TextBlock Name="PART_Caption" Classes="optional muted small" Text="{TemplateBinding Caption}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock Name="PART_Empty" Classes="muted small" Text="{TemplateBinding EmptyText}"
+                               TextWrapping="Wrap" IsVisible="False"/>
+                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:blank">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:empty /template/ TextBlock#PART_Caption">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:empty /template/ TextBlock#PART_Empty">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

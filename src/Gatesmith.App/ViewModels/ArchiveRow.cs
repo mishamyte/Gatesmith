@@ -32,24 +32,20 @@ public sealed partial class ArchiveRow(SessionSummary summary, Action<ArchiveRow
     };
 
     /// <summary>
-    /// How the session's badge looks. Red when its last write was refused yet changed the reader: the summary does not
-    /// say whether a write was read back, so one accepted whose read-back differed is yellow here, though red in the
-    /// opened session's timeline. Yellow too for a problem or a write that never ended; green for a write that worked.
+    /// How the session's badge looks: yellow when unreadable or unfinished, else as its last write's mark. The summary
+    /// does not say whether a write was read back, so one accepted whose read-back differed is yellow here, though red
+    /// in the opened session's timeline.
     /// </summary>
-    public Tone Tone =>
-        RecordTexts.IsBad(LastWrite, readBack: false) ? Tone.Bad
-        : summary.Problem.Length > 0 || summary.WriteInFlight
-            || (summary.Writes > 0 && RecordTexts.IsWarn(summary.Outcome, readBack: false)) ? Tone.Warn
-        : RecordTexts.IsOk(LastWrite) ? Tone.Ok
-        : Tone.None;
+    public Tone Tone => summary switch
+    {
+        { Problem.Length: > 0 } or { WriteInFlight: true } => Tone.Warn,
+        { Writes: 0 } => Tone.None,
+        { Outcome: var o } => RecordTexts.ToneOf(o, readBack: false),
+    };
 
     internal SessionSummary Summary => summary;
 
     private static Localizer L => Localizer.Instance;
-
-    /// <summary>How its last write ended, for a readable session that ended and wrote; otherwise null.</summary>
-    private WriteOutcome? LastWrite =>
-        summary is { Problem.Length: 0, WriteInFlight: false, Writes: > 0 } s ? s.Outcome : null;
 
     /// <summary>The day <paramref name="s"/> started, as the language writes it.</summary>
     internal static string Day(SessionSummary s) => s.Started.ToLocalTime().ToString("d MMM yyyy", L.Culture);
