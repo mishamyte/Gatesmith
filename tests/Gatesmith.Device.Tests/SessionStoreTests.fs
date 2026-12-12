@@ -261,6 +261,69 @@ let ``a step that fails for any reason, not only the disk, stops the record inst
     s.Closed(0, null)
     let failure = s.Failure
     test <@ failure :? ArgumentException @>
+    raises<IOException> <@ s.SaveBackup(backupAt start) @>
+
+[<Fact>]
+let ``a step that cannot be made stops the record, and the write's result still comes back`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("filters", "COM11")
+        let block = FilterBlock(Array.init 32 byte)
+
+        let written: FilterWriteResult =
+            {
+                Frame = frame
+                ReplyStatus = 0x00uy
+                Before = block
+                Expected = block.Decode FilterLayout.Standard
+                After = null
+                Mismatches = [||]
+                ReadBackProblem = "no reply"
+            }
+
+        // No caption: making its step throws.
+        let unnamed: FilterChange =
+            {
+                Field = enum<FilterField> 99
+                Before = false
+                After = true
+            }
+
+        let r =
+            s.RecordWriteAsync(WriteKind.Filters, [ unnamed ], frame, Task.FromResult written).Result
+
+        let failure = s.Failure
+        let kinds = (store.Load s.Id).Steps |> Array.map _.Kind
+        test <@ obj.ReferenceEquals(r, written) && failure :? ArgumentException @>
+        test <@ kinds = [| StepKind.Opened |] @>)
+
+[<Fact>]
+let ``the traffic log gets why the record stopped, whole and once`` () =
+    let s = SessionRecorder("no\000folder", FakeTimeProvider start, null)
+    let traffic = MemoryTrafficLog()
+    let log: ITrafficLog = RecordedTrafficLog(traffic, s)
+
+    let line =
+        {
+            Time = start
+            Direction = TrafficDirection.Tx
+            Command = 0x28uy
+            Hex = "28"
+            Note = ""
+        }
+
+    log.Write line
+    s.Refused "nothing sent"
+    log.Write line
+    log.Write line
+
+    let notes =
+        traffic.Entries
+        |> Array.filter (fun e -> e.Direction = TrafficDirection.Note)
+        |> Array.map _.Note
+
+    test <@ traffic.Entries.Length = 4 && notes.Length = 1 @>
+    test <@ notes[0].StartsWith "the session record stopped: System.ArgumentException" @>
 
 [<Fact>]
 let ``the archive reads a session while it is recorded, and lists one it cannot read with why`` () =

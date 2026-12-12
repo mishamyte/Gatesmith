@@ -755,8 +755,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     }
 
     /// <summary>
-    /// An update of a file for the reader, running on <paramref name="platform"/> (a new one unless given): by default
-    /// paused after record 10.
+    /// An update of <see cref="MatrixFile"/> on <paramref name="sim"/> (a Matrix-II unless given), running on
+    /// <paramref name="platform"/> (a new one unless given): by default paused after record 10.
     /// </summary>
     private (Window Window, MainViewModel Vm, FakeFlasher Flasher) Started(
         TempFolder temp, FakeFlasher? flasher = null, SimReader? sim = null, FakePlatform? platform = null)

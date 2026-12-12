@@ -66,7 +66,7 @@ public sealed class UpdateService : Service
     /// of <see cref="MainActivity.ShowUpdate"/>, and throws nothing. It calls <paramref name="unguarded"/> when the
     /// start fails; <see cref="OnStartCommand"/> calls it when the service cannot run in the foreground (Android
     /// refused, or its notification could not be built) or gets no wake lock, and <see cref="OnDestroy"/> when the
-    /// service ends while the update runs.
+    /// service ends, once in the foreground, while the update runs.
     /// </summary>
     /// <returns>Whether an update started or ended.</returns>
     public static bool Show(UpdateNotice? notice, Action unguarded)
@@ -145,12 +145,21 @@ public sealed class UpdateService : Service
             return StartCommandResult.NotSticky;
         }
 
+        var runs = false;
         lock (Gate)
         {
             if (asked is { } still)
             {
                 asked = still with { Service = this };
+                runs = true;
             }
+        }
+
+        // The update ended while the service went to the foreground: no wake lock for it.
+        if (!runs)
+        {
+            StopItself();
+            return StartCommandResult.NotSticky;
         }
 
         // The phone may sleep off screen, and the update stall with it.
@@ -245,7 +254,7 @@ public sealed class UpdateService : Service
     /// <summary>An intent for this service.</summary>
     private static Intent Self() => new(Application.Context, typeof(UpdateService));
 
-    /// <summary>Starts the service; throws when Android answers null (it found no such service).</summary>
+    /// <summary>Starts the service; throws what Android throws, or when it answers null (no such service).</summary>
     private static void Start() =>
         _ = Application.Context.StartService(Self())
             ?? throw new InvalidOperationException("Android did not find the update service");
@@ -280,7 +289,7 @@ public sealed class UpdateService : Service
     {
         if (wake is null)
         {
-            // Kept only once set up, so a lock that stayed reference counted is never acquired again.
+            // Kept only once set up: a lock that stayed reference counted is dropped, never acquired.
             var made = (GetSystemService(PowerService) as PowerManager)
                 ?.NewWakeLock(WakeLockFlags.Partial, "Gatesmith:update")
                 ?? throw new InvalidOperationException("Android gave no wake lock");

@@ -42,7 +42,7 @@ public static class CrashFile
             {
                 var path = folder();
                 Directory.CreateDirectory(path);
-                File.WriteAllText(Path.Combine(path, name), crash.ToString());
+                File.WriteAllText(Path.Combine(path, name), ErrorText.Whole("Gatesmith crashed", crash));
                 return;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

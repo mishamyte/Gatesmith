@@ -20,6 +20,7 @@
     <ItemGroup>
         <!-- Compilation order: helpers first, then tests by layer -->
         <Compile Include="FakeLink.fs"/>
+        <Compile Include="ErrorTextTests.fs"/>
         <Compile Include="ReceiveQueueTests.fs"/>
         <Compile Include="TrafficLogTests.fs"/>
         <Compile Include="SessionTests.fs"/>

@@ -472,23 +472,19 @@ let ``a bug during the read-back is its problem, by type and message, and logged
         let problem = r.ReadBackProblem
 
         let noted =
-            log.Entries
-            |> Array.exists (fun e ->
-                e.Note.StartsWith "read-back after the write failed: System.InvalidOperationException: a bug"
-                && e.Note.Contains "   at ")
+            notedWhole log "read-back after the write failed" "System.InvalidOperationException: a bug"
 
         test <@ r.Accepted && not r.Verified && (writes link).Length = 1 @>
         test <@ problem = "InvalidOperationException: a bug" && noted @>
     }
 
 [<Fact>]
-let ``a read-back bug whose text cannot be made is reported and logged by its type`` () =
+let ``a read-back bug whose message cannot be read is reported by its type and logged piece by piece`` () =
     task {
         let! r, _, log = readBackFailing _.FailReads(Untellable())
         let problem = r.ReadBackProblem
-        let notes = log.Entries |> Array.map _.Note
-        let byType = $"read-back after the write failed: {typeof<Untellable>.FullName}"
-        test <@ r.Accepted && problem = "Untellable" && Array.contains byType notes @>
+        let noted = notedWhole log "read-back after the write failed" untellableWhole
+        test <@ r.Accepted && problem = "Untellable" && noted @>
     }
 
 [<Fact>]

@@ -9,6 +9,7 @@ open Swensen.Unquote
 open Gatesmith.Protocol
 open Gatesmith.Device
 open Gatesmith.Device.Tests.FakeLink
+open Microsoft.Extensions.Time.Testing
 
 let private ct = CancellationToken.None
 let private ok = replyFrame Command.Z2FilterCode Status.Ok [||]
@@ -42,13 +43,13 @@ let private onReply hook =
         if isLine TrafficDirection.Rx Command.Z2FilterCode entry then
             hook log)
 
-/// A session with a Z-2 that takes every code, whose link `act` changes as each 1F reply is logged.
+/// A session (with its link and log) on a Z-2 that takes every code; `act` changes the link as each 1F reply is
+/// logged.
 let private onReplyLink (act: FakeLink -> unit) =
-    let link = ref None
-    let log = onReply (fun _ -> act (Option.get link.Value))
-    let s, l = sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
-    link.Value <- Some l
-    s, l, log
+    let time = FakeTimeProvider()
+    let link = FakeLink(time, z2Answering (fun _ -> [ ok ]))
+    let log = onReply (fun _ -> act link)
+    Session(link, log, time, SessionOptions.NoRetries), link, log
 
 [<Fact>]
 let ``every code accepted: 28, then each code once and in order; the Z-2 waits for a card`` () =
@@ -153,9 +154,24 @@ let ``the link lost between two codes: WriteUnconfirmed, as the first went out``
             Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
                 Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
 
-        test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf l = [ "01" ] @>
-        test <@ e.Message.StartsWith "1 of 8 codes accepted, then nothing more was sent: " @>
+        let bug = bugNoted log.Memory ""
+        test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf l = [ "01" ] && not bug @>
+        test <@ e.Message = "1 of 8 codes accepted, then nothing more was sent: fake was disconnected" @>
         test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
+    }
+
+[<Fact>]
+let ``a port error the link lets through before the second code is a bug: logged whole, told by its message`` () =
+    task {
+        let s, l, log = onReplyLink _.FailReads(IOException "port gone")
+
+        let! e =
+            Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
+                Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
+
+        let noted = bugNoted log.Memory "System.IO.IOException: port gone"
+        test <@ e.Message = "1 of 8 codes accepted, then nothing more was sent: port gone" @>
+        test <@ codesOf l = [ "01" ] && noted @>
     }
 
 [<Fact>]

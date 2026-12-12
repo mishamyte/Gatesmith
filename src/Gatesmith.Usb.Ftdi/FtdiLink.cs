@@ -139,7 +139,7 @@ public sealed class FtdiLink : ILink
         }
         catch (Exception e) when (e is not DeviceException)
         {
-            throw new DeviceException(ErrorCode.LinkLost, $"{name} was disconnected: {e.Message}", e);
+            throw new DeviceException(ErrorCode.LinkLost, $"{name} was disconnected: {ErrorText.Short(e)}", e);
         }
     }
 
@@ -180,7 +180,7 @@ public sealed class FtdiLink : ILink
             // Any failure ends the link (unless it was closing): an exception escaping this thread would kill the
             // process.
             received.Fail(e as DeviceException
-                ?? new DeviceException(ErrorCode.LinkLost, $"{Name} failed: {e.GetType().Name}: {e.Message}", e));
+                ?? new DeviceException(ErrorCode.LinkLost, $"{Name} failed: {ErrorText.Short(e)}", e));
         }
     }
 }

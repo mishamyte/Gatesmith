@@ -26,8 +26,8 @@ type TrafficEntry =
 
 type ITrafficLog =
     /// Writes a line. A log should not throw but set Failure, as JsonlTrafficLog does. Once one throws all the same,
-    /// the session sends no write, as for a Failure, and writes no more lines into it; its Failure stays null, so
-    /// only Session.LogFailure tells of it.
+    /// the session sends no write, as for a Failure, and writes no more lines into it. The log's own Failure need not
+    /// say so: Session.LogFailure does.
     abstract Write: entry: TrafficEntry -> unit
 
     /// Why the log stopped recording, or null while it works. The session never sends a write once it is set.
@@ -57,7 +57,8 @@ type MemoryTrafficLog() =
         member _.Failure = null
 
 /// Appends one JSON object per line: {"t","dir","cmd","hex","note"}. The first line holds `meta`. Once open (the path
-/// constructor throws what opening the file throws), it never throws: Failure is the one way it says it stopped.
+/// constructor throws what making the folder or opening the file throws), it never throws: Failure is the one way it
+/// says it stopped.
 /// The internal constructor takes any stream (tests use one that fails).
 [<Sealed>]
 type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDictionary<string, string>) =
@@ -72,7 +73,7 @@ type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDict
             failure <- e
 
     /// Writes one line, or records why it could not: a full disk, or a bug (text the JSON writer refuses, a stream
-    /// closed too soon). Never throws, so Failure is the one way the log says it stopped.
+    /// closed too soon). Never throws.
     let line (body: Utf8JsonWriter -> unit) =
         if isNull failure then
             try

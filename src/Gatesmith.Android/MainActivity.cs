@@ -46,8 +46,8 @@ public sealed class MainActivity : AvaloniaMainActivity
         }
 
         // Called on the UI thread, inside the update's start or end: nothing here may throw into it. A failure here is
-        // only logged, as only the service guards the update, and keeping the screen on and asking to notify are tried
-        // apart.
+        // only logged, as only the service guards the update, and keeping the screen on and asking to notify fail
+        // apart: one failing does not stop the other.
         MainActivity? activity;
         lock (Gate)
         {

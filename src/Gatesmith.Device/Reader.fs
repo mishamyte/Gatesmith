@@ -281,8 +281,8 @@ type Reader(session: Session) =
         }
 
     /// A read after a write already happened: not cancellable (the user must learn what the reader holds), and any
-    /// failure becomes Error (its message, after its type for a bug: ErrorText.short), so it cannot hide the write's
-    /// outcome. The log keeps the full exception while it works.
+    /// failure becomes Error with its short text (ErrorText.short), so it cannot hide the write's outcome. The log
+    /// keeps the whole exception while it works.
     let readBack (request: byte[]) : Task<Result<Reply, string>> =
         task {
             try

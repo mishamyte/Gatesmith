@@ -155,8 +155,8 @@ public sealed class Run : IAsyncDisposable
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            var why = ex is IOException or UnauthorizedAccessException ? ex.Message : $"{ex.GetType().Name}: {ex.Message}";
-            Console.Error.WriteLine($"The old logs and backups could not be copied into the archive ({why}).");
+            Console.Error.WriteLine(
+                $"The old logs and backups could not be copied into the archive ({ErrorText.Short(ex)}).");
         }
     }
 

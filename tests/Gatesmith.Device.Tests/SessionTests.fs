@@ -293,12 +293,22 @@ let ``cancelling after a write went out still waits for its reply`` () =
     }
 
 [<Fact>]
-let ``a port error that is not a DeviceException while sending a write is WriteUnconfirmed`` () =
+let ``a port error that is not a DeviceException while sending a write is WriteUnconfirmed, and noted as a bug`` () =
     task {
-        let s, link, _, _ = session (fun _ -> [])
+        let s, link, log, _ = session (fun _ -> [])
         link.FailWrites(UnauthorizedAccessException "port gone")
-        let! code = failure s (Requests.restart ())
-        test <@ code = Some ErrorCode.WriteUnconfirmed @>
+
+        let! e =
+            Assert.ThrowsAsync<DeviceException>(fun () -> s.TransactAsync(Requests.restart (), ct) :> _)
+
+        let noted = bugNoted log "System.UnauthorizedAccessException: port gone"
+
+        test
+            <@
+                e.Code = ErrorCode.WriteUnconfirmed
+                && e.Message.EndsWith "(fake: port gone)"
+                && noted
+            @>
     }
 
 [<Fact>]
@@ -385,15 +395,14 @@ let ``once the log threw, the session writes no more lines into it, and reads st
     }
 
 [<Fact>]
-let ``a bug whose text cannot be made is noted by its type, and the write is still WriteUnconfirmed`` () =
+let ``a bug whose message cannot be read is noted piece by piece, and the write is still WriteUnconfirmed`` () =
     task {
         let s, link, log, _ = session (fun _ -> [])
         link.FailWrites(Untellable())
 
         let! code = failure s (Requests.restart ())
-        let notes = log.Entries |> Array.map _.Note
-        let byType = $"not a device failure: {typeof<Untellable>.FullName}"
-        test <@ code = Some ErrorCode.WriteUnconfirmed && Array.contains byType notes @>
+        let noted = bugNoted log untellableWhole
+        test <@ code = Some ErrorCode.WriteUnconfirmed && noted @>
     }
 
 [<Fact>]

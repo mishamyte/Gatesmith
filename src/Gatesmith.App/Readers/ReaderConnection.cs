@@ -82,7 +82,7 @@ internal sealed class ReaderConnection
         catch (Exception e)
         {
             (log as IDisposable)?.Dispose();
-            steps.Closed(1, e.Message);
+            steps.Closed(1, ErrorText.Short(e));
             throw;
         }
     }

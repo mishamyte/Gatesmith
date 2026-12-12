@@ -135,13 +135,21 @@ type Untellable() =
 let isLine (dir: TrafficDirection) (cmd: byte) (entry: TrafficEntry) =
     entry.Direction = dir && entry.Command = cmd
 
-/// Whether the log holds `bug` (its type and message) whole, its stack trace too, as a note.
-let bugNoted (log: MemoryTrafficLog) (bug: string) =
+/// Whether the log holds, as a note, an exception written whole after `what` (ErrorText.whole): starting with `text`
+/// (its type and message), its stack trace too.
+let notedWhole (log: MemoryTrafficLog) (what: string) (text: string) =
     log.Entries
     |> Array.exists (fun e ->
         e.Direction = TrafficDirection.Note
-        && e.Note.StartsWith $"not a device failure: {bug}"
+        && e.Note.StartsWith $"{what}: {text}"
         && e.Note.Contains "   at ")
+
+/// Whether the log holds `bug` (its type and message) whole, as the session notes a bug.
+let bugNoted (log: MemoryTrafficLog) (bug: string) =
+    notedWhole log "not a device failure" bug
+
+/// How ErrorText.whole starts an Untellable: its type, and a message that could not be read.
+let untellableWhole = $"{typeof<Untellable>.FullName}: (could not be read)"
 
 /// A session over a fake link, with a memory log and fake time.
 let session (respond: byte[] -> byte[] list) =

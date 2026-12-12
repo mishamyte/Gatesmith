@@ -410,7 +410,8 @@ module internal StepJson =
 
 /// Records one session's steps in its folder (a line each, appended as they happen) and saves its backups there; the
 /// session's traffic log usually goes there too (`TrafficLogPath`). Recording never stops the session: the first
-/// failure, whatever it is (a full disk or a bug), stops the record, and Failure says why. SaveBackup is the exception:
+/// failure while a step is made or written, whatever it is (a full disk or a bug), stops the record, and Failure says
+/// why. SaveBackup is the exception:
 /// it throws when the backup cannot be saved or the record has stopped (before or while saving it), so no write starts
 /// without both.
 [<Sealed>]
@@ -433,13 +434,20 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             Thread.Sleep 25
             append line (tries - 1)
 
-    let record (step: SessionStep) =
+    /// Runs `steps` (making steps and writing them) unless the record stopped. The first failure, whatever it is (a
+    /// full disk, or a bug while a step is made or written), stops the record instead of reaching the caller, whose
+    /// write may have gone out.
+    let guarded (steps: unit -> unit) =
         lock gate (fun () ->
             if isNull failure then
                 try
-                    append (Encoding.UTF8.GetBytes(StepJson.write step + "\n")) 5
+                    steps ()
                 with e ->
                     failure <- e)
+
+    /// Writes one step; called only inside guarded.
+    let record (step: SessionStep) =
+        append (Encoding.UTF8.GetBytes(StepJson.write step + "\n")) 5
 
     let sent (kind: WriteKind) (changes: StepChange seq) (frame: byte[]) =
         record
@@ -478,17 +486,21 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         task {
             try
                 let! r = write
-                sent kind changes (sentOf r)
-                ended r
+
+                guarded (fun () ->
+                    sent kind changes (sentOf r)
+                    ended r)
+
                 return r
             with :? DeviceException as e when e.Code = ErrorCode.WriteUnconfirmed ->
-                sent kind changes (unconfirmed e)
+                guarded (fun () ->
+                    sent kind changes (unconfirmed e)
 
-                record
-                    { SessionStep.Of(now (), StepKind.Result, e.Message) with
-                        Write = Nullable kind
-                        Outcome = Nullable WriteOutcome.Unconfirmed
-                    }
+                    record
+                        { SessionStep.Of(now (), StepKind.Result, e.Message) with
+                            Write = Nullable kind
+                            Outcome = Nullable WriteOutcome.Unconfirmed
+                        })
 
                 ExceptionDispatchInfo.Throw e
                 return Unchecked.defaultof<'T>
@@ -509,38 +521,40 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     member _.Failure = failure
 
     member internal _.Opened(command: string, port: string) =
-        record
-            { SessionStep.Of(now (), StepKind.Opened, command) with
-                Technical = port
-            }
+        guarded (fun () ->
+            record
+                { SessionStep.Of(now (), StepKind.Opened, command) with
+                    Technical = port
+                })
 
     member _.ReaderRead(r: ReadResult) =
-        let d = r.Device
+        guarded (fun () ->
+            let d = r.Device
 
-        let technical =
-            [
-                yield $"28 {Hex.format d.Raw}"
-                match r.Params with
-                | null -> ()
-                | p -> yield $"2A {Hex.format p.Raw}"
-                match r.Filters with
-                | null -> ()
-                | f -> yield $"2B {Hex.format f.Raw}"
-            ]
-            |> String.concat "; "
+            let technical =
+                [
+                    yield $"28 {Hex.format d.Raw}"
+                    match r.Params with
+                    | null -> ()
+                    | p -> yield $"2A {Hex.format p.Raw}"
+                    match r.Filters with
+                    | null -> ()
+                    | f -> yield $"2B {Hex.format f.Raw}"
+                ]
+                |> String.concat "; "
 
-        record
-            { SessionStep.Of(now (), StepKind.ReaderRead, "") with
-                Reader = StepJson.readerName d
-                Technical = technical
-            }
+            record
+                { SessionStep.Of(now (), StepKind.ReaderRead, "") with
+                    Reader = StepJson.readerName d
+                    Technical = technical
+                })
 
     /// Saves `b` in the session folder (never over another file), records it and returns its path. Throws when it
     /// cannot be saved (leaving no partial file) or when the record has stopped: the caller then sends nothing.
     member _.SaveBackup(b: Backup) : string =
         match failure with
         | null -> ()
-        | f -> raise (IOException($"the session record stopped ({f.Message})", f))
+        | f -> raise (IOException($"the session record stopped ({ErrorText.short f})", f))
 
         let stamp =
             b.Created.ToLocalTime().ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)
@@ -572,15 +586,18 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             | DiskError e -> raise (notSaved e)
             | _ -> reraise ()
 
-        record
-            { SessionStep.Of(now (), StepKind.BackupSaved, "") with
-                File = Path.GetFileName path
-            }
+        guarded (fun () ->
+            record
+                { SessionStep.Of(now (), StepKind.BackupSaved, "") with
+                    File = Path.GetFileName path
+                })
 
         // The backup is kept, but a write that starts now would not be recorded.
         match failure with
         | null -> path
-        | f -> raise (IOException($"the session record stopped ({f.Message}); the backup was kept: {path}", f))
+        | f ->
+            let why = ErrorText.short f
+            raise (IOException($"the session record stopped ({why}); the backup was kept: {path}", f))
 
     /// Awaits a parameter write the caller started and records it: Sent and Result once it returned, Sent and an
     /// Unconfirmed result when it ended unconfirmed (rethrown), nothing when it stopped before sending.
@@ -626,8 +643,9 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     /// accepted; no read-back follows.
     member _.RecordWriteAsync(write: Task<ParametersCardResult>, card: FilterSet) : Task<ParametersCardResult> =
         let changes =
-            FilterPlan.cardChanges card
-            |> Array.map (fun (c: FilterChange) -> StepChange.Of c)
+            Seq.delay (fun () ->
+                FilterPlan.cardChanges card
+                |> Seq.map (fun (c: FilterChange) -> StepChange.Of c))
 
         let unconfirmed (e: DeviceException) =
             match e with
@@ -648,61 +666,81 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             result WriteKind.ParametersCard c.Outcome [] c.ReplyStatus None problem)
 
     member _.Refused(why: string) =
-        record (SessionStep.Of(now (), StepKind.Refused, why))
+        guarded (fun () -> record (SessionStep.Of(now (), StepKind.Refused, why)))
 
     /// Records that a firmware update of `device` with `image` started (`resuming` an unfinished one): its first stage
     /// was reported, so the reader may have been sent a write. A file that may be for another reader (`RomFit.Unsure`,
     /// installed on the user's Start or yes alone) names the readers whose images share its banner.
     member _.FlashStarted(device: DeviceInfo, image: RomImage, resuming: bool) =
-        let resumed = if resuming then "; resumed" else ""
+        guarded (fun () ->
+            let resumed = if resuming then "; resumed" else ""
 
-        let shared =
-            if Rom.fit device image = RomFit.Unsure then
-                let readers = String.Join(", ", Rom.madeFor image)
-                $"; images for {readers} share its banner"
-            else
-                ""
+            let shared =
+                if Rom.fit device image = RomFit.Unsure then
+                    let readers = String.Join(", ", Rom.madeFor image)
+                    $"; images for {readers} share its banner"
+                else
+                    ""
 
-        record
-            { SessionStep.Of(now (), StepKind.Sent, "") with
-                Reader = StepJson.readerName device
-                Write = Nullable WriteKind.Firmware
-                Technical = $"{image.Records} records; banner {image.Banner}{shared}{resumed}"
-            }
+            record
+                { SessionStep.Of(now (), StepKind.Sent, "") with
+                    Reader = StepJson.readerName device
+                    Write = Nullable WriteKind.Firmware
+                    Technical = $"{image.Records} records; banner {image.Banner}{shared}{resumed}"
+                })
 
     /// Records how a firmware update that started ended: Applied when the reader confirmed the end, else Unconfirmed
     /// (it may wait in update mode), with why it failed, or "stopped".
     member _.FlashEnded(result: FlashResult) =
-        let text =
-            if result.End = FlashEnd.Stopped then
-                "stopped"
-            else
-                string result.Problem
+        guarded (fun () ->
+            let text =
+                if result.End = FlashEnd.Stopped then
+                    "stopped"
+                else
+                    string result.Problem
 
-        record
-            { SessionStep.Of(now (), StepKind.Result, text) with
-                Write = Nullable WriteKind.Firmware
-                Outcome =
-                    Nullable(
-                        if result.End = FlashEnd.Done then
-                            WriteOutcome.Applied
-                        else
-                            WriteOutcome.Unconfirmed
-                    )
-            }
+            record
+                { SessionStep.Of(now (), StepKind.Result, text) with
+                    Write = Nullable WriteKind.Firmware
+                    Outcome =
+                        Nullable(
+                            if result.End = FlashEnd.Done then
+                                WriteOutcome.Applied
+                            else
+                                WriteOutcome.Unconfirmed
+                        )
+                })
 
     member _.Closed(exitCode: int, error: string | null) =
-        record
-            { SessionStep.Of(now (), StepKind.Closed, string error) with
-                ExitCode = Nullable exitCode
-            }
+        guarded (fun () ->
+            record
+                { SessionStep.Of(now (), StepKind.Closed, string error) with
+                    ExitCode = Nullable exitCode
+                })
 
 /// The traffic log a session is given: `traffic`, which also stops writes once the session record stopped, so no
-/// write goes out that the record would miss.
+/// write goes out that the record would miss. Why the record stopped is written whole into it, once, before the next
+/// line: the record keeps only the failure, which the app and the CLI show in short.
 [<Sealed>]
 type RecordedTrafficLog(traffic: ITrafficLog, steps: SessionRecorder) =
+    let mutable told = false
+
     interface ITrafficLog with
-        member _.Write entry = traffic.Write entry
+        member _.Write entry =
+            match steps.Failure with
+            | null -> ()
+            | f when not told ->
+                told <- true
+
+                traffic.Write
+                    { entry with
+                        Direction = TrafficDirection.Note
+                        Hex = ""
+                        Note = ErrorText.whole "the session record stopped" f
+                    }
+            | _ -> ()
+
+            traffic.Write entry
 
         member _.Failure =
             match traffic.Failure with
