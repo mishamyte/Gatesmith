@@ -16,6 +16,11 @@ public sealed class ChangeList : ItemsControl
     public static readonly StyledProperty<string?> EmptyTextProperty =
         AvaloniaProperty.Register<ChangeList, string?>(nameof(EmptyText));
 
+    public static readonly DirectProperty<ChangeList, string?> HeadingProperty =
+        AvaloniaProperty.RegisterDirect<ChangeList, string?>(nameof(Heading), l => l.Heading);
+
+    private string? heading;
+
     public ChangeList()
     {
         ShowCount();
@@ -35,19 +40,30 @@ public sealed class ChangeList : ItemsControl
         set => SetValue(EmptyTextProperty, value);
     }
 
+    /// <summary>
+    /// Gets the line shown above the rows: the <see cref="Caption"/>, or with no rows the <see cref="EmptyText"/>; none
+    /// when null.
+    /// </summary>
+    public string? Heading
+    {
+        get => heading;
+        private set => SetAndRaise(HeadingProperty, ref heading, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ItemCountProperty || change.Property == EmptyTextProperty)
+        if (change.Property == ItemCountProperty || change.Property == EmptyTextProperty
+            || change.Property == CaptionProperty)
         {
             ShowCount();
         }
     }
 
-    /// <summary>Sets <c>:empty</c> while there are no rows, <c>:blank</c> while nothing shows either.</summary>
+    /// <summary>Sets the <see cref="Heading"/>, and <c>:blank</c> while nothing shows at all.</summary>
     private void ShowCount()
     {
-        PseudoClasses.Set(":empty", ItemCount == 0);
+        Heading = ItemCount == 0 ? EmptyText : Caption;
         PseudoClasses.Set(":blank", ItemCount == 0 && EmptyText is null);
     }
 }

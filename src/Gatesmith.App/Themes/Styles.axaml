@@ -29,7 +29,8 @@
     <Style Selector="TextBlock.problem.warn">
         <Setter Property="Foreground" Value="{DynamicResource Gs.WarnText}"/>
     </Style>
-    <!-- Text that is there only sometimes: hidden while null. -->
+    <!-- Text that is there only sometimes: hidden while null. A global style outranks a control theme's styles for its
+         template parts, so a part whose theme sets IsVisible must not take this class: bind IsVisible instead. -->
     <Style Selector=":is(TextBlock).optional">
         <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static ObjectConverters.IsNotNull}}"/>
     </Style>
