@@ -34,37 +34,54 @@ public sealed class UpdateService : Service
     private PowerManager.WakeLock? wake;
     private string? channelName;
 
-    /// <summary>Starts the service as an update starts, shows how far it is, and stops it as it ends (null).</summary>
-    public static void Show(UpdateNotice? notice)
+    /// <summary>The notification's parts that stay the same through an update.</summary>
+    private Notification.Builder? notices;
+
+    /// <summary>Gets a value indicating whether an update runs: shown, and not ended yet.</summary>
+    public static bool Runs
     {
+        get
+        {
+            lock (Gate)
+            {
+                return asked is not null;
+            }
+        }
+    }
+
+    /// <summary>Starts the service as an update starts, shows how far it is, and stops it as it ends (null).</summary>
+    /// <returns>Whether an update started or ended.</returns>
+    public static bool Show(UpdateNotice? notice)
+    {
+        UpdateNotice? before;
         UpdateService? service;
-        bool starts, ends;
         lock (Gate)
         {
-            (starts, ends) = (asked is null && notice is not null, asked is not null && notice is null);
-            (asked, service) = (notice, running);
+            (before, asked, service) = (asked, notice, running);
         }
 
         var context = Application.Context;
         try
         {
-            if (starts)
+            switch (before, notice)
             {
-                context.StartService(new Intent(context, typeof(UpdateService)));
-            }
-            else if (ends)
-            {
-                context.StopService(new Intent(context, typeof(UpdateService)));
-            }
-            else if (notice is not null)
-            {
-                service?.Notify(notice);
+                case (null, not null):
+                    context.StartService(new Intent(context, typeof(UpdateService)));
+                    break;
+                case (not null, null):
+                    context.StopService(new Intent(context, typeof(UpdateService)));
+                    break;
+                case (_, { } now):
+                    service?.Notify(now);
+                    break;
             }
         }
         catch (Java.Lang.Exception e)
         {
             Warn("The update service could not start or stop", e);
         }
+
+        return (before is null) != (notice is null);
     }
 
     public override IBinder? OnBind(Intent? intent) => null;
@@ -146,22 +163,26 @@ public sealed class UpdateService : Service
                 new NotificationChannel(ChannelId, notice.Channel, NotificationImportance.Low));
         }
 
-        var app = new Intent(this, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask);
-        var builder = new Notification.Builder(this, ChannelId)
-            .SetSmallIcon(Resource.Drawable.update_notice)
+        if (notices is null)
+        {
+            var app = new Intent(this, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask);
+            notices = new Notification.Builder(this, ChannelId)
+                .SetSmallIcon(Resource.Drawable.update_notice)
+                .SetOngoing(true)
+                .SetOnlyAlertOnce(true)
+                .SetCategory(Notification.CategoryProgress)
+                .SetContentIntent(PendingIntent.GetActivity(
+                    this, 0, app, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent));
+            if (OperatingSystem.IsAndroidVersionAtLeast(31))
+            {
+                notices.SetForegroundServiceBehavior((int)NotificationForegroundService.Immediate);
+            }
+        }
+
+        return notices
             .SetContentTitle(notice.Title)
             .SetContentText(notice.Text)
             .SetProgress(100, notice.Percent, false)
-            .SetOngoing(true)
-            .SetOnlyAlertOnce(true)
-            .SetCategory(Notification.CategoryProgress)
-            .SetContentIntent(PendingIntent.GetActivity(
-                this, 0, app, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent));
-        if (OperatingSystem.IsAndroidVersionAtLeast(31))
-        {
-            builder.SetForegroundServiceBehavior((int)NotificationForegroundService.Immediate);
-        }
-
-        return builder.Build();
+            .Build();
     }
 }

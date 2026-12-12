@@ -36,14 +36,7 @@ public sealed partial class MainViewModel : LocalizedObject
         updates = new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage);
         FirmwareNav = Nav(updates);
 
-        // The page's progress refreshes it whole (an empty name).
-        updates.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is "" or nameof(FirmwarePageViewModel.Percent))
-            {
-                ShowUpdate();
-            }
-        };
+        updates.PropertyChanged += (_, _) => ShowUpdate();
         var firmware = FirmwareNav;
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage, () => Show(firmware)));
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
@@ -264,7 +257,9 @@ public sealed partial class MainViewModel : LocalizedObject
 
     /// <summary>
     /// Tells the platform that an update runs and how far it is, or that none does, each time that changes: a phone
-    /// that went to sleep, or an app Android stopped in the background, would stop the update with it.
+    /// that went to sleep, or an app Android stopped in the background, would stop the update with it. Called on every
+    /// change of the firmware page (its progress, the language) and of <see cref="ReaderService.IsFlashing"/>; only a
+    /// different notice reaches the platform.
     /// </summary>
     private void ShowUpdate()
     {

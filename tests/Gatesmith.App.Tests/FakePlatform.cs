@@ -44,8 +44,14 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     public List<UpdateNotice?> Updates { get; } = [];
 
     /// <summary>Gets whether the app asked to stay awake, each time that changed.</summary>
-    public List<bool> Awake =>
-        [.. Updates.Select(u => u is not null).Where((on, i) => i == 0 || on != (Updates[i - 1] is not null))];
+    public List<bool> Awake
+    {
+        get
+        {
+            var on = Updates.Select(u => u is not null).ToList();
+            return [.. on.Where((o, i) => i == 0 || o != on[i - 1])];
+        }
+    }
 
     public void ShowUpdate(UpdateNotice? notice) => Updates.Add(notice);
 

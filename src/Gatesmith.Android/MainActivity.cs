@@ -31,7 +31,6 @@ public sealed class MainActivity : AvaloniaMainActivity
 
     private static readonly Lock Gate = new();
     private static MainActivity? shown;
-    private static bool awake;
 
     /// <summary>
     /// Shows a running firmware update (<see cref="UpdateService"/>, which keeps the app running) and keeps the screen
@@ -39,20 +38,22 @@ public sealed class MainActivity : AvaloniaMainActivity
     /// </summary>
     public static void ShowUpdate(UpdateNotice? notice)
     {
+        // Only a start or an end changes the screen.
+        if (!UpdateService.Show(notice))
+        {
+            return;
+        }
+
         MainActivity? activity;
-        bool starts;
         lock (Gate)
         {
-            starts = notice is not null && !awake;
-            awake = notice is not null;
             activity = shown;
         }
 
-        UpdateService.Show(notice);
         activity?.RunOnUiThread(() =>
         {
             activity.ApplyAwake();
-            if (starts)
+            if (notice is not null)
             {
                 activity.AskToNotify();
             }
@@ -84,28 +85,28 @@ public sealed class MainActivity : AvaloniaMainActivity
     }
 
     /// <summary>
-    /// From Android 13, asks as an update starts for leave to show notifications, without which the update's shows only
-    /// in the list of running apps. The update goes on meanwhile; Android stops asking once the user said no twice.
+    /// From Android 13, asks as an update starts for leave to show notifications, without which the update's
+    /// notification shows only in the list of running apps. The update goes on meanwhile; Android stops asking once the
+    /// user said no twice.
     /// </summary>
     private void AskToNotify()
     {
-        if (OperatingSystem.IsAndroidVersionAtLeast(33)
-            && CheckSelfPermission(global::Android.Manifest.Permission.PostNotifications) != Permission.Granted)
+        if (!OperatingSystem.IsAndroidVersionAtLeast(33))
         {
-            RequestPermissions([global::Android.Manifest.Permission.PostNotifications], 0);
+            return;
+        }
+
+        const string notify = global::Android.Manifest.Permission.PostNotifications;
+        if (CheckSelfPermission(notify) != Permission.Granted)
+        {
+            RequestPermissions([notify], 0);
         }
     }
 
-    /// <summary>Sets the window's keep-screen-on flag as asked last; on the UI thread.</summary>
+    /// <summary>Keeps the screen on while an update runs, and lets it sleep otherwise; on the UI thread.</summary>
     private void ApplyAwake()
     {
-        bool on;
-        lock (Gate)
-        {
-            on = awake;
-        }
-
-        if (on)
+        if (UpdateService.Runs)
         {
             Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
         }
