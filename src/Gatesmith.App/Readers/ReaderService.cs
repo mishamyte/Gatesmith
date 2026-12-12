@@ -8,10 +8,11 @@ using Gatesmith.Protocol;
 /// <summary>
 /// The reader the app works with: the converter ports, the open connection and what was last read from it. Listing,
 /// connecting, reading and disconnecting report a device failure as <see cref="Problem"/> instead of throwing; a change
-/// reports how it went in the <see cref="ChangeApply{TWrite}"/> it returns, a firmware update in the <see
-/// cref="FlashRun"/>. Anything else is a bug and reaches the crash handler, but one the device layer reports as a
-/// device failure, as a write went out, is written whole into the session's traffic log instead. One operation runs at
-/// a time. Firmware goes through <paramref name="flasher"/>: with none, the app checks files but installs none.
+/// reports how it went in the <see cref="ChangeApply{TWrite}"/> it returns, a firmware update in the
+/// <see cref="FlashRun"/>. Anything else is a bug and reaches the crash handler, unless the device layer reports it as
+/// a device failure because a write went out: then it shows as that failure, and the session's traffic log keeps it
+/// whole while the log works. One operation runs at a time. Firmware goes through <paramref name="flasher"/>: with
+/// none, the app checks files but installs none.
 /// </summary>
 public sealed partial class ReaderService(
     SessionStore store, IReaderPorts ports, string tool, IFlasher? flasher = null) : ObservableObject
@@ -64,8 +65,10 @@ public sealed partial class ReaderService(
 
     /// <summary>
     /// <see cref="Last"/> may not be what the reader holds or runs now: a change was sent and the read after it failed,
-    /// a firmware update started (a finished one reads again), or the reader answered as another one. Cleared by the
-    /// next read that works, or when the connection closes.
+    /// a firmware update started (a finished one reads again), or one found the reader answering as another one.
+    /// Cleared by the next read that works, or when the connection closes. So it is set while an update runs (but for
+    /// the read after it, and one that sent nothing) and while the reader may wait in update mode with a read
+    /// (<see cref="State"/>).
     /// </summary>
     [ObservableProperty]
     public partial bool IsStale { get; private set; }
@@ -75,7 +78,8 @@ public sealed partial class ReaderService(
     public partial int Reads { get; private set; }
 
     /// <summary>
-    /// Why the last listing, connect, read or disconnect failed, or the read after a change; null when it worked.
+    /// Why the last listing, connect, read or disconnect failed, or the read after a change or a finished update; null
+    /// when it worked.
     /// A change reports its own failures in the <see cref="ChangeApply{TWrite}"/> it returns.
     /// </summary>
     [ObservableProperty]
@@ -125,10 +129,10 @@ public sealed partial class ReaderService(
         : ReaderState.Current;
 
     /// <summary>
-    /// The last read while it is what the reader holds (<see cref="State"/> is Current); null otherwise, or when none
-    /// was read. What a page offers to change starts from it.
+    /// The last read while it is up to date (not <see cref="IsStale"/>); null otherwise, or when none was read. A page
+    /// uses it where it must not offer what an out-of-date read shows.
     /// </summary>
-    public ReadResult? Fresh => State == ReaderState.Current ? Last : null;
+    public ReadResult? Fresh => IsStale ? null : Last;
 
     /// <summary>Lists the converter ports again.</summary>
     public void ListPorts()
@@ -482,7 +486,7 @@ public sealed partial class ReaderService(
                 ? ("Reader_NoteStale", "the last read may not be what the reader holds now")
                 : ("Error_ReaderChanged", "the reader was read again since the change was reviewed");
             var same = before is null ? Last?.Device.Equals(device) == true : Holds(device, before);
-            if (connection is not { } c || Last is not { } r || IsStale || !same || !holds(r))
+            if (connection is not { } c || Fresh is not { } r || !same || !holds(r))
             {
                 connection?.Steps.Refused($"nothing sent: {why}");
                 applied = ChangeApply<T>.NotSent(device, before, ApplyStep.Save, new Problem(key, why));
@@ -616,9 +620,9 @@ public sealed partial class ReaderService(
         FlashRun? run = null;
         await Run(async () =>
         {
-            // Refused before IsFlashing is set, so the platform is told of no update that never started. WhyNotFlash
-            // makes sure of the connection, the flasher and the settings; the update may set the settings back, so
-            // the backup keeps them.
+            // Refused before IsFlashing is set, so the platform never hears of an update that did not start.
+            // WhyNotFlash makes sure of the connection, the flasher and the settings; the update may set the settings
+            // back, so the backup keeps them.
             if ((WhyNotFlash(device, image)
                     ?? SaveBackup(connection!, device, Last!.Params!, Last.Filters)) is { } no)
             {
@@ -628,12 +632,15 @@ public sealed partial class ReaderService(
             }
 
             flashStop = stopping;
+            var wasStale = IsStale;
             try
             {
-                // Inside the try: whatever its handlers throw, the update ends as not flashing.
+                // Inside the try: whatever its handlers throw, the update ends as not flashing. Stale first: whoever
+                // hears that an update runs finds the read out of date.
+                IsStale = true;
                 OnPropertyChanged(nameof(IsFlashing));
                 OnPropertyChanged(nameof(State));
-                await UpdateAsync();
+                await UpdateAsync(wasStale);
             }
             finally
             {
@@ -644,13 +651,11 @@ public sealed partial class ReaderService(
         });
         return run;
 
-        async Task UpdateAsync()
+        async Task UpdateAsync(bool wasStale)
         {
             var (c, f) = (connection!, flasher!);
             var resuming = updating is not null && updating.Equals(device);
             var record = new RecordedFlash(c.Steps, device, image, resuming, progress.Report);
-            var wasStale = IsStale;
-            IsStale = true;
             FlashResult result;
             try
             {

@@ -325,19 +325,18 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     public Task An_update_refused_at_its_backup_tells_the_platform_nothing() => Run(temp =>
     {
         var platform = new FakePlatform { Firmware = MatrixFile };
-        var flasher = new FakeFlasher();
-        var (window, vm, _) = Connect(temp, null, platform, flasher);
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
+        var (window, vm) = Chosen(temp, new FakeFlasher(), platform: platform);
 
-        // No step was written since: Start stays on, and the backup's step is the first to fail.
+        // The steps file turns read-only. No step was written since, so Start stays on, and the backup's step is the
+        // first to fail.
         using var steps = new ReadOnlyFile(temp.StepsFile());
         Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeTrue();
 
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        (platform.Updates.Count, flasher.Sent.Count, vm.Reader.IsFlashing).ShouldBe((0, 0, false));
+        Page(vm).Problem.ShouldNotBeNull().ShouldStartWith("The session record or its log stopped");
+        platform.Updates.ShouldBeEmpty();
     });
 
     [Fact]
@@ -516,6 +515,22 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         platform.Updates[^1].ShouldBeNull();
         platform.Updates.Count.ShouldBe(ended);
+    });
+
+    [Fact]
+    public Task A_phone_that_refuses_the_update_as_it_starts_says_to_stay_on_screen_while_it_runs() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile, RefusesAtStart = true };
+        var (window, vm) = Chosen(temp, new FakeFlasher { PauseAt = 10 }, platform: platform);
+
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        vm.Reader.IsFlashing.ShouldBeTrue();
+        Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeTrue();
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+        platform.Awake.ShouldBe([true, false]);
     });
 
     [Fact]
@@ -744,9 +759,14 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     /// unless given) chosen on the firmware page.
     /// </summary>
     private (Window Window, MainViewModel Vm) Chosen(
-        TempFolder temp, FakeFlasher? flasher, SimReader? sim = null, PickedFile? file = null)
+        TempFolder temp,
+        FakeFlasher? flasher,
+        SimReader? sim = null,
+        PickedFile? file = null,
+        FakePlatform? platform = null)
     {
-        var (window, vm, _) = Connect(temp, sim, new FakePlatform { Firmware = file ?? MatrixFile }, flasher);
+        platform ??= new FakePlatform { Firmware = file ?? MatrixFile };
+        var (window, vm, _) = Connect(temp, sim, platform, flasher);
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
         return (window, vm);

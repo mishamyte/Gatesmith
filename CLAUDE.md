@@ -44,13 +44,13 @@ dotnet tool restore && dotnet fantomas src tests                                
    logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys, `WriteParamsAsync`,
    `WriteFiltersAsync`, `AutoSetFiltersAsync`, `ArmParametersCardAsync`: a Z-2's parameters card, B §5.5), `IFlasher`
    (firmware updates; its doc is the contract; `OldTypeFlasher` installs the 8-bit family over
-   `Session.BootExchangeAsync`, paced as the original; both heads get it; App tests use a fake),
-   `Backup` (versioned JSON restore point, no reflection), `SessionStore` (one folder per session: `steps.jsonl`,
-   `traffic.jsonl`, backups; the archive reads it; `ImportLegacy` copies the old `logs`/`backups` folders in, once
-   every old file could be read).
+   `Session.BootExchangeAsync`, paced as the original; both heads get it; App tests use a fake), `Backup` (versioned
+   JSON restore point, no reflection), `SessionStore` (one folder per session: `steps.jsonl`, `traffic.jsonl`, backups;
+   the archive reads it; `ImportLegacy` copies the old `logs`/`backups` folders in, once every old file could be read).
    `SessionRecorder.RecordWriteAsync` records a write as sent only once it went out. A session's log is a
    `RecordedTrafficLog`, so the session sends no write once the record or the traffic log stopped
-   (`WriteNotRecordedException`); `RecordedFlash` records a firmware update's start and end for the app and the CLI.
+   (`WriteNotRecordedException`), or the log threw (`Session` never lets a line it writes throw); `RecordedFlash`
+   records a firmware update's start and end for the app and the CLI.
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a `ReceiveQueue`, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
    `Gatesmith.Usb.Ftdi` (C#, no platform code): `FtdiLink` drives a single-port FTDI chip over an `IUsbConnection`

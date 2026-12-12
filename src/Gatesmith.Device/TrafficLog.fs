@@ -25,6 +25,8 @@ type TrafficEntry =
     }
 
 type ITrafficLog =
+    /// Writes a line. A log should not throw but set Failure; what one throws all the same stops the session's log
+    /// as a Failure would (Session).
     abstract Write: entry: TrafficEntry -> unit
 
     /// Why the log stopped recording, or null while it works. The session never sends a write once it is set.

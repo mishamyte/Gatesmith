@@ -352,7 +352,7 @@ public sealed class ReaderServiceTests : IDisposable
         service.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
         var next = await Flash(service, Image(MatrixRom, 132));
 
-        // Refused before it ran: it never counted as running, so no platform was told of it.
+        // Refused before it ran: IsFlashing never changed, so nothing would have told a platform of it.
         raised.ShouldNotContain(nameof(ReaderService.IsFlashing));
         run!.End.ShouldBe(FlashEnd.Done);
         run.After.ShouldBeNull();
@@ -475,7 +475,7 @@ public sealed class ReaderServiceTests : IDisposable
         flasher.Sent.ShouldBeEmpty();
         service.State.ShouldBe(ReaderState.Current);
 
-        // Refused before it ran: it never counted as running, so no platform was told of it.
+        // Refused before it ran: IsFlashing never changed, so nothing would have told a platform of it.
         raised.ShouldNotContain(nameof(ReaderService.IsFlashing));
     }
 

@@ -33,8 +33,9 @@ public sealed class MainActivity : AvaloniaMainActivity
     private static MainActivity? shown;
 
     /// <summary>
-    /// Android's <see cref="IPlatform.ShowUpdate"/>: <see cref="UpdateService"/> keeps the app running, and the screen
-    /// stays on while an update runs.
+    /// Android's <see cref="IPlatform.ShowUpdate"/>, and the keeper of its contract: it throws nothing, and
+    /// <see cref="UpdateService"/>, which keeps the app running, calls <c>unguarded</c> when the update cannot go on
+    /// off screen. The screen stays on while an update runs.
     /// </summary>
     public static void ShowUpdate(UpdateNotice? notice, Action unguarded)
     {
@@ -44,33 +45,19 @@ public sealed class MainActivity : AvaloniaMainActivity
             return;
         }
 
-        // Called on the UI thread, inside the update's start or end: nothing here may throw into it. The service keeps
-        // the update going whatever fails here, so a failure is only logged, and one does not stop the other.
+        // Called on the UI thread, inside the update's start or end: nothing here may throw into it. Only the service
+        // guards the update, and it calls unguarded itself, so a failure here is only logged, and one does not stop
+        // the other.
         MainActivity? activity;
         lock (Gate)
         {
             activity = shown;
         }
 
-        try
+        UpdateService.Quietly("The screen could not be kept on, or let go", () => activity?.ApplyAwake());
+        if (notice is not null)
         {
-            activity?.ApplyAwake();
-        }
-        catch (Exception e)
-        {
-            UpdateService.Warn("The screen could not be kept on, or let go", e);
-        }
-
-        try
-        {
-            if (notice is not null)
-            {
-                activity?.AskToNotify();
-            }
-        }
-        catch (Exception e)
-        {
-            UpdateService.Warn("Notifications could not be asked for", e);
+            UpdateService.Quietly("Notifications could not be asked for", () => activity?.AskToNotify());
         }
     }
 

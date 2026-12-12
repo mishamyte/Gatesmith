@@ -394,6 +394,42 @@ let ``a backup with values of the wrong kind is a FormatException, not a crash``
     raises<FormatException>
         <@ Backup.ofJson ((minimal "{\"version\":\"0F 00 00 01\"}").Replace("\"2026-01-01T00:00:00Z\"", "5")) @>
 
+/// A log whose Write throws at every line once the 1C reply was logged: a bug in the log, after the write.
+type private BrokenAfterWriteLog() =
+    let mutable broken = false
+
+    interface ITrafficLog with
+        member _.Write entry =
+            if broken then
+                invalidOp "a bug in the log"
+
+            if entry.Direction = TrafficDirection.Rx && entry.Command = Command.WriteParams then
+                broken <- true
+
+        member _.Failure = null
+
+[<Fact>]
+let ``a log that throws after the write still reports the write and its read-back, and no write goes out after`` () =
+    task {
+        let s, link =
+            sessionWith SessionOptions.NoRetries (BrokenAfterWriteLog()) (honest ())
+
+        let! r =
+            Reader(s)
+                .WriteParamsAsync(
+                    Matrix2.info,
+                    Matrix2.block,
+                    Matrix2.block.WithProtocol(1),
+                    WritePolicy.Compatible,
+                    ct
+                )
+
+        let failure = s.LogFailure
+        test <@ r.Accepted && r.Verified && (writes link).Length = 1 @>
+        test <@ failure :? InvalidOperationException @>
+        raises<WriteNotRecordedException> <@ s.RequireRecorded "the next write" @>
+    }
+
 [<Fact>]
 let ``a link lost during the read-back leaves After null, and the accepted write is still reported`` () =
     task {

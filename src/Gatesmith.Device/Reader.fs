@@ -281,14 +281,14 @@ type Reader(session: Session) =
         }
 
     /// A read after a write already happened: not cancellable (the user must learn what the reader holds), and any
-    /// failure becomes Error, so it cannot hide the write's outcome. The log keeps the full exception.
+    /// failure becomes Error, so it cannot hide the write's outcome. The log keeps the full exception while it works.
     let readBack (request: byte[]) : Task<Result<Reply, string>> =
         task {
             try
                 let! r = session.TransactAsync(request, CancellationToken.None)
                 return Ok r
             with e ->
-                session.TryNote $"read-back after the write failed: {e}"
+                session.Note $"read-back after the write failed: {e}"
                 return Error e.Message
         }
 

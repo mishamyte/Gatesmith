@@ -337,7 +337,7 @@ let ``a bug on the write path is WriteUnconfirmed, and the traffic log keeps it 
         test <@ code = Some ErrorCode.WriteUnconfirmed && noted @>
     }
 
-/// A log that takes frames and refuses notes, with a bug.
+/// A log that takes frames and throws at notes, with a bug.
 type private NoteRefusingLog() =
     interface ITrafficLog with
         member _.Write entry =
@@ -354,6 +354,22 @@ let ``a bug on the write path is WriteUnconfirmed even when its note cannot be l
 
         let! code = failure s (Requests.restart ())
         test <@ code = Some ErrorCode.WriteUnconfirmed @>
+    }
+
+[<Fact>]
+let ``a log that throws stops the session's writes, as one that stopped does`` () =
+    task {
+        let s, link =
+            sessionWith SessionOptions.NoRetries (NoteRefusingLog()) (fun _ ->
+                [ replyFrame Command.Restart 0x55uy [||] ])
+
+        s.Note "this line throws"
+
+        let! _ =
+            Assert.ThrowsAsync<WriteNotRecordedException>(fun () -> s.TransactAsync(Requests.restart (), ct) :> _)
+
+        let failure = s.LogFailure
+        test <@ link.Written = [] && failure :? InvalidOperationException @>
     }
 
 [<Fact>]

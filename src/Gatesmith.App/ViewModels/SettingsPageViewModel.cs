@@ -50,10 +50,13 @@ public sealed partial class SettingsPageViewModel : ConnectedPageViewModel
     /// <summary>The reader's parameters were refused or came too short: why, and to read again.</summary>
     public override string? ReadNote => Last is { } r ? ReaderPageViewModel.ParamsNote(r) : null;
 
-    /// <summary>The reader was read, but Gatesmith offers none of its settings.</summary>
+    /// <summary>
+    /// The reader was read and is up to date (<see cref="ReaderService.Fresh"/>), but Gatesmith offers none of its
+    /// settings.
+    /// </summary>
     public bool Unsupported => reader.Fresh is not null && Rows.Count == 0 && ReadNote is null;
 
-    public bool IsEditing => Editing && Rows.Count > 0 && !reader.IsStale;
+    public bool IsEditing => Editing && Rows.Count > 0 && reader.Fresh is not null;
 
     public bool IsReviewing => review is not null;
 
@@ -110,8 +113,8 @@ public sealed partial class SettingsPageViewModel : ConnectedPageViewModel
 
     /// <summary>The last change may have changed this reader, and the reader was read after it.</summary>
     public bool CanUndo =>
-        applied is { WasSent: true, Outcome: not WriteOutcome.Refused } a && review is null && !reader.IsStale
-        && Last is { Params: not null } r && r.Device.Equals(a.Device);
+        applied is { WasSent: true, Outcome: not WriteOutcome.Refused } a && review is null
+        && reader.Fresh is { Params: not null } r && r.Device.Equals(a.Device);
 
     private ReadResult? Last => reader.Last;
 

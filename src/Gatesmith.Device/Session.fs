@@ -59,15 +59,31 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     let gate = new SemaphoreSlim(1, 1)
     let mutable inFlight = 0
 
+    /// What the log's own Write threw, the first time: a bug in the log. Nothing more is written from then on, and,
+    /// as for a log that stopped (its Failure), no write goes out.
+    let mutable broken: exn | null = null
+
+    /// Writes a line and never throws: a line is written in the middle of an exchange, a write's outcome too, and
+    /// what the log throws must not take its place. The first failure stops the log (broken).
     let entry dir cmd hex note =
-        log.Write
-            {
-                Time = time.GetUtcNow()
-                Direction = dir
-                Command = cmd
-                Hex = hex
-                Note = note
-            }
+        if isNull broken then
+            try
+                log.Write
+                    {
+                        Time = time.GetUtcNow()
+                        Direction = dir
+                        Command = cmd
+                        Hex = hex
+                        Note = note
+                    }
+            with e ->
+                broken <- e
+
+    /// Why the log stopped recording: its own Failure, or what its Write threw; null while it works.
+    let failure () : exn | null =
+        match log.Failure with
+        | null -> broken
+        | e -> e
 
     /// Bytes that are not a parsed frame. Once a 5E request went out they may hold key bytes: mask them all.
     let loose (cmd: byte) (raw: byte[]) =
@@ -88,7 +104,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     /// A write never goes out unrecorded: once the log has failed, even on the line logging it, it is not sent.
     let refuseUnrecorded (what: string) =
-        match log.Failure with
+        match failure () with
         | null -> ()
         | e ->
             raise (WriteNotRecordedException($"the session's record or traffic log stopped, so {what} was not sent", e))
@@ -137,20 +153,19 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     let fail code (message: string) = DeviceException(code, message)
 
-    /// Writes a note while an error is made, such as one that reports a write's outcome: a log that fails here too is
-    /// left alone, so the error goes on as it is.
-    let tryNote (text: string) =
-        try
-            entry TrafficDirection.Note lastCommand "" text
-        with _ ->
-            ()
-
     /// Writes a bug whole (its stack trace too) into the traffic log, as the app and the record keep only the message
-    /// of the error that reports it; never throws.
-    let noteBug (e: exn) = tryNote $"not a device failure: {e}"
+    /// of the error that reports it.
+    let noteBug (e: exn) =
+        let text =
+            try
+                $"not a device failure: {e}"
+            with _ ->
+                $"not a device failure: {e.GetType().FullName}"
+
+        entry TrafficDirection.Note lastCommand "" text
 
     /// What a write's exchange threw after the frame started out, other than a DeviceException: a bug, not a failure
-    /// of the link, noted whole (noteBug).
+    /// of the link, noted whole (noteBug), then made a LinkLost all the same, as what reached the reader is unknown.
     let lost (e: exn) =
         noteBug e
         DeviceException(ErrorCode.LinkLost, $"{link.Name}: {e.GetType().Name}: {e.Message}", e)
@@ -257,17 +272,15 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
             return new Releaser(gate) :> IDisposable
         }
 
-    /// Writes a note line into the traffic log.
+    /// Writes a note line into the traffic log. Never throws (entry).
     member _.Note(text: string) = entry TrafficDirection.Note 0uy "" text
 
-    /// Writes a note while an error is made; never throws, so the error goes on as it is.
-    member internal _.TryNote(text: string) = tryNote text
-
-    /// Writes a bug whole into the traffic log as its error is made; never throws.
+    /// Writes a bug whole into the traffic log as the error that reports it is made.
     member internal _.NoteBug(e: exn) = noteBug e
 
-    /// Why no write goes out: the session's log (its record or traffic log) stopped; null while it works.
-    member _.LogFailure: exn | null = log.Failure
+    /// Why no write goes out: the session's log (its record or traffic log) stopped, or its Write threw; null while
+    /// it works.
+    member _.LogFailure: exn | null = failure ()
 
     /// Throws WriteNotRecordedException once no write may go out: for an operation that must not start what it
     /// cannot finish, before it reports or sends its first write.

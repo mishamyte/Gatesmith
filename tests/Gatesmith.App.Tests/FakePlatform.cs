@@ -46,6 +46,12 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     /// <summary>Gets what the app gave to call when the phone does not let the update go on off screen.</summary>
     public Action? Unguarded { get; private set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the phone refuses an update as it starts, from inside the call that
+    /// tells of it, as Android's head does when its service cannot start.
+    /// </summary>
+    public bool RefusesAtStart { get; set; }
+
     /// <summary>Gets whether an update was shown running (a notice) or ended (null), each time that changed.</summary>
     public List<bool> Awake
     {
@@ -58,8 +64,13 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
 
     public void ShowUpdate(UpdateNotice? notice, Action unguarded)
     {
+        var starting = notice is not null && Updates.LastOrDefault() is null;
         Updates.Add(notice);
         Unguarded = unguarded;
+        if (RefusesAtStart && starting)
+        {
+            unguarded();
+        }
     }
 
     public Task<SaveChoice?> PickZipToSaveAsync(string name)
