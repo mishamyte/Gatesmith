@@ -545,7 +545,9 @@ public static class Commands
 
     internal static void Row(string label, string text) => Console.WriteLine($"{label,-9} {text}");
 
-    internal static void Field(string label, string text) => Console.WriteLine($"  {label,-18} {text}");
+    /// <summary>A row under a heading; a list whose captions run past the usual column gives its own width.</summary>
+    internal static void Field(string label, string text, int width = 18) =>
+        Console.WriteLine($"  {label.PadRight(width)} {text}");
 
     internal static void TechRow(string label, string text)
     {
