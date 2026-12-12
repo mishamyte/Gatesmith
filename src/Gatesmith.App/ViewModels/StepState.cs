@@ -1,8 +1,11 @@
 namespace Gatesmith.App.ViewModels;
 
-/// <summary>How a step of applying a change ended.</summary>
+/// <summary>Where a step of a change or an update is: running, or how it ended.</summary>
 public enum StepState
 {
+    /// <summary>It runs now.</summary>
+    Active,
+
     /// <summary>It finished.</summary>
     Done,
 

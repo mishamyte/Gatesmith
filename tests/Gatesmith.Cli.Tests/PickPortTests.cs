@@ -24,7 +24,7 @@ public class PickPortTests
         SerialPortInfo[] ports = two ? [Z397, OtherFtdi] : [Proxmark, Bluetooth];
 
         var e = Should.Throw<ArgumentException>(() => Run.PickPort(ports, null, anyPort: false));
-        e.Message.ShouldContain(message, Case.Sensitive);
+        e.Message.ShouldContain(message);
     }
 
     [Theory]

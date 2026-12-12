@@ -46,7 +46,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         changes.ShouldContain(t => t!.StartsWith("Protocol: ", StringComparison.Ordinal));
         changes.ShouldNotContain(t => t!.Contains("reply 55", StringComparison.Ordinal));
         Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible.ShouldBeFalse();
-        Named<TextBlock>(window, "Started").Text.ShouldStartWith("Started at ", Case.Sensitive);
+        Named<TextBlock>(window, "Started").Text.ShouldStartWith("Started at ");
         Snapshot(window, "Light-English-history-session");
 
         Click(window, Radio(window, "Archive"));
@@ -227,7 +227,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, RestoreButton(window, "Timeline"));
         Named<TextBlock>(window, "HistoryNotice").Text.ShouldStartWith(
-            "Connect and read the reader first", Case.Sensitive);
+            "Connect and read the reader first");
 
         ShowReader(window);
         Click(window, Named<Button>(window, "Connect"));
@@ -235,7 +235,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, RestoreButton(window, "Timeline"));
 
         Named<TextBlock>(window, "HistoryNotice").Text.ShouldStartWith(
-            "The connected reader is not the model", Case.Sensitive);
+            "The connected reader is not the model");
         vm.Current.ShouldBeSameAs(vm.HistoryNav.Page);
         ports.Reader!.Commands.ShouldNotContain((byte)0x1C);
     });
@@ -255,7 +255,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, Radio(window, "Archive"));
 
         Named<TextBlock>(window, "Imported").Text.ShouldStartWith(
-            "Copied in from the folders an older Gatesmith kept: sessions 1, saved settings 1.", Case.Sensitive);
+            "Copied in from the folders an older Gatesmith kept: sessions 1, saved settings 1.");
         Texts(Named<ItemsControl>(window, "Sessions")).ShouldContain("Copied in");
         File.Exists(file).ShouldBeTrue();
 
@@ -279,8 +279,8 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         }
 
         Named<TextBlock>(window, "ImportSkipped").Text.ShouldStartWith(
-            "Some files an older Gatesmith kept", Case.Sensitive);
-        Named<SelectableTextBlock>(window, "SkippedFiles").Text.ShouldStartWith("backups/locked.json", Case.Sensitive);
+            "Some files an older Gatesmith kept");
+        Named<SelectableTextBlock>(window, "SkippedFiles").Text.ShouldStartWith("backups/locked.json");
         Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible.ShouldBeTrue();
         File.Exists(file).ShouldBeTrue();
     });
@@ -305,7 +305,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         vm.Current.ShouldBeSameAs(vm.HistoryNav.Page);
         Named<TextBlock>(window, "HistoryNotice").Text.ShouldStartWith(
-            "The connected reader is not the model", Case.Sensitive);
+            "The connected reader is not the model");
         Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeFalse();
 
         // A question left open is dropped when the page is shown again.
@@ -337,7 +337,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         // The reader holds what was sent, but the record cannot say so: no read-back.
         Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeTrue();
-        Named<NoticeCard>(window, "Confirm").Text.ShouldStartWith("The record does not say", Case.Sensitive);
+        Named<NoticeCard>(window, "Confirm").Text.ShouldStartWith("The record does not say");
     });
 
     [Fact]
@@ -481,7 +481,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         platform.DiscardFails = true;
         Click(window, Named<Button>(window, "Export"));
         Named<TextBlock>(window, "Problem").Text.ShouldStartWith(
-            "The session could not be exported, and the unfinished file", Case.Sensitive);
+            "The session could not be exported, and the unfinished file");
     });
 
     [Fact]
@@ -494,7 +494,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Export"));
         Named<TextBlock>(window, "Problem").Text.ShouldStartWith(
-            "Gatesmith cannot save to that place.", Case.Sensitive);
+            "Gatesmith cannot save to that place.");
 
         (platform.NotLocal, platform.SaveTo) = (false, target);
         using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.None))

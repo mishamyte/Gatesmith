@@ -118,9 +118,9 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Named<TextBlock>(window, "Firmware").Text.ShouldBe("Firmware 0.0.15");
         Named<HoldRow>(window, "ModeRow").Value.ShouldBe("Protected mode");
         Named<HoldRow>(window, "ModeRow").Detail.ShouldStartWith(
-            "Only cards prepared with the reader's key work", Case.Sensitive);
+            "Only cards prepared with the reader's key work");
         Named<TextBlock>(window, "Port").Text.ShouldBe("Z-397 Guard on COM11");
-        Named<TextBlock>(window, "ReadAt").Text.ShouldStartWith("Read at ", Case.Sensitive);
+        Named<TextBlock>(window, "ReadAt").Text.ShouldStartWith("Read at ");
         Named<Faceplate>(window, "Faceplate").Status.ShouldBe("Connected");
         Named<HoldRow>(window, "OutputRow").Value.ShouldBe("Factory settings");
         Named<TextBlock>(window, "Status").Text.ShouldBe("Z-397 Guard on COM11");
@@ -156,9 +156,9 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         var technical = Named<SelectableTextBlock>(window, "Technical").Text;
-        technical.ShouldNotBeNull().ShouldContain("28 0F 00 00 01", Case.Sensitive);
-        technical.ShouldNotBeNull().ShouldContain("2A status 55 01 00 00 00 A6", Case.Sensitive);
-        technical.ShouldNotBeNull().ShouldContain("USB 0403:1237", Case.Sensitive);
+        technical.ShouldNotBeNull().ShouldContain("28 0F 00 00 01");
+        technical.ShouldNotBeNull().ShouldContain("2A status 55 01 00 00 00 A6");
+        technical.ShouldNotBeNull().ShouldContain("USB 0403:1237");
     });
 
     /// <summary>
@@ -179,7 +179,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         vm.Preferences.Current.AutoConnect.ShouldBeFalse();
         Named<NoticeCard>(window, "ConnectProblem").Text.ShouldStartWith(
-            "Another program is using this port, such as Iron Logic's configurator or a terminal.", Case.Sensitive);
+            "Another program is using this port, such as Iron Logic's configurator or a terminal.");
         Named<TextBlock>(window, "Problem").Text.ShouldBeNull();
         Named<TextBlock>(window, "Status").Text.ShouldBe("Z-397 Guard on COM11: port in use");
         vm.IsConnected.ShouldBeFalse();
@@ -264,7 +264,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         plate.Status.ShouldBe("Not read");
         plate.IsWaiting.ShouldBeTrue();
         Named<Border>(window, "Holds").IsEffectivelyVisible.ShouldBeFalse();
-        Named<TextBlock>(window, "Problem").Text.ShouldStartWith("The reader's answer came garbled.", Case.Sensitive);
+        Named<TextBlock>(window, "Problem").Text.ShouldStartWith("The reader's answer came garbled.");
 
         ports.Reader.GarbleReads = false;
         Click(window, Named<Button>(window, "ReadAgain"));
@@ -349,7 +349,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Connect"));
 
         Named<NoticeCard>(window, "Note").Text.ShouldStartWith(
-            "The reader refused to give its settings.", Case.Sensitive);
+            "The reader refused to give its settings.");
         Named<TextBlock>(window, "Model").Text.ShouldBe("Matrix-II MF-I");
     });
 
@@ -362,7 +362,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Connect"));
 
         Named<NoticeCard>(window, "Note").Text.ShouldStartWith(
-            "The reader sent only part of its settings.", Case.Sensitive);
+            "The reader sent only part of its settings.");
     });
 
     [Fact]

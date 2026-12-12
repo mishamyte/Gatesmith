@@ -6,8 +6,8 @@ using Gatesmith.App.ViewModels;
 
 /// <summary>
 /// One step of a write or an update: a dot, its <see cref="Label"/>, and how it went (<see cref="Detail"/>) on the
-/// right. Its <see cref="State"/> sets one class, which colours it: <c>done</c> green, <c>active</c> (null: the step
-/// runs now) signal yellow, <c>failed</c> red, <c>unknown</c> (no answer) yellow, <c>waiting</c> (not reached) muted.
+/// right. Its <see cref="State"/> sets one class, which colours it: <c>done</c> green, <c>active</c> (the step runs
+/// now) signal yellow, <c>failed</c> red, <c>unknown</c> (no answer) yellow, <c>waiting</c> (not reached) muted.
 /// Themes/StepLine.axaml draws it.
 /// </summary>
 public sealed class StepLine : TemplatedControl
@@ -15,8 +15,8 @@ public sealed class StepLine : TemplatedControl
     public static readonly StyledProperty<string?> LabelProperty =
         AvaloniaProperty.Register<StepLine, string?>(nameof(Label));
 
-    public static readonly StyledProperty<StepState?> StateProperty =
-        AvaloniaProperty.Register<StepLine, StepState?>(nameof(State));
+    public static readonly StyledProperty<StepState> StateProperty =
+        AvaloniaProperty.Register<StepLine, StepState>(nameof(State), StepState.NotReached);
 
     public static readonly StyledProperty<string?> DetailProperty =
         AvaloniaProperty.Register<StepLine, string?>(nameof(Detail));
@@ -39,8 +39,8 @@ public sealed class StepLine : TemplatedControl
         set => SetValue(DetailProperty, value);
     }
 
-    /// <summary>Gets or sets where the step is: null while it runs.</summary>
-    public StepState? State
+    /// <summary>Gets or sets where the step is; not reached until set.</summary>
+    public StepState State
     {
         get => GetValue(StateProperty);
         set => SetValue(StateProperty, value);
@@ -59,7 +59,7 @@ public sealed class StepLine : TemplatedControl
     {
         var state = State;
         Classes.Set("done", state == StepState.Done);
-        Classes.Set("active", state is null);
+        Classes.Set("active", state == StepState.Active);
         Classes.Set("failed", state == StepState.Failed);
         Classes.Set("unknown", state == StepState.Unknown);
         Classes.Set("waiting", state == StepState.NotReached);

@@ -218,9 +218,9 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             vm.Show(vm.FiltersNav);
             Dispatch();
             wrong.AddRange(Misfits(window).Select(t => $"{language} switches: {t}"));
-            Click(window, FiltersPageTests.CardBar(window, "Review"));
+            Click(window, CardBar(window, "Review"));
             wrong.AddRange(Misfits(window).Select(t => $"{language} review: {t}"));
-            FiltersPageTests.SendCard(window);
+            SendCard(window);
             wrong.AddRange(Misfits(window).Select(t => $"{language} result: {t}"));
             Snapshot(window, $"Light-{language}-{width}-card-result");
             Click(window, Named<Button>(window, "CardDone"));
@@ -620,7 +620,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Click(window, Technical(window));
 
         var shown = Named<TextBlock>(window, "ReadProblem").Text;
-        shown.ShouldStartWith(notRead + " (", Case.Sensitive);
+        shown.ShouldStartWith(notRead + " (");
         shown!.Length.ShouldBeGreaterThan(notRead.Length + 3);
     });
 
@@ -683,7 +683,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         Named<Button>(window, "OpenFolder").IsEffectivelyVisible.ShouldBeFalse();
         Named<SelectableTextBlock>(window, "LogFolder").IsEffectivelyVisible.ShouldBeFalse();
-        Named<TextBlock>(window, "LogExport").Text.ShouldStartWith("To send it, disconnect the reader", Case.Sensitive);
+        Named<TextBlock>(window, "LogExport").Text.ShouldStartWith("To send it, disconnect the reader");
     });
 
     [Fact]

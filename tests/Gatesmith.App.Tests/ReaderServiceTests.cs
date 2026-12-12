@@ -308,7 +308,7 @@ public sealed class ReaderServiceTests : IDisposable
             .Steps.Where(s => s.Kind == StepKind.Sent).ToList();
         sent[0].Technical.ShouldNotContain("share", Case.Sensitive);
         sent[1].Technical.ShouldEndWith(
-            "; images for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I share its banner", Case.Sensitive);
+            "; images for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I share its banner");
     }
 
     [Fact]

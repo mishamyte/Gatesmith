@@ -42,7 +42,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         captions.ShouldNotContain("Lock");
         Named<TextBlock>(window, "PART_Subtitle").Text.ShouldBe("Matrix-II MF-I · Firmware 0.0.15");
         Named<TextBlock>(window, "PART_Note").Text.ShouldStartWith(
-            "Mode now: Protected mode. Only cards prepared", Case.Sensitive);
+            "Mode now: Protected mode. Only cards prepared");
     });
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         noAnswer.Classes.ShouldContain("unknown");
         noAnswer.Classes.ShouldNotContain("failed");
         Named<TextBlock>(window, "ResultProblem").Text.ShouldStartWith(
-            "The reader did not confirm the change, so", Case.Sensitive);
+            "The reader did not confirm the change, so");
         Named<TextBlock>(window, "ResultProblem").Classes.ShouldContain("warn");
         ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
         Named<Button>(window, "Undo").IsEffectivelyVisible.ShouldBeTrue();
@@ -259,7 +259,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Rows(window, "Also").ShouldBe(["HID size analysis", "On", "Off"]);
 
         // The fields asked for stand out; those the write sets besides are muted.
-        var (asked, also) = (RowText(window, "Asked"), RowText(window, "Also"));
+        var (asked, also) = (RowBlocks(window, "Asked"), RowBlocks(window, "Also"));
         new[] { asked[0], asked[2] }.ShouldAllBe(t => t.FontWeight == FontWeight.SemiBold);
         also.ShouldAllBe(t => Equals(t.Foreground, also[1].Foreground));
         also.ShouldAllBe(t => t.FontWeight == FontWeight.Normal);
@@ -285,7 +285,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Named<NoticeCard>(window, "ReadNote").IsEffectivelyVisible.ShouldBeTrue();
         Texts(Named<NoticeCard>(window, "ReadNote"))[0].ShouldStartWith(
-            "The reader refused to give its settings.", Case.Sensitive);
+            "The reader refused to give its settings.");
         Named<NoticeCard>(window, "Unsupported").IsEffectivelyVisible.ShouldBeFalse();
 
         ports.Reader.ReadStatus = 0x55;
@@ -375,7 +375,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Said(window, "Headline").ShouldStartWith("The reader took the change, but", Case.Sensitive);
+        Said(window, "Headline").ShouldStartWith("The reader took the change, but");
         Marks(window, "Headline").ShouldBe(["bad"]);
         var differs = Rows(window, "Differs");
         differs.Take(3).ShouldBe(["Protocol", "Wiegand 26", "Wiegand 34"]);
@@ -447,7 +447,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible.ShouldBeTrue();
         Rows(window, "Asked").ShouldBe(["Protocol", "Wiegand 26", "Factory settings"]);
         Named<TextBlock>(window, "SettingsNotice").Text.ShouldStartWith(
-            "Undo cannot set everything back", Case.Sensitive);
+            "Undo cannot set everything back");
 
         Click(window, Named<Button>(window, "Apply"));
 
@@ -509,7 +509,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Review"));
         Click(window, Named<Button>(window, "Apply"));
 
-        Said(window, "Headline").ShouldStartWith(headline, Case.Sensitive);
+        Said(window, "Headline").ShouldStartWith(headline);
         Marks(window, "Headline").ShouldBe(bad ? ["bad"] : []);
         Named<Button>(window, "Undo").IsEffectivelyVisible.ShouldBe(undo);
         ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
@@ -526,7 +526,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Undo"));
 
-        Named<TextBlock>(window, "SettingsNotice").Text.ShouldStartWith("Nothing to undo", Case.Sensitive);
+        Named<TextBlock>(window, "SettingsNotice").Text.ShouldStartWith("Nothing to undo");
         Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible.ShouldBeFalse();
         ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
     });
@@ -547,7 +547,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Undo"));
 
         Named<TextBlock>(window, "SettingsNotice").Text.ShouldStartWith(
-            "Undo cannot bring the earlier settings back", Case.Sensitive);
+            "Undo cannot bring the earlier settings back");
         Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible.ShouldBeFalse();
     });
 
@@ -565,7 +565,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Undo"));
 
         Named<TextBlock>(window, "SettingsNotice").Text.ShouldStartWith(
-            "Undo cannot bring the earlier settings back", Case.Sensitive);
+            "Undo cannot bring the earlier settings back");
         Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible.ShouldBeFalse();
         ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
     });
@@ -573,10 +573,6 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     /// <summary>The text blocks of a list of changes, in order: caption, before, after.</summary>
     private static Color Color(IBrush? brush) =>
         brush.ShouldNotBeNull().ShouldBeAssignableTo<ISolidColorBrush>()!.Color;
-
-    private static List<TextBlock> RowText(Window window, string list) =>
-        [.. Named<ItemsPresenter>(Named<ChangeList>(window, list), "PART_ItemsPresenter")
-            .GetVisualDescendants().OfType<TextBlock>()];
 
     /// <summary>The option a list setting shows.</summary>
     private static string? Selected(Window window, string caption) =>

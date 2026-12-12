@@ -34,7 +34,7 @@ public sealed class FtdiLinkTests
         var e = Should.Throw<DeviceException>(() => FtdiLink.Open(usb));
 
         e.Code.ShouldBe(ErrorCode.PortError);
-        e.Message.ShouldContain("8N1", Case.Sensitive);
+        e.Message.ShouldContain("8N1");
         usb.Disposed.ShouldBeTrue();
     }
 
@@ -119,7 +119,7 @@ public sealed class FtdiLinkTests
         var read = await Should.ThrowAsync<DeviceException>(() => link.ReadAsync(new byte[8], Wait, default));
         var write = await Should.ThrowAsync<DeviceException>(() => link.WriteAsync(new byte[] { 1 }, default));
         read.Code.ShouldBe(ErrorCode.LinkLost);
-        read.Message.ShouldContain("unplugged", Case.Sensitive);
+        read.Message.ShouldContain("unplugged");
         write.Code.ShouldBe(ErrorCode.LinkLost);
     }
 

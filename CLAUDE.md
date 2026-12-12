@@ -155,9 +155,10 @@ dotnet tool restore && dotnet fantomas src tests                                
 
 - xUnit + **Unquote** (`test <@ … @>`, `raises<…>`), FsCheck for invariants. The C# test projects (App, Cli, Usb.Ftdi)
   assert with **Shouldly** (`x.ShouldBe(y)`, `Should.Throw<…>`, which also takes a derived exception). Its string
-  `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case unless given `Case.Sensitive`, so pass it; keep
-  `?.` out of a receiver (`(a?.B).ShouldBe(c)`, or the assertion is skipped when `a` is null); `ShouldBeAssignableTo`
-  passes on null, so chain `ShouldNotBeNull()` first. `Gatesmith.Cli.Tests` reaches `internal` helpers
+  `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case, so `tests/Shared/CaseSensitiveStrings.cs` (linked
+  into each C# test project) makes the two-argument calls case-sensitive; keep `?.` out of a receiver
+  (`(a?.B).ShouldBe(c)`, or the assertion is skipped when `a` is null); `ShouldBeAssignableTo` passes on null, so chain
+  `ShouldNotBeNull()` first. `Gatesmith.Cli.Tests` reaches `internal` helpers
   (`Run.PickPort`, `SerialPorts.RealPath`) through `InternalsVisibleTo`.
 - Unquote cannot evaluate `Nullable` members or struct locals (`JsonElement`) inside a quotation, and
   quotations lose F# `| null` annotations: bind such values outside the quotation first.

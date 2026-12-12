@@ -288,6 +288,9 @@
   <data name="StepState_Unknown" xml:space="preserve">
     <value>No answer</value>
   </data>
+  <data name="StepState_Active" xml:space="preserve">
+    <value>Running</value>
+  </data>
   <data name="StepState_NotReached" xml:space="preserve">
     <value>Not reached</value>
   </data>

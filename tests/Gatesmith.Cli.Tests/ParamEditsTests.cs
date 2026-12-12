@@ -33,7 +33,7 @@ public class ParamEditsTests
     public void A_field_the_model_does_not_offer_is_refused(string option, string value)
     {
         var e = Should.Throw<ArgumentException>(() => Apply(Devices.Matrix3Nfc, Nfc, new OptionEdit(option, value)));
-        e.Message.ShouldContain("does not offer", Case.Sensitive);
+        e.Message.ShouldContain("does not offer");
     }
 
     [Theory]

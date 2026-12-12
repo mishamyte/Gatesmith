@@ -21,6 +21,7 @@ public sealed class StepRow(ApplyStep step, StepState state) : LocalizedObject
         StepState.Done => "StepState_Done",
         StepState.Failed => "StepState_Failed",
         StepState.Unknown => "StepState_Unknown",
+        StepState.Active => "StepState_Active",
         _ => "StepState_NotReached",
     }];
 }

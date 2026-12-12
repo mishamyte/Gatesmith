@@ -23,7 +23,7 @@ public class FilterEditsTests
 
         var e = Should.Throw<ArgumentException>(
             () => FilterEdits.Apply(start, [new OptionEdit("--filter2-exc", "on")]));
-        e.Message.ShouldContain("--mode 2", Case.Sensitive);
+        e.Message.ShouldContain("--mode 2");
     }
 
     [Theory]
@@ -50,7 +50,7 @@ public class FilterEditsTests
     {
         var e = Should.Throw<ArgumentException>(() => FilterEdits.Card([new OptionEdit(option, "on")]));
 
-        e.Message.ShouldContain("not on a parameters card", Case.Sensitive);
+        e.Message.ShouldContain("not on a parameters card");
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class FilterEditsTests
         var e = Should.Throw<ArgumentException>(
             () => FilterEdits.Card([new OptionEdit("--otp2", "off"), new OptionEdit("--otp2-plus", "on")]));
 
-        e.Message.ShouldContain("needs --otp2 on", Case.Sensitive);
+        e.Message.ShouldContain("needs --otp2 on");
     }
 
     [Fact]

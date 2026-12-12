@@ -155,8 +155,17 @@ public abstract class UiTest(UiSession ui)
     }
 
     /// <summary>A control of that name shows: false too when none is laid out, as under a hidden parent.</summary>
-    protected static bool Shows(Visual root, string name) =>
-        root.GetVisualDescendants().OfType<Control>().Any(c => c.Name == name && c.IsEffectivelyVisible);
+    /// <summary>The reader notices (connect, read again, what the read lacks) of the page shown.</summary>
+    protected static ReaderNoticesView Notices(Visual root) =>
+        root.GetVisualDescendants().OfType<ReaderNoticesView>().Single();
+
+    /// <summary>A button of the parameters card's bar: Review, or Discard (factory settings).</summary>
+    protected static Button CardBar(Window window, string name) =>
+        Named<Button>(Named<PendingBar>(window, "CardPending"), name);
+
+    /// <summary>Sends the parameters card under review.</summary>
+    protected static void SendCard(Window window) =>
+        Click(window, Named<Button>(Named<ReviewCard>(window, "CardReviewCard"), "Apply"));
 
     protected static T Named<T>(Visual root, string name)
         where T : Control =>
@@ -228,7 +237,12 @@ public abstract class UiTest(UiSession ui)
 
     /// <summary>The texts of a change list's rows, without its caption.</summary>
     protected static List<string?> Rows(Visual root, string name) =>
-        Texts(Named<ItemsPresenter>(Named<ChangeList>(root, name), "PART_ItemsPresenter"));
+        [.. RowBlocks(root, name).Where(t => t.IsEffectivelyVisible).Select(t => t.Text)];
+
+    /// <summary>The text blocks of a change list's rows, shown or not.</summary>
+    protected static List<TextBlock> RowBlocks(Visual root, string name) =>
+        [.. Named<ItemsPresenter>(Named<ChangeList>(root, name), "PART_ItemsPresenter")
+            .GetVisualDescendants().OfType<TextBlock>()];
 
     protected static List<string?> Texts(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();

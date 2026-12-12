@@ -17,6 +17,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="../Shared/CaseSensitiveStrings.cs" Link="CaseSensitiveStrings.cs"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="Shouldly"/>
         <Using Include="Xunit"/>
     </ItemGroup>

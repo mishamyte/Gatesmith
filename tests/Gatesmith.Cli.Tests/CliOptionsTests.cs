@@ -85,7 +85,7 @@ public class CliOptionsTests
     public void An_option_without_its_value_is_refused()
     {
         var e = Should.Throw<ArgumentException>(() => CliOptions.Parse(["read", "--port"]));
-        e.Message.ShouldContain("needs a value", Case.Sensitive);
+        e.Message.ShouldContain("needs a value");
     }
 
     [Fact]

@@ -58,7 +58,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var rows = Named<ItemsControl>(window, "CardRows");
 
         Named<StackPanel>(window, "CardEdit").IsEffectivelyVisible.ShouldBeTrue();
-        Shows(window, "ReadNote").ShouldBeFalse();
+        Notices(window).IsVisible.ShouldBeFalse();
         Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
         Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
         rows.GetVisualDescendants().OfType<ToggleSwitch>().Count().ShouldBe(FilterFields.OnCard.Length);
@@ -143,7 +143,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         SendCard(window);
 
         sim.Codes.ShouldBe("01 08 0D");
-        Said(window, "CardHeadline").ShouldStartWith("The Z-2 accepted some codes, then refused one", Case.Sensitive);
+        Said(window, "CardHeadline").ShouldStartWith("The Z-2 accepted some codes, then refused one");
         Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible.ShouldBeFalse();
         Marks(window, "CardHeadline").ShouldBeEmpty();
     });
@@ -176,7 +176,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         sim.Codes.ShouldBe("01 08 0D");
         vm.Reader.IsStale.ShouldBeTrue();
         Named<Border>(window, "CardResult").IsEffectivelyVisible.ShouldBeTrue();
-        Said(window, "CardHeadline").ShouldStartWith("The Z-2's answer was lost", Case.Sensitive);
+        Said(window, "CardHeadline").ShouldStartWith("The Z-2's answer was lost");
         Named<TextBlock>(window, "CardProblem").IsEffectivelyVisible.ShouldBeFalse();
     });
 
@@ -194,7 +194,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         vm.Reader.Port.ShouldBeNull();
         vm.Reader.Last.ShouldBeNull();
         Named<Border>(window, "CardResult").IsEffectivelyVisible.ShouldBeTrue();
-        Said(window, "CardHeadline").ShouldStartWith("The Z-2's answer was lost", Case.Sensitive);
+        Said(window, "CardHeadline").ShouldStartWith("The Z-2's answer was lost");
         Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible.ShouldBeFalse();
 
         // The same Z-2 plugged in again: the result stays, as it says what to do.
@@ -229,8 +229,8 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         sim.Codes.ShouldBe("01");
         Said(window, "CardHeadline")
-            .ShouldStartWith("Some codes went out, then the session record stopped", Case.Sensitive);
-        Named<TextBlock>(window, "CardNote").Text.ShouldStartWith("The session record stopped", Case.Sensitive);
+            .ShouldStartWith("Some codes went out, then the session record stopped");
+        Named<TextBlock>(window, "CardNote").Text.ShouldStartWith("The session record stopped");
     });
 
     [Fact]
@@ -275,7 +275,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         SendCard(window);
 
         ports.Reader!.Codes.ShouldBe("01");
-        Said(window, "CardHeadline").ShouldStartWith("The Z-2 has not seen the Object card", Case.Sensitive);
+        Said(window, "CardHeadline").ShouldStartWith("The Z-2 has not seen the Object card");
         Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible.ShouldBeFalse();
         Marks(window, "CardHeadline").ShouldBeEmpty();
     });
@@ -375,12 +375,12 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ShowFilters(window);
 
         Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeTrue();
-        Named<TextBlock>(window, "FiltersMissing").Text.ShouldStartWith(says, Case.Sensitive);
+        Named<TextBlock>(window, "FiltersMissing").Text.ShouldStartWith(says);
         Named<Button>(window, "ToFirmware").IsEffectivelyVisible.ShouldBe(offersFirmware);
         Named<Button>(window, "MissingReadAgain").IsEffectivelyVisible.ShouldBe(offersReadAgain);
         Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
         Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
-        Named<TextBlock>(window, "AutoIntro").Text.ShouldNotBeNull().ShouldContain("may not show", Case.Sensitive);
+        Named<TextBlock>(window, "AutoIntro").Text.ShouldNotBeNull().ShouldContain("may not show");
         Named<TextBlock>(window, "AutoWarning").Text.ShouldBe(
             "This cannot be undone on this reader. History records that it was sent.");
         ports.Reader!.Commands.Where(c => c == 0x2B).ShouldHaveSingleItem();
@@ -430,7 +430,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
                 Snapshot(window, $"Filters-refused-{language}-{size}");
 
                 Named<TextBlock>(window, "FiltersMissing").Text.ShouldNotBeNull().ShouldContain(
-                    "1.6.13", Case.Sensitive);
+                    "1.6.13");
                 Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
             }
         }
@@ -476,7 +476,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeTrue();
         Named<TextBlock>(window, "FiltersUnsure").IsEffectivelyVisible.ShouldBeTrue();
         Named<TextBlock>(window, "ParamsCard").Text.ShouldStartWith(
-            "To switch these filters one by one", Case.Sensitive);
+            "To switch these filters one by one");
         Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
         Named<Border>(window, "ResultCard").IsEffectivelyVisible.ShouldBeFalse();
         Snapshot(window, "Light-English-filters-auto");
@@ -565,7 +565,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Press(window, Key.Enter, PhysicalKey.Enter);
 
-        Named<TextBlock>(window, "AutoEffect").Text.ShouldStartWith("No filter shown here changed", Case.Sensitive);
+        Named<TextBlock>(window, "AutoEffect").Text.ShouldStartWith("No filter shown here changed");
         Named<SelectableTextBlock>(window, "AutoBytes").IsVisible.ShouldBeFalse();
 
         vm.Preferences.SetTechnical(true);
@@ -595,18 +595,10 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Said(window, "Headline").ShouldStartWith("The reader did not accept it", Case.Sensitive);
+        Said(window, "Headline").ShouldStartWith("The reader did not accept it");
         reader.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
         reader.Filters.ShouldBe(SimReader.DefaultFilters);
         Click(window, Named<Button>(window, "Done"));
         Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeTrue();
     });
-
-    /// <summary>A button of the parameters card's bar: Review, or Discard (factory settings).</summary>
-    internal static Button CardBar(Window window, string name) =>
-        Named<Button>(Named<PendingBar>(window, "CardPending"), name);
-
-    /// <summary>Sends the parameters card under review.</summary>
-    internal static void SendCard(Window window) =>
-        Click(window, Named<Button>(Named<ReviewCard>(window, "CardReviewCard"), "Apply"));
 }

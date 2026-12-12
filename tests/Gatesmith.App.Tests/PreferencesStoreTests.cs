@@ -64,7 +64,7 @@ public sealed class PreferencesStoreTests
         store.Load().Preferences.ShouldBe(new AppPreferences(choice, ThemeChoice.Dark, true));
 
         store.Save(new AppPreferences(choice, ThemeChoice.Dark, true));
-        File.ReadAllText(store.Path).ShouldContain($"\"language\": \"{word}\"", Case.Sensitive);
+        File.ReadAllText(store.Path).ShouldContain($"\"language\": \"{word}\"");
     }
 
     [Theory]
@@ -80,7 +80,7 @@ public sealed class PreferencesStoreTests
         store.Load().Preferences.ShouldBe(new AppPreferences(LanguageChoice.Ukrainian, choice, false));
 
         store.Save(new AppPreferences(LanguageChoice.Ukrainian, choice, false));
-        File.ReadAllText(store.Path).ShouldContain($"\"theme\": \"{word}\"", Case.Sensitive);
+        File.ReadAllText(store.Path).ShouldContain($"\"theme\": \"{word}\"");
     }
 
     [Fact]

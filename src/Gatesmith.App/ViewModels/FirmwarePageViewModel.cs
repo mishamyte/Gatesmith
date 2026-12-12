@@ -228,11 +228,11 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     private RomFit? Fit => image is { } i && reader.Last?.Device is { } d ? Rom.Fit(d, i) : null;
 
     /// <summary>
-    /// How far the update got at <paramref name="stage"/>: done, where it ended unfinished (failed or stopped), not
-    /// reached, or null while it is there now. After a finished update every stage is done, but the read after it
-    /// when that failed.
+    /// How far the update got at <paramref name="stage"/>: done, active while it is there now, where it ended
+    /// unfinished (failed or stopped), or not reached. After a finished update every stage is done, but the read after
+    /// it when that failed.
     /// </summary>
-    internal StepState? StageOf(FlashStage stage)
+    internal StepState StageOf(FlashStage stage)
     {
         if (run is { End: FlashEnd.Done } done)
         {
@@ -241,7 +241,7 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
 
         return stage < At ? StepState.Done
             : stage > At ? StepState.NotReached
-            : IsUpdating ? null
+            : IsUpdating ? StepState.Active
             : StepState.Failed;
     }
 

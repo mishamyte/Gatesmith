@@ -64,7 +64,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Named<TextBlock>(window, "FileName").Text.ShouldBe("mii_mfi_0_0_16.rom");
         Named<TextBlock>(window, "MadeFor").Text.ShouldBe("Matrix-II MF-I");
         Named<TextBlock>(window, "Built").Text.ShouldBe("1 Feb 2019");
-        Named<TextBlock>(window, "Estimate").Text.ShouldEndWith("It takes about 2 min.", Case.Sensitive);
+        Named<TextBlock>(window, "Estimate").Text.ShouldEndWith("It takes about 2 min.");
         Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible.ShouldBeFalse();
         Snapshot(window, "Light-English-firmware-file");
 
@@ -140,12 +140,12 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Said(window, "ResultTitle").ShouldBe("Update stopped");
         Marks(window, "ResultTitle").ShouldBeEmpty();
         Named<TextBlock>(window, "ResultText").Text.ShouldStartWith(
-            "The reader may wait in update mode", Case.Sensitive);
-        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith("Start the update again.", Case.Sensitive);
+            "The reader may wait in update mode");
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith("Start the update again.");
         vm.Reader.IsStale.ShouldBeTrue();
         Snapshot(window, "Light-English-firmware-stopped");
         ShowReader(window);
-        Named<NoticeCard>(window, "Note").Text.ShouldStartWith("An update did not finish", Case.Sensitive);
+        Named<NoticeCard>(window, "Note").Text.ShouldStartWith("An update did not finish");
 
         // The faceplate's light waits, and the note leads back to the update.
         var plate = Named<Faceplate>(window, "Faceplate");
@@ -158,7 +158,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Again"));
         Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible.ShouldBeTrue();
-        Shows(window, "Stale").ShouldBeFalse();
+        Notices(window).IsVisible.ShouldBeFalse();
         Said(window, "Verdict").ShouldBe("This file fits your reader");
         flasher.PauseAt = null;
         Click(window, Named<Button>(window, "Start"));
@@ -180,7 +180,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Said(window, "ResultTitle").ShouldBe("Update failed");
-        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith("Start the update again.", Case.Sensitive);
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith("Start the update again.");
     });
 
     [Theory]
@@ -210,7 +210,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Said(window, "ResultTitle").ShouldBe("Update failed");
-        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith(StuckEnding, Case.Sensitive);
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith(StuckEnding);
         vm.Reader.Port.ShouldBeNull();
     });
 
@@ -223,7 +223,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Said(window, "ResultTitle").ShouldBe("Update stopped");
-        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith(StuckEnding, Case.Sensitive);
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith(StuckEnding);
         Named<Button>(window, "Again").IsEffectivelyVisible.ShouldBeFalse();
         Named<Button>(window, "BackToReader").IsEffectivelyVisible.ShouldBeTrue();
     });
@@ -243,10 +243,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         vm.Reader.RecordProblem.ShouldNotBeNull();
         vm.Reader.State.ShouldBe(ReaderState.UpdateModeStuck);
-        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith(StuckEnding, Case.Sensitive);
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith(StuckEnding);
         Named<Button>(window, "Again").IsEffectivelyVisible.ShouldBeFalse();
         Click(window, Named<Button>(window, "BackToReader"));
-        Named<NoticeCard>(window, "Note").Text.ShouldEndWith(StuckEnding, Case.Sensitive);
+        Named<NoticeCard>(window, "Note").Text.ShouldEndWith(StuckEnding);
         Named<Button>(window, "FinishUpdate").IsEffectivelyVisible.ShouldBeFalse();
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
@@ -284,7 +284,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Said(window, "Verdict").ShouldBe("This file fits your reader");
         Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
         Named<TextBlock>(window, "RecordProblem").Text.ShouldStartWith(
-            "Changes are off for this connection", Case.Sensitive);
+            "Changes are off for this connection");
     });
 
     [Fact]
@@ -326,7 +326,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Said(window, "Verdict").ShouldBe("This file may be for another reader");
         Marks(window, "Verdict").ShouldBeEmpty();
         Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith(
-            "Files for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I carry", Case.Sensitive);
+            "Files for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I carry");
 
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
@@ -345,9 +345,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
 
-        Said(window, "Verdict").ShouldStartWith("This file is for Matrix-III NFC", Case.Sensitive);
+        Said(window, "Verdict").ShouldStartWith("This file is for Matrix-III NFC");
         Marks(window, "Verdict").ShouldBe(["bad"]);
-        Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith("Your reader is a CP-Z-2 MF-I", Case.Sensitive);
+        Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith("Your reader is a CP-Z-2 MF-I");
         Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
         Named<TextBlock>(window, "Estimate").Text.ShouldBeNull();
         Snapshot(window, "Light-English-firmware-other");
@@ -360,7 +360,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         platform.Firmware = new("cut.rom", FakeFlasher.File(MatrixBanner, 133));
         Click(window, Named<Button>(window, "ChooseFile"));
         Said(window, "Verdict").ShouldBe("This file looks damaged or cut short");
-        Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith("Download the firmware again", Case.Sensitive);
+        Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith("Download the firmware again");
 
         platform.Firmware = new("huge.rom", FakeFlasher.File(MatrixBanner, 40_000 * 132));
         Click(window, Named<Button>(window, "ChooseFile"));
@@ -372,7 +372,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
         Said(window, "Verdict").ShouldBe("The file could not be read");
         Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith(
-            "Close the file in other programs", Case.Sensitive);
+            "Close the file in other programs");
 
         Click(window, Named<Button>(window, "Clear"));
         Named<Border>(window, "FileCard").IsEffectivelyVisible.ShouldBeFalse();
@@ -481,7 +481,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeTrue();
-        Named<NoticeCard>(window, "StayOnScreen").Text.ShouldStartWith("Keep Gatesmith on screen", Case.Sensitive);
+        Named<NoticeCard>(window, "StayOnScreen").Text.ShouldStartWith("Keep Gatesmith on screen");
 
         Click(window, Named<Button>(window, "Stop"));
         Dispatch();

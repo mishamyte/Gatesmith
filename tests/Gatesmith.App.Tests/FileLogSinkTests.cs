@@ -20,7 +20,7 @@ public sealed class FileLogSinkTests : IDisposable
         sink.Log(LogEventLevel.Warning, "Platform", this, "Could not open {Path}: {Reason}", "C:\\x", 5);
 
         var line = File.ReadAllLines(path).ShouldHaveSingleItem();
-        line.ShouldEndWith("Warning [Platform] Could not open C:\\x: 5 (FileLogSinkTests)", Case.Sensitive);
+        line.ShouldEndWith("Warning [Platform] Could not open C:\\x: 5 (FileLogSinkTests)");
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class FileLogSinkTests : IDisposable
 
         new FileInfo(path).Length.ShouldBeInRange(1, 300);
         new FileInfo(path + ".old").Length.ShouldBeInRange(1, 300);
-        File.ReadAllLines(path)[^1].ShouldEndWith("line 19", Case.Sensitive);
+        File.ReadAllLines(path)[^1].ShouldEndWith("line 19");
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class FileLogSinkTests : IDisposable
 
         new FileLogSink(path).Log(LogEventLevel.Error, "Visual", null, "bad {Value}", new Unprintable());
 
-        File.ReadAllLines(path).ShouldHaveSingleItem().ShouldEndWith("Error [Visual] bad {Value}", Case.Sensitive);
+        File.ReadAllLines(path).ShouldHaveSingleItem().ShouldEndWith("Error [Visual] bad {Value}");
     }
 
     [Fact]

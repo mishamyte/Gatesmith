@@ -288,6 +288,9 @@
   <data name="StepState_Unknown" xml:space="preserve">
     <value>Без ответа</value>
   </data>
+  <data name="StepState_Active" xml:space="preserve">
+    <value>Выполняется</value>
+  </data>
   <data name="StepState_NotReached" xml:space="preserve">
     <value>Не выполнено</value>
   </data>
