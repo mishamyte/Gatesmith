@@ -133,6 +133,23 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task Settings_and_Filters_lead_a_reader_left_in_update_mode_to_the_update_not_to_a_read() => Run(temp =>
+    {
+        var (window, vm, _) = Stopped(temp);
+
+        (Action<Window> Show, string Page)[] pages = [(ShowSettings, "settings"), (ShowFilters, "filters")];
+        foreach (var (show, page) in pages)
+        {
+            show(window);
+            Snapshot(window, $"Light-English-{page}-update-mode");
+            Named<NoticeCard>(window, "InUpdateMode").Text.ShouldStartWith("An update did not finish");
+            Named<NoticeCard>(window, "Stale").IsVisible.ShouldBeFalse();
+            Click(window, Named<Button>(window, "NoticeFinishUpdate"));
+            vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
+        }
+    });
+
+    [Fact]
     public Task A_stopped_update_leaves_the_reader_in_update_mode_and_starts_again_on_it() => Run(temp =>
     {
         var (window, vm, flasher) = Stopped(temp);
@@ -157,8 +174,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
 
         Click(window, Named<Button>(window, "Again"));
-        Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible.ShouldBeTrue();
-        Notices(window).IsVisible.ShouldBeFalse();
+        Named<NoticeCard>(window, "InUpdateMode").Text.ShouldStartWith("The reader may wait in update mode");
+        Named<NoticeCard>(window, "Stale").IsVisible.ShouldBeFalse();
+        Named<Button>(window, "NoticeFinishUpdate").IsVisible.ShouldBeFalse();
         Said(window, "Verdict").ShouldBe("This file fits your reader");
         flasher.PauseAt = null;
         Click(window, Named<Button>(window, "Start"));
@@ -250,7 +268,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Named<Button>(window, "FinishUpdate").IsEffectivelyVisible.ShouldBeFalse();
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
-        Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible.ShouldBeFalse();
+        Named<NoticeCard>(window, "InUpdateMode").Text.ShouldEndWith(StuckEnding);
+        Named<Button>(window, "NoticeFinishUpdate").IsVisible.ShouldBeFalse();
         Named<TextBlock>(window, "RecordProblem").Text.ShouldNotBeNull();
         Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
     });

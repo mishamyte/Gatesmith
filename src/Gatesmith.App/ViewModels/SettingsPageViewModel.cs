@@ -22,8 +22,9 @@ public sealed partial class SettingsPageViewModel : ConnectedPageViewModel
     private ChangeApply<ParamWriteResult>? applied;
     private bool applying;
 
-    public SettingsPageViewModel(ReaderService reader, PreferencesViewModel preferences, Action showReader)
-        : base("Nav_Settings", reader, preferences, showReader)
+    public SettingsPageViewModel(
+        ReaderService reader, PreferencesViewModel preferences, Action showReader, Action showFirmware)
+        : base("Nav_Settings", reader, preferences, showReader, showFirmware)
     {
         this.reader = reader;
         reader.PropertyChanged += (_, e) => ReaderChanged(e.PropertyName);

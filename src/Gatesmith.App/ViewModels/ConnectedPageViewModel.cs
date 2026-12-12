@@ -6,11 +6,16 @@ using Gatesmith.App.Readers;
 
 /// <summary>
 /// A page that works on the reader read last (Settings, Filters, Firmware): its header (the reader, a read-again
-/// button), the notices <c>Views/ReaderNoticesView</c> shows (connect a reader, read it again), its problem lines and
-/// its notice, all from the shared connection.
+/// button), the notices <c>Views/ReaderNoticesView</c> shows (connect a reader, read it again, finish an update), its
+/// problem lines and its notice, all from the shared connection. <paramref name="showFirmware"/> leads to the update
+/// page; null on that page.
 /// </summary>
 public abstract partial class ConnectedPageViewModel(
-    string titleKey, ReaderService reader, PreferencesViewModel preferences, Action showReader)
+    string titleKey,
+    ReaderService reader,
+    PreferencesViewModel preferences,
+    Action showReader,
+    Action? showFirmware)
     : PageViewModel(titleKey)
 {
     private string? noticeKey;
@@ -23,6 +28,27 @@ public abstract partial class ConnectedPageViewModel(
     /// after it failed, or a firmware update started and no read worked since. Read again before anything else.
     /// </summary>
     public virtual bool IsStale => reader.IsStale;
+
+    /// <summary>
+    /// Gets a value indicating whether the read-again notice shows: the last read may be out of date, and no update was
+    /// left unfinished (<see cref="UpdateModeNote"/> says that, as reading again may not help).
+    /// </summary>
+    public bool ShowsStale => IsStale && UpdateModeNote is null;
+
+    /// <summary>
+    /// Gets what an update that did not finish left: the reader may wait in update mode, and whether the update can
+    /// start again here. Null when none was left.
+    /// </summary>
+    public virtual string? UpdateModeNote => reader.State switch
+    {
+        ReaderState.UpdateMode => Localizer.Instance["Reader_NoteUpdateMode"],
+        ReaderState.UpdateModeStuck => Localizer.Instance["Firmware_BootModeStuck"],
+        _ => null,
+    };
+
+    /// <summary>Gets a value indicating whether the update-mode notice leads to the Firmware page, to start it again.
+    /// </summary>
+    public bool OffersUpdate => showFirmware is not null && reader.State == ReaderState.UpdateMode;
 
     /// <summary>Gets what the read lacks for this page, such as settings the reader refused to give; null for nothing.
     /// </summary>
@@ -68,6 +94,13 @@ public abstract partial class ConnectedPageViewModel(
     private Task GoToReaderAsync()
     {
         showReader();
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task GoToFirmwareAsync()
+    {
+        showFirmware?.Invoke();
         return Task.CompletedTask;
     }
 }

@@ -21,7 +21,6 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         [.. FilterFields.All.Where(f => f is not (FilterField.Filter1 or FilterField.Filter2))];
 
     private readonly ReaderService reader;
-    private readonly Action showFirmware;
     private FilterSet? edited;
     private DeviceInfo? editsFor;
     private FilterReview? review;
@@ -31,10 +30,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     public FiltersPageViewModel(
         ReaderService reader, PreferencesViewModel preferences, Action showReader, Action showFirmware)
-        : base("Nav_Filters", reader, preferences, showReader)
+        : base("Nav_Filters", reader, preferences, showReader, showFirmware)
     {
         this.reader = reader;
-        this.showFirmware = showFirmware;
         Modes =
         [
             new Choice(
@@ -507,13 +505,6 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         NoticeKey = null;
         ListResult();
         Rebuild();
-        return Task.CompletedTask;
-    }
-
-    [RelayCommand]
-    private Task GoToFirmwareAsync()
-    {
-        showFirmware();
         return Task.CompletedTask;
     }
 

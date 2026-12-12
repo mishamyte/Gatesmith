@@ -54,8 +54,6 @@
 
         <v:ReaderNoticesView ConnectText="{l:Tr Firmware_Connect}" StaleText="{l:Tr Reader_NoteStale}"/>
 
-        <c:NoticeCard Name="InUpdateMode" Text="{l:Tr Firmware_InUpdateMode}" IsVisible="{Binding InUpdateMode}"/>
-
         <!-- Step 1: the file and whether it fits; what happens next. -->
         <c:PairPanel Name="Choose" SideWidth="340" Spacing="24" IsVisible="{Binding IsChoosing}">
             <StackPanel Spacing="16">

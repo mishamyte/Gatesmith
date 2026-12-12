@@ -35,7 +35,7 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
 
     public FirmwarePageViewModel(
         ReaderService reader, PreferencesViewModel preferences, IPlatform platform, Action showReader)
-        : base("Nav_Firmware", reader, preferences, showReader)
+        : base("Nav_Firmware", reader, preferences, showReader, null)
     {
         this.reader = reader;
         this.platform = platform;
@@ -69,8 +69,16 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     /// <summary>The last read may not be what the reader runs: read it again before starting an update.</summary>
     public override bool IsStale => IsChoosing && reader.State == ReaderState.Stale;
 
-    /// <summary>The last update did not finish: the reader may wait in update mode, and one may start again.</summary>
-    public bool InUpdateMode => IsChoosing && reader.State == ReaderState.UpdateMode;
+    /// <summary>
+    /// While choosing a file: the last update did not finish, so the reader may wait in update mode, and whether one
+    /// may start again here.
+    /// </summary>
+    public override string? UpdateModeNote => !IsChoosing ? null : reader.State switch
+    {
+        ReaderState.UpdateMode => L["Firmware_InUpdateMode"],
+        ReaderState.UpdateModeStuck => L["Firmware_BootModeStuck"],
+        _ => null,
+    };
 
     /// <summary>Why no update can start on this connection (the record or its log stopped), or null.</summary>
     public override string? RecordProblem => IsChoosing ? reader.NoRecord?.Text(Technical) : null;

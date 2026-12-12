@@ -34,13 +34,13 @@ public sealed partial class MainViewModel : LocalizedObject
         this.platform = platform;
         Preferences = preferences;
         AutoConnect = new AutoConnect(reader, () => preferences.Current.AutoConnect);
-        var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage);
-        SettingsNav = Nav(settingsPage);
         updates = new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage);
         FirmwareNav = Nav(updates);
+        var firmware = FirmwareNav;
+        var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage, () => Show(firmware));
+        SettingsNav = Nav(settingsPage);
 
         updates.PropertyChanged += (_, _) => ShowUpdate();
-        var firmware = FirmwareNav;
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage, () => Show(firmware)));
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
         PreferencesNav = Nav(preferences);
