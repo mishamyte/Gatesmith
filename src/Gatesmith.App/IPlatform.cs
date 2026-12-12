@@ -33,9 +33,10 @@ public interface IPlatform
     /// Tells that a firmware update runs and how far it is (<paramref name="notice"/>), or with null that it ended. On
     /// Android the screen stays on meanwhile, and a foreground service shows the notice from the start and, once the
     /// app leaves the screen, keeps it running and the phone awake, so neither sleep nor Android stops the update
-    /// halfway. When the phone does not allow that, it calls <paramref name="unguarded"/>, on any thread: the app must
-    /// then stay on screen until the update ends. Nothing to do on a desktop. Called on the UI thread, inside the
-    /// update's start and end, so it must not throw.
+    /// halfway. When the phone does not allow that, it calls <paramref name="unguarded"/>, at once (from inside this
+    /// call) or later, on any thread: the app must then stay on screen until the update ends. Nothing to do on a
+    /// desktop. Called on the UI thread as the update starts, as it goes (its progress, the language) and as it ends,
+    /// the start and end from inside the update's run, so it must not throw.
     /// </summary>
     void ShowUpdate(UpdateNotice? notice, Action unguarded);
 }

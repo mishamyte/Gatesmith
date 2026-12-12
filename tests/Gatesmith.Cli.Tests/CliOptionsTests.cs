@@ -3,6 +3,12 @@ namespace Gatesmith.Cli.Tests;
 /// <summary>Option parsing: what each command accepts, and the combinations it refuses.</summary>
 public class CliOptionsTests
 {
+    /// <summary>tests/Shared/CaseSensitiveStrings.cs reaches this project: a check given only the text minds case.
+    /// </summary>
+    [Fact]
+    public void A_string_check_given_only_the_text_minds_case() =>
+        Should.Throw<ShouldAssertException>(() => "Read again".ShouldStartWith("read"));
+
     [Fact]
     public void No_arguments_is_help()
     {

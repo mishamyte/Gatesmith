@@ -1,6 +1,5 @@
 namespace Gatesmith.App.ViewModels;
 
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gatesmith.App.Localization;
@@ -16,12 +15,7 @@ public sealed partial class MainViewModel : LocalizedObject
     public static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(30);
 
     private readonly ReaderService reader;
-    private readonly IPlatform platform;
-    private readonly FirmwarePageViewModel updates;
     private bool noticeDismissed;
-
-    /// <summary>What the platform was told of the running update last; null while none runs.</summary>
-    private UpdateNotice? updateShown;
 
     /// <summary>
     /// The page shown before Preferences, however it was opened, for the phone's close button and the back button.
@@ -31,17 +25,12 @@ public sealed partial class MainViewModel : LocalizedObject
     public MainViewModel(PreferencesViewModel preferences, ReaderService reader, IPlatform platform)
     {
         this.reader = reader;
-        this.platform = platform;
         Preferences = preferences;
         AutoConnect = new AutoConnect(reader, () => preferences.Current.AutoConnect);
-        updates = new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage);
-        FirmwareNav = Nav(updates);
-        var firmware = FirmwareNav;
-        var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage, () => Show(firmware));
+        FirmwareNav = Nav(new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage));
+        var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage, ShowFirmwarePage);
         SettingsNav = Nav(settingsPage);
-
-        updates.PropertyChanged += (_, _) => ShowUpdate();
-        FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage, () => Show(firmware)));
+        FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage, ShowFirmwarePage));
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
         PreferencesNav = Nav(preferences);
         var settings = SettingsNav;
@@ -52,7 +41,7 @@ public sealed partial class MainViewModel : LocalizedObject
             preferences,
             () => Show(settings),
             () => Show(filters),
-            () => Show(firmware),
+            ShowFirmwarePage,
             () => Show(history)));
         Items = [ReaderNav, SettingsNav, FiltersNav, FirmwareNav, HistoryNav, PreferencesNav];
         Current = ReaderNav.Page;
@@ -68,8 +57,6 @@ public sealed partial class MainViewModel : LocalizedObject
 
             if (e.PropertyName is nameof(ReaderService.IsFlashing))
             {
-                ShowUpdate();
-
                 // An update that ended while the question showed leaves nothing to stop: its result shows instead.
                 if (!reader.IsFlashing && !IsClosing)
                 {
@@ -169,7 +156,7 @@ public sealed partial class MainViewModel : LocalizedObject
 
         if (reader.IsFlashing)
         {
-            FromView.Apply(() => Show(FirmwareNav));
+            FromView.Apply(ShowFirmwarePage);
             return true;
         }
 
@@ -264,25 +251,5 @@ public sealed partial class MainViewModel : LocalizedObject
 
     private void ShowReaderPage() => Show(ReaderNav);
 
-    /// <summary>
-    /// Tells the platform that an update runs and how far it is, or that none does, each time that changes: a phone
-    /// that went to sleep, or an app Android stopped in the background, would stop the update with it. Called on every
-    /// change of the firmware page (its progress, the language) and of <see cref="ReaderService.IsFlashing"/>; only a
-    /// different notice reaches the platform.
-    /// </summary>
-    private void ShowUpdate()
-    {
-        var notice = reader.IsFlashing
-            ? new UpdateNotice(
-                Localizer.Instance["Firmware_NoticeChannel"],
-                Localizer.Instance["Firmware_NoticeTitle"],
-                Localizer.Instance["Firmware_NoticeText"],
-                (int)updates.Percent)
-            : null;
-        if (notice != updateShown)
-        {
-            updateShown = notice;
-            platform.ShowUpdate(notice, () => Dispatcher.UIThread.Post(updates.Unguarded));
-        }
-    }
+    private void ShowFirmwarePage() => Show(FirmwareNav);
 }

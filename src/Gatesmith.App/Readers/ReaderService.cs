@@ -274,7 +274,7 @@ public sealed partial class ReaderService(
             throw new ArgumentException("a parameters card carries only its own switches", nameof(card));
         }
 
-        return ChangeCoreAsync(
+        return ChangeAsync(
             device,
             null,
             _ => true,
@@ -451,21 +451,11 @@ public sealed partial class ReaderService(
     /// <summary>
     /// Runs a change: refuses unless the last read is up to date, still <paramref name="device"/> with
     /// <paramref name="before"/>, and passes <paramref name="holds"/>; then backs <paramref name="before"/> up, writes,
-    /// then reads the reader again (marking the last read stale if that fails after a send).
+    /// then reads the reader again (marking the last read stale if that fails after a send). <paramref name="before"/>
+    /// is null only for a parameters card: there are no settings to back up, and the last read need only be the same
+    /// reader.
     /// </summary>
-    private Task<ChangeApply<T>?> ChangeAsync<T>(
-        DeviceInfo device,
-        ParamBlock before,
-        Func<ReadResult, bool> holds,
-        Func<ReaderConnection, Task<T>> send,
-        Func<T, (WriteOutcome Outcome, bool ReadBack)> outcome)
-        where T : class => ChangeCoreAsync(device, before, holds, send, outcome);
-
-    /// <summary>
-    /// <see cref="ChangeAsync{T}"/>, which backs up <paramref name="before"/>; null only for a parameters card, which
-    /// has no settings to back up and is checked against the reader alone.
-    /// </summary>
-    private async Task<ChangeApply<T>?> ChangeCoreAsync<T>(
+    private async Task<ChangeApply<T>?> ChangeAsync<T>(
         DeviceInfo device,
         ParamBlock? before,
         Func<ReadResult, bool> holds,
@@ -534,22 +524,17 @@ public sealed partial class ReaderService(
             return Stopped(ApplyStep.Save, unsaved, unsaved.Cause ?? string.Empty);
         }
 
-        // The record or its traffic log stopped while the write ran: what it did is not all recorded.
-        bool Unrecorded() => c.Steps.Failure is not null || c.WriteBlocker is not null;
-
         try
         {
             var w = await send(c);
             var (ended, readBack) = outcome(w);
-            return ChangeApply<T>.Sent(device, before, w, ended, readBack, Unrecorded());
+            return ChangeApply<T>.Sent(device, before, w, ended, readBack, c.WriteBlocker is not null);
         }
         catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
         {
-            // A parameters card stops between codes once the record or its log stopped: that is the cause to show.
-            var problem = e.InnerException is WriteNotRecordedException stopped
-                ? new Problem("Apply_NoRecord", c.WriteBlocker ?? stopped.Message)
-                : Describe(e);
-            return ChangeApply<T>.Unconfirmed(device, before, problem, Unrecorded());
+            // The record or its traffic log stopped while the write ran (a parameters card sends no more codes then):
+            // what it did is not all recorded.
+            return ChangeApply<T>.Unconfirmed(device, before, Describe(e), c.WriteBlocker is not null);
         }
         catch (DeviceException e)
         {

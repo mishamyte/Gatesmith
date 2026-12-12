@@ -215,11 +215,9 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public bool CanChange => reader.Last is { Device.Model: not null, Capabilities.ReadsParams: true };
 
     /// <summary>What to know about this read: out of date, settings not read, or what Gatesmith cannot do.</summary>
-    public string? Note => (reader.Last, reader.State) switch
+    public string? Note => UpdateNoteOf(reader, "Reader_NoteUpdateMode") ?? (reader.Last, reader.State) switch
     {
-        // An unfinished update comes first: a reader left in update mode may not answer a read at all.
-        (_, ReaderState.UpdateModeStuck) => L["Firmware_BootModeStuck"],
-        (_, ReaderState.UpdateMode) => L["Reader_NoteUpdateMode"],
+        // An update comes first (above): a reader left in update mode may not answer a read at all.
         (null, _) => null,
         (_, ReaderState.Stale) => L["Reader_NoteStale"],
         ({ Device.Model: null }, _) => L["Reader_NoteUnknown"],
@@ -236,14 +234,12 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
     /// <summary>Reading again mends what the note says: a stale read, or settings refused or cut short.</summary>
     public bool NoteOffersRead =>
-        Note is not null && (reader.State == ReaderState.Stale || (reader.State == ReaderState.Current
-            && reader.Last is { Params: null, ParamsRead: BlockRead.Refused or BlockRead.TooShort }));
+        Note is not null && !reader.IsFlashing && (reader.State == ReaderState.Stale
+            || (reader.State == ReaderState.Current
+                && reader.Last is { Params: null, ParamsRead: BlockRead.Refused or BlockRead.TooShort }));
 
-    /// <summary>
-    /// An update did not finish and may start again here: the note leads to the Firmware page. Not when it cannot
-    /// start here (<see cref="ReaderState.UpdateModeStuck"/>), which the note says.
-    /// </summary>
-    public bool NoteOffersUpdate => reader.State == ReaderState.UpdateMode;
+    /// <summary>The note leads to the Firmware page: <see cref="MayFinishUpdate"/>.</summary>
+    public bool NoteOffersUpdate => MayFinishUpdate(reader);
 
     /// <summary>The raw identity and replies, with technical details on.</summary>
     public string? Technical => preferences.Current.ShowTechnical && reader.Last is { } r
@@ -275,6 +271,26 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     internal static string ModelText(DeviceInfo d) => d.Model is { } m ? ModelName.Display(m) : L["Reader_Unknown"];
 
     internal static string FirmwareText(DeviceInfo d) => L.Format("Reader_Firmware", d.Firmware);
+
+    /// <summary>
+    /// What a firmware update means for the reader now: one runs; or one did not finish, so the reader may wait in
+    /// update mode (<paramref name="waitingKey"/>: the page's words), and maybe none can start here. Null when neither.
+    /// </summary>
+    internal static string? UpdateNoteOf(ReaderService reader, string waitingKey) =>
+        reader.IsFlashing ? L["Reader_NoteUpdating"]
+        : reader.State switch
+        {
+            ReaderState.UpdateMode => L[waitingKey],
+            ReaderState.UpdateModeStuck => L["Firmware_BootModeStuck"],
+            _ => null,
+        };
+
+    /// <summary>
+    /// An update did not finish and may start again here (not while one runs): a page may lead to the Firmware page.
+    /// Not when it cannot start here (<see cref="ReaderState.UpdateModeStuck"/>), which the note says.
+    /// </summary>
+    internal static bool MayFinishUpdate(ReaderService reader) =>
+        reader.State == ReaderState.UpdateMode && !reader.IsFlashing;
 
     /// <summary>Why a read that asked for the parameters has none: refused, or too short. Null otherwise.</summary>
     internal static string? ParamsNote(ReadResult r) => r switch

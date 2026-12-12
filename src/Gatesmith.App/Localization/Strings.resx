@@ -288,9 +288,6 @@
   <data name="StepState_Unknown" xml:space="preserve">
     <value>No answer</value>
   </data>
-  <data name="StepState_Active" xml:space="preserve">
-    <value>Running</value>
-  </data>
   <data name="StepState_NotReached" xml:space="preserve">
     <value>Not reached</value>
   </data>
@@ -454,7 +451,7 @@
     <value>Read back differently: expected, then what the reader holds.</value>
   </data>
   <data name="Result_Unrecorded" xml:space="preserve">
-    <value>The session record stopped during the change, so the record of it is incomplete.</value>
+    <value>The session record or its log stopped during the change, so the record of it is incomplete.</value>
   </data>
   <data name="Error_ListPorts" xml:space="preserve">
     <value>The list of ports could not be read.</value>
@@ -1151,6 +1148,9 @@
   </data>
   <data name="Firmware_BootModeStuck" xml:space="preserve">
     <value>The reader may wait in update mode and won't read cards until an update finishes. Gatesmith can't start the update again here: the connection closed or its record stopped.</value>
+  </data>
+  <data name="Reader_NoteUpdating" xml:space="preserve">
+    <value>The reader's firmware is being updated. Wait until the update ends: the Firmware page shows how far it is.</value>
   </data>
   <data name="Reader_NoteUpdateMode" xml:space="preserve">
     <value>An update did not finish: the reader may wait in update mode and won't read cards. Start the update again on the Firmware page.</value>

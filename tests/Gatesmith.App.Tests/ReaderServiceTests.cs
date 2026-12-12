@@ -587,7 +587,7 @@ public sealed class ReaderServiceTests : IDisposable
     public async Task A_record_that_stops_during_the_write_marks_it_unrecorded_and_stops_the_next()
     {
         var service = await Connected();
-        var steps = Path.Combine(new SessionStore(temp.Path).List().ShouldHaveSingleItem().Folder, SessionFiles.Steps);
+        var steps = temp.StepsFile();
         ports.Reader.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
         try
         {
@@ -946,7 +946,7 @@ public sealed class ReaderServiceTests : IDisposable
     {
         ports.Reader = new SimReader(SimReader.Z2);
         var service = await Connected();
-        var steps = Path.Combine(new SessionStore(temp.Path).List().ShouldHaveSingleItem().Folder, SessionFiles.Steps);
+        var steps = temp.StepsFile();
         ports.Reader.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
         try
         {
@@ -965,25 +965,19 @@ public sealed class ReaderServiceTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task A_traffic_log_that_stops_between_card_codes_stops_the_card_and_names_the_record()
+    [WindowsFact]
+    public async Task A_traffic_log_that_stops_between_card_codes_stops_the_card_unrecorded()
     {
-        if (!FileLock.Works)
-        {
-            return;
-        }
-
         ports.Reader = new SimReader(SimReader.Z2);
         var service = await Connected();
-        var folder = new SessionStore(temp.Path).List().ShouldHaveSingleItem().Folder;
-        using var traffic = new FileLock(Path.Combine(folder, SessionFiles.Traffic));
+        using var traffic = new FileLock(temp.TrafficFile());
         ports.Reader.AfterWrite = _ => traffic.Take();
 
         var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
 
         made!.Outcome.ShouldBe(WriteOutcome.Unconfirmed);
         made.Unrecorded.ShouldBeTrue();
-        made.Problem!.Key.ShouldBe("Apply_NoRecord");
+        made.Problem!.Cause.ShouldNotBeNull().ShouldContain("nothing more was sent");
         ports.Reader.Codes.ShouldBe("01");
         var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
         (session.LastWrite, session.Outcome).ShouldBe((WriteKind.ParametersCard, WriteOutcome.Unconfirmed));

@@ -76,6 +76,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Named<TextBlock>(window, "ElapsedText").Text.ShouldBe("Elapsed 1:05");
         Named<TextBlock>(window, "TimeLeft").Text.ShouldBe("Time left about 1:00");
         Named<TextBlock>(window, "PercentText").Text.ShouldBe("52%");
+        Page(vm).Stages.Select(s => s.State)
+            .ShouldBe([StepState.Done, StepState.Active, StepState.NotReached, StepState.NotReached]);
         Named<Button>(window, "Stop").IsEffectivelyVisible.ShouldBeTrue();
         vm.Reader.IsBusy.ShouldBeTrue();
         Snapshot(window, "Light-English-firmware-progress");
@@ -174,6 +176,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
 
         Click(window, Named<Button>(window, "Again"));
+        Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible.ShouldBeTrue();
         Named<NoticeCard>(window, "InUpdateMode").Text.ShouldStartWith("The reader may wait in update mode");
         Named<NoticeCard>(window, "Stale").IsVisible.ShouldBeFalse();
         Named<Button>(window, "NoticeFinishUpdate").IsVisible.ShouldBeFalse();
@@ -266,8 +269,18 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "BackToReader"));
         Named<NoticeCard>(window, "Note").Text.ShouldEndWith(StuckEnding);
         Named<Button>(window, "FinishUpdate").IsEffectivelyVisible.ShouldBeFalse();
+        Action<Window>[] pages = [ShowSettings, ShowFilters];
+        foreach (var show in pages)
+        {
+            show(window);
+            Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible.ShouldBeTrue();
+            Named<NoticeCard>(window, "InUpdateMode").Text.ShouldEndWith(StuckEnding);
+            Named<Button>(window, "NoticeFinishUpdate").IsVisible.ShouldBeFalse();
+        }
+
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
+        Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible.ShouldBeTrue();
         Named<NoticeCard>(window, "InUpdateMode").Text.ShouldEndWith(StuckEnding);
         Named<Button>(window, "NoticeFinishUpdate").IsVisible.ShouldBeFalse();
         Named<TextBlock>(window, "RecordProblem").Text.ShouldNotBeNull();
@@ -488,7 +501,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     public Task A_phone_that_will_not_run_the_update_off_screen_says_to_stay_on_it_until_it_ends() => Run(temp =>
     {
         var platform = new FakePlatform { Firmware = MatrixFile };
-        var (window, _, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
+        var (window, vm, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
         Click(window, Named<Button>(window, "Start"));
@@ -507,9 +520,42 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeFalse();
 
         // The next update starts without it.
+        Click(window, Named<Button>(window, "Again"));
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
+        vm.Reader.IsFlashing.ShouldBeTrue();
         Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeFalse();
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+    });
+
+    [Fact]
+    public Task While_an_update_runs_again_the_other_pages_say_it_runs_not_that_it_did_not_finish() => Run(temp =>
+    {
+        var (window, vm, _) = Stopped(temp);
+        Click(window, Named<Button>(window, "Again"));
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        (vm.Reader.IsFlashing, vm.Reader.State).ShouldBe((true, ReaderState.UpdateMode));
+
+        Action<Window>[] pages = [ShowSettings, ShowFilters];
+        foreach (var show in pages)
+        {
+            show(window);
+            var notice = Named<NoticeCard>(window, "InUpdateMode");
+            notice.IsEffectivelyVisible.ShouldBeTrue();
+            notice.Text.ShouldStartWith("The reader's firmware is being updated");
+            Named<Button>(window, "NoticeFinishUpdate").IsVisible.ShouldBeFalse();
+            Named<NoticeCard>(window, "Stale").IsVisible.ShouldBeFalse();
+        }
+
+        ShowReader(window);
+        Named<NoticeCard>(window, "Note").Text.ShouldStartWith("The reader's firmware is being updated");
+        Named<Button>(window, "FinishUpdate").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Button>(window, "NoteReadAgain").IsEffectivelyVisible.ShouldBeFalse();
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
     });
 
     /// <summary>The screen may sleep again however an update ends: done, failed, or with the link lost.</summary>

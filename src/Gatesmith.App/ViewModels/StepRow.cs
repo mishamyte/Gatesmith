@@ -3,7 +3,7 @@ namespace Gatesmith.App.ViewModels;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Readers;
 
-/// <summary>One step of applying a change, and how it ended.</summary>
+/// <summary>One step of applying a change, and how it ended (never <see cref="StepState.Active"/>).</summary>
 public sealed class StepRow(ApplyStep step, StepState state) : LocalizedObject
 {
     public StepState State { get; } = state;
@@ -21,7 +21,6 @@ public sealed class StepRow(ApplyStep step, StepState state) : LocalizedObject
         StepState.Done => "StepState_Done",
         StepState.Failed => "StepState_Failed",
         StepState.Unknown => "StepState_Unknown",
-        StepState.Active => "StepState_Active",
         _ => "StepState_NotReached",
     }];
 }

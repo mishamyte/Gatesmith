@@ -288,9 +288,6 @@
   <data name="StepState_Unknown" xml:space="preserve">
     <value>Без відповіді</value>
   </data>
-  <data name="StepState_Active" xml:space="preserve">
-    <value>Триває</value>
-  </data>
   <data name="StepState_NotReached" xml:space="preserve">
     <value>Не дійшло</value>
   </data>
@@ -454,7 +451,7 @@
     <value>Прочитано інакше: очікуване, а потім те, що має зчитувач.</value>
   </data>
   <data name="Result_Unrecorded" xml:space="preserve">
-    <value>Запис сеансу зупинився під час зміни, тож її запис неповний.</value>
+    <value>Запис сеансу або його журнал зупинився під час зміни, тож її запис неповний.</value>
   </data>
   <data name="Error_ListPorts" xml:space="preserve">
     <value>Не вдалося прочитати список портів.</value>
@@ -1151,6 +1148,9 @@
   </data>
   <data name="Firmware_BootModeStuck" xml:space="preserve">
     <value>Зчитувач може чекати в режимі оновлення й не читає карток, доки оновлення не завершиться. Gatesmith не може почати оновлення ще раз тут: з'єднання закрито або його запис зупинився.</value>
+  </data>
+  <data name="Reader_NoteUpdating" xml:space="preserve">
+    <value>Прошивка зчитувача оновлюється. Зачекайте, доки оновлення завершиться: сторінка «Прошивка» показує, скільки лишилося.</value>
   </data>
   <data name="Reader_NoteUpdateMode" xml:space="preserve">
     <value>Оновлення не завершилося: зчитувач може чекати в режимі оновлення й не читає карток. Почніть оновлення ще раз на сторінці «Прошивка».</value>

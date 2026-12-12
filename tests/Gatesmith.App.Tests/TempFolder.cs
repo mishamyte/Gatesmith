@@ -16,6 +16,10 @@ public sealed class TempFolder : IDisposable
     public string StepsFile() =>
         Directory.GetFiles(Path, SessionFiles.Steps, SearchOption.AllDirectories).Single();
 
+    /// <summary>The traffic log of the one session recorded under this folder.</summary>
+    public string TrafficFile() =>
+        Directory.GetFiles(Path, SessionFiles.Traffic, SearchOption.AllDirectories).Single();
+
     /// <summary>A failed cleanup must not replace the test's own result.</summary>
     public void Dispose()
     {

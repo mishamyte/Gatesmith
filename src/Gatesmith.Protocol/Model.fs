@@ -200,7 +200,8 @@ type Capabilities =
         HidAnalysisVisible: bool
     }
 
-    /// The reader takes its filters only from a parameters card's codes (a Z-2 of model 10 or 11, B §5.5).
+    /// The reader takes a parameters card's 1F codes and writes them on a key card for other readers; it sets no
+    /// filters of its own (a Z-2 of model 10 or 11, B §5.5).
     member c.MakesCards = c.FilterWrite = FilterWriteKind.OpCodes
 
 [<RequireQualifiedAccess>]

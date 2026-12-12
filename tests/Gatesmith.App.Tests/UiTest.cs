@@ -154,8 +154,9 @@ public abstract class UiTest(UiSession ui)
         return back.Handled;
     }
 
-    /// <summary>A control of that name shows: false too when none is laid out, as under a hidden parent.</summary>
-    /// <summary>The reader notices (connect, read again, what the read lacks) of the page shown.</summary>
+    /// <summary>
+    /// The reader notices of the page shown: connect, read again, an update running or unfinished, what the read lacks.
+    /// </summary>
     protected static ReaderNoticesView Notices(Visual root) =>
         root.GetVisualDescendants().OfType<ReaderNoticesView>().Single();
 

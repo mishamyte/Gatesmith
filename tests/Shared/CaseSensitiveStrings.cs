@@ -3,9 +3,11 @@ namespace Gatesmith;
 using Shouldly;
 
 /// <summary>
-/// Shouldly's string checks, case-sensitive: its own ignore case unless given <see cref="Case.Sensitive"/>. In the
-/// root namespace, so the tests' namespaces find these before Shouldly's (a global using); a call that names its
-/// <see cref="Case"/> or a message still reaches Shouldly's. Linked into each C# test project.
+/// Shouldly's ShouldContain, ShouldStartWith and ShouldEndWith given only the expected text, case-sensitive: Shouldly's
+/// own ignore case unless given <see cref="Case.Sensitive"/>. In <c>Gatesmith</c>, which encloses every test namespace,
+/// so these are found before Shouldly's global using (a test file must not add its own <c>using Shouldly;</c>); a
+/// call that names a <see cref="Case"/> or a message still reaches Shouldly's. Every C# test project compiles it
+/// (Directory.Build.props).
 /// </summary>
 [ShouldlyMethods]
 public static class CaseSensitiveStrings

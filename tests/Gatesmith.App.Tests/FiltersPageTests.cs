@@ -77,6 +77,8 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var review = Named<ReviewCard>(window, "CardReviewCard");
         review.IsEffectivelyVisible.ShouldBeTrue();
         Rows(window, "CardChanges").ShouldBe(["OTP 1", "On", "Off", "MF3", "On", "Off"]);
+        var caption = Named<TextBlock>(Named<ChangeList>(window, "CardChanges"), "PART_Caption");
+        (caption.IsEffectivelyVisible, caption.Text).ShouldBe((true, "Not at the factory setting:"));
         ports.Reader!.Commands.ShouldNotContain(Command.Z2FilterCode);
         Snapshot(window, "Light-English-filters-card-review");
 
@@ -209,18 +211,12 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Named<Border>(window, "CardResult").IsEffectivelyVisible.ShouldBeFalse();
     });
 
-    [Fact]
+    [WindowsFact]
     public Task A_record_that_stops_between_card_codes_says_so_instead_of_a_lost_answer() => Run(temp =>
     {
-        if (!FileLock.Works)
-        {
-            return;
-        }
-
         var sim = new SimReader(SimReader.Z2);
         var (window, _, _) = Connect(temp, sim);
-        var folder = new SessionStore(temp.Path).List().ShouldHaveSingleItem().Folder;
-        using var traffic = new FileLock(Path.Combine(folder, SessionFiles.Traffic));
+        using var traffic = new FileLock(temp.TrafficFile());
         sim.AfterWrite = _ => traffic.Take();
         ShowFilters(window);
 
@@ -230,7 +226,9 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         sim.Codes.ShouldBe("01");
         Said(window, "CardHeadline")
             .ShouldStartWith("Some codes went out, then the session record stopped");
-        Named<TextBlock>(window, "CardNote").Text.ShouldStartWith("The session record stopped");
+
+        // The headline says the record stopped: the note does not say it again.
+        Named<TextBlock>(window, "CardNote").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]

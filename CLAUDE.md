@@ -98,18 +98,18 @@ dotnet tool restore && dotnet fantomas src tests                                
    reading again). The Firmware page checks a file against the reader
    read last and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date
    and the file is for the reader or may be (`Unsure`); after an unfinished update the same reader may start again, as
-   it may wait in update mode (`ReaderService.State`, which the Reader and Firmware pages show); a lost link closes the
-   connection; `FlashRun` is the result). Closing the window during an update asks first (`MainViewModel.MayClose`, on
-   `ReaderService.IsFlashing`); its Stop and close stops the update (`ReaderService.StopFlashAsync`), waits for its end,
-   at most `MainViewModel.StopLimit`, then closes. While an update runs the app tells the platform how far it is
-   (`IPlatform.ShowUpdate`, an `UpdateNotice`): on Android the screen stays on and `UpdateService`, a foreground service
-   of type `connectedDevice` with a partial wake lock, shows it as a notification and keeps the app running and the
-   phone awake off screen (started with `StartService` from the tap; a refused foreground stops it, is logged, and the
-   Firmware page says to stay on screen); the back button goes back to the update (`MainViewModel.Back`, which on
-   Preferences, at any time, goes back to the page shown before). History
-   copies in the folders an older Gatesmith kept
-   (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown; the Reader page lists this run's
-   last changes (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`), and the archive, a
+   it may wait in update mode (`ReaderService.State`, which the Reader, Settings, Filters and Firmware pages show); a
+   lost link closes the connection; `FlashRun` is the result). Closing the window during an update asks first
+   (`MainViewModel.MayClose`, on `ReaderService.IsFlashing`); its Stop and close stops the update
+   (`ReaderService.StopFlashAsync`), waits for its end, at most `MainViewModel.StopLimit`, then closes. While an update
+   runs the app tells the platform how far it is (`FirmwarePageViewModel` calls `IPlatform.ShowUpdate`, an
+   `UpdateNotice`): on Android the screen stays on and `UpdateService`, a foreground service of type `connectedDevice`
+   with a partial wake lock, shows it as a notification and keeps the app running and the phone awake off screen
+   (started with `StartService` from the tap; a refused foreground stops it, is logged, and the Firmware page says to
+   stay on screen); the back button goes back to the update (`MainViewModel.Back`, which on Preferences, at any time,
+   goes back to the page shown before). History copies in the folders an older Gatesmith kept (`ImportLegacy`, as the
+   CLI does) and reads the session store each time it is shown; the Reader page lists this run's last changes
+   (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`), and the archive, a
    session opened as a timeline and exported as a zip; the record keeps English text, which `RecordTexts` reads back
    into the app's words. Its restore stages the change back to a backup on the Settings page (`StageRestore`), only for
    a reader of the backup's model and firmware, checked again on Go on, and asks first unless the change's recorded
@@ -157,7 +157,8 @@ dotnet tool restore && dotnet fantomas src tests                                
 - xUnit + **Unquote** (`test <@ … @>`, `raises<…>`), FsCheck for invariants. The C# test projects (App, Cli, Usb.Ftdi)
   assert with **Shouldly** (`x.ShouldBe(y)`, `Should.Throw<…>`, which also takes a derived exception). Its string
   `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case, so `tests/Shared/CaseSensitiveStrings.cs` (linked
-  into each C# test project) makes the two-argument calls case-sensitive; keep `?.` out of a receiver
+  into each C# test project by `Directory.Build.props`) makes the calls given only the expected text case-sensitive, so
+  no test file may add its own `using Shouldly;` (`TestSourceTests` checks); keep `?.` out of a receiver
   (`(a?.B).ShouldBe(c)`, or the assertion is skipped when `a` is null); `ShouldBeAssignableTo` passes on null, so chain
   `ShouldNotBeNull()` first. `Gatesmith.Cli.Tests` reaches `internal` helpers
   (`Run.PickPort`, `SerialPorts.RealPath`) through `InternalsVisibleTo`.

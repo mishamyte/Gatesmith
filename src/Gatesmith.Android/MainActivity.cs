@@ -34,8 +34,8 @@ public sealed class MainActivity : AvaloniaMainActivity
 
     /// <summary>
     /// Shows a running firmware update (<see cref="UpdateService"/>, which keeps the app running) and keeps the screen
-    /// on for it, on the UI thread; null when it ended. Calls <paramref name="unguarded"/> when Android does not let
-    /// the update go on off screen.
+    /// on for it; null when it ended. Calls <paramref name="unguarded"/> when the update cannot go on off screen.
+    /// Called on the UI thread.
     /// </summary>
     public static void ShowUpdate(UpdateNotice? notice, Action unguarded)
     {

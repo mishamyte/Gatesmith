@@ -75,7 +75,7 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
         { Write.NeedsObjectCard: true } => "Card_NoObject",
         { Outcome: WriteOutcome.Refused } => "Card_Refused",
         { Outcome: WriteOutcome.RefusedUnchecked } => "Card_Partly",
-        { Problem.Key: "Apply_NoRecord" } => "Card_RecordStopped",
+        { Outcome: WriteOutcome.Unconfirmed, Unrecorded: true } => "Card_RecordStopped",
         _ => "Card_NoAnswer",
     }];
 
@@ -93,8 +93,10 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
         _ => null,
     };
 
-    /// <summary>Says when the session record stopped while the codes went out.</summary>
-    public string? Note => made is { Unrecorded: true } ? L["Result_Unrecorded"] : null;
+    /// <summary>Says when the session record stopped while the codes went out, unless the headline says so.</summary>
+    public string? Note => made is { Unrecorded: true, Outcome: not WriteOutcome.Unconfirmed }
+        ? L["Result_Unrecorded"]
+        : null;
 
     /// <summary>The card's codes and how many the Z-2 accepted, with technical details on.</summary>
     public string? Codes => technical() && made?.Write is { } w

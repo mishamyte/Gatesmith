@@ -48,6 +48,20 @@ type private HookLog(hook: HookLog -> unit) =
 
         member this.Failure = this.Failure
 
+/// A traffic log that throws `e` as the n-th 1F frame (from 1) is logged, before it goes out: a bug.
+type private TxThrowingLog(n: int, e: exn) =
+    let mutable seen = 0
+
+    interface ITrafficLog with
+        member _.Write entry =
+            if entry.Direction = TrafficDirection.Tx && entry.Command = Command.Z2FilterCode then
+                seen <- seen + 1
+
+                if seen = n then
+                    raise e
+
+        member _.Failure = null
+
 [<Fact>]
 let ``every code accepted: 28, then each code once and in order; the Z-2 waits for a card`` () =
     task {
@@ -156,6 +170,24 @@ let ``the link lost between two codes: WriteUnconfirmed, as the first went out``
 
         test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf l = [ "01" ] @>
         test <@ e.Message.StartsWith "1 of 8 codes accepted" @>
+        test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
+    }
+
+[<Fact>]
+let ``a bug before the second code went out: WriteUnconfirmed, and only the first code is sent`` () =
+    task {
+        let log = TxThrowingLog(2, InvalidOperationException "a bug")
+
+        let s, link =
+            sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
+
+        let! e =
+            Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
+                Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
+
+        test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf link = [ "01" ] @>
+        test <@ e.Message.EndsWith "InvalidOperationException: a bug" @>
+        test <@ e.InnerException :? InvalidOperationException @>
         test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
     }
 

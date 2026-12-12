@@ -47,7 +47,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         Rows = [.. Listed.Select(f => new FilterRow(this, f))];
         Card = new ParametersCardViewModel(reader, () => Technical);
 
-        // A card's result stays on show after a read that failed: the page follows the card's state too.
+        // A card's result stays on show after a failed read or a lost link: the page follows the card's state too.
         Card.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsCard));
         reader.PropertyChanged += (_, e) => ReaderChanged(e.PropertyName);
         preferences.PropertyChanged += (_, _) =>
@@ -112,8 +112,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     public bool NoneOn => NowSet is { } s && !FilterFields.All.Any(s.Get);
 
     /// <summary>
-    /// The page shows the parameters card (<see cref="Card"/>): a Z-2 desktop reader was read and is up to date, or the
-    /// card's result stays on show after a read that failed.
+    /// The page shows the parameters card (<see cref="Card"/>): a Z-2 that makes cards (model 10 or 11) was read and is
+    /// up to date, or a card's result shows, which stays until another reader is read (after a failed read or a lost
+    /// link too).
     /// </summary>
     public bool IsCard =>
         (ReadNote is null && Last is { } r && r.Capabilities.MakesCards && !IsStale) || Card.IsResult;

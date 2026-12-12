@@ -570,7 +570,6 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
     });
 
-    /// <summary>The text blocks of a list of changes, in order: caption, before, after.</summary>
     private static Color Color(IBrush? brush) =>
         brush.ShouldNotBeNull().ShouldBeAssignableTo<ISolidColorBrush>()!.Color;
 

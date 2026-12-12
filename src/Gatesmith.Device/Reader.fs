@@ -217,12 +217,11 @@ type ParametersCardResult =
         elif r.Accepted = 0 then WriteOutcome.Refused
         else WriteOutcome.RefusedUnchecked
 
-/// A parameters card that stopped with no answer, or after its first code went out (WriteUnconfirmed): how many codes
-/// the Z-2 accepted, and `Sent`, the 1F frames that went out or may have, for the record.
-type ParametersCardUnconfirmedException(message: string, accepted: int, sent: byte[][], inner: exn) =
+/// A parameters card that stopped with no answer, or after its first code went out (WriteUnconfirmed): its message
+/// says how many codes the Z-2 accepted, and `Sent` lists the 1F frames that went out or may have, for the record.
+type ParametersCardUnconfirmedException(message: string, sent: byte[][], inner: exn) =
     inherit DeviceException(ErrorCode.WriteUnconfirmed, message, inner)
 
-    member _.Accepted = accepted
     member _.Sent = sent
 
 /// Operations built from the protocol core. Each holds the session lock for its whole run.
@@ -572,12 +571,11 @@ type Reader(session: Session) =
             let mutable accepted = 0
             let mutable status = Status.Ok
 
-            // `out`: how many frames went out: the one being sent too when it got no answer, or may have gone out;
-            // not when the link was lost or the log stopped before it.
+            // `out`: how many frames went out: the one being sent too when it got no answer; not when it failed
+            // before going out.
             let partly (why: string) (inner: exn) (out: int) =
                 ParametersCardUnconfirmedException(
                     $"{accepted} of {frames.Length} codes accepted, then {why}",
-                    accepted,
                     Array.truncate out frames,
                     inner
                 )
@@ -592,13 +590,16 @@ type Reader(session: Session) =
                         with
                         | :? DeviceException as e when e.Code = ErrorCode.WriteUnconfirmed ->
                             return raise (partly e.Message e (accepted + 1))
-                        | :? DeviceException as e when accepted > 0 -> return raise (partly e.Message e accepted)
-                        | :? WriteNotRecordedException as e when accepted > 0 ->
-                            return raise (partly $"nothing more was sent: {e.Message}" e accepted)
-                        // Outside the link's contract: the frame may have gone out, as Session counts whatever a link
-                        // throws once a write started.
+                        // Session makes whatever a started write throws WriteUnconfirmed: anything else came before
+                        // this frame went out (a lost link, the record or its log stopped, a bug).
                         | e when accepted > 0 ->
-                            return raise (partly $"{e.GetType().Name}: {e.Message}" e (accepted + 1))
+                            let why =
+                                match e with
+                                | :? DeviceException -> e.Message
+                                | :? WriteNotRecordedException -> $"nothing more was sent: {e.Message}"
+                                | _ -> $"{e.GetType().Name}: {e.Message}"
+
+                            return raise (partly why e accepted)
                     }
 
                 status <- r.Status

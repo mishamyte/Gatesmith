@@ -662,7 +662,7 @@ let ``an unconfirmed parameters card is recorded with only the frames that went 
         let frames = FilterWrite.cardFrames card
 
         let e =
-            ParametersCardUnconfirmedException("1 of 8 codes accepted, then no reply", 1, frames[..1], exn "no reply")
+            ParametersCardUnconfirmedException("1 of 8 codes accepted, then no reply", frames[..1], exn "no reply")
 
         let write = s.RecordWriteAsync(Task.FromException<ParametersCardResult> e, card)
 

@@ -6,6 +6,12 @@ public sealed class FtdiLinkTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
 
+    /// <summary>tests/Shared/CaseSensitiveStrings.cs reaches this project: a check given only the text minds case.
+    /// </summary>
+    [Fact]
+    public void A_string_check_given_only_the_text_minds_case() =>
+        Should.Throw<ShouldAssertException>(() => "Read again".ShouldStartWith("read"));
+
     [Fact]
     public async Task Open_sets_9600_8N1_without_flow_control_or_DTR_and_RTS_then_purges()
     {

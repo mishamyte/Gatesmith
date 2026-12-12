@@ -30,8 +30,8 @@ public sealed class UpdateService : Service
     /// <summary>The update shown last; null while none runs.</summary>
     private static UpdateNotice? asked;
 
-    /// <summary>Whom to tell that the running update cannot go on off screen.</summary>
-    private static Action? unguarded;
+    /// <summary>Whom to tell that the running update cannot go on off screen; null while none runs.</summary>
+    private static Action? refused;
 
     /// <summary>The service, once Android started it in the foreground.</summary>
     private static UpdateService? running;
@@ -56,25 +56,33 @@ public sealed class UpdateService : Service
 
     /// <summary>
     /// Starts the service as an update starts, shows how far it is, and stops it as it ends (null); calls
-    /// <paramref name="refused"/> when Android does not let it keep the update going off screen.
+    /// <paramref name="unguarded"/> when the service cannot start, or Android does not let it keep the update going
+    /// off screen.
     /// </summary>
     /// <returns>Whether an update started or ended.</returns>
-    public static bool Show(UpdateNotice? notice, Action refused)
+    public static bool Show(UpdateNotice? notice, Action unguarded)
     {
         UpdateNotice? before;
         UpdateService? service;
         lock (Gate)
         {
-            (before, asked, service, unguarded) = (asked, notice, running, refused);
+            (before, asked, service, refused) = (asked, notice, running, notice is null ? null : unguarded);
         }
 
         var context = Application.Context;
+        var starting = before is null && notice is not null;
         try
         {
             switch (before, notice)
             {
                 case (null, not null):
-                    context.StartService(new Intent(context, typeof(UpdateService)));
+                    // Null when Android found no such service: nothing keeps the update going then.
+                    if (context.StartService(new Intent(context, typeof(UpdateService))) is null)
+                    {
+                        Warn("Android did not find the update service", null);
+                        unguarded();
+                    }
+
                     break;
                 case (not null, null):
                     context.StopService(new Intent(context, typeof(UpdateService)));
@@ -86,11 +94,12 @@ public sealed class UpdateService : Service
         }
         catch (Exception e)
         {
-            // Called inside the update's start and end: nothing may throw into them.
+            // Called as the update starts, goes and ends: nothing may throw into it. Only a failed start leaves the
+            // update unguarded; a failed progress or end leaves the notification as it was.
             Warn("The update service could not start, stop or show the update", e);
-            if (notice is not null)
+            if (starting)
             {
-                refused();
+                unguarded();
             }
         }
 
@@ -102,10 +111,10 @@ public sealed class UpdateService : Service
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
         UpdateNotice? notice;
-        Action? refused;
+        Action? unguarded;
         lock (Gate)
         {
-            (notice, refused) = (asked, unguarded);
+            (notice, unguarded) = (asked, refused);
         }
 
         // The update ended before Android started the service.
@@ -129,8 +138,8 @@ public sealed class UpdateService : Service
         catch (Exception e)
         {
             Warn("Android did not let the update run in the foreground", e);
-            refused?.Invoke();
             StopSelf();
+            unguarded?.Invoke();
             return StartCommandResult.NotSticky;
         }
 
@@ -171,7 +180,7 @@ public sealed class UpdateService : Service
     }
 
     /// <summary>Records in app.log and logcat what Android refused for an update, which goes on without it.</summary>
-    internal static void Warn(string what, Exception e)
+    internal static void Warn(string what, Exception? e)
     {
         Logger.TryGet(LogEventLevel.Warning, "Android")?.Log(null, "{What}: {Error}", what, e);
         global::Android.Util.Log.Warn("Gatesmith", $"{what}: {e}");

@@ -1,6 +1,7 @@
 namespace Gatesmith.App.ViewModels;
 
 using System.Globalization;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Readers;
@@ -20,6 +21,9 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
 
     private readonly ReaderService reader;
     private readonly IPlatform platform;
+
+    /// <summary>What the platform calls when it cannot keep the running update going off screen.</summary>
+    private readonly Action unguardedOffScreen;
     private string? fileName;
     private RomImage? image;
     private Problem? fileProblem;
@@ -30,18 +34,23 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     /// <summary>The platform cannot keep the running update going while the app is off screen.</summary>
     private bool unguarded;
 
+    /// <summary>What the platform was told of the running update last; null while none runs.</summary>
+    private UpdateNotice? updateShown;
+
     /// <summary>How many reads had worked (<see cref="ReaderService.Reads"/>) as <see cref="run"/> ended.</summary>
     private int readsAtEnd;
 
     public FirmwarePageViewModel(
         ReaderService reader, PreferencesViewModel preferences, IPlatform platform, Action showReader)
-        : base("Nav_Firmware", reader, preferences, showReader, null)
+        : base("Nav_Firmware", reader, preferences, showReader, showFirmware: null)
     {
         this.reader = reader;
         this.platform = platform;
         Stages = [.. Enum.GetValues<FlashStage>().Select(s => new FlashStageRow(this, s))];
         reader.PropertyChanged += (_, _) => ReaderChanged();
         preferences.PropertyChanged += (_, _) => Refresh();
+        unguardedOffScreen = () => Dispatcher.UIThread.Post(Unguarded);
+        PropertyChanged += (_, _) => ShowUpdate();
     }
 
     /// <summary>No reader was read, and no update is running or ended: there is nothing to check a file against.
@@ -66,19 +75,15 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     /// </summary>
     public bool StayOnScreen => unguarded && IsUpdating;
 
-    /// <summary>The last read may not be what the reader runs: read it again before starting an update.</summary>
-    public override bool IsStale => IsChoosing && reader.State == ReaderState.Stale;
+    /// <summary>The last read may not be what the reader runs: read it again before choosing a file.</summary>
+    public override bool ShowsStale => IsChoosing && base.ShowsStale;
 
     /// <summary>
     /// While choosing a file: the last update did not finish, so the reader may wait in update mode, and whether one
     /// may start again here.
     /// </summary>
-    public override string? UpdateModeNote => !IsChoosing ? null : reader.State switch
-    {
-        ReaderState.UpdateMode => L["Firmware_InUpdateMode"],
-        ReaderState.UpdateModeStuck => L["Firmware_BootModeStuck"],
-        _ => null,
-    };
+    public override string? UpdateNote =>
+        IsChoosing ? ReaderPageViewModel.UpdateNoteOf(reader, "Firmware_InUpdateMode") : null;
 
     /// <summary>Why no update can start on this connection (the record or its log stopped), or null.</summary>
     public override string? RecordProblem => IsChoosing ? reader.NoRecord?.Text(Technical) : null;
@@ -204,12 +209,7 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     /// <summary>What the reader runs now, or that it may still be in update mode.</summary>
     public string? ResultText => run is not { } r || !IsFinished ? null
         : IsDone ? r.After is { } after ? L.Format("Firmware_DoneVersion", after.Firmware) : L["Firmware_DoneReadAgain"]
-        : reader.State switch
-        {
-            ReaderState.UpdateMode => L["Firmware_BootMode"],
-            ReaderState.UpdateModeStuck => L["Firmware_BootModeStuck"],
-            _ => L["Firmware_NothingSent"],
-        };
+        : ReaderPageViewModel.UpdateNoteOf(reader, "Firmware_BootMode") ?? L["Firmware_NothingSent"];
 
     public string? ResultProblem => IsFinished ? run?.Problem?.Text(Technical) : null;
 
@@ -256,13 +256,6 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
             : StepState.Failed;
     }
 
-    /// <summary>The phone did not let the running update go on in the background: say to stay on screen.</summary>
-    internal void Unguarded()
-    {
-        unguarded = true;
-        Refresh();
-    }
-
     private static string Clock(TimeSpan t) =>
         string.Create(CultureInfo.InvariantCulture, $"{(int)t.TotalMinutes}:{t.Seconds:00}");
 
@@ -288,6 +281,34 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
         }
 
         Refresh();
+    }
+
+    /// <summary>
+    /// Tells the platform that an update runs and how far it is, or that none does, each time that changes: a phone
+    /// that went to sleep, or an app Android stopped in the background, would stop the update with it. Called on every
+    /// change of this page (its progress, the language, the reader); only a different notice reaches the platform.
+    /// </summary>
+    private void ShowUpdate()
+    {
+        var notice = reader.IsFlashing
+            ? new UpdateNotice(
+                L["Firmware_NoticeChannel"], L["Firmware_NoticeTitle"], L["Firmware_NoticeText"], (int)Percent)
+            : null;
+        if (notice != updateShown)
+        {
+            updateShown = notice;
+            platform.ShowUpdate(notice, unguardedOffScreen);
+        }
+    }
+
+    /// <summary>The phone did not let the running update go on in the background: say to stay on screen.</summary>
+    private void Unguarded()
+    {
+        if (!unguarded)
+        {
+            unguarded = true;
+            Refresh();
+        }
     }
 
     private void ForgetRun() => (progress, run, NoticeKey, unguarded) = (null, null, null, false);

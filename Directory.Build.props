@@ -35,6 +35,13 @@
         <PackageReference Include="FSharp.Core"/>
     </ItemGroup>
 
+    <!-- C# tests: Shouldly's string checks case-sensitive by default (tests/Shared/CaseSensitiveStrings.cs). Items see
+         the project's own properties, so IsTestProject set in its body counts. -->
+    <ItemGroup Condition="'$(Language)' == 'C#' and '$(IsTestProject)' == 'true'">
+        <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/CaseSensitiveStrings.cs"
+                 Link="CaseSensitiveStrings.cs"/>
+    </ItemGroup>
+
     <!-- StyleCop: C# projects only. Rule severity lives in .editorconfig. -->
     <ItemGroup Condition="'$(Language)' == 'C#'">
         <PackageReference Include="StyleCop.Analyzers.Unstable" PrivateAssets="All"/>

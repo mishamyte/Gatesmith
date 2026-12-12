@@ -60,7 +60,10 @@ public sealed class ChangeApply<TWrite>
     /// <summary>Gets a value indicating whether the reader was read back after the write.</summary>
     public bool ReadBack { get; }
 
-    /// <summary>Gets a value indicating whether the change went out but the session record stopped meanwhile.</summary>
+    /// <summary>
+    /// Gets a value indicating whether the change went out but the session record or its log stopped meanwhile: the
+    /// record of it is incomplete, and no later write goes out on this connection.
+    /// </summary>
     public bool Unrecorded { get; }
 
     /// <summary>Gets a value indicating whether the change went out, so the reader may hold it.</summary>

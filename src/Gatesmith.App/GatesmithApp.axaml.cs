@@ -17,7 +17,9 @@ using Gatesmith.Device;
 /// <see cref="SessionStore.DefaultRoot"/> and shows it in the main window or view. Without a lifetime (the headless
 /// tests, the XAML previewer) it only provides its styles and resources. Firmware is installed through
 /// <paramref name="flasher"/>; with none, the shell only checks firmware files. A phone shows an update running, and
-/// stays awake for it, through <paramref name="showUpdate"/>, which the head gives.
+/// stays awake for it, through <paramref name="showUpdate"/>, which the head gives: the notice (null once the update
+/// ended), and what to call when the phone will not keep the update going off screen
+/// (<see cref="IPlatform.ShowUpdate"/>).
 /// </summary>
 public sealed class GatesmithApp(
     IReaderPorts ports, IFlasher? flasher = null, Action<UpdateNotice?, Action>? showUpdate = null)

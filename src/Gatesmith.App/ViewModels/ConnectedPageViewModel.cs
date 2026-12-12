@@ -25,30 +25,25 @@ public abstract partial class ConnectedPageViewModel(
 
     /// <summary>
     /// Gets a value indicating whether the last read may not be what the reader holds: a change was sent and the read
-    /// after it failed, or a firmware update started and no read worked since. Read again before anything else.
+    /// after it failed, or a firmware update started and no read worked since. Nothing changes until a read works.
     /// </summary>
-    public virtual bool IsStale => reader.IsStale;
+    public bool IsStale => reader.IsStale;
 
     /// <summary>
-    /// Gets a value indicating whether the read-again notice shows: the last read may be out of date, and no update was
-    /// left unfinished (<see cref="UpdateModeNote"/> says that, as reading again may not help).
+    /// Gets a value indicating whether the read-again notice shows: a change was sent and the read after it failed.
+    /// After an update <see cref="UpdateNote"/> speaks instead, as reading again may not help.
     /// </summary>
-    public bool ShowsStale => IsStale && UpdateModeNote is null;
+    public virtual bool ShowsStale => reader.State == ReaderState.Stale && !reader.IsFlashing;
 
     /// <summary>
-    /// Gets what an update that did not finish left: the reader may wait in update mode, and whether the update can
-    /// start again here. Null when none was left.
+    /// Gets what a firmware update means for the reader now: one runs, or one did not finish and the reader may wait
+    /// in update mode. Null when neither.
     /// </summary>
-    public virtual string? UpdateModeNote => reader.State switch
-    {
-        ReaderState.UpdateMode => Localizer.Instance["Reader_NoteUpdateMode"],
-        ReaderState.UpdateModeStuck => Localizer.Instance["Firmware_BootModeStuck"],
-        _ => null,
-    };
+    public virtual string? UpdateNote => ReaderPageViewModel.UpdateNoteOf(reader, "Reader_NoteUpdateMode");
 
-    /// <summary>Gets a value indicating whether the update-mode notice leads to the Firmware page, to start it again.
+    /// <summary>Gets a value indicating whether the update notice leads to the Firmware page, to start it again.
     /// </summary>
-    public bool OffersUpdate => showFirmware is not null && reader.State == ReaderState.UpdateMode;
+    public bool OffersUpdate => showFirmware is not null && ReaderPageViewModel.MayFinishUpdate(reader);
 
     /// <summary>Gets what the read lacks for this page, such as settings the reader refused to give; null for nothing.
     /// </summary>
@@ -76,8 +71,11 @@ public abstract partial class ConnectedPageViewModel(
         get => noticeKey;
         set
         {
-            noticeKey = value;
-            OnPropertyChanged(nameof(Notice));
+            if (noticeKey != value)
+            {
+                noticeKey = value;
+                OnPropertyChanged(nameof(Notice));
+            }
         }
     }
 
