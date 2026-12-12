@@ -324,7 +324,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task An_update_refused_at_its_backup_tells_the_platform_nothing() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
+        var platform = new FakePlatform();
         var (window, vm) = Chosen(temp, new FakeFlasher(), platform: platform);
 
         // The steps file turns read-only. No step was written since, so Start stays on, and the backup's step is the
@@ -483,13 +483,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_phone_shows_how_far_an_update_is_until_it_ends() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
-        var (window, vm, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
-
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
+        var platform = new FakePlatform();
+        var (window, vm, _) = Started(temp, platform: platform);
 
         var shown = platform.Updates.Select(u => u.ShouldNotBeNull()).ToList();
         shown[0].ShouldBe(new UpdateNotice(
@@ -520,11 +515,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_phone_that_refuses_the_update_as_it_starts_says_to_stay_on_screen_while_it_runs() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile, RefusesAtStart = true };
-        var (window, vm) = Chosen(temp, new FakeFlasher { PauseAt = 10 }, platform: platform);
-
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
+        var platform = new FakePlatform { RefusesAtStart = true };
+        var (window, vm, _) = Started(temp, platform: platform);
 
         vm.Reader.IsFlashing.ShouldBeTrue();
         Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeTrue();
@@ -536,12 +528,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_phone_that_will_not_run_the_update_off_screen_says_to_stay_on_it_until_it_ends() => Run(temp =>
     {
-        var platform = new FakePlatform { Firmware = MatrixFile };
-        var (window, vm, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
-        ShowFirmware(window);
-        Click(window, Named<Button>(window, "ChooseFile"));
-        Click(window, Named<Button>(window, "Start"));
-        Dispatch();
+        var platform = new FakePlatform();
+        var (window, vm, _) = Started(temp, platform: platform);
         Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeFalse();
 
         // The phone may say so from another thread.
@@ -587,6 +575,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
                 UpdateNoticeText(window, leads: false).ShouldStartWith("The reader's firmware is being updated");
                 Named<NoticeCard>(window, "Stale").IsVisible.ShouldBeFalse();
             }
+
+            // No edit is offered on a read the update makes out of date.
+            ShowSettings(window);
+            Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
 
             ShowReader(window);
             var plate = Named<Faceplate>(window, "Faceplate");
@@ -755,8 +747,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     }
 
     /// <summary>
-    /// The app with <paramref name="sim"/> (a Matrix-II unless given) read, and <paramref name="file"/> (one for it
-    /// unless given) chosen on the firmware page.
+    /// The app on <paramref name="platform"/> (a new one unless given) with <paramref name="sim"/> (a Matrix-II unless
+    /// given) read, and a file chosen on the firmware page: <paramref name="file"/>, else the platform's, else one for
+    /// the reader.
     /// </summary>
     private (Window Window, MainViewModel Vm) Chosen(
         TempFolder temp,
@@ -765,7 +758,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         PickedFile? file = null,
         FakePlatform? platform = null)
     {
-        platform ??= new FakePlatform { Firmware = file ?? MatrixFile };
+        platform ??= new FakePlatform();
+        platform.Firmware = file ?? platform.Firmware ?? MatrixFile;
         var (window, vm, _) = Connect(temp, sim, platform, flasher);
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
@@ -774,10 +768,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
     /// <summary>An update of a file for the reader, running: by default paused after record 10.</summary>
     private (Window Window, MainViewModel Vm, FakeFlasher Flasher) Started(
-        TempFolder temp, FakeFlasher? flasher = null, SimReader? sim = null)
+        TempFolder temp, FakeFlasher? flasher = null, SimReader? sim = null, FakePlatform? platform = null)
     {
         flasher ??= new FakeFlasher { PauseAt = 10 };
-        var (window, vm) = Chosen(temp, flasher, sim);
+        var (window, vm) = Chosen(temp, flasher, sim, platform: platform);
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
         return (window, vm, flasher);

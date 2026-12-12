@@ -52,6 +52,24 @@ let ``a log that cannot write records why, stops, and closes without throwing`` 
     test <@ isNull before && not (isNull failure) && stream.Writes = 2 @>
 
 [<Fact>]
+let ``a log that fails for any reason, not only the disk, records it instead of throwing`` () =
+    let closed = new MemoryStream()
+    closed.Dispose()
+    let early = new JsonlTrafficLog(closed, "x.jsonl", Map.empty)
+
+    let readOnly =
+        new JsonlTrafficLog(new MemoryStream([||], false), "y.jsonl", Map.empty)
+
+    (readOnly :> ITrafficLog).Write(entry "not tried")
+    let earlyFailure, readOnlyFailure = early.Failure, readOnly.Failure
+
+    test
+        <@
+            earlyFailure :? ObjectDisposedException
+            && readOnlyFailure :? NotSupportedException
+        @>
+
+[<Fact>]
 let ``first line is meta, then one object per entry`` () =
     let path = Path.Combine(Path.GetTempPath(), $"gatesmith-{Guid.NewGuid():N}.jsonl")
 

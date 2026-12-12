@@ -65,9 +65,10 @@ public sealed partial class ReaderService(
 
     /// <summary>
     /// <see cref="Last"/> may not be what the reader holds or runs now: a change was sent and the read after it failed,
-    /// a firmware update started (a finished one reads again), or one found the reader answering as another one.
-    /// Cleared by the next read that works, or when the connection closes. So it is set while an update runs (but for
-    /// the read after it, and one that sent nothing) and while the reader may wait in update mode with a read
+    /// a firmware update started (a finished one reads again), or an update found the reader answering as another one.
+    /// Cleared by the next read that works, or when the connection closes (the read goes too). So while there is a
+    /// read, it is set from an update's start until the read after it works (or until the update ends, when it sent
+    /// nothing and found the same reader: then it is as before), and while the reader may wait in update mode
     /// (<see cref="State"/>).
     /// </summary>
     [ObservableProperty]
@@ -79,8 +80,7 @@ public sealed partial class ReaderService(
 
     /// <summary>
     /// Why the last listing, connect, read or disconnect failed, or the read after a change or a finished update; null
-    /// when it worked.
-    /// A change reports its own failures in the <see cref="ChangeApply{TWrite}"/> it returns.
+    /// when it worked. A change reports its own failures in the <see cref="ChangeApply{TWrite}"/> it returns.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BusyPort))]
@@ -620,7 +620,7 @@ public sealed partial class ReaderService(
         FlashRun? run = null;
         await Run(async () =>
         {
-            // Refused before IsFlashing is set, so the platform never hears of an update that did not start.
+            // Refused before IsFlashing is set, so the platform never hears of an update refused before it ran.
             // WhyNotFlash makes sure of the connection, the flasher and the settings; the update may set the settings
             // back, so the backup keeps them.
             if ((WhyNotFlash(device, image)
@@ -635,8 +635,8 @@ public sealed partial class ReaderService(
             var wasStale = IsStale;
             try
             {
-                // Inside the try: whatever its handlers throw, the update ends as not flashing. Stale first: whoever
-                // hears that an update runs finds the read out of date.
+                // Inside the try: whatever the change handlers throw, the update ends as not flashing. Stale first:
+                // whoever hears that an update runs finds the read out of date.
                 IsStale = true;
                 OnPropertyChanged(nameof(IsFlashing));
                 OnPropertyChanged(nameof(State));

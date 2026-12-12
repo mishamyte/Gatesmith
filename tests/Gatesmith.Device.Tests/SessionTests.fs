@@ -337,19 +337,16 @@ let ``a bug on the write path is WriteUnconfirmed, and the traffic log keeps it 
         test <@ code = Some ErrorCode.WriteUnconfirmed && noted @>
     }
 
-/// A log that takes frames and throws at notes, with a bug.
-type private NoteRefusingLog() =
-    interface ITrafficLog with
-        member _.Write entry =
-            if entry.Direction = TrafficDirection.Note then
-                invalidOp "a bug in the log"
-
-        member _.Failure = null
+/// A log with a bug: it takes frames and throws at notes.
+let private noteThrowing () =
+    ScriptedLog(fun _ entry ->
+        if entry.Direction = TrafficDirection.Note then
+            invalidOp "a bug in the log")
 
 [<Fact>]
 let ``a bug on the write path is WriteUnconfirmed even when its note cannot be logged`` () =
     task {
-        let s, link = sessionWith SessionOptions.NoRetries (NoteRefusingLog()) (fun _ -> [])
+        let s, link = sessionWith SessionOptions.NoRetries (noteThrowing ()) (fun _ -> [])
         link.FailWrites(IndexOutOfRangeException "bug")
 
         let! code = failure s (Requests.restart ())
@@ -359,9 +356,7 @@ let ``a bug on the write path is WriteUnconfirmed even when its note cannot be l
 [<Fact>]
 let ``a log that throws stops the session's writes, as one that stopped does`` () =
     task {
-        let s, link =
-            sessionWith SessionOptions.NoRetries (NoteRefusingLog()) (fun _ ->
-                [ replyFrame Command.Restart 0x55uy [||] ])
+        let s, link = sessionWith SessionOptions.NoRetries (noteThrowing ()) (fun _ -> [])
 
         s.Note "this line throws"
 
@@ -370,6 +365,40 @@ let ``a log that throws stops the session's writes, as one that stopped does`` (
 
         let failure = s.LogFailure
         test <@ link.Written = [] && failure :? InvalidOperationException @>
+    }
+
+[<Fact>]
+let ``once the log threw, the session writes no more lines into it, and reads still go`` () =
+    task {
+        let log =
+            ScriptedLog(fun _ entry ->
+                if entry.Note = "the log fails here" then
+                    invalidOp "a bug in the log")
+
+        let s, _ = sessionWith SessionOptions.NoRetries log (fun _ -> [ Cpz2.version ])
+
+        s.Note "the log fails here"
+        s.Note "not written"
+        let! r = s.TransactAsync(Requests.version (), ct)
+        let failure = s.LogFailure
+        test <@ r.IsOk && log.Memory.Entries = [||] && failure :? InvalidOperationException @>
+    }
+
+/// An exception whose text cannot be made.
+type private Untellable() =
+    inherit Exception("untellable")
+    override _.ToString() = invalidOp "no text"
+
+[<Fact>]
+let ``a bug whose text cannot be made is noted by its type, and the write is still WriteUnconfirmed`` () =
+    task {
+        let s, link, log, _ = session (fun _ -> [])
+        link.FailWrites(Untellable())
+
+        let! code = failure s (Requests.restart ())
+        let notes = log.Entries |> Array.map _.Note
+        let byType = $"not a device failure: {typeof<Untellable>.FullName}"
+        test <@ code = Some ErrorCode.WriteUnconfirmed && Array.contains byType notes @>
     }
 
 [<Fact>]

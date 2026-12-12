@@ -25,8 +25,8 @@ type TrafficEntry =
     }
 
 type ITrafficLog =
-    /// Writes a line. A log should not throw but set Failure; what one throws all the same stops the session's log
-    /// as a Failure would (Session).
+    /// Writes a line. A log should not throw but set Failure, as JsonlTrafficLog does; what one throws all the same
+    /// stops the session's writes as a Failure would, though only Session.LogFailure tells of it.
     abstract Write: entry: TrafficEntry -> unit
 
     /// Why the log stopped recording, or null while it works. The session never sends a write once it is set.
@@ -69,23 +69,25 @@ type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDict
         if isNull failure then
             failure <- e
 
+    /// Writes one line, or records why it could not: a full disk, or a bug (text the JSON writer refuses, a stream
+    /// closed too soon). Never throws, so Failure is the one way the log says it stopped.
     let line (body: Utf8JsonWriter -> unit) =
         if isNull failure then
-            use ms = new MemoryStream()
-            let w = new Utf8JsonWriter(ms)
-            w.WriteStartObject()
-            body w
-            w.WriteEndObject()
-            w.Flush()
-            w.Dispose()
-            ms.WriteByte 10uy
+            try
+                use ms = new MemoryStream()
+                let w = new Utf8JsonWriter(ms)
+                w.WriteStartObject()
+                body w
+                w.WriteEndObject()
+                w.Flush()
+                w.Dispose()
+                ms.WriteByte 10uy
 
-            lock gate (fun () ->
-                if isNull failure then
-                    try
-                        stream.Write(ms.GetBuffer(), 0, int ms.Length)
-                    with DiskError e ->
-                        record e)
+                lock gate (fun () ->
+                    if isNull failure then
+                        stream.Write(ms.GetBuffer(), 0, int ms.Length))
+            with e ->
+                lock gate (fun () -> record e)
 
     do
         line (fun w ->
@@ -140,5 +142,5 @@ type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDict
             lock gate (fun () ->
                 try
                     stream.Dispose()
-                with DiskError e ->
+                with e ->
                     record e)

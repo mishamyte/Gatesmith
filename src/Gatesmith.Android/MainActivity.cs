@@ -45,19 +45,23 @@ public sealed class MainActivity : AvaloniaMainActivity
             return;
         }
 
-        // Called on the UI thread, inside the update's start or end: nothing here may throw into it. Only the service
-        // guards the update, and it calls unguarded itself, so a failure here is only logged, and one does not stop
-        // the other.
+        // Called on the UI thread, inside the update's start or end: nothing here may throw into it. A failure here is
+        // only logged, as only the service guards the update, and one does not stop the other.
         MainActivity? activity;
         lock (Gate)
         {
             activity = shown;
         }
 
-        UpdateService.Quietly("The screen could not be kept on, or let go", () => activity?.ApplyAwake());
+        if (activity is null)
+        {
+            return;
+        }
+
+        UpdateService.Quietly("The screen could not be kept on, or let go", activity.ApplyAwake);
         if (notice is not null)
         {
-            UpdateService.Quietly("Notifications could not be asked for", () => activity?.AskToNotify());
+            UpdateService.Quietly("Notifications could not be asked for", activity.AskToNotify);
         }
     }
 

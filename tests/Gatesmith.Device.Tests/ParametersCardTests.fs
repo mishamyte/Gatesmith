@@ -36,34 +36,11 @@ let private z2Answering (answer: int -> byte[] list) =
 let private codesOf (link: FakeLink) =
     link.WrittenWith Command.Z2FilterCode |> List.map (fun f -> f.Split(' ')[4])
 
-/// A traffic log that runs `hook` on each 1F reply it logs (once the session has read it), and whose failure the hook
-/// may set. `Memory` keeps every line.
-type private HookLog(hook: HookLog -> unit) =
-    member val Failure: exn | null = null with get, set
-    member val Memory = MemoryTrafficLog()
-
-    interface ITrafficLog with
-        member this.Write entry =
-            (this.Memory :> ITrafficLog).Write entry
-
-            if entry.Direction = TrafficDirection.Rx && entry.Command = Command.Z2FilterCode then
-                hook this
-
-        member this.Failure = this.Failure
-
-/// A traffic log that throws `e` as the n-th 1F frame (from 1) is logged, before it goes out: a bug in the log.
-type private TxThrowingLog(n: int, e: exn) =
-    let mutable seen = 0
-
-    interface ITrafficLog with
-        member _.Write entry =
-            if entry.Direction = TrafficDirection.Tx && entry.Command = Command.Z2FilterCode then
-                seen <- seen + 1
-
-                if seen = n then
-                    raise e
-
-        member _.Failure = null
+/// A traffic log that runs `hook` on each 1F reply it logs (once the session has read it); `Memory` keeps every line.
+let private onReply hook =
+    ScriptedLog(fun log entry ->
+        if isLine TrafficDirection.Rx Command.Z2FilterCode entry then
+            hook log)
 
 [<Fact>]
 let ``every code accepted: 28, then each code once and in order; the Z-2 waits for a card`` () =
@@ -163,7 +140,7 @@ let ``no reply to the first code: WriteUnconfirmed too`` () =
 let ``the link lost between two codes: WriteUnconfirmed, as the first went out`` () =
     task {
         let mutable link: FakeLink option = None
-        let log = HookLog(fun _ -> link.Value.Unplug())
+        let log = onReply (fun _ -> link.Value.Unplug())
         let s, l = sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
         link <- Some l
 
@@ -179,11 +156,18 @@ let ``the link lost between two codes: WriteUnconfirmed, as the first went out``
 [<Fact>]
 let ``a log that throws as the second code is logged: WriteUnconfirmed, the first code sent, no more writes`` () =
     task {
+        // Throws as a code is logged once a reply came: the second one.
+        let log =
+            ScriptedLog(fun log entry ->
+                if
+                    isLine TrafficDirection.Tx Command.Z2FilterCode entry
+                    && log.Memory.Entries
+                       |> Array.exists (isLine TrafficDirection.Rx Command.Z2FilterCode)
+                then
+                    invalidOp "a bug")
+
         let s, link =
-            sessionWith
-                SessionOptions.NoRetries
-                (TxThrowingLog(2, InvalidOperationException "a bug"))
-                (z2Answering (fun _ -> [ ok ]))
+            sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
 
         let! e =
             Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
@@ -205,7 +189,10 @@ let ``a log that throws as the second code is logged: WriteUnconfirmed, the firs
 let ``a bug of the link as the second code goes out: WriteUnconfirmed, that code maybe sent, the bug logged whole`` () =
     task {
         let mutable link: FakeLink option = None
-        let log = HookLog(fun _ -> link.Value.FailWrites(InvalidOperationException "a bug"))
+
+        let log =
+            onReply (fun _ -> link.Value.FailWrites(InvalidOperationException "a bug"))
+
         let s, l = sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
         link <- Some l
 
@@ -220,9 +207,32 @@ let ``a bug of the link as the second code goes out: WriteUnconfirmed, that code
     }
 
 [<Fact>]
+let ``a bug of the link before the second code goes out: WriteUnconfirmed, the first code sent, the bug logged whole``
+    ()
+    =
+    task {
+        let mutable link: FakeLink option = None
+        let log = onReply (fun _ -> link.Value.FailReads(InvalidOperationException "a bug"))
+        let s, l = sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
+        link <- Some l
+
+        let! e =
+            Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
+                Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
+
+        let noted = bugNoted log.Memory "System.InvalidOperationException: a bug"
+        test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf l = [ "01" ] @>
+        test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
+
+        test <@ e.Message = "1 of 8 codes accepted, then nothing more was sent: InvalidOperationException: a bug" @>
+
+        test <@ e.InnerException :? InvalidOperationException && noted @>
+    }
+
+[<Fact>]
 let ``a traffic log that stops between two codes: WriteUnconfirmed, not "nothing sent"`` () =
     task {
-        let log = HookLog(fun log -> log.Failure <- IOException "disk full")
+        let log = onReply (fun log -> log.Failure <- IOException "disk full")
 
         let s, link =
             sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
@@ -240,7 +250,7 @@ let ``a traffic log that stops between two codes: WriteUnconfirmed, not "nothing
 let ``cancelled after the first code: the rest still go, so the Z-2 is not left with part of a list`` () =
     task {
         use cts = new CancellationTokenSource()
-        let log = HookLog(fun _ -> cts.Cancel())
+        let log = onReply (fun _ -> cts.Cancel())
 
         let s, link =
             sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))

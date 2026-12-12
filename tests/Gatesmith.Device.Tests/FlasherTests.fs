@@ -168,14 +168,6 @@ let private flashOn log boot resuming onReport stop =
 let private flash boot resuming (onReport: FlashProgress -> unit) stop =
     flashOn (MemoryTrafficLog()) boot resuming (fun _ p -> onReport p) stop
 
-/// A traffic log whose failure a test sets.
-type private StoppingLog() =
-    member val Failure: exn | null = null with get, set
-
-    interface ITrafficLog with
-        member _.Write _ = ()
-        member this.Failure = this.Failure
-
 let private flashed boot =
     let run, link, log, reports =
         flash boot false ignore Threading.CancellationToken.None
@@ -511,7 +503,7 @@ let ``a link lost during the records ends the update as LinkLost, without the en
 
 [<Fact>]
 let ``a traffic log that stops between records ends the update before the next record goes out`` () =
-    let log = StoppingLog()
+    let log = ScriptedLog(fun _ _ -> ())
 
     let run, link, _, _ =
         flashOn
@@ -525,6 +517,27 @@ let ``a traffic log that stops between records ends the update before the next r
 
     raises<WriteNotRecordedException> <@ run.GetAwaiter().GetResult() @>
     test <@ link.Written = [ version; enter; record 0; record 1 ] @>
+
+[<Fact>]
+let ``a traffic log that throws as a record is logged ends the update before that record goes out`` () =
+    let log =
+        ScriptedLog(fun _ entry ->
+            if entry.Direction = TrafficDirection.Tx && entry.Note.StartsWith "record 3 of " then
+                invalidOp "a bug in the log")
+
+    let run, link, _, _ =
+        flashOn log (Bootloader everyRecordTaken) false (fun _ _ -> ()) Threading.CancellationToken.None
+
+    let e =
+        Assert.Throws<WriteNotRecordedException>(fun () -> run.GetAwaiter().GetResult() |> ignore)
+
+    let inner = e.InnerException
+
+    test
+        <@
+            link.Written = [ version; enter; record 0; record 1 ]
+            && inner :? InvalidOperationException
+        @>
 
 [<Fact>]
 let ``a traffic log already stopped refuses the update after 28, with nothing reported`` () =

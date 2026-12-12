@@ -39,6 +39,7 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
     let written = ResizeArray<byte[]>()
     let mutable lost = false
     let mutable writeFailure: exn | null = null
+    let mutable readFailure: exn | null = null
 
     member _.Written = written |> Seq.map Hex.format |> List.ofSeq
 
@@ -61,6 +62,9 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
     /// From now on every write throws `e`, as a port can throw something that is not a DeviceException.
     member _.FailWrites(e: exn) = writeFailure <- e
 
+    /// From now on every read throws `e`.
+    member _.FailReads(e: exn) = readFailure <- e
+
     interface ILink with
         member _.Name = "fake"
 
@@ -81,6 +85,10 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
 
         member _.ReadAsync(buffer, timeout, ct) =
             ct.ThrowIfCancellationRequested()
+
+            match readFailure with
+            | null -> ()
+            | e -> raise e
 
             if lost then
                 raise (DeviceException(ErrorCode.LinkLost, "fake was disconnected"))
@@ -106,6 +114,24 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
                 Task.FromResult n
 
         member _.DisposeAsync() = ValueTask.CompletedTask
+
+/// A traffic log for tests: `onWrite` runs at each line before `Memory` keeps it. It may throw (a log with a bug) or
+/// set `Failure` (a log that stopped).
+[<Sealed>]
+type ScriptedLog(onWrite: ScriptedLog -> TrafficEntry -> unit) =
+    member val Failure: exn | null = null with get, set
+    member val Memory = MemoryTrafficLog()
+
+    interface ITrafficLog with
+        member this.Write entry =
+            onWrite this entry
+            (this.Memory :> ITrafficLog).Write entry
+
+        member this.Failure = this.Failure
+
+/// Whether a line went `dir` with command `cmd`.
+let isLine (dir: TrafficDirection) (cmd: byte) (entry: TrafficEntry) =
+    entry.Direction = dir && entry.Command = cmd
 
 /// Whether the log holds `bug` (its type and message) whole, its stack trace too, as a note.
 let bugNoted (log: MemoryTrafficLog) (bug: string) =

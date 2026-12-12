@@ -59,12 +59,13 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     let gate = new SemaphoreSlim(1, 1)
     let mutable inFlight = 0
 
-    /// What the log's own Write threw, the first time: a bug in the log. Nothing more is written from then on, and,
-    /// as for a log that stopped (its Failure), no write goes out.
+    /// What the log's own Write threw, the first time: a log that broke its contract (JsonlTrafficLog keeps its
+    /// failures in its Failure instead). Nothing more is written from then on, and no write goes out, as for a log
+    /// that stopped.
     let mutable broken: exn | null = null
 
-    /// Writes a line and never throws: a line is written in the middle of an exchange, a write's outcome too, and
-    /// what the log throws must not take its place. The first failure stops the log (broken).
+    /// Writes a line and never throws: lines are written mid-exchange and while a write's outcome is reported, and
+    /// what the log throws must replace neither. The first exception stops the log (broken).
     let entry dir cmd hex note =
         if isNull broken then
             try
@@ -153,16 +154,20 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     let fail code (message: string) = DeviceException(code, message)
 
-    /// Writes a bug whole (its stack trace too) into the traffic log, as the app and the record keep only the message
-    /// of the error that reports it.
-    let noteBug (e: exn) =
+    /// Writes `e` whole (its stack trace too) into the traffic log after `what`, as the app and the record keep only
+    /// the message of the error that reports it; its type alone when its text cannot be made. Never throws: it runs
+    /// while that error is made.
+    let noteError (what: string) (e: exn) =
         let text =
             try
-                $"not a device failure: {e}"
+                $"{what}: {e}"
             with _ ->
-                $"not a device failure: {e.GetType().FullName}"
+                $"{what}: {e.GetType().FullName}"
 
         entry TrafficDirection.Note lastCommand "" text
+
+    /// Writes a bug whole into the traffic log (noteError).
+    let noteBug (e: exn) = noteError "not a device failure" e
 
     /// What a write's exchange threw after the frame started out, other than a DeviceException: a bug, not a failure
     /// of the link, noted whole (noteBug), then made a LinkLost all the same, as what reached the reader is unknown.
@@ -272,10 +277,13 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
             return new Releaser(gate) :> IDisposable
         }
 
-    /// Writes a note line into the traffic log. Never throws (entry).
+    /// Writes a note line into the traffic log. Never throws.
     member _.Note(text: string) = entry TrafficDirection.Note 0uy "" text
 
-    /// Writes a bug whole into the traffic log as the error that reports it is made.
+    /// Writes `e` whole into the traffic log after `what`. Never throws (noteError).
+    member internal _.NoteError(what: string, e: exn) = noteError what e
+
+    /// Writes a bug whole into the traffic log as the error that reports it is made. Never throws (noteError).
     member internal _.NoteBug(e: exn) = noteBug e
 
     /// Why no write goes out: the session's log (its record or traffic log) stopped, or its Write threw; null while
