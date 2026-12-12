@@ -121,10 +121,12 @@ let ``no reply to a code: WriteUnconfirmed, saying how many went through, and th
                 (z2Answering (fun n -> if n = 2 then [] else [ ok ]))
 
         let! e =
-            Assert.ThrowsAsync<DeviceException>(fun () -> Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
+            Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
+                Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
 
         test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf link = [ "01"; "04" ] @>
         test <@ e.Message.StartsWith "1 of 8 codes accepted" @>
+        test <@ e.Sent = (FilterWrite.cardFrames card)[..1] @>
     }
 
 [<Fact>]
@@ -133,9 +135,11 @@ let ``no reply to the first code: WriteUnconfirmed too`` () =
         let s, link, _, _ = session (z2Answering (fun _ -> []))
 
         let! e =
-            Assert.ThrowsAsync<DeviceException>(fun () -> Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
+            Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
+                Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
 
         test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf link = [ "01" ] @>
+        test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
     }
 
 [<Fact>]
@@ -147,10 +151,12 @@ let ``the link lost between two codes: WriteUnconfirmed, as the first went out``
         link <- Some l
 
         let! e =
-            Assert.ThrowsAsync<DeviceException>(fun () -> Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
+            Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
+                Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
 
         test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf l = [ "01" ] @>
         test <@ e.Message.StartsWith "1 of 8 codes accepted" @>
+        test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
     }
 
 [<Fact>]
@@ -162,10 +168,12 @@ let ``a traffic log that stops between two codes: WriteUnconfirmed, not "nothing
             sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
 
         let! e =
-            Assert.ThrowsAsync<DeviceException>(fun () -> Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
+            Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
+                Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
 
         test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf link = [ "01" ] @>
         test <@ e.Message.Contains "nothing more was sent" @>
+        test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
     }
 
 [<Fact>]

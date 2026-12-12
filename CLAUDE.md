@@ -102,8 +102,8 @@ dotnet tool restore && dotnet fantomas src tests                                
    connection; `FlashRun` is the result). Closing the window during an update asks first (`MainViewModel.MayClose`, on
    `ReaderService.IsFlashing`); its Stop and close stops the update (`ReaderService.StopFlashAsync`), waits for its end,
    at most `MainViewModel.StopLimit`, then closes. While an update runs the screen stays on (`IPlatform.KeepAwake`:
-   Android's `KeepScreenOn`) and the back button stays on the page (`MainViewModel.Back`, which otherwise leaves
-   Preferences for the page shown before). History copies in the folders an older Gatesmith kept
+   Android's `KeepScreenOn`) and the back button stays in the app (`MainViewModel.Back`, which on Preferences goes back
+   to the page shown before). History copies in the folders an older Gatesmith kept
    (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown; the Reader page lists this run's
    last changes (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`), and the archive, a
    session opened as a timeline and exported as a zip; the record keeps English text, which `RecordTexts` reads back

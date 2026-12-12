@@ -9,6 +9,7 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -143,6 +144,14 @@ public abstract class UiTest(UiSession ui)
     /// <summary>The tone of the outcome mark named <paramref name="name"/>: ok, bad, or none (yellow).</summary>
     protected static string[] Marks(Visual root, string name) =>
         [.. Named<OutcomeMark>(root, name).Classes.Where(c => c is "ok" or "bad")];
+
+    /// <summary>Presses the platform's back button: whether the app handled it, so the platform does nothing.</summary>
+    protected static bool PressBack(Window window)
+    {
+        var back = new RoutedEventArgs(TopLevel.BackRequestedEvent);
+        window.RaiseEvent(back);
+        return back.Handled;
+    }
 
     /// <summary>A control of that name shows: false too when none is laid out, as under a hidden parent.</summary>
     protected static bool Shows(Visual root, string name) =>

@@ -465,10 +465,17 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             }
 
     /// Awaits the write, then records it as sent (`sentOf` its result: what went out) and its result. A write that
-    /// ended unconfirmed is recorded as sent `planned` with an Unconfirmed result, and its exception rethrown; one
-    /// that stopped before sending (the reader changed, a failed re-read, a model without that write, a stopped
-    /// traffic log, cancellation) records nothing here.
-    let recordWrite kind changes (planned: byte[]) (sentOf: 'T -> byte[]) (write: Task<'T>) (ended: 'T -> unit) =
+    /// ended unconfirmed is recorded as sent (`unconfirmed` its exception: what went out) with an Unconfirmed result,
+    /// and its exception rethrown; one that stopped before sending (the reader changed, a failed re-read, a model
+    /// without that write, a stopped traffic log, cancellation) records nothing here.
+    let recordWrite
+        kind
+        changes
+        (sentOf: 'T -> byte[])
+        (unconfirmed: DeviceException -> byte[])
+        (write: Task<'T>)
+        (ended: 'T -> unit)
+        =
         task {
             try
                 let! r = write
@@ -476,7 +483,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
                 ended r
                 return r
             with :? DeviceException as e when e.Code = ErrorCode.WriteUnconfirmed ->
-                sent kind changes planned
+                sent kind changes (unconfirmed e)
 
                 record
                     { SessionStep.Of(now (), StepKind.Result, e.Message) with
@@ -579,7 +586,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         : Task<ParamWriteResult> =
         let changes = changes |> Seq.map (fun (c: ParamChange) -> StepChange.Of c)
 
-        recordWrite kind changes frame (fun _ -> frame) write (fun w ->
+        recordWrite kind changes (fun _ -> frame) (fun _ -> frame) write (fun w ->
             let after = w.After |> Option.ofObj |> Option.map _.Raw
 
             let wrong =
@@ -594,7 +601,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         : Task<FilterWriteResult> =
         let changes = changes |> Seq.map (fun (c: FilterChange) -> StepChange.Of c)
 
-        recordWrite kind changes frame (fun _ -> frame) write (fun w ->
+        recordWrite kind changes (fun _ -> frame) (fun _ -> frame) write (fun w ->
             let after = w.After |> Option.ofObj |> Option.map _.Raw
 
             result
@@ -607,20 +614,23 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
 
     /// As above, for automatic filter setup.
     member _.RecordWriteAsync(frame: byte[], write: Task<AutoSetResult>) : Task<AutoSetResult> =
-        recordWrite WriteKind.FilterAutoSet [] frame (fun _ -> frame) write (fun a ->
+        recordWrite WriteKind.FilterAutoSet [] (fun _ -> frame) (fun _ -> frame) write (fun a ->
             let after = a.After |> Option.ofObj |> Option.map _.Raw
             result WriteKind.FilterAutoSet a.Outcome [] a.ReplyStatus after a.ReadBackProblem)
 
-    /// As above, for a parameters card: the frames that went out are recorded together (all of the card's when no
-    /// answer confirmed them), with how many codes were accepted; no read-back follows.
+    /// As above, for a parameters card: the frames that went out are recorded together, those before it stopped when
+    /// unconfirmed (ParametersCardUnconfirmedException), with how many codes were accepted; no read-back follows.
     member _.RecordWriteAsync(write: Task<ParametersCardResult>, card: FilterSet) : Task<ParametersCardResult> =
         let changes =
             FilterPlan.cardChanges card
             |> Array.map (fun (c: FilterChange) -> StepChange.Of c)
 
-        let planned = FilterWrite.cardFrames card |> Array.concat
+        let unconfirmed (e: DeviceException) =
+            match e with
+            | :? ParametersCardUnconfirmedException as c -> Array.concat c.Sent
+            | _ -> FilterWrite.cardFrames card |> Array.concat
 
-        recordWrite WriteKind.ParametersCard changes planned (fun c -> Array.concat c.Sent) write (fun c ->
+        recordWrite WriteKind.ParametersCard changes (fun c -> Array.concat c.Sent) unconfirmed write (fun c ->
             let accepted = $"{c.Accepted} of {c.Codes.Length} codes accepted"
 
             let problem =

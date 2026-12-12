@@ -56,7 +56,7 @@ public partial class MainView : UserControl
 
     private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (!e.Handled && DataContext is MainViewModel shell && shell.Back())
+        if (DataContext is MainViewModel shell && shell.Back())
         {
             e.Handled = true;
         }

@@ -654,6 +654,30 @@ let ``a parameters card is recorded with the frames that went out and the switch
             @>)
 
 [<Fact>]
+let ``an unconfirmed parameters card is recorded with only the frames that went out`` () =
+    withRoot (fun root ->
+        let store = SessionStore(root, FakeTimeProvider start)
+        let s = store.Start("filters", "COM14")
+        let card = { FilterSet.Default with Otp1 = false }
+        let frames = FilterWrite.cardFrames card
+
+        let e =
+            ParametersCardUnconfirmedException("1 of 8 codes accepted, then no reply", frames[..1], exn "no reply")
+
+        let write = s.RecordWriteAsync(Task.FromException<ParametersCardResult> e, card)
+
+        let thrown =
+            Assert.Throws<ParametersCardUnconfirmedException>(fun () -> write.GetAwaiter().GetResult() |> ignore)
+
+        let steps = (store.Load s.Id).Steps
+        let sent = steps |> Array.find (fun x -> x.Kind = StepKind.Sent)
+        let result = steps |> Array.find (fun x -> x.Kind = StepKind.Result)
+
+        test <@ obj.ReferenceEquals(thrown, e) @>
+        test <@ sent.Technical = (frames[..1] |> Array.map Hex.format |> String.concat " ") @>
+        test <@ result.Outcome = Nullable WriteOutcome.Unconfirmed && result.Text = e.Message @>)
+
+[<Fact>]
 let ``the words on disk never change`` () =
     let words (name: string) (steps: SessionStep list) =
         [

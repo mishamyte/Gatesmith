@@ -192,9 +192,11 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         ShowFilters(window);
         ShowPreferences(window);
 
-        Assert.True(vm.Back());
+        Assert.True(PressBack(window));
+        Dispatch();
         Assert.Same(vm.FiltersNav.Page, vm.Current);
-        Assert.False(vm.Back());
+        Assert.False(PressBack(window));
+        Dispatch();
         Assert.Same(vm.FiltersNav.Page, vm.Current);
     });
 

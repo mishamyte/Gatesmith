@@ -219,6 +219,13 @@ type ParametersCardResult =
         elif r.Accepted = 0 then WriteOutcome.Refused
         else WriteOutcome.RefusedUnchecked
 
+/// A parameters card that stopped with no answer, or after its first code went out (WriteUnconfirmed): `Sent`, the
+/// 1F frames that went out, for the record.
+type ParametersCardUnconfirmedException(message: string, sent: byte[][], inner: exn) =
+    inherit DeviceException(ErrorCode.WriteUnconfirmed, message, inner)
+
+    member _.Sent = sent
+
 /// Operations built from the protocol core. Each holds the session lock for its whole run.
 [<Sealed>]
 type Reader(session: Session) =
@@ -253,7 +260,6 @@ type Reader(session: Session) =
         | Ok _ -> "the reader refused the read"
         | Error m -> m
 
-    /// 28 again: refuses when the model or firmware changed since `device` was read.
     /// Refuses (InvalidOperation) unless the Set filter decision for `device` is `path`.
     let requirePath (device: DeviceInfo) auto path (what: string) =
         let plan =
@@ -267,6 +273,7 @@ type Reader(session: Session) =
         if plan.Path <> path then
             invalidOp $"{what}: {plan.Reason}"
 
+    /// 28 again: refuses when the model or firmware changed since `device` was read.
     let requireSameReader (device: DeviceInfo) (ct: CancellationToken) : Task =
         task {
             let! v = session.TransactAsync(Requests.version (), ct)
@@ -566,10 +573,11 @@ type Reader(session: Session) =
             let mutable accepted = 0
             let mutable status = Status.Ok
 
-            let partly (why: string) (inner: exn) =
-                DeviceException(
-                    ErrorCode.WriteUnconfirmed,
+            // `went`: whether the frame being sent went out (no answer to it) or not (lost, or the log stopped).
+            let partly (why: string) (inner: exn) (went: bool) =
+                ParametersCardUnconfirmedException(
                     $"{accepted} of {frames.Length} codes accepted, then {why}",
+                    Array.truncate (if went then accepted + 1 else accepted) frames,
                     inner
                 )
 
@@ -581,10 +589,11 @@ type Reader(session: Session) =
                         try
                             return! session.TransactAsync(frames[accepted], token)
                         with
-                        | :? DeviceException as e when accepted > 0 || e.Code = ErrorCode.WriteUnconfirmed ->
-                            return raise (partly e.Message e)
+                        | :? DeviceException as e when e.Code = ErrorCode.WriteUnconfirmed ->
+                            return raise (partly e.Message e true)
+                        | :? DeviceException as e when accepted > 0 -> return raise (partly e.Message e false)
                         | :? WriteNotRecordedException as e when accepted > 0 ->
-                            return raise (partly $"nothing more was sent: {e.Message}" e)
+                            return raise (partly $"nothing more was sent: {e.Message}" e false)
                     }
 
                 status <- r.Status

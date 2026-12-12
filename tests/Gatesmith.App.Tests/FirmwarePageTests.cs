@@ -404,15 +404,39 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
 
         Assert.Equal([true], platform.Awake);
-        Assert.True(vm.Back());
-        Assert.Same(vm.FirmwareNav.Page, vm.Current);
+        Assert.True(PressBack(window));
         Assert.True(vm.Reader.IsFlashing);
 
         Click(window, Named<Button>(window, "Stop"));
         Dispatch();
 
         Assert.Equal([true, false], platform.Awake);
-        Assert.False(vm.Back());
+        Assert.False(PressBack(window));
+    });
+
+    /// <summary>The screen may sleep again however an update ends: done, failed, or with the link lost.</summary>
+    [Theory]
+    [InlineData("done")]
+    [InlineData("failed")]
+    [InlineData("lost")]
+    public Task The_screen_may_sleep_again_however_an_update_ends(string end) => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var flasher = end switch
+        {
+            "failed" => new FakeFlasher { Fails = true },
+            "lost" => new FakeFlasher { Throws = new DeviceException(ErrorCode.LinkLost, "COM11 is gone"), FailAt = 3 },
+            _ => new FakeFlasher(),
+        };
+        var (window, vm, _) = Connect(temp, null, platform, flasher);
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        Assert.False(vm.Reader.IsFlashing);
+        Assert.Equal([true, false], platform.Awake);
     });
 
     [Fact]
