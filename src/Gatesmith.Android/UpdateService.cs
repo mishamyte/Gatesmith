@@ -10,9 +10,9 @@ using global::Android.OS;
 /// <summary>
 /// Keeps the app running and the phone awake while a firmware update runs (<see cref="Show"/>), so neither Android
 /// stopping an app in the background nor sleep stops the update halfway: a foreground service for the connected
-/// converter, whose notification shows how far the update is (tapping it brings the app back), and a partial wake lock.
-/// It starts as an update starts, from a tap, while the app is on screen, so Android allows it. When Android refuses the
-/// foreground anyway, the update runs as it did without the service, and app.log records the refusal.
+/// converter, whose notification shows how far the update is (tapping it brings the app back), and a partial wake
+/// lock. It starts as an update starts, from a tap, while the app is on screen, so Android allows it. When Android
+/// refuses the foreground anyway, the update runs as it did without the service, and app.log records the refusal.
 /// </summary>
 [Service(Exported = false, ForegroundServiceType = ForegroundService.TypeConnectedDevice)]
 public sealed class UpdateService : Service
@@ -34,7 +34,7 @@ public sealed class UpdateService : Service
     private PowerManager.WakeLock? wake;
     private string? channelName;
 
-    /// <summary>Starts the service as an update starts, shows how far it is, and stops it once it ended (null).</summary>
+    /// <summary>Starts the service as an update starts, shows how far it is, and stops it as it ends (null).</summary>
     public static void Show(UpdateNotice? notice)
     {
         UpdateService? service;
@@ -136,7 +136,7 @@ public sealed class UpdateService : Service
 
     private void Notify(UpdateNotice notice) => NotificationManager.FromContext(this)?.Notify(NoticeId, Build(notice));
 
-    /// <summary>The notification for <paramref name="notice"/>, in a quiet channel named in the app's language.</summary>
+    /// <summary>The notification for <paramref name="notice"/>, in a quiet channel named in the app's words.</summary>
     private Notification Build(UpdateNotice notice)
     {
         if (notice.Channel != channelName)

@@ -434,7 +434,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         var shown = platform.Updates.Select(u => u.ShouldNotBeNull()).ToList();
         shown[0].ShouldBe(new UpdateNotice(
-            "Firmware updates", "Updating the reader's firmware", "Keep the converter plugged in until the update ends.", 0));
+            "Firmware updates",
+            "Updating the reader's firmware",
+            "Keep the converter plugged in until the update ends.",
+            0));
         shown.Select(u => u.Percent).ShouldBeInOrder();
         shown.Select(u => u.Percent).Distinct().Count().ShouldBe(shown.Count);
         shown[^1].Percent.ShouldBe((int)Page(vm).Percent);
