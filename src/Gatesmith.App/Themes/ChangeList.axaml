@@ -8,8 +8,10 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <StackPanel Spacing="6">
-                    <TextBlock Name="PART_Caption" Classes="optional muted small" Text="{TemplateBinding Caption}"
-                               TextWrapping="Wrap"/>
+                    <!-- Not "optional": that global style would outrank the :empty one below. -->
+                    <TextBlock Name="PART_Caption" Classes="muted small" Text="{TemplateBinding Caption}"
+                               TextWrapping="Wrap"
+                               IsVisible="{TemplateBinding Caption, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                     <TextBlock Name="PART_Empty" Classes="muted small" Text="{TemplateBinding EmptyText}"
                                TextWrapping="Wrap" IsVisible="False"/>
                     <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>

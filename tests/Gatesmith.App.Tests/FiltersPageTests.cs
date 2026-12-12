@@ -214,7 +214,9 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ShowFilters(window);
 
         Click(window, CardBar(window, "Review"));
-        Texts(Named<ReviewCard>(window, "CardReviewCard")).ShouldContain("Every filter at its factory setting.");
+        var review = Texts(Named<ReviewCard>(window, "CardReviewCard"));
+        review.ShouldContain("Every filter at its factory setting.");
+        review.ShouldNotContain("Not at the factory setting:");
         Named<ChangeList>(window, "CardChanges").Items.ShouldBeEmpty();
         SendCard(window);
 
