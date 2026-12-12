@@ -16,8 +16,9 @@ type ILink =
     /// OperationCanceledException only when `ct` was cancelled.
     abstract WriteAsync: data: ReadOnlyMemory<byte> * ct: CancellationToken -> Task
 
-    /// Copies bytes that have arrived, waiting up to `timeout` for the first one.
-    /// Returns 0 when nothing arrived in time. Throws DeviceException(LinkLost) when the device is gone.
+    /// Copies bytes that have arrived, waiting up to `timeout` for the first one. Returns 0 when nothing arrived in
+    /// time. Throws DeviceException(LinkLost) when the device is gone, whatever the platform raised;
+    /// OperationCanceledException only when `ct` was cancelled.
     abstract ReadAsync: buffer: Memory<byte> * timeout: TimeSpan * ct: CancellationToken -> Task<int>
 
 /// What a link's reader thread received, for ReadAsync to hand out: one thread posts, one caller reads, and a read

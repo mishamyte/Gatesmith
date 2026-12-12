@@ -126,7 +126,7 @@ type ScriptedLog(onWrite: ScriptedLog -> TrafficEntry -> unit) =
 
         member this.Failure = this.Failure
 
-/// An exception whose text cannot be made: its Message throws, so its ToString does too.
+/// An exception whose message cannot be read: its Message throws, so its ToString does too.
 type Untellable() =
     inherit Exception("untellable")
     override _.Message = invalidOp "no text"
@@ -148,6 +148,11 @@ let notedWhole (log: MemoryTrafficLog) (what: string) (text: string) =
 let bugNoted (log: MemoryTrafficLog) (bug: string) =
     notedWhole log "not a device failure" bug
 
+/// Whether the log holds no note of a bug, whole or not.
+let noBugNoted (log: MemoryTrafficLog) =
+    log.Entries
+    |> Array.forall (fun e -> not (e.Note.StartsWith "not a device failure"))
+
 /// How ErrorText.whole starts an Untellable: its type, and a message that could not be read.
 let untellableWhole = $"{typeof<Untellable>.FullName}: (could not be read)"
 
@@ -159,11 +164,17 @@ let session (respond: byte[] -> byte[] list) =
     let s = Session(link, log, time, SessionOptions.NoRetries)
     s, link, log, time
 
-/// A session with other options or another log.
-let sessionWith (options: SessionOptions) (log: ITrafficLog) (respond: byte[] -> byte[] list) =
+/// A session with other options, and the log `logFor` gives for its link.
+let sessionOn (options: SessionOptions) (logFor: FakeLink -> #ITrafficLog) (respond: byte[] -> byte[] list) =
     let time = FakeTimeProvider()
     let link = FakeLink(time, respond)
-    Session(link, log, time, options), link
+    let log = logFor link
+    Session(link, log, time, options), link, log
+
+/// A session with other options or another log.
+let sessionWith (options: SessionOptions) (log: ITrafficLog) (respond: byte[] -> byte[] list) =
+    let s, link, _ = sessionOn options (fun _ -> log) respond
+    s, link
 
 /// The frame with its checksum broken.
 let corrupt (frame: byte[]) =

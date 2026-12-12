@@ -26,7 +26,7 @@ type ErrorCode =
     /// it go unanswered.
     | PortDenied = 10
 
-/// What Gatesmith's device layer and transports throw when a device or its link fails.
+/// What Gatesmith's device layer and transports throw when an exchange with the reader fails: ErrorCode says why.
 type DeviceException =
     inherit Exception
     val Code: ErrorCode
@@ -69,34 +69,39 @@ module DiskErrors =
 /// its ToString).
 module ErrorText =
 
-    /// Whether `e`, out of an exchange, is a bug: anything but a DeviceException (a link turns what its port throws
-    /// into LinkLost, ILink) or a WriteNotRecordedException. An IOException a link lets through is one.
+    /// Whether `e`, out of an exchange no token can cancel, is a bug: anything but a DeviceException (a link turns
+    /// what its port throws into LinkLost, ILink) or a WriteNotRecordedException. An IOException a link lets through
+    /// is one.
     let internal isBug (e: exn) =
         not (e :? DeviceException || e :? WriteNotRecordedException)
 
-    /// What the user reads of `e`: a failure's message (a DeviceException, a WriteNotRecordedException, or a disk's:
-    /// DiskError), else its type and message; its type alone when that text cannot be made.
+    /// What the user reads of `e`: the message of a failure Gatesmith reports (a DeviceException, a
+    /// WriteNotRecordedException, a cancellation, or a DiskError: an I/O error or denied access, a port's too), else
+    /// its type and message; its type when its message cannot be read. A catch-all makes its text here; a catch of
+    /// documented failures may use their Message.
     [<CompiledName("Short")>]
     let short (e: exn) =
         try
             match e with
+            | :? DeviceException
+            | :? WriteNotRecordedException
+            | :? OperationCanceledException
             | DiskError _ -> e.Message
-            | _ when isBug e -> $"{e.GetType().Name}: {e.Message}"
-            | _ -> e.Message
+            | _ -> $"{e.GetType().Name}: {e.Message}"
         with _ ->
-            e.GetType().Name
+            $"{e.GetType().Name}: (its message could not be read)"
 
     /// `e` whole after `what`, for a log: as its ToString, or, when that throws, piece by piece (each exception in
     /// the chain by type, message and stack trace), a piece that cannot be read said to be so.
     [<CompiledName("Whole")>]
     let whole (what: string) (e: exn) =
-        let rec pieces (e: exn) =
-            let read (piece: unit -> string | null) =
-                try
-                    string (piece ())
-                with _ ->
-                    "(could not be read)"
+        let read (piece: unit -> string | null) =
+            try
+                string (piece ())
+            with _ ->
+                "(could not be read)"
 
+        let rec pieces (e: exn) =
             let inner =
                 match e.InnerException with
                 | null -> ""

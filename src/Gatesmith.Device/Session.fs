@@ -163,8 +163,9 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     /// Writes a bug whole into the traffic log (noteError).
     let noteBug (e: exn) = noteError "not a device failure" e
 
-    /// What a write's exchange threw after the frame started out, other than a DeviceException: a bug, not a failure
-    /// of the link, noted whole (noteBug), then made a LinkLost all the same, as what reached the reader is unknown.
+    /// What a write's exchange threw after the frame started out, other than a DeviceException: a bug (a link turns
+    /// its port's failures into LinkLost, ILink), noted whole (noteBug), then made a LinkLost all the same, as what
+    /// reached the reader is unknown. Its text is ErrorText.short's: a port's IOException reads by its message.
     let lost (e: exn) =
         noteBug e
         DeviceException(ErrorCode.LinkLost, $"{link.Name}: {ErrorText.short e}", e)

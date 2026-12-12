@@ -58,8 +58,7 @@ type MemoryTrafficLog() =
 
 /// Appends one JSON object per line: {"t","dir","cmd","hex","note"}. The first line holds `meta`. Once open (the path
 /// constructor throws what making the folder or opening the file throws), it never throws: Failure is the one way it
-/// says it stopped.
-/// The internal constructor takes any stream (tests use one that fails).
+/// says it stopped. The internal constructor takes any stream (tests use one that fails).
 [<Sealed>]
 type JsonlTrafficLog internal (stream: Stream, path: string, meta: IReadOnlyDictionary<string, string>) =
 

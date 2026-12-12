@@ -756,7 +756,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
     /// <summary>
     /// An update of <see cref="MatrixFile"/> on <paramref name="sim"/> (a Matrix-II unless given), running on
-    /// <paramref name="platform"/> (a new one unless given): by default paused after record 10.
+    /// <paramref name="platform"/> (a new one unless given), paused after record 10 unless given a flasher.
     /// </summary>
     private (Window Window, MainViewModel Vm, FakeFlasher Flasher) Started(
         TempFolder temp, FakeFlasher? flasher = null, SimReader? sim = null, FakePlatform? platform = null)
@@ -768,7 +768,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         return (window, vm, flasher);
     }
 
-    /// <summary>An update of a file for the reader, stopped at record 10: the reader may wait in update mode.</summary>
+    /// <summary>
+    /// An update of <see cref="MatrixFile"/> on <paramref name="sim"/> (a Matrix-II unless given), stopped after record
+    /// 10: the reader may wait in update mode.
+    /// </summary>
     private (Window Window, MainViewModel Vm, FakeFlasher Flasher) Stopped(TempFolder temp, SimReader? sim = null)
     {
         var (window, vm, flasher) = Started(temp, sim: sim);

@@ -65,8 +65,8 @@ public sealed class UpdateService : Service
     /// Starts the service as an update starts, shows how far it is, and stops it as it ends (null): the service's part
     /// of <see cref="MainActivity.ShowUpdate"/>, and throws nothing. It calls <paramref name="unguarded"/> when the
     /// start fails; <see cref="OnStartCommand"/> calls it when the service cannot run in the foreground (Android
-    /// refused, or its notification could not be built) or gets no wake lock, and <see cref="OnDestroy"/> when the
-    /// service ends, once in the foreground, while the update runs.
+    /// refused, or its notification could not be built) or gets no wake lock, and <see cref="OnDestroy"/> when a
+    /// service that reached the foreground ends while the update runs.
     /// </summary>
     /// <returns>Whether an update started or ended.</returns>
     public static bool Show(UpdateNotice? notice, Action unguarded)
@@ -145,18 +145,18 @@ public sealed class UpdateService : Service
             return StartCommandResult.NotSticky;
         }
 
-        var runs = false;
+        Update? kept = null;
         lock (Gate)
         {
             if (asked is { } still)
             {
                 asked = still with { Service = this };
-                runs = true;
+                kept = still;
             }
         }
 
         // The update ended while the service went to the foreground: no wake lock for it.
-        if (!runs)
+        if (kept is not { } running)
         {
             StopItself();
             return StartCommandResult.NotSticky;
@@ -165,7 +165,7 @@ public sealed class UpdateService : Service
         // The phone may sleep off screen, and the update stall with it.
         if (!Quietly("The update could not keep the phone awake", KeepAwake))
         {
-            TellUnguarded(now.Unguarded);
+            TellUnguarded(running.Unguarded);
         }
 
         return StartCommandResult.NotSticky;
@@ -264,8 +264,9 @@ public sealed class UpdateService : Service
         Quietly("The app could not be told to stay on screen", unguarded);
 
     /// <summary>
-    /// Stops the service from inside: when stopping it from outside failed, when the update ended before it started,
-    /// or when it cannot run in the foreground. Its wake lock and notification go too (<see cref="OnDestroy"/>).
+    /// Stops the service from inside: when stopping it from outside failed, when the update ended before it started or
+    /// while it went to the foreground, or when it cannot run in the foreground. Its wake lock and notification go too
+    /// (<see cref="OnDestroy"/>).
     /// </summary>
     private void StopItself() => Quietly("The update service could not stop", StopSelf);
 

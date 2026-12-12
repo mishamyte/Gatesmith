@@ -49,11 +49,11 @@ dotnet tool restore && dotnet fantomas src tests                                
    the archive reads it; `ImportLegacy` copies the old `logs`/`backups` folders in, once every old file could be read).
    `SessionRecorder.RecordWriteAsync` records a write as sent only once it went out. A session's log is a
    `RecordedTrafficLog`, so the session sends no write once the record or the traffic log stopped
-   (`WriteNotRecordedException`); `JsonlTrafficLog`, once open, and `SessionRecorder` keep any failure to write a line
-   in their `Failure` (`SaveBackup` throws instead, so no write starts without its backup), the traffic log gets why
-   the record stopped whole, and `Session` never lets a line it writes throw (a log that threw counts as stopped);
-   `ErrorText` makes an error's text without throwing; `RecordedFlash` records a firmware update's start and end for
-   the app and the CLI.
+   (`WriteNotRecordedException`); `JsonlTrafficLog`, once open, and `SessionRecorder` keep any failure to make or
+   write a line in their `Failure` (`SaveBackup` throws instead, so no write starts without its backup and its
+   record), `RecordedTrafficLog` writes why the record stopped, whole, into the traffic log as it stops, and `Session`
+   never lets a line it writes throw (a log that threw counts as stopped); `ErrorText` makes an error's text without
+   throwing; `RecordedFlash` records a firmware update's start and end for the app and the CLI.
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a `ReceiveQueue`, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
    `Gatesmith.Usb.Ftdi` (C#, no platform code): `FtdiLink` drives a single-port FTDI chip over an `IUsbConnection`

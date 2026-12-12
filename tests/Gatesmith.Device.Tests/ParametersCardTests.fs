@@ -9,7 +9,6 @@ open Swensen.Unquote
 open Gatesmith.Protocol
 open Gatesmith.Device
 open Gatesmith.Device.Tests.FakeLink
-open Microsoft.Extensions.Time.Testing
 
 let private ct = CancellationToken.None
 let private ok = replyFrame Command.Z2FilterCode Status.Ok [||]
@@ -46,10 +45,7 @@ let private onReply hook =
 /// A session (with its link and log) on a Z-2 that takes every code; `act` changes the link as each 1F reply is
 /// logged.
 let private onReplyLink (act: FakeLink -> unit) =
-    let time = FakeTimeProvider()
-    let link = FakeLink(time, z2Answering (fun _ -> [ ok ]))
-    let log = onReply (fun _ -> act link)
-    Session(link, log, time, SessionOptions.NoRetries), link, log
+    sessionOn SessionOptions.NoRetries (fun link -> onReply (fun _ -> act link)) (z2Answering (fun _ -> [ ok ]))
 
 [<Fact>]
 let ``every code accepted: 28, then each code once and in order; the Z-2 waits for a card`` () =
@@ -154,8 +150,8 @@ let ``the link lost between two codes: WriteUnconfirmed, as the first went out``
             Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
                 Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
 
-        let bug = bugNoted log.Memory ""
-        test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf l = [ "01" ] && not bug @>
+        let noBug = noBugNoted log.Memory
+        test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf l = [ "01" ] && noBug @>
         test <@ e.Message = "1 of 8 codes accepted, then nothing more was sent: fake was disconnected" @>
         test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
     }

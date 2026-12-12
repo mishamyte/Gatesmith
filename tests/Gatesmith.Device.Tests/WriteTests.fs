@@ -484,7 +484,7 @@ let ``a read-back bug whose message cannot be read is reported by its type and l
         let! r, _, log = readBackFailing _.FailReads(Untellable())
         let problem = r.ReadBackProblem
         let noted = notedWhole log "read-back after the write failed" untellableWhole
-        test <@ r.Accepted && problem = "Untellable" && noted @>
+        test <@ r.Accepted && problem = "Untellable: (its message could not be read)" && noted @>
     }
 
 [<Fact>]
