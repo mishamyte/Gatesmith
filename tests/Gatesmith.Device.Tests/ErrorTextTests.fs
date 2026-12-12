@@ -21,9 +21,7 @@ let ``out of an exchange, a bug is anything but a device's failure or a write le
     test <@ bugs = [ false; false; true; true ] @>
 
 [<Fact>]
-let ``the short text is a failure's message, a bug's type and message, or the type when the message cannot be read``
-    ()
-    =
+let ``the short text is a failure's message, else type and message, and says when the message cannot be read`` () =
     let cases: exn list =
         [
             DeviceException(ErrorCode.LinkLost, "COM11 is gone")
@@ -36,6 +34,13 @@ let ``the short text is a failure's message, a bug's type and message, or the ty
         ]
 
     let texts = cases |> List.map ErrorText.short
+    // Every failure Gatesmith reports (not a bug) reads by its message.
+    let reported =
+        cases
+        |> List.filter (ErrorText.isBug >> not)
+        |> List.forall (fun e -> ErrorText.short e = e.Message)
+
+    test <@ reported @>
 
     test
         <@
@@ -55,7 +60,8 @@ let ``the short text is a failure's message, a bug's type and message, or the ty
 let ``the whole text is ToString, or, when that throws, each exception of the chain by type and message`` () =
     let bug = InvalidOperationException "a bug"
     let whole = ErrorText.whole "w" bug
-    // What Session.lost makes of a link's bug whose message cannot be read: its own text reads, its ToString not.
+    // A LinkLost over a link's bug whose message cannot be read, as Session.lost wraps one: its own text reads, its
+    // ToString not.
     let chain =
         ErrorText.whole "w" (DeviceException(ErrorCode.LinkLost, "fake: a bug", Untellable()))
 

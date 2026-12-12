@@ -46,10 +46,11 @@ public sealed class Run : IAsyncDisposable
 
         JsonlTrafficLog? log = null;
         ITrafficLog traffic = new NullTrafficLog();
-        if (!options.NoLog && options.LogPath is null && steps.Failure is { } failure)
+        var made = Directory.Exists(steps.Folder);
+        if (!options.NoLog && options.LogPath is null && !made && steps.Failure is { } failure)
         {
-            // The session record could not start (usually its folder could not be made), so its log cannot either:
-            // reads go on, writes are refused.
+            // The session's folder could not be made, so its log cannot be either: reads go on, writes are refused. A
+            // record that stopped in a folder that exists gets its log, where it notes why it stopped.
             traffic = new FailedTrafficLog(failure);
         }
         else if (!options.NoLog)

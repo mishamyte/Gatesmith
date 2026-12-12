@@ -44,14 +44,17 @@ internal sealed class ReaderConnection
         CancellationToken ct)
     {
         var steps = store.Start("app", $"{port.Name} {port.UsbId}".TrimEnd());
-        if (Directory.Exists(steps.Folder))
+        var made = Directory.Exists(steps.Folder);
+        if (made)
         {
             started(steps.Id);
         }
 
+        // With no folder, no log either. A record that stopped in a folder that exists gets its log, where it notes
+        // why it stopped; its Failure still refuses writes.
         JsonlTrafficLog? log = null;
         ITrafficLog traffic;
-        if (steps.Failure is { } failure)
+        if (!made && steps.Failure is { } failure)
         {
             traffic = new FailedTrafficLog(failure);
         }

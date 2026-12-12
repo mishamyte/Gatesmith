@@ -409,16 +409,16 @@ module internal StepJson =
         $"{name}, firmware {d.Firmware}"
 
 /// Records one session's steps in its folder (a line each, appended as they happen) and saves its backups there; the
-/// session's traffic log usually goes there too (`TrafficLogPath`). Recording never throws into the session: the
+/// session's traffic log usually goes there too (`TrafficLogPath`). Recording never throws into its caller: the
 /// first failure while a step is made or written, whatever it is (a full disk or a bug), stops the record, Failure
-/// says why and OnStopped tells it. SaveBackup is the exception: it throws when the backup cannot be saved or the
-/// record has stopped (before or while saving it), so no write starts without both.
+/// says why and the traffic log it notes in (NotesIn) gets it whole. SaveBackup is the exception: it throws when the
+/// backup cannot be saved or the record has stopped (before or while saving it), so no write starts without both.
 [<Sealed>]
 type SessionRecorder internal (folder: string, time: TimeProvider, initialFailure: exn | null) =
     let gate = obj ()
     let stepsPath = Path.Combine(folder, SessionFiles.Steps)
     let mutable failure = initialFailure
-    let stopped = Event<exn>()
+    let mutable noteTo: ITrafficLog | null = null
 
     let now () = time.GetLocalNow()
 
@@ -434,25 +434,36 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             Thread.Sleep 25
             append line (tries - 1)
 
+    /// Writes why the record stopped, whole, into the traffic log it notes in, if any: the record cannot write it
+    /// down, and the app and the CLI show only its short text. A log that throws breaks its contract
+    /// (ITrafficLog.Write): what it throws is dropped, as the record's Failure still refuses writes.
+    let noteStop (f: exn) =
+        match noteTo with
+        | null -> ()
+        | traffic ->
+            try
+                traffic.Write
+                    {
+                        Time = time.GetUtcNow()
+                        Direction = TrafficDirection.Note
+                        Command = 0uy
+                        Hex = ""
+                        Note = ErrorText.whole "the session record stopped" f
+                    }
+            with _ ->
+                ()
+
     /// Makes a step and writes it, unless the record stopped: the one way a step is recorded. The first failure,
     /// whatever it is (a full disk, or a bug while the step is made or written), stops the record instead of reaching
-    /// the caller, whose write may have gone out, and is told (OnStopped) outside the lock.
+    /// the caller, whose write may have gone out, and is noted (noteStop).
     let record (make: unit -> SessionStep) =
-        let stops: exn | null =
-            lock gate (fun () ->
-                if not (isNull failure) then
-                    null
-                else
-                    try
-                        append (Encoding.UTF8.GetBytes(StepJson.write (make ()) + "\n")) 5
-                        null
-                    with e ->
-                        failure <- e
-                        e)
-
-        match stops with
-        | null -> ()
-        | e -> stopped.Trigger e
+        lock gate (fun () ->
+            if isNull failure then
+                try
+                    append (Encoding.UTF8.GetBytes(StepJson.write (make ()) + "\n")) 5
+                with e ->
+                    failure <- e
+                    noteStop e)
 
     /// What failure SaveBackup throws once the record stopped (`f` why), with `more` after it.
     let recordStopped (f: exn) (more: string) =
@@ -524,23 +535,14 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
     /// Why the record stopped (or never started: the folder could not be made), or null while it works.
     member _.Failure = failure
 
-    /// Tells `tell` why the record stopped, once: at once when it stopped already, else as it stops, on the thread
-    /// that recorded the step. `tell` must not throw: recording never throws.
-    member internal _.OnStopped(tell: exn -> unit) =
-        let already: exn | null =
-            lock gate (fun () ->
-                if isNull failure then
-                    stopped.Publish.Add tell
-                    null
-                else
-                    failure)
+    /// Notes why the record stopped in `traffic`, whole: as it stops, or at once when it stopped already.
+    member internal _.NotesIn(traffic: ITrafficLog) =
+        lock gate (fun () ->
+            noteTo <- traffic
 
-        match already with
-        | null -> ()
-        | f -> tell f
-
-    /// The clock the record's steps are stamped by.
-    member internal _.Clock = time
+            match failure with
+            | null -> ()
+            | f -> noteStop f)
 
     member internal _.Opened(command: string, port: string) =
         record (fun () ->
@@ -734,25 +736,11 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             })
 
 /// The traffic log a session is given: `traffic`, which also stops writes once the session record stopped, so no
-/// write goes out that the record would miss. Why the record stopped is written whole into it as it stops: the record
-/// cannot write it down, and the app and the CLI show only its short text. Its Failure is the record's first, the
-/// cause when one full disk stops both.
+/// write goes out that the record would miss. The record notes why it stopped in it (SessionRecorder.NotesIn). Its
+/// Failure is the record's while there is one, else the traffic log's, as the CLI's LogStopped names them.
 [<Sealed>]
 type RecordedTrafficLog(traffic: ITrafficLog, steps: SessionRecorder) =
-    do
-        steps.OnStopped(fun f ->
-            // A log that throws breaks its contract (ITrafficLog.Write): the record's Failure still refuses writes.
-            try
-                traffic.Write
-                    {
-                        Time = steps.Clock.GetUtcNow()
-                        Direction = TrafficDirection.Note
-                        Command = 0uy
-                        Hex = ""
-                        Note = ErrorText.whole "the session record stopped" f
-                    }
-            with _ ->
-                ())
+    do steps.NotesIn traffic
 
     interface ITrafficLog with
         member _.Write entry = traffic.Write entry

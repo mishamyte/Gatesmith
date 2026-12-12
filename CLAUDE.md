@@ -51,9 +51,9 @@ dotnet tool restore && dotnet fantomas src tests                                
    `RecordedTrafficLog`, so the session sends no write once the record or the traffic log stopped
    (`WriteNotRecordedException`); `JsonlTrafficLog`, once open, and `SessionRecorder` keep any failure to make or
    write a line in their `Failure` (`SaveBackup` throws instead, so no write starts without its backup and its
-   record), `RecordedTrafficLog` writes why the record stopped, whole, into the traffic log as it stops, and `Session`
-   never lets a line it writes throw (a log that threw counts as stopped); `ErrorText` makes an error's text without
-   throwing; `RecordedFlash` records a firmware update's start and end for the app and the CLI.
+   record), the record notes why it stopped, whole, in the session's traffic log (as it stops, or at once), and
+   `Session` never lets a line it writes throw (a log that threw counts as stopped); `ErrorText` makes an error's text
+   without throwing; `RecordedFlash` records a firmware update's start and end for the app and the CLI.
 3. `Gatesmith.Transport.Serial` (C#): `SerialLink` (one reader thread per port feeding a `ReceiveQueue`, because
    SerialStream ignores cancellation on Windows), `SerialPorts` (VID/PID from the registry or sysfs).
    `Gatesmith.Usb.Ftdi` (C#, no platform code): `FtdiLink` drives a single-port FTDI chip over an `IUsbConnection`

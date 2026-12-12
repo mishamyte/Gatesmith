@@ -2,7 +2,7 @@ namespace Gatesmith.Device
 
 open System
 
-/// Why an exchange with the reader failed. The UI turns each code into advice.
+/// Why a port could not be opened or an exchange with the reader failed. The UI turns each code into advice.
 type ErrorCode =
     /// Nothing came back: check the reader's 12 V supply, the wiring and the port.
     | NoReply = 1
@@ -26,7 +26,8 @@ type ErrorCode =
     /// it go unanswered.
     | PortDenied = 10
 
-/// What Gatesmith's device layer and transports throw when an exchange with the reader fails: ErrorCode says why.
+/// What Gatesmith throws when a reader's port cannot be listed or opened, or an exchange with the reader fails:
+/// ErrorCode says why.
 type DeviceException =
     inherit Exception
     val Code: ErrorCode
@@ -75,19 +76,18 @@ module ErrorText =
     let internal isBug (e: exn) =
         not (e :? DeviceException || e :? WriteNotRecordedException)
 
-    /// What the user reads of `e`: the message of a failure Gatesmith reports (a DeviceException, a
-    /// WriteNotRecordedException, a cancellation, or a DiskError: an I/O error or denied access, a port's too), else
-    /// its type and message; its type when its message cannot be read. A catch-all makes its text here; a catch of
-    /// documented failures may use their Message.
+    /// What the user reads of `e`: the message of a cancellation, a DiskError (an I/O error or denied access, a port's
+    /// too) or a failure Gatesmith reports (not a bug), else its type and message; when its message cannot be read,
+    /// its type and a remark that says so. A catch-all makes its text here; a catch of documented failures may use
+    /// their Message.
     [<CompiledName("Short")>]
     let short (e: exn) =
         try
             match e with
-            | :? DeviceException
-            | :? WriteNotRecordedException
             | :? OperationCanceledException
             | DiskError _ -> e.Message
-            | _ -> $"{e.GetType().Name}: {e.Message}"
+            | _ when isBug e -> $"{e.GetType().Name}: {e.Message}"
+            | _ -> e.Message
         with _ ->
             $"{e.GetType().Name}: (its message could not be read)"
 

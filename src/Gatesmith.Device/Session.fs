@@ -156,7 +156,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     let fail code (message: string) = DeviceException(code, message)
 
     /// Writes `e` whole (ErrorText.whole) into the traffic log after `what`, as the app and the record keep only the
-    /// message of the error that reports it. Never throws: it runs while that error is made.
+    /// short text (ErrorText.short) of the error that reports it. Never throws: it runs while that error is made.
     let noteError (what: string) (e: exn) =
         entry TrafficDirection.Note lastCommand "" (ErrorText.whole what e)
 

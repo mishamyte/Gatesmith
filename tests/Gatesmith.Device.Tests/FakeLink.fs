@@ -144,14 +144,15 @@ let notedWhole (log: MemoryTrafficLog) (what: string) (text: string) =
         && e.Note.StartsWith $"{what}: {text}"
         && e.Note.Contains "   at ")
 
+/// What the session writes before a bug it notes (Session.noteBug).
+let private bugNote = "not a device failure"
+
 /// Whether the log holds `bug` (its type and message) whole, as the session notes a bug.
-let bugNoted (log: MemoryTrafficLog) (bug: string) =
-    notedWhole log "not a device failure" bug
+let bugNoted (log: MemoryTrafficLog) (bug: string) = notedWhole log bugNote bug
 
 /// Whether the log holds no note of a bug, whole or not.
 let noBugNoted (log: MemoryTrafficLog) =
-    log.Entries
-    |> Array.forall (fun e -> not (e.Note.StartsWith "not a device failure"))
+    log.Entries |> Array.forall (fun e -> not (e.Note.StartsWith bugNote))
 
 /// How ErrorText.whole starts an Untellable: its type, and a message that could not be read.
 let untellableWhole = $"{typeof<Untellable>.FullName}: (could not be read)"
@@ -164,7 +165,8 @@ let session (respond: byte[] -> byte[] list) =
     let s = Session(link, log, time, SessionOptions.NoRetries)
     s, link, log, time
 
-/// A session with other options, and the log `logFor` gives for its link.
+/// A session with other options, and the log `logFor` gives for its link. Returns the session, its link and that
+/// log.
 let sessionOn (options: SessionOptions) (logFor: FakeLink -> #ITrafficLog) (respond: byte[] -> byte[] list) =
     let time = FakeTimeProvider()
     let link = FakeLink(time, respond)

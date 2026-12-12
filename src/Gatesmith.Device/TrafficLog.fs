@@ -30,7 +30,8 @@ type ITrafficLog =
     /// say so: Session.LogFailure does.
     abstract Write: entry: TrafficEntry -> unit
 
-    /// Why the log stopped recording, or null while it works. The session never sends a write once it is set.
+    /// Why the log stopped recording, or why writes must stop (RecordedTrafficLog: the session record stopped); null
+    /// while it works. The session never sends a write once it is set.
     abstract Failure: exn | null
 
 [<Sealed>]

@@ -254,9 +254,12 @@ let ``a session whose folder cannot be made still runs, records nothing and cann
         test <@ not (isNull failure) @>
         raises<IOException> <@ s.SaveBackup(backupAt start) @>)
 
-/// A recorder whose folder cannot be made: its first step fails, by ArgumentException (not a disk's failure).
-let private unmakeable () =
-    SessionRecorder("no\000folder", FakeTimeProvider start, null)
+/// A recorder in a folder no path can name (it holds a NUL): it starts working, and its first step fails by
+/// ArgumentException, not a disk's failure.
+let private unmakeableAt (time: TimeProvider) =
+    SessionRecorder("no\000folder", time, null)
+
+let private unmakeable () = unmakeableAt (FakeTimeProvider start)
 
 [<Fact>]
 let ``a step that fails for any reason, not only the disk, stops the record instead of throwing`` () =
@@ -267,7 +270,7 @@ let ``a step that fails for any reason, not only the disk, stops the record inst
     test <@ failure :? ArgumentException @>
     raises<IOException> <@ s.SaveBackup(backupAt start) @>
 
-/// A filter write that went out with no read-back.
+/// A filter write the reader refused (reply 00), with no read-back: RefusedUnchecked.
 let private filtersWritten: FilterWriteResult =
     let block = FilterBlock(Array.init 32 byte)
 
@@ -290,7 +293,7 @@ let private unnamed: FilterChange =
     }
 
 /// A filter write recorded in a new session of `root`, with `changes`, that ended with `write`; then the session's
-/// end. Returns the record, what the write gave and the steps kept.
+/// end. Returns why the record stopped, what the write gave and the kinds of the steps kept.
 let private recordFilters root (changes: FilterChange list) (write: Task<FilterWriteResult>) =
     let store = SessionStore(root, FakeTimeProvider start)
     let s = store.Start("filters", "COM11")
@@ -302,19 +305,19 @@ let private recordFilters root (changes: FilterChange list) (write: Task<FilterW
             Error e
 
     s.Closed(0, null)
-    s, r, (store.Load s.Id).Steps |> Array.map _.Kind
+    s.Failure, r, kinds (store.Load s.Id)
 
 [<Fact>]
 let ``a step that cannot be made stops the record for good, and the write's result still comes back`` () =
     withRoot (fun root ->
-        let s, r, kinds = recordFilters root [ unnamed ] (Task.FromResult filtersWritten)
-        let failure = s.Failure
+        let failure, r, kept =
+            recordFilters root [ unnamed ] (Task.FromResult filtersWritten)
         // Closed comes after on a disk that works: the record stays stopped.
         test
             <@
                 r = Ok filtersWritten
                 && failure :? ArgumentException
-                && kinds = [| StepKind.Opened |]
+                && kept = [ StepKind.Opened ]
             @>)
 
 [<Fact>]
@@ -325,31 +328,29 @@ let ``a result step that cannot be made stops the record after Sent, and the wri
                 Mismatches = [| unnamed |]
             }
 
-        let s, r, kinds = recordFilters root [] (Task.FromResult mismatched)
-        let failure = s.Failure
+        let failure, r, kept = recordFilters root [] (Task.FromResult mismatched)
         test <@ r = Ok mismatched && failure :? ArgumentException @>
-        test <@ kinds = [| StepKind.Opened; StepKind.Sent |] @>)
+        test <@ kept = [ StepKind.Opened; StepKind.Sent ] @>)
 
 [<Fact>]
 let ``a step that cannot be made does not replace a write that ended unconfirmed`` () =
     withRoot (fun root ->
         let e = DeviceException(ErrorCode.WriteUnconfirmed, "no reply to the write")
 
-        let s, r, kinds =
+        let failure, r, kept =
             recordFilters root [ unnamed ] (Task.FromException<FilterWriteResult> e)
-
-        let failure = s.Failure
 
         test
             <@
                 r = Error(e :> exn)
                 && failure :? ArgumentException
-                && kinds = [| StepKind.Opened |]
+                && kept = [ StepKind.Opened ]
             @>)
 
 [<Fact>]
 let ``the traffic log gets why the record stopped, whole, as it stops`` () =
-    let s = unmakeable ()
+    let time = FakeTimeProvider start
+    let s = unmakeableAt time
     let traffic = MemoryTrafficLog()
     let log: ITrafficLog = RecordedTrafficLog(traffic, s)
 
@@ -363,18 +364,25 @@ let ``the traffic log gets why the record stopped, whole, as it stops`` () =
         }
 
     log.Write line
+    time.Advance(TimeSpan.FromSeconds 1.0)
     s.Refused "nothing sent"
+    // Nothing was logged since: a session that ends here keeps why all the same.
+    let atStop = traffic.Entries |> Array.map (fun e -> e.Direction, e.Time)
     s.Closed(0, null)
     log.Write line
 
     let directions = traffic.Entries |> Array.map _.Direction
+
+    let stopped =
+        [| TrafficDirection.Tx, start; TrafficDirection.Note, start.AddSeconds 1.0 |]
 
     let noted =
         notedWhole traffic "the session record stopped" "System.ArgumentException"
 
     test
         <@
-            directions = [| TrafficDirection.Tx; TrafficDirection.Note; TrafficDirection.Tx |]
+            atStop = stopped
+            && directions = [| TrafficDirection.Tx; TrafficDirection.Note; TrafficDirection.Tx |]
             && noted
         @>
 
@@ -391,15 +399,50 @@ let ``a record that stopped before its traffic log was given is noted at once, a
     let noted =
         notedWhole traffic "the session record stopped" "System.ArgumentException"
 
-    let failure, first = log.Failure, both.Failure
+    let first = both.Failure
+    test <@ noted && traffic.Entries.Length = 1 && first :? ArgumentException @>
+
+/// A traffic log with a bug: every line it is given throws.
+let private throwing () =
+    ScriptedLog(fun _ _ -> invalidOp "a bug in the log")
+
+[<Fact>]
+let ``a traffic log that throws at the note makes no step throw, and writes stay refused`` () =
+    let s = unmakeable ()
+    let log: ITrafficLog = RecordedTrafficLog(throwing (), s)
+
+    let r =
+        s.RecordWriteAsync(WriteKind.Filters, [], frame, Task.FromResult filtersWritten).GetAwaiter().GetResult()
+
+    // Told at once, as the record stopped already.
+    let late: ITrafficLog = RecordedTrafficLog(throwing (), s)
+    let failure, lateFailure = log.Failure, late.Failure
 
     test
         <@
-            noted
-            && traffic.Entries.Length = 1
+            r = filtersWritten
             && failure :? ArgumentException
-            && first :? ArgumentException
+            && lateFailure :? ArgumentException
         @>
+
+[<Fact>]
+let ``a traffic log that throws at the note does not replace a write that ended unconfirmed`` () =
+    let s = unmakeable ()
+    RecordedTrafficLog(throwing (), s) |> ignore
+    let e = DeviceException(ErrorCode.WriteUnconfirmed, "no reply to the write")
+
+    let r =
+        try
+            Ok(
+                s
+                    .RecordWriteAsync(WriteKind.Filters, [], frame, Task.FromException<FilterWriteResult> e)
+                    .GetAwaiter()
+                    .GetResult()
+            )
+        with x ->
+            Error x
+
+    test <@ r = Error(e :> exn) @>
 
 [<Fact>]
 let ``the archive reads a session while it is recorded, and lists one it cannot read with why`` () =
@@ -675,7 +718,6 @@ let ``filter writes and automatic setup are recorded with their own kinds`` () =
         let store = SessionStore(root, FakeTimeProvider start)
         let s = store.Start("filters", "COM11")
         let block = filtersWritten.Before
-        let refused = filtersWritten
 
         let applied: AutoSetResult =
             {
@@ -686,7 +728,7 @@ let ``filter writes and automatic setup are recorded with their own kinds`` () =
                 ReadBackProblem = null
             }
 
-        s.RecordWriteAsync(WriteKind.FiltersRestore, [], frame, Task.FromResult refused).Result
+        s.RecordWriteAsync(WriteKind.FiltersRestore, [], frame, Task.FromResult filtersWritten).Result
         |> ignore
 
         s.RecordWriteAsync(applied.Frame, Task.FromResult applied).Result |> ignore

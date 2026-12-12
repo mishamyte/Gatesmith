@@ -145,18 +145,18 @@ public sealed class UpdateService : Service
             return StartCommandResult.NotSticky;
         }
 
-        Update? kept = null;
+        Action? unguarded = null;
         lock (Gate)
         {
             if (asked is { } still)
             {
                 asked = still with { Service = this };
-                kept = still;
+                unguarded = still.Unguarded;
             }
         }
 
         // The update ended while the service went to the foreground: no wake lock for it.
-        if (kept is not { } running)
+        if (unguarded is null)
         {
             StopItself();
             return StartCommandResult.NotSticky;
@@ -165,7 +165,7 @@ public sealed class UpdateService : Service
         // The phone may sleep off screen, and the update stall with it.
         if (!Quietly("The update could not keep the phone awake", KeepAwake))
         {
-            TellUnguarded(running.Unguarded);
+            TellUnguarded(unguarded);
         }
 
         return StartCommandResult.NotSticky;

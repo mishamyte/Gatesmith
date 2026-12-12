@@ -49,7 +49,8 @@ catch (Exception ex) when (ExitCodes.Describe(ex) is { } outcome)
     error = ex.Message;
 }
 
-// The session's last step: how it ended.
+// The session's last step: how it ended. The run closed its traffic log already, so a record that stops here is noted
+// nowhere whole: only the line below says why.
 if (Commands.Journal is { } journal)
 {
     journal.Closed(code, error);
