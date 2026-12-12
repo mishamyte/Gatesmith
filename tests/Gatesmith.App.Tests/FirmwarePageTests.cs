@@ -389,7 +389,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
-    public Task An_update_keeps_the_screen_on_and_the_back_button_cannot_leave_it() => Run(temp =>
+    public Task An_update_keeps_the_screen_on_and_the_back_button_goes_back_to_it() => Run(temp =>
     {
         var platform = new FakePlatform { Firmware = MatrixFile };
         var (window, vm, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
@@ -409,6 +409,13 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         // Preferences opened during the update: back goes back to the update.
         ShowPreferences(window);
         vm.ShowsPreferences.ShouldBeTrue();
+        PressBack(window).ShouldBeTrue();
+        Dispatch();
+        vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
+        vm.Reader.IsFlashing.ShouldBeTrue();
+
+        // Another page: back shows the update again.
+        ShowReader(window);
         PressBack(window).ShouldBeTrue();
         Dispatch();
         vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
@@ -456,6 +463,34 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         platform.Updates[^1].ShouldBeNull();
         platform.Updates.Count.ShouldBe(ended);
+    });
+
+    [Fact]
+    public Task A_phone_that_will_not_run_the_update_off_screen_says_to_stay_on_it_until_it_ends() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var (window, _, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeFalse();
+
+        // The phone may say so from another thread.
+        Task.Run(platform.Unguarded.ShouldNotBeNull()).Wait();
+        Dispatch();
+
+        Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeTrue();
+        Named<NoticeCard>(window, "StayOnScreen").Text.ShouldStartWith("Keep Gatesmith on screen", Case.Sensitive);
+
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+        Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeFalse();
+
+        // The next update starts without it.
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+        Named<NoticeCard>(window, "StayOnScreen").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     /// <summary>The screen may sleep again however an update ends: done, failed, or with the link lost.</summary>

@@ -43,7 +43,10 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     /// <summary>Gets what the app told of a running update, in order; null when it ended.</summary>
     public List<UpdateNotice?> Updates { get; } = [];
 
-    /// <summary>Gets whether the app asked to stay awake, each time that changed.</summary>
+    /// <summary>Gets what the app gave to call when the phone does not let the update go on off screen.</summary>
+    public Action? Unguarded { get; private set; }
+
+    /// <summary>Gets whether an update was shown running (a notice) or ended (null), each time that changed.</summary>
     public List<bool> Awake
     {
         get
@@ -53,7 +56,11 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
         }
     }
 
-    public void ShowUpdate(UpdateNotice? notice) => Updates.Add(notice);
+    public void ShowUpdate(UpdateNotice? notice, Action unguarded)
+    {
+        Updates.Add(notice);
+        Unguarded = unguarded;
+    }
 
     public Task<SaveChoice?> PickZipToSaveAsync(string name)
     {

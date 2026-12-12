@@ -200,6 +200,9 @@ type Capabilities =
         HidAnalysisVisible: bool
     }
 
+    /// The reader takes its filters only from a parameters card's codes (a Z-2 of model 10 or 11, B §5.5).
+    member c.MakesCards = c.FilterWrite = FilterWriteKind.OpCodes
+
 [<RequireQualifiedAccess>]
 module Capabilities =
 

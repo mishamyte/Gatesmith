@@ -8,11 +8,12 @@ using Gatesmith.App.Localization;
 /// The platform behind the app's window or view, found when needed (an Android view can be re-attached). The head
 /// shows a running firmware update through <paramref name="showUpdate"/> (Android's does); without one, nothing does.
 /// </summary>
-internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel, Action<UpdateNotice?>? showUpdate = null) : IPlatform
+internal sealed class TopLevelPlatform(
+    Func<TopLevel?> topLevel, Action<UpdateNotice?, Action>? showUpdate = null) : IPlatform
 {
     public bool CanOpenFolders => !OperatingSystem.IsAndroid();
 
-    public void ShowUpdate(UpdateNotice? notice) => showUpdate?.Invoke(notice);
+    public void ShowUpdate(UpdateNotice? notice, Action unguarded) => showUpdate?.Invoke(notice, unguarded);
 
     public async Task<bool> OpenFolderAsync(string folder)
     {

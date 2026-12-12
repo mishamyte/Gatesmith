@@ -622,8 +622,9 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             let after = a.After |> Option.ofObj |> Option.map _.Raw
             result WriteKind.FilterAutoSet a.Outcome [] a.ReplyStatus after a.ReadBackProblem)
 
-    /// As above, for a parameters card: the frames that went out are recorded together, those before it stopped when
-    /// unconfirmed (ParametersCardUnconfirmedException), with how many codes were accepted; no read-back follows.
+    /// As above, for a parameters card: the frames that went out are recorded together (when unconfirmed, those
+    /// ParametersCardUnconfirmedException.Sent lists, a code that got no answer included), with how many codes were
+    /// accepted; no read-back follows.
     member _.RecordWriteAsync(write: Task<ParametersCardResult>, card: FilterSet) : Task<ParametersCardResult> =
         let changes =
             FilterPlan.cardChanges card

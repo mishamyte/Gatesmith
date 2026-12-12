@@ -966,6 +966,30 @@ public sealed class ReaderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_traffic_log_that_stops_between_card_codes_stops_the_card_and_names_the_record()
+    {
+        if (!FileLock.Works)
+        {
+            return;
+        }
+
+        ports.Reader = new SimReader(SimReader.Z2);
+        var service = await Connected();
+        var folder = new SessionStore(temp.Path).List().ShouldHaveSingleItem().Folder;
+        using var traffic = new FileLock(Path.Combine(folder, SessionFiles.Traffic));
+        ports.Reader.AfterWrite = _ => traffic.Take();
+
+        var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
+
+        made!.Outcome.ShouldBe(WriteOutcome.Unconfirmed);
+        made.Unrecorded.ShouldBeTrue();
+        made.Problem!.Key.ShouldBe("Apply_NoRecord");
+        ports.Reader.Codes.ShouldBe("01");
+        var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
+        (session.LastWrite, session.Outcome).ShouldBe((WriteKind.ParametersCard, WriteOutcome.Unconfirmed));
+    }
+
+    [Fact]
     public async Task A_parameters_card_with_a_switch_no_card_carries_is_the_callers_mistake()
     {
         ports.Reader = new SimReader(SimReader.Z2);

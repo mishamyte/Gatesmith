@@ -243,6 +243,17 @@ let ``2C 00 on CP-Z-2 is framed by 2B reads, sent once`` () =
     }
 
 [<Fact>]
+let ``2C 00 is refused on a Z-2, which takes a parameters card instead, before anything is sent`` () =
+    task {
+        let s, link, _, _ = session (byCommand [ Command.Version, [ Z2.version ] ])
+
+        let! _ =
+            Assert.ThrowsAsync<InvalidOperationException>(fun () -> Reader(s).AutoSetFiltersAsync(Z2.info, ct) :> _)
+
+        test <@ link.Written = [] @>
+    }
+
+[<Fact>]
 let ``2C 00 is refused on a Matrix-II, before anything is sent`` () =
     task {
         let matrix2 = (DeviceInfo.tryDecode (hex "0F 00 00 01")).Value

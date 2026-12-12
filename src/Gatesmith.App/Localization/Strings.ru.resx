@@ -1065,6 +1065,9 @@
   <data name="Firmware_NoticeText" xml:space="preserve">
     <value>Не отключайте конвертер, пока обновление не завершится.</value>
   </data>
+  <data name="Firmware_StayOnScreen" xml:space="preserve">
+    <value>Не выходите из Gatesmith, пока обновление не завершится: телефон не разрешил продолжать его в фоне.</value>
+  </data>
   <data name="Firmware_Percent" xml:space="preserve">
     <value>{0} %</value>
   </data>
@@ -1220,6 +1223,9 @@
   </data>
   <data name="Card_Partly" xml:space="preserve">
     <value>Z-2 принял часть кодов, а затем один отклонил, поэтому остальные не отправлены. Отправьте карту снова и не подносите к Z-2 никакую карту, пока отправка не будет принята полностью.</value>
+  </data>
+  <data name="Card_RecordStopped" xml:space="preserve">
+    <value>Часть кодов ушла, затем запись сеанса остановилась, поэтому Gatesmith больше ничего не отправил. Z-2 может ждать карту лишь с её частью: отключитесь, подключитесь снова и отправьте карту снова, прежде чем подносить к Z-2 карту.</value>
   </data>
   <data name="Card_NoAnswer" xml:space="preserve">
     <value>Ответ Z-2 потерян, поэтому он может ждать карту или нет, возможно лишь с её частью. Отправьте карту снова, прежде чем подносить к Z-2 карту.</value>

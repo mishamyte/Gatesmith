@@ -12,7 +12,9 @@ using global::Android.OS;
 /// stopping an app in the background nor sleep stops the update halfway: a foreground service for the connected
 /// converter, whose notification shows how far the update is (tapping it brings the app back), and a partial wake
 /// lock. It starts as an update starts, from a tap, while the app is on screen, so Android allows it. When Android
-/// refuses the foreground anyway, the update runs as it did without the service, and app.log records the refusal.
+/// refuses the foreground anyway, the service stops (in the background only, Android would stop it soon after the app
+/// left the screen, and the update with it), app.log and logcat record why, and the app is told to stay on screen.
+/// Used on the UI thread (Android's main thread), as the service's own calls are.
 /// </summary>
 [Service(Exported = false, ForegroundServiceType = ForegroundService.TypeConnectedDevice)]
 public sealed class UpdateService : Service
@@ -28,7 +30,10 @@ public sealed class UpdateService : Service
     /// <summary>The update shown last; null while none runs.</summary>
     private static UpdateNotice? asked;
 
-    /// <summary>The service, once Android started it.</summary>
+    /// <summary>Whom to tell that the running update cannot go on off screen.</summary>
+    private static Action? unguarded;
+
+    /// <summary>The service, once Android started it in the foreground.</summary>
     private static UpdateService? running;
 
     private PowerManager.WakeLock? wake;
@@ -49,15 +54,18 @@ public sealed class UpdateService : Service
         }
     }
 
-    /// <summary>Starts the service as an update starts, shows how far it is, and stops it as it ends (null).</summary>
+    /// <summary>
+    /// Starts the service as an update starts, shows how far it is, and stops it as it ends (null); calls
+    /// <paramref name="refused"/> when Android does not let it keep the update going off screen.
+    /// </summary>
     /// <returns>Whether an update started or ended.</returns>
-    public static bool Show(UpdateNotice? notice)
+    public static bool Show(UpdateNotice? notice, Action refused)
     {
         UpdateNotice? before;
         UpdateService? service;
         lock (Gate)
         {
-            (before, asked, service) = (asked, notice, running);
+            (before, asked, service, unguarded) = (asked, notice, running, refused);
         }
 
         var context = Application.Context;
@@ -76,9 +84,14 @@ public sealed class UpdateService : Service
                     break;
             }
         }
-        catch (Java.Lang.Exception e)
+        catch (Exception e)
         {
-            Warn("The update service could not start or stop", e);
+            // Called inside the update's start and end: nothing may throw into them.
+            Warn("The update service could not start, stop or show the update", e);
+            if (notice is not null)
+            {
+                refused();
+            }
         }
 
         return (before is null) != (notice is null);
@@ -89,9 +102,10 @@ public sealed class UpdateService : Service
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
         UpdateNotice? notice;
+        Action? refused;
         lock (Gate)
         {
-            (notice, running) = (asked, this);
+            (notice, refused) = (asked, unguarded);
         }
 
         // The update ended before Android started the service.
@@ -112,9 +126,17 @@ public sealed class UpdateService : Service
                 StartForeground(NoticeId, Build(notice));
             }
         }
-        catch (Java.Lang.Exception e)
+        catch (Exception e)
         {
             Warn("Android did not let the update run in the foreground", e);
+            refused?.Invoke();
+            StopSelf();
+            return StartCommandResult.NotSticky;
+        }
+
+        lock (Gate)
+        {
+            running = this;
         }
 
         if (wake is null && GetSystemService(PowerService) is PowerManager power)
@@ -148,9 +170,12 @@ public sealed class UpdateService : Service
         base.OnDestroy();
     }
 
-    /// <summary>Records in app.log what Android refused for an update, which goes on without it.</summary>
-    internal static void Warn(string what, Java.Lang.Exception e) =>
-        Logger.TryGet(LogEventLevel.Warning, "Android")?.Log(null, "{What}: {Error}", what, e.Message);
+    /// <summary>Records in app.log and logcat what Android refused for an update, which goes on without it.</summary>
+    internal static void Warn(string what, Exception e)
+    {
+        Logger.TryGet(LogEventLevel.Warning, "Android")?.Log(null, "{What}: {Error}", what, e);
+        global::Android.Util.Log.Warn("Gatesmith", $"{what}: {e}");
+    }
 
     private void Notify(UpdateNotice notice) => NotificationManager.FromContext(this)?.Notify(NoticeId, Build(notice));
 

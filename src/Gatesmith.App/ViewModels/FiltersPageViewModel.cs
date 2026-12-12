@@ -66,7 +66,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     public string? Note => Last is not { } r || reader.IsStale ? null : r switch
     {
         { Device.Model: null } => L["Reader_NoteUnknown"],
-        { Capabilities.FilterWrite: FilterWriteKind.OpCodes } => null,
+        { Capabilities.MakesCards: true } => null,
         { Capabilities.FilterWrite: FilterWriteKind.NotSupported } => L["Filters_ReadOnly"],
         { Params: null } => ReaderPageViewModel.ParamsNote(r),
         { Capabilities.FilterWrite: FilterWriteKind.Tlv } when ReadBlock is null => L["Filters_NotRead"],
@@ -117,7 +117,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     /// <summary>A Z-2 desktop reader was read: the page makes parameters cards with it (<see cref="Card"/>).</summary>
     public bool IsCard =>
-        (Note is null && Last is { } r && ReaderService.MakesCards(r.Device) && !IsStale) || Card.IsResult;
+        (Note is null && Last is { } r && r.Capabilities.MakesCards && !IsStale) || Card.IsResult;
 
     /// <summary>The parameters card a Z-2 desktop reader makes.</summary>
     public ParametersCardViewModel Card { get; }

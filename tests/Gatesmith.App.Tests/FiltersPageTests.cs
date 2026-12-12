@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Gatesmith.App.Controls;
 using Gatesmith.App.ViewModels;
+using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
@@ -177,6 +178,59 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Named<Border>(window, "CardResult").IsEffectivelyVisible.ShouldBeTrue();
         Said(window, "CardHeadline").ShouldStartWith("The Z-2's answer was lost", Case.Sensitive);
         Named<TextBlock>(window, "CardProblem").IsEffectivelyVisible.ShouldBeFalse();
+    });
+
+    [Fact]
+    public Task A_Z2_unplugged_mid_card_keeps_its_result_until_another_reader_is_read() => Run(temp =>
+    {
+        var sim = new SimReader(SimReader.Z2) { UnplugAfterCodes = 1 };
+        var (window, vm, _) = Connect(temp, sim);
+        ShowFilters(window);
+
+        Click(window, CardBar(window, "Review"));
+        SendCard(window);
+
+        sim.Codes.ShouldBe("01");
+        vm.Reader.Port.ShouldBeNull();
+        vm.Reader.Last.ShouldBeNull();
+        Named<Border>(window, "CardResult").IsEffectivelyVisible.ShouldBeTrue();
+        Said(window, "CardHeadline").ShouldStartWith("The Z-2's answer was lost", Case.Sensitive);
+        Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible.ShouldBeFalse();
+
+        // The same Z-2 plugged in again: the result stays, as it says what to do.
+        sim.Unplugged = false;
+        ShowReader(window);
+        Click(window, Named<Button>(window, "Connect"));
+        ShowFilters(window);
+        Named<Border>(window, "CardResult").IsEffectivelyVisible.ShouldBeTrue();
+
+        sim.Identity = "05 06 00 0B";
+        Click(window, Named<Button>(window, "PART_Refresh"));
+        Named<Border>(window, "CardResult").IsEffectivelyVisible.ShouldBeFalse();
+    });
+
+    [Fact]
+    public Task A_record_that_stops_between_card_codes_says_so_instead_of_a_lost_answer() => Run(temp =>
+    {
+        if (!FileLock.Works)
+        {
+            return;
+        }
+
+        var sim = new SimReader(SimReader.Z2);
+        var (window, _, _) = Connect(temp, sim);
+        var folder = new SessionStore(temp.Path).List().ShouldHaveSingleItem().Folder;
+        using var traffic = new FileLock(Path.Combine(folder, SessionFiles.Traffic));
+        sim.AfterWrite = _ => traffic.Take();
+        ShowFilters(window);
+
+        Click(window, CardBar(window, "Review"));
+        SendCard(window);
+
+        sim.Codes.ShouldBe("01");
+        Said(window, "CardHeadline")
+            .ShouldStartWith("Some codes went out, then the session record stopped", Case.Sensitive);
+        Named<TextBlock>(window, "CardNote").Text.ShouldStartWith("The session record stopped", Case.Sensitive);
     });
 
     [Fact]

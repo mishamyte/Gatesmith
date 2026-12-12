@@ -19,15 +19,16 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     private const int MaxFileBytes = 4 * 1024 * 1024;
 
     private readonly ReaderService reader;
-    private readonly PreferencesViewModel preferences;
     private readonly IPlatform platform;
-    private readonly Action showReader;
     private string? fileName;
     private RomImage? image;
     private Problem? fileProblem;
     private CancellationTokenSource? stop;
     private FlashProgress? progress;
     private FlashRun? run;
+
+    /// <summary>The platform cannot keep the running update going while the app is off screen.</summary>
+    private bool unguarded;
 
     /// <summary>How many reads had worked (<see cref="ReaderService.Reads"/>) as <see cref="run"/> ended.</summary>
     private int readsAtEnd;
@@ -37,9 +38,7 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
         : base("Nav_Firmware", reader, preferences, showReader)
     {
         this.reader = reader;
-        this.preferences = preferences;
         this.platform = platform;
-        this.showReader = showReader;
         Stages = [.. Enum.GetValues<FlashStage>().Select(s => new FlashStageRow(this, s))];
         reader.PropertyChanged += (_, _) => ReaderChanged();
         preferences.PropertyChanged += (_, _) => Refresh();
@@ -60,6 +59,12 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
 
     /// <summary>The stages show while the update runs and after it ended.</summary>
     public bool ShowsStages => IsUpdating || IsFinished;
+
+    /// <summary>
+    /// Gets a value indicating whether the app must stay on screen until the running update ends, as the phone did not
+    /// let it go on in the background (<see cref="IPlatform.ShowUpdate"/>).
+    /// </summary>
+    public bool StayOnScreen => unguarded && IsUpdating;
 
     /// <summary>The last read may not be what the reader runs: read it again before starting an update.</summary>
     public override bool IsStale => IsChoosing && reader.State == ReaderState.Stale;
@@ -240,6 +245,13 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
             : StepState.Failed;
     }
 
+    /// <summary>The phone did not let the running update go on in the background: say to stay on screen.</summary>
+    internal void Unguarded()
+    {
+        unguarded = true;
+        Refresh();
+    }
+
     private static string Clock(TimeSpan t) =>
         string.Create(CultureInfo.InvariantCulture, $"{(int)t.TotalMinutes}:{t.Seconds:00}");
 
@@ -267,7 +279,7 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
         Refresh();
     }
 
-    private void ForgetRun() => (progress, run, NoticeKey) = (null, null, null);
+    private void ForgetRun() => (progress, run, NoticeKey, unguarded) = (null, null, null, false);
 
     private void Report(FlashProgress p)
     {
@@ -373,6 +385,6 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     private async Task BackToReaderAsync()
     {
         await ClearAsync();
-        showReader();
+        ShowReader();
     }
 }

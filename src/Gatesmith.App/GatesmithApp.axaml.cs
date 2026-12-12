@@ -20,7 +20,7 @@ using Gatesmith.Device;
 /// stays awake for it, through <paramref name="showUpdate"/>, which the head gives.
 /// </summary>
 public sealed class GatesmithApp(
-    IReaderPorts ports, IFlasher? flasher = null, Action<UpdateNotice?>? showUpdate = null)
+    IReaderPorts ports, IFlasher? flasher = null, Action<UpdateNotice?, Action>? showUpdate = null)
     : Application
 {
     /// <summary>Initializes a new instance of the <see cref="GatesmithApp"/> class that cannot reach readers.</summary>

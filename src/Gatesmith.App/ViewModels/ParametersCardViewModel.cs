@@ -62,8 +62,10 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
     /// <summary>Every code was accepted: the Z-2 waits for a card to write.</summary>
     public bool IsArmed => made?.Outcome == WriteOutcome.Applied;
 
-    /// <summary>The headline's mark: a green tick once the Z-2 waits for a card.</summary>
-    public Tone HeadlineTone => IsArmed ? Tone.Ok : Tone.None;
+    /// <summary>
+    /// The headline's mark, as History shows the same write: a green tick once the Z-2 waits for a card.
+    /// </summary>
+    public Tone HeadlineTone => made?.Outcome is { } o ? RecordTexts.ToneOf(o, readBack: false) : Tone.None;
 
     /// <summary>How sending the card went, in one sentence.</summary>
     public string? Headline => made is not { } m ? null : L[m switch
@@ -73,6 +75,7 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
         { Write.NeedsObjectCard: true } => "Card_NoObject",
         { Outcome: WriteOutcome.Refused } => "Card_Refused",
         { Outcome: WriteOutcome.RefusedUnchecked } => "Card_Partly",
+        { Problem.Key: "Apply_NoRecord" } => "Card_RecordStopped",
         _ => "Card_NoAnswer",
     }];
 
@@ -108,7 +111,7 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
     /// <summary>The switches a reader holds after taking the card.</summary>
     private FilterSet Taken => FilterWrite.CardResult(card);
 
-    bool IFilterSwitches.Allows(FilterField field) => IsEditing && FilterWrite.CardAllows(card, field);
+    bool IFilterSwitches.Allows(FilterField field) => Allows(field);
 
     string? IFilterSwitches.Was(FilterField field) => Taken.Get(field) != FilterSet.Default.Get(field)
         ? L.Format("Card_Factory", FilterTexts.Value(FilterSet.Default.Get(field)))
@@ -116,7 +119,7 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
 
     void IFilterSwitches.Set(FilterField field, bool on)
     {
-        if (IsEditing && FilterWrite.CardAllows(card, field))
+        if (Allows(field))
         {
             card = card.With(field, on);
             notice = null;
@@ -156,6 +159,9 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
 
         OnPropertyChanged(string.Empty);
     }
+
+    /// <summary>Whether the switches may change now: while editing, and only as a card can carry them.</summary>
+    private bool Allows(FilterField field) => IsEditing && FilterWrite.CardAllows(card, field);
 
     [RelayCommand]
     private Task ReviewAsync()

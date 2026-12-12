@@ -13,12 +13,14 @@ public abstract partial class ConnectedPageViewModel(
     string titleKey, ReaderService reader, PreferencesViewModel preferences, Action showReader)
     : PageViewModel(titleKey)
 {
+    private string? noticeKey;
+
     /// <summary>Gets a value indicating whether no reader was read or is connecting: the page asks for one.</summary>
     public virtual bool NotConnected => reader.Last is null && reader.Connecting is null;
 
     /// <summary>
-    /// Gets a value indicating whether a change was sent but the read after it failed: read again before anything
-    /// else.
+    /// Gets a value indicating whether the last read may not be what the reader holds: a change was sent and the read
+    /// after it failed, or a firmware update started and no read worked since. Read again before anything else.
     /// </summary>
     public virtual bool IsStale => reader.IsStale;
 
@@ -43,10 +45,21 @@ public abstract partial class ConnectedPageViewModel(
     public string? Notice => NoticeKey is { } key ? Localizer.Instance[key] : null;
 
     /// <summary>Gets or sets the string key of <see cref="Notice"/>; none when null.</summary>
-    protected string? NoticeKey { get; set; }
+    protected string? NoticeKey
+    {
+        get => noticeKey;
+        set
+        {
+            noticeKey = value;
+            OnPropertyChanged(nameof(Notice));
+        }
+    }
 
     /// <summary>Gets a value indicating whether problems and results show their technical details.</summary>
     protected bool Technical => preferences.Current.ShowTechnical;
+
+    /// <summary>Shows the Reader page.</summary>
+    protected void ShowReader() => showReader();
 
     [RelayCommand]
     private Task ReadAgainAsync() => reader.ReadAsync();

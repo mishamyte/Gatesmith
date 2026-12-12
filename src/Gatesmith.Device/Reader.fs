@@ -196,14 +196,12 @@ type ParametersCardResult =
     /// Every code of the card (FilterWrite.cardCodes), in send order; those after a refused one were not sent.
     member r.Codes = FilterWrite.cardCodes r.Card
 
-    /// The 1F frames that went out: every one when armed, else up to the refused one.
-    member r.Sent =
-        let frames = FilterWrite.cardFrames r.Card
-        frames[.. min r.Accepted (frames.Length - 1)]
+    /// The 1F frames that went out: every one when armed, else up to and including the refused one.
+    member r.Sent = FilterWrite.cardFrames r.Card |> Array.truncate (r.Accepted + 1)
 
     /// Every code accepted: the Z-2 writes the switches on the next key card made with its Object card, or old
     /// parameters card, shown to it.
-    member r.Armed = r.Accepted = r.Codes.Length
+    member r.Armed = r.Accepted >= r.Codes.Length
 
     /// The code the Z-2 refused, or null when it accepted every one.
     member r.RefusedCode = if r.Armed then Nullable() else Nullable r.Codes[r.Accepted]
@@ -219,11 +217,12 @@ type ParametersCardResult =
         elif r.Accepted = 0 then WriteOutcome.Refused
         else WriteOutcome.RefusedUnchecked
 
-/// A parameters card that stopped with no answer, or after its first code went out (WriteUnconfirmed): `Sent`, the
-/// 1F frames that went out, for the record.
-type ParametersCardUnconfirmedException(message: string, sent: byte[][], inner: exn) =
+/// A parameters card that stopped with no answer, or after its first code went out (WriteUnconfirmed): how many codes
+/// the Z-2 accepted, and `Sent`, the 1F frames that went out or may have, for the record.
+type ParametersCardUnconfirmedException(message: string, accepted: int, sent: byte[][], inner: exn) =
     inherit DeviceException(ErrorCode.WriteUnconfirmed, message, inner)
 
+    member _.Accepted = accepted
     member _.Sent = sent
 
 /// Operations built from the protocol core. Each holds the session lock for its whole run.
@@ -573,11 +572,13 @@ type Reader(session: Session) =
             let mutable accepted = 0
             let mutable status = Status.Ok
 
-            // `went`: whether the frame being sent went out (no answer to it) or not (lost, or the log stopped).
-            let partly (why: string) (inner: exn) (went: bool) =
+            // `out`: how many frames went out: the one being sent too when it got no answer, or may have gone out;
+            // not when the link was lost or the log stopped before it.
+            let partly (why: string) (inner: exn) (out: int) =
                 ParametersCardUnconfirmedException(
                     $"{accepted} of {frames.Length} codes accepted, then {why}",
-                    Array.truncate (if went then accepted + 1 else accepted) frames,
+                    accepted,
+                    Array.truncate out frames,
                     inner
                 )
 
@@ -590,10 +591,14 @@ type Reader(session: Session) =
                             return! session.TransactAsync(frames[accepted], token)
                         with
                         | :? DeviceException as e when e.Code = ErrorCode.WriteUnconfirmed ->
-                            return raise (partly e.Message e true)
-                        | :? DeviceException as e when accepted > 0 -> return raise (partly e.Message e false)
+                            return raise (partly e.Message e (accepted + 1))
+                        | :? DeviceException as e when accepted > 0 -> return raise (partly e.Message e accepted)
                         | :? WriteNotRecordedException as e when accepted > 0 ->
-                            return raise (partly $"nothing more was sent: {e.Message}" e false)
+                            return raise (partly $"nothing more was sent: {e.Message}" e accepted)
+                        // Outside the link's contract: the frame may have gone out, as Session counts whatever a link
+                        // throws once a write started.
+                        | e when accepted > 0 ->
+                            return raise (partly $"{e.GetType().Name}: {e.Message}" e (accepted + 1))
                     }
 
                 status <- r.Status

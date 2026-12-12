@@ -262,6 +262,10 @@ let ``Set filter decision table matches the original (B §3; reference-traffic, 
     test <@ plan 15uy 1uy false false = FilterWritePath.Refused @>
     test <@ plan 15uy 1uy true true = FilterWritePath.AutoSet @> // auto wins over the TLV
     test <@ plan 10uy 1uy false false = FilterWritePath.ParametersCard @> // Z-2: a parameters card
+    test <@ plan 10uy 1uy true false = FilterWritePath.ParametersCard @> // auto does not apply to a card
+    test <@ plan 11uy 1uy false false = FilterWritePath.ParametersCard @>
+    test <@ plan 12uy 1uy false false = FilterWritePath.Refused @> // takes no codes, as in the original
+    test <@ plan 12uy 1uy true false = FilterWritePath.Refused @>
     test <@ plan 6uy 1uy true false = FilterWritePath.Refused @>
     test <@ plan 3uy 1uy true true = FilterWritePath.Refused @> // unknown model
 

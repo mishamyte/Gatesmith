@@ -116,6 +116,8 @@
         </c:PairPanel>
 
         <!-- Step 2: how far the update is. -->
+        <c:NoticeCard Name="StayOnScreen" Classes="warn" Text="{l:Tr Firmware_StayOnScreen}"
+                      IsVisible="{Binding StayOnScreen}"/>
         <Border Name="Progress" Classes="card" IsVisible="{Binding IsUpdating}">
             <StackPanel Spacing="14">
                 <Grid ColumnDefinitions="*,Auto">

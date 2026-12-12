@@ -119,12 +119,6 @@ public sealed partial class ReaderService(
         : Last is not null && RecordProblem is null ? ReaderState.UpdateMode
         : ReaderState.UpdateModeStuck;
 
-    /// <summary>
-    /// Gets whether <paramref name="device"/> makes parameters cards for other readers: a Z-2 (models 10 and 11).
-    /// </summary>
-    public static bool MakesCards(DeviceInfo device) =>
-        CapabilitiesModule.Of(device).FilterWrite == FilterWriteKind.OpCodes;
-
     /// <summary>Lists the converter ports again.</summary>
     public void ListPorts()
     {
@@ -266,11 +260,11 @@ public sealed partial class ReaderService(
     /// </summary>
     /// <returns>What the codes did, or null when another operation was running and nothing started.</returns>
     /// <exception cref="ArgumentException">
-    /// The reader makes no parameters cards (a Z-2 does), or the card sets a switch no card carries.
+    /// The reader makes no parameters cards (a Z-2 of model 10 or 11 does), or the card sets a switch no card carries.
     /// </exception>
     public Task<ChangeApply<ParametersCardResult>?> MakeCardAsync(DeviceInfo device, FilterSet card)
     {
-        if (!MakesCards(device))
+        if (!CapabilitiesModule.Of(device).MakesCards)
         {
             throw new ArgumentException("this reader makes no parameters cards", nameof(device));
         }
@@ -280,7 +274,7 @@ public sealed partial class ReaderService(
             throw new ArgumentException("a parameters card carries only its own switches", nameof(card));
         }
 
-        return ChangeAsync(
+        return ChangeCoreAsync(
             device,
             null,
             _ => true,
@@ -456,10 +450,22 @@ public sealed partial class ReaderService(
 
     /// <summary>
     /// Runs a change: refuses unless the last read is up to date, still <paramref name="device"/> with
-    /// <paramref name="before"/> (any settings, for a parameters card: null), and passes <paramref name="holds"/>; then
-    /// writes, then reads the reader again (marking the last read stale if that fails after a send).
+    /// <paramref name="before"/>, and passes <paramref name="holds"/>; then backs <paramref name="before"/> up, writes,
+    /// then reads the reader again (marking the last read stale if that fails after a send).
     /// </summary>
-    private async Task<ChangeApply<T>?> ChangeAsync<T>(
+    private Task<ChangeApply<T>?> ChangeAsync<T>(
+        DeviceInfo device,
+        ParamBlock before,
+        Func<ReadResult, bool> holds,
+        Func<ReaderConnection, Task<T>> send,
+        Func<T, (WriteOutcome Outcome, bool ReadBack)> outcome)
+        where T : class => ChangeCoreAsync(device, before, holds, send, outcome);
+
+    /// <summary>
+    /// <see cref="ChangeAsync{T}"/>, which backs up <paramref name="before"/>; null only for a parameters card, which
+    /// has no settings to back up and is checked against the reader alone.
+    /// </summary>
+    private async Task<ChangeApply<T>?> ChangeCoreAsync<T>(
         DeviceInfo device,
         ParamBlock? before,
         Func<ReadResult, bool> holds,
@@ -528,15 +534,22 @@ public sealed partial class ReaderService(
             return Stopped(ApplyStep.Save, unsaved, unsaved.Cause ?? string.Empty);
         }
 
+        // The record or its traffic log stopped while the write ran: what it did is not all recorded.
+        bool Unrecorded() => c.Steps.Failure is not null || c.WriteBlocker is not null;
+
         try
         {
             var w = await send(c);
             var (ended, readBack) = outcome(w);
-            return ChangeApply<T>.Sent(device, before, w, ended, readBack, c.Steps.Failure is not null);
+            return ChangeApply<T>.Sent(device, before, w, ended, readBack, Unrecorded());
         }
         catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
         {
-            return ChangeApply<T>.Unconfirmed(device, before, Describe(e), c.Steps.Failure is not null);
+            // A parameters card stops between codes once the record or its log stopped: that is the cause to show.
+            var problem = e.InnerException is WriteNotRecordedException stopped
+                ? new Problem("Apply_NoRecord", c.WriteBlocker ?? stopped.Message)
+                : Describe(e);
+            return ChangeApply<T>.Unconfirmed(device, before, problem, Unrecorded());
         }
         catch (DeviceException e)
         {
@@ -609,9 +622,10 @@ public sealed partial class ReaderService(
         await Run(async () =>
         {
             flashStop = stopping;
-            OnPropertyChanged(nameof(IsFlashing));
             try
             {
+                // Inside the try: whatever its handlers throw, the update ends as not flashing.
+                OnPropertyChanged(nameof(IsFlashing));
                 await UpdateAsync();
             }
             finally

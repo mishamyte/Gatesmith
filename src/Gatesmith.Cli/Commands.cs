@@ -175,7 +175,7 @@ public static class Commands
 
         if (!r.Capabilities.ReadsParams)
         {
-            var instead = r.Capabilities.FilterWrite == FilterWriteKind.OpCodes
+            var instead = r.Capabilities.MakesCards
                 ? " ('filters' makes a parameters card)"
                 : string.Empty;
             Refuse("Write", $"a Z-2 desktop reader takes no parameter writes{instead}");

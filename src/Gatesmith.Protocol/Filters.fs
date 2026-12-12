@@ -320,12 +320,6 @@ module FilterWrite =
             if s.LocalFilterEn then 0x16uy else 0x17uy
         |]
 
-    /// One 1F frame per op-code: 02 07 07 1F code SUM16.
-    [<CompiledName("Z2Frames")>]
-    let z2Frames (s: FilterSet) =
-        z2OpCodes s
-        |> Array.map (fun code -> Frame.request Command.Z2FilterCode [| code |])
-
     /// What a reader is expected to hold after taking a parameters card made from `s` (CP-Z-2 1.7.20, B §2.1): `s`,
     /// except that OTP 2 Plus stays off without OTP 2. ILogic, MPlus, the local filters and the filter mode are
     /// untested there.

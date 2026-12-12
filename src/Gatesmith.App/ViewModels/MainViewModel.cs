@@ -1,5 +1,6 @@
 namespace Gatesmith.App.ViewModels;
 
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gatesmith.App.Localization;
@@ -22,7 +23,9 @@ public sealed partial class MainViewModel : LocalizedObject
     /// <summary>What the platform was told of the running update last; null while none runs.</summary>
     private UpdateNotice? updateShown;
 
-    /// <summary>The page shown before Preferences, however it was opened, for the phone's close button.</summary>
+    /// <summary>
+    /// The page shown before Preferences, however it was opened, for the phone's close button and the back button.
+    /// </summary>
     private NavItem? openedFrom;
 
     public MainViewModel(PreferencesViewModel preferences, ReaderService reader, IPlatform platform)
@@ -152,8 +155,8 @@ public sealed partial class MainViewModel : LocalizedObject
 
     /// <summary>
     /// The platform's back button (Android's; a mouse's back button or Alt+Left on the desktop): on Preferences it goes
-    /// back to the page shown before, posted as a view's call is; anywhere else during an update it does nothing, as
-    /// leaving the app could cut the update off. Otherwise the platform handles it.
+    /// back to the page shown before, posted as a view's call is. Anywhere else during an update it shows the update,
+    /// as leaving the app could cut it off. Otherwise the platform handles it.
     /// </summary>
     /// <returns>Whether the button was handled here.</returns>
     public bool Back()
@@ -164,7 +167,13 @@ public sealed partial class MainViewModel : LocalizedObject
             return true;
         }
 
-        return reader.IsFlashing;
+        if (reader.IsFlashing)
+        {
+            FromView.Apply(() => Show(FirmwareNav));
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Shows <paramref name="item"/>'s page: the one way to navigate.</summary>
@@ -273,7 +282,7 @@ public sealed partial class MainViewModel : LocalizedObject
         if (notice != updateShown)
         {
             updateShown = notice;
-            platform.ShowUpdate(notice);
+            platform.ShowUpdate(notice, () => Dispatcher.UIThread.Post(updates.Unguarded));
         }
     }
 }

@@ -138,7 +138,7 @@ let predict (r: SimRun) : string list option =
             match (FilterPlan.decide input).Path with
             | FilterWritePath.AutoSet -> sent.Add(FilterWrite.autoSet ())
             | FilterWritePath.Tlv -> sent.Add(FilterWrite.tlv (filters.Value.Decode caps.FilterLayout))
-            | FilterWritePath.ParametersCard -> sent.AddRange(FilterWrite.z2Frames z2)
+            | FilterWritePath.ParametersCard -> sent.AddRange(FilterWrite.cardFrames z2)
             | _ -> () // "not supported" / "The filter parameters were not read."
         | other -> failwith $"no prediction for step '{other}'"
 
