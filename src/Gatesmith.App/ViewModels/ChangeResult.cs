@@ -47,16 +47,12 @@ public sealed class ChangeResult : LocalizedObject
     public string Headline => Localizer.Instance[headline];
 
     /// <summary>
-    /// The reader holds the change: the read-back matches, or automatic setup was accepted and read back. As History
-    /// marks it.
+    /// Green when the reader holds the change (the read-back matches, or automatic setup was accepted and read back),
+    /// red when it holds something other than what was asked (<see cref="RecordTexts.IsBad"/>), as History marks it;
+    /// otherwise yellow: nothing sent, refused, no answer or no read-back.
     /// </summary>
-    public bool IsOk => RecordTexts.IsOk(outcome);
-
-    /// <summary>The reader holds something other than what was asked (<see cref="RecordTexts.IsBad"/>).</summary>
-    public bool IsBad => RecordTexts.IsBad(outcome, readBack);
-
-    /// <summary>Neither: nothing sent, refused, no answer or no read-back.</summary>
-    public bool IsWarn => !IsOk && !IsBad;
+    public Tone Tone =>
+        RecordTexts.IsOk(outcome) ? Tone.Ok : RecordTexts.IsBad(outcome, readBack) ? Tone.Bad : Tone.Warn;
 
     /// <summary>How each step of the change went.</summary>
     public IReadOnlyList<StepRow> Steps { get; }

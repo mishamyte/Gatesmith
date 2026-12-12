@@ -64,8 +64,7 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap"/>
                     <c:Badge Grid.Column="1" Text="{Binding Badge}"
-                             Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}"
-                             Classes.bad="{Binding IsBad}" IsVisible="{Binding IsWrite}"/>
+                             c:ToneClasses.Tone="{Binding Tone}" IsVisible="{Binding IsWrite}"/>
                 </Grid>
                 <WrapPanel ItemSpacing="12">
                     <TextBlock Classes="muted small" Text="{Binding When}"/>

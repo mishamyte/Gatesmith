@@ -39,7 +39,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Assert.Contains("Interface", captions);
         Assert.Contains("Wiegand without parity", captions);
         Assert.DoesNotContain("Lock", captions);
-        Assert.Equal("Matrix-II MF-I · Firmware 0.0.15", Named<TextBlock>(window, "Subtitle").Text);
+        Assert.Equal("Matrix-II MF-I · Firmware 0.0.15", Named<TextBlock>(window, "PART_Subtitle").Text);
         Assert.StartsWith("Mode now: Protected mode. Only cards prepared", Named<TextBlock>(window, "ModeNow").Text);
     });
 
@@ -308,7 +308,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
 
         Assert.False(Named<Border>(window, "ResultCard").IsEffectivelyVisible);
         Assert.False(Named<Button>(window, "Review").IsEffectivelyEnabled);
-        Assert.Equal("Matrix-II MF-I · Firmware 0.0.14", Named<TextBlock>(window, "Subtitle").Text);
+        Assert.Equal("Matrix-II MF-I · Firmware 0.0.14", Named<TextBlock>(window, "PART_Subtitle").Text);
     });
 
     [Fact]

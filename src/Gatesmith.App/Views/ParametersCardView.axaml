@@ -37,7 +37,8 @@
 
         <Border Name="CardResult" Classes="card" IsVisible="{Binding IsResult}">
             <StackPanel Spacing="14">
-                <c:OutcomeMark Name="CardHeadline" Text="{Binding Headline}" Classes.ok="{Binding IsArmed}"/>
+                <c:OutcomeMark Name="CardHeadline" Text="{Binding Headline}"
+                               c:ToneClasses.Tone="{Binding HeadlineTone}"/>
                 <ItemsControl Name="CardNext" ItemsSource="{Binding NextSteps}" IsVisible="{Binding IsArmed}"
                               ItemTemplate="{StaticResource HelpStepTemplate}"/>
                 <TextBlock Name="CardAgain" Classes="muted small" Text="{l:Tr Card_Again}"

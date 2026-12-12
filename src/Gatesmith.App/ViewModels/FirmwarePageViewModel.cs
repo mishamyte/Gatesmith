@@ -13,7 +13,7 @@ using Gatesmith.Protocol;
 /// that ended. Installing needs a flasher (<see cref="ReaderService.CanFlash"/>); without one the page checks files
 /// only.
 /// </summary>
-public sealed partial class FirmwarePageViewModel : PageViewModel
+public sealed partial class FirmwarePageViewModel : PageViewModel, IReaderPage
 {
     /// <summary>Far larger than any known image (about 110 kB).</summary>
     private const int MaxFileBytes = 4 * 1024 * 1024;
@@ -121,7 +121,11 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
 
     public bool MayFit => Fit == RomFit.Unsure;
 
-    public bool DoesNotFit => fileProblem is not null || Fit is RomFit.OtherProduct or RomFit.NotYet or RomFit.Unknown;
+    /// <summary>The file's verdict: green when it is for this reader, red when it is not or cannot be read.</summary>
+    public Tone VerdictTone =>
+        fileProblem is not null || Fit is RomFit.OtherProduct or RomFit.NotYet or RomFit.Unknown ? Tone.Bad
+        : FitsReader ? Tone.Ok
+        : Tone.None;
 
     /// <summary>The products the file is made for, or may be, by name.</summary>
     public string? MadeFor => image is { } i && Rom.MadeFor(i) is { Length: > 0 } names
@@ -210,13 +214,13 @@ public sealed partial class FirmwarePageViewModel : PageViewModel
     public string? ResultProblem => IsFinished ? run?.Problem?.Text(Technical) : null;
 
     /// <summary>
-    /// The update finished and the reader was read after it: a green tick. Finished but not read after is yellow, as a
-    /// change not read back is.
+    /// Green when the update finished and the reader was read after it; red when it failed. Finished but not read
+    /// after, or stopped (the reader may wait in update mode), shows neither.
     /// </summary>
-    public bool ResultOk => IsDone && run is { After: not null };
-
-    /// <summary>The update failed: a red mark. A stopped one is yellow: the reader may wait in update mode.</summary>
-    public bool ResultBad => IsFinished && run is { End: not (FlashEnd.Done or FlashEnd.Stopped) };
+    public Tone ResultTone =>
+        IsDone && run is { After: not null } ? Tone.Ok
+        : IsFinished && run is { End: not (FlashEnd.Done or FlashEnd.Stopped) } ? Tone.Bad
+        : Tone.None;
 
     /// <summary>What an update does, step by step.</summary>
     public IReadOnlyList<HelpStep> NextSteps { get; } =

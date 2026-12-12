@@ -31,16 +31,17 @@ public sealed partial class ArchiveRow(SessionSummary summary, Action<ArchiveRow
         { Outcome: var o } => RecordTexts.Outcome(o),
     };
 
-    public bool IsOk => RecordTexts.IsOk(LastWrite);
-
     /// <summary>
-    /// Its last write was refused yet changed the reader. The summary does not say whether a write was read back, so
-    /// one accepted whose read-back differed is a warning here, though red in the opened session's timeline.
+    /// How the session's badge looks. Red when its last write was refused yet changed the reader: the summary does not
+    /// say whether a write was read back, so one accepted whose read-back differed is yellow here, though red in the
+    /// opened session's timeline. Yellow too for a problem or a write that never ended; green for a write that worked.
     /// </summary>
-    public bool IsBad => RecordTexts.IsBad(LastWrite, readBack: false);
-
-    public bool IsWarn => summary.Problem.Length > 0 || summary.WriteInFlight
-        || (summary.Writes > 0 && RecordTexts.IsWarn(summary.Outcome, readBack: false));
+    public Tone Tone =>
+        RecordTexts.IsBad(LastWrite, readBack: false) ? Tone.Bad
+        : summary.Problem.Length > 0 || summary.WriteInFlight
+            || (summary.Writes > 0 && RecordTexts.IsWarn(summary.Outcome, readBack: false)) ? Tone.Warn
+        : RecordTexts.IsOk(LastWrite) ? Tone.Ok
+        : Tone.None;
 
     internal SessionSummary Summary => summary;
 

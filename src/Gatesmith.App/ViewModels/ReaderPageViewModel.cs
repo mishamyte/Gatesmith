@@ -115,7 +115,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         : "Reader_Connect"];
 
     /// <summary>The problem beside Connect is a port in use, which clears by itself: a warning, not a fault.</summary>
-    public bool ProblemIsWait => reader.BusyPort is not null;
+    public Tone ProblemTone => reader.BusyPort is not null ? Tone.Warn : Tone.Bad;
 
     /// <summary>
     /// Why Gatesmith waits for a click instead of connecting by itself; null while connecting or after a problem,
@@ -228,7 +228,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     };
 
     /// <summary>The note warns: what is shown may be out of date, or the reader may wait in update mode.</summary>
-    public bool NoteWarns => reader.State is not ReaderState.Current;
+    public Tone NoteTone => reader.State is not ReaderState.Current ? Tone.Warn : Tone.None;
 
     /// <summary>Reading again mends what the note says: a stale read, or settings refused or cut short.</summary>
     public bool NoteOffersRead =>

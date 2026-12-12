@@ -53,12 +53,8 @@ public sealed partial class HistoryRow : LocalizedObject
     /// <summary>How a write ended, or null for a step that is not a write.</summary>
     public string? Badge => badge();
 
-    public bool IsOk { get; private init; }
-
-    /// <summary>The reader holds something other than what was asked: red, as on a change's result card.</summary>
-    public bool IsBad { get; private init; }
-
-    public bool IsWarn { get; private init; }
+    /// <summary>How the write's badge looks; red when the reader holds something other than what was asked.</summary>
+    public Tone Tone { get; private init; }
 
     public string? Technical => showTechnical() && technical.Length > 0 ? technical : null;
 
@@ -250,9 +246,7 @@ public sealed partial class HistoryRow : LocalizedObject
             technicalText,
             technical)
         {
-            IsOk = RecordTexts.IsOk(outcome),
-            IsBad = RecordTexts.IsBad(outcome, readBack),
-            IsWarn = RecordTexts.IsWarn(outcome, readBack),
+            Tone = RecordTexts.ToneOf(outcome, readBack),
             ReaderStep = reader,
             Sent = sent,
             Result = result,
@@ -288,7 +282,7 @@ public sealed partial class HistoryRow : LocalizedObject
             backup.File,
             technical)
         {
-            IsWarn = true,
+            Tone = Tone.Warn,
             ReaderStep = reader,
             BackupPath = backupPath,
             OnRestore = restore,

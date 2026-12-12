@@ -65,6 +65,9 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
     /// <summary>Every code was accepted: the Z-2 waits for a card to write.</summary>
     public bool IsArmed => made?.Outcome == WriteOutcome.Applied;
 
+    /// <summary>The headline's mark: a green tick once the Z-2 waits for a card.</summary>
+    public Tone HeadlineTone => IsArmed ? Tone.Ok : Tone.None;
+
     /// <summary>How sending the card went, in one sentence.</summary>
     public string? Headline => made is not { } m ? null : L[m switch
     {

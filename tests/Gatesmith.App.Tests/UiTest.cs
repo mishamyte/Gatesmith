@@ -144,6 +144,10 @@ public abstract class UiTest(UiSession ui)
     protected static string[] Marks(Visual root, string name) =>
         [.. Named<OutcomeMark>(root, name).Classes.Where(c => c is "ok" or "bad")];
 
+    /// <summary>A control of that name shows: false too when none is laid out, as under a hidden parent.</summary>
+    protected static bool Shows(Visual root, string name) =>
+        root.GetVisualDescendants().OfType<Control>().Any(c => c.Name == name && c.IsEffectivelyVisible);
+
     protected static T Named<T>(Visual root, string name)
         where T : Control =>
         root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
@@ -190,7 +194,7 @@ public abstract class UiTest(UiSession ui)
         button.GetVisualDescendants().OfType<TextBlock>().Single().Text;
 
     /// <summary>The shown page's title.</summary>
-    protected static string? Title(Visual root) => Named<TextBlock>(root, "Title").Text;
+    protected static string? Title(Visual root) => Named<TextBlock>(root, "PART_Title").Text;
 
     /// <summary>
     /// The texts shown cut off: a line wider than its block, which happens when its column or button is narrower

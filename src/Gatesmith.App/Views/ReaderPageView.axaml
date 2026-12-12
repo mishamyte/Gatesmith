@@ -6,10 +6,7 @@
              x:Class="Gatesmith.App.Views.ReaderPageView"
              x:DataType="vm:ReaderPageViewModel">
     <StackPanel Spacing="20">
-        <StackPanel Spacing="4">
-            <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
-            <TextBlock Classes="optional muted" Text="{Binding Subheading}" TextWrapping="Wrap"/>
-        </StackPanel>
+        <c:PageHeader Title="{Binding Title}" Subtitle="{Binding Subheading}"/>
 
         <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
 
@@ -46,7 +43,7 @@
                 </c:Faceplate.Actions>
             </c:Faceplate>
 
-            <c:NoticeCard Name="Note" Text="{Binding Note}" Classes.warn="{Binding NoteWarns}">
+            <c:NoticeCard Name="Note" Text="{Binding Note}" c:ToneClasses.Tone="{Binding NoteTone}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Name="NoteReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
                             Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
@@ -134,7 +131,7 @@
                     <c:ChoiceList GroupName="port" ItemsSource="{Binding Ports}"
                                   IsVisible="{Binding ManyPorts}" IsEnabled="{Binding !IsConnecting}"/>
                     <c:NoticeCard Name="ConnectProblem" Text="{Binding ConnectProblem}" Padding="12,10"
-                                  Classes.warn="{Binding ProblemIsWait}" Classes.bad="{Binding !ProblemIsWait}"/>
+                                  c:ToneClasses.Tone="{Binding ProblemTone}"/>
                     <Button Name="Connect" Classes="accent" Command="{Binding ConnectCommand}"
                             IsEnabled="{Binding !IsBusy}">
                         <c:BusyLabel Name="ConnectText" Text="{Binding ConnectText}"

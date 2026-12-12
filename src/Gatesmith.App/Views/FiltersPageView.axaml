@@ -7,37 +7,21 @@
              x:Class="Gatesmith.App.Views.FiltersPageView"
              x:DataType="vm:FiltersPageViewModel">
     <StackPanel Spacing="24">
-        <StackPanel Spacing="4">
-            <Grid ColumnDefinitions="*,Auto" MinHeight="44">
-                <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
-                <Button Name="Refresh" Grid.Column="1" Classes="icon"
-                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
-                        IsVisible="{Binding IsConnected}"
-                        ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
-                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"/>
-                </Button>
-            </Grid>
-            <TextBlock Name="Subtitle" Classes="optional muted" Text="{Binding Subtitle}"/>
-            <TextBlock Classes="muted" Text="{l:Tr Page_Filters_About}" TextWrapping="Wrap"/>
-            <TextBlock Name="Explain" Classes="muted small" Text="{l:Tr Filters_Explain}" TextWrapping="Wrap"/>
-        </StackPanel>
+        <c:PageHeader Title="{Binding Title}" Subtitle="{Binding Subtitle}" RefreshCommand="{Binding ReadAgainCommand}"
+                      ShowsRefresh="{Binding IsConnected}" CanRefresh="{Binding !IsBusy}">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="muted" Text="{l:Tr Page_Filters_About}" TextWrapping="Wrap"/>
+                <TextBlock Name="Explain" Classes="muted small" Text="{l:Tr Filters_Explain}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </c:PageHeader>
 
         <TextBlock Name="Problem" Classes="problem" Text="{Binding Problem}"/>
         <TextBlock Name="FiltersNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
 
-        <c:NoticeCard Name="NotConnected" Classes="muted" Text="{l:Tr Filters_Connect}"
-                      IsVisible="{Binding NotConnected}">
-            <Button Name="GoToReader" Content="{l:Tr Settings_GoToReader}"
-                    Command="{Binding GoToReaderCommand}"/>
-        </c:NoticeCard>
+        <v:ReaderNoticesView ConnectText="{l:Tr Filters_Connect}" StaleText="{l:Tr Reader_NoteStale}"/>
 
         <c:NoticeCard Name="FiltersNote" Classes="muted" Text="{Binding Note}">
             <Button Name="NoteReadAgain" Content="{l:Tr Reader_ReadAgain}"
-                    Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
-        </c:NoticeCard>
-
-        <c:NoticeCard Name="Stale" Text="{l:Tr Reader_NoteStale}" IsVisible="{Binding IsStale}">
-            <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
                     Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
         </c:NoticeCard>
 

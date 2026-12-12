@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Gatesmith.App.Controls"
              xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:v="using:Gatesmith.App.Views"
              xmlns:vm="using:Gatesmith.App.ViewModels"
              x:Class="Gatesmith.App.Views.FirmwarePageView"
              x:DataType="vm:FirmwarePageViewModel">
@@ -31,18 +32,8 @@
     </UserControl.Styles>
 
     <StackPanel Spacing="24">
-        <StackPanel Spacing="4">
-            <Grid ColumnDefinitions="*,Auto" MinHeight="44">
-                <TextBlock Name="Title" Classes="h1" Text="{Binding Title}" VerticalAlignment="Center"/>
-                <Button Name="Refresh" Grid.Column="1" Classes="icon"
-                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
-                        IsVisible="{Binding IsConnected}"
-                        ToolTip.Tip="{l:Tr Reader_ReadAgain}" AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
-                    <c:LineIcon Data="{StaticResource Icon.Refresh}" Width="18" Height="18"/>
-                </Button>
-            </Grid>
-            <TextBlock Name="Subtitle" Classes="optional muted" Text="{Binding Subtitle}"/>
-        </StackPanel>
+        <c:PageHeader Title="{Binding Title}" Subtitle="{Binding Subtitle}" RefreshCommand="{Binding ReadAgainCommand}"
+                      ShowsRefresh="{Binding IsConnected}" CanRefresh="{Binding !IsBusy}"/>
 
         <!-- Choose file, update, done. -->
         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -61,16 +52,7 @@
         <TextBlock Name="RecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
         <TextBlock Name="FirmwareNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
 
-        <c:NoticeCard Name="NotConnected" Classes="muted" Text="{l:Tr Firmware_Connect}"
-                      IsVisible="{Binding NotConnected}">
-            <Button Name="GoToReader" Content="{l:Tr Settings_GoToReader}"
-                    Command="{Binding GoToReaderCommand}"/>
-        </c:NoticeCard>
-
-        <c:NoticeCard Name="Stale" Text="{l:Tr Reader_NoteStale}" IsVisible="{Binding IsStale}">
-            <Button Name="ReadAgain" Classes="accent" Content="{l:Tr Reader_ReadAgain}"
-                    Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"/>
-        </c:NoticeCard>
+        <v:ReaderNoticesView ConnectText="{l:Tr Firmware_Connect}" StaleText="{l:Tr Reader_NoteStale}"/>
 
         <c:NoticeCard Name="InUpdateMode" Text="{l:Tr Firmware_InUpdateMode}" IsVisible="{Binding InUpdateMode}"/>
 
@@ -85,11 +67,11 @@
                     </StackPanel>
                 </Border>
 
-                <Border Name="FileCard" Classes="card verdict" Classes.bad="{Binding DoesNotFit}"
+                <Border Name="FileCard" Classes="card verdict" c:ToneClasses.Tone="{Binding VerdictTone}"
                         IsVisible="{Binding HasFile}">
                     <StackPanel Spacing="12">
-                        <c:OutcomeMark Name="Verdict" Text="{Binding Verdict}" Classes.ok="{Binding FitsReader}"
-                                       Classes.bad="{Binding DoesNotFit}"/>
+                        <c:OutcomeMark Name="Verdict" Text="{Binding Verdict}"
+                                       c:ToneClasses.Tone="{Binding VerdictTone}"/>
                         <TextBlock Name="VerdictHelp" Classes="optional" Text="{Binding VerdictHelp}"
                                    TextWrapping="Wrap"/>
                         <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
@@ -158,8 +140,8 @@
         <!-- Step 3: how it ended. -->
         <Border Name="ResultCard" Classes="card" IsVisible="{Binding IsFinished}">
             <StackPanel Spacing="12">
-                <c:OutcomeMark Name="ResultTitle" Text="{Binding ResultTitle}" Classes.ok="{Binding ResultOk}"
-                               Classes.bad="{Binding ResultBad}"/>
+                <c:OutcomeMark Name="ResultTitle" Text="{Binding ResultTitle}"
+                               c:ToneClasses.Tone="{Binding ResultTone}"/>
                 <TextBlock Name="ResultText" Text="{Binding ResultText}" TextWrapping="Wrap"/>
                 <TextBlock Name="ResultProblem" Classes="problem" Text="{Binding ResultProblem}"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">

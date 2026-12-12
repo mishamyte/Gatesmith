@@ -14,7 +14,7 @@ using Gatesmith.Protocol;
 /// <see cref="Card"/>), or the filters as read, with why they cannot be changed here. Nothing is sent before Apply,
 /// Start or Send. Edits, the review and the last result belong to one reader.
 /// </summary>
-public sealed partial class FiltersPageViewModel : PageViewModel, IFilterSwitches
+public sealed partial class FiltersPageViewModel : PageViewModel, IReaderPage, IFilterSwitches
 {
     /// <summary>The switches listed one by one; Filter 1 and Filter 2 are the filter mode.</summary>
     private static readonly FilterField[] Listed =

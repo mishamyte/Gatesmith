@@ -6,10 +6,7 @@
              x:Class="Gatesmith.App.Views.PreferencesView"
              x:DataType="vm:PreferencesViewModel">
     <StackPanel Spacing="20">
-        <StackPanel Spacing="4">
-            <TextBlock Name="Title" Classes="h1" Text="{l:Tr Nav_Preferences}"/>
-            <TextBlock Classes="muted" Text="{l:Tr Prefs_About}" TextWrapping="Wrap"/>
-        </StackPanel>
+        <c:PageHeader Title="{l:Tr Nav_Preferences}" Subtitle="{l:Tr Prefs_About}"/>
 
         <TextBlock Name="ReadProblem" Classes="problem" Text="{Binding ReadProblem}"/>
         <TextBlock Name="SaveProblem" Classes="problem" Text="{Binding SaveProblem}"/>

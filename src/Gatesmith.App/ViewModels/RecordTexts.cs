@@ -103,6 +103,14 @@ internal static class RecordTexts
     public static bool IsWarn(WriteOutcome? outcome, bool readBack) =>
         !IsOk(outcome) && !IsBad(outcome, readBack) && outcome is not WriteOutcome.Refused;
 
+    /// <summary>How a write's mark looks, as <see cref="IsOk"/>, <see cref="IsBad"/> and <see cref="IsWarn"/> say.
+    /// </summary>
+    public static Tone ToneOf(WriteOutcome? outcome, bool readBack) =>
+        IsOk(outcome) ? Tone.Ok
+        : IsBad(outcome, readBack) ? Tone.Bad
+        : IsWarn(outcome, readBack) ? Tone.Warn
+        : Tone.None;
+
     /// <summary>
     /// The bytes after <paramref name="label"/> in a step's technical text: "28 …; 2A …" for a ReaderRead step, "reply
     /// 55; read back …" for a Result step. Null when there are none, or they do not parse.

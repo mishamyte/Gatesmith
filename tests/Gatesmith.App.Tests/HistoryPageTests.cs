@@ -200,9 +200,9 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, RestoreButton(window, "Changes"));
 
         Assert.Same(vm.HistoryNav.Page, vm.Current);
-        Assert.True(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
         Click(window, Named<Button>(window, "Cancel"));
-        Assert.False(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+        Assert.False(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
 
         Click(window, RestoreButton(window, "Changes"));
         Click(window, Named<Button>(window, "GoOn"));
@@ -294,7 +294,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowHistory(window);
         Click(window, RestoreButton(window, "Changes"));
-        Assert.True(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+        Assert.True(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
 
         // Another firmware is read while the question is open: going on stages nothing.
         ports.Reader.Identity = "10 00 00 01";
@@ -304,7 +304,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         Assert.Same(vm.HistoryNav.Page, vm.Current);
         Assert.StartsWith("The connected reader is not the model", Named<TextBlock>(window, "HistoryNotice").Text);
-        Assert.False(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+        Assert.False(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
 
         // A question left open is dropped when the page is shown again.
         ports.Reader.Identity = "0F 00 00 01";
@@ -315,7 +315,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         ShowReader(window);
         ShowHistory(window);
 
-        Assert.False(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+        Assert.False(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
         Assert.False(((SettingsPageViewModel)vm.SettingsNav.Page).IsReviewing);
         Assert.Single(ports.Reader.Commands, c => c == 0x1C);
     });
@@ -330,12 +330,12 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         var row = Assert.Single(((HistoryPageViewModel)vm.HistoryNav.Page).Changes);
         Assert.Equal("Not confirmed", row.Badge);
-        Assert.True(row.IsWarn);
+        Assert.Equal(Tone.Warn, row.Tone);
         Click(window, RestoreButton(window, "Changes"));
 
         // The reader holds what was sent, but the record cannot say so: no read-back.
-        Assert.True(Named<Border>(window, "Confirm").IsEffectivelyVisible);
-        Assert.StartsWith("The record does not say", Named<TextBlock>(window, "ConfirmText").Text);
+        Assert.True(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
+        Assert.StartsWith("The record does not say", Named<NoticeCard>(window, "Confirm").Text);
     });
 
     [Fact]
@@ -420,7 +420,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
             Assert.Equal("A change that may not have finished", row.Title);
             Assert.Equal("Unfinished", row.Badge);
             Click(window, RestoreButton(window, "Changes"));
-            Assert.True(Named<Border>(window, "Confirm").IsEffectivelyVisible);
+            Assert.True(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
             Click(window, Named<Button>(window, "GoOn"));
             Assert.Same(vm.SettingsNav.Page, vm.Current);
         }

@@ -13,7 +13,7 @@ using Gatesmith.Protocol;
 /// last result belong to one reader: reading another one drops them, except the result of a change whose own read
 /// found the other reader, which stays (without undo) until Done.
 /// </summary>
-public sealed partial class SettingsPageViewModel : PageViewModel
+public sealed partial class SettingsPageViewModel : PageViewModel, IReaderPage
 {
     private readonly ReaderService reader;
     private readonly PreferencesViewModel preferences;

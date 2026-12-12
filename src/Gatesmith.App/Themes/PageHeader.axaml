@@ -1,0 +1,31 @@
+<!-- The top of a page: title, read-again button, subtitle and lines under it (Controls/PageHeader.cs). The title row
+     keeps one height whether the button shows or not, so a title does not move between pages. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls"
+                    xmlns:l="using:Gatesmith.App.Localization">
+    <ControlTheme x:Key="{x:Type c:PageHeader}" TargetType="c:PageHeader">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="44">
+                        <TextBlock Name="PART_Title" Classes="h1" Text="{TemplateBinding Title}"
+                                   TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        <Button Name="PART_Refresh" Grid.Column="1" Classes="icon"
+                                Command="{TemplateBinding RefreshCommand}" IsEnabled="{TemplateBinding CanRefresh}"
+                                IsVisible="{TemplateBinding ShowsRefresh}"
+                                ToolTip.Tip="{l:Tr Reader_ReadAgain}"
+                                AutomationProperties.Name="{l:Tr Reader_ReadAgain}">
+                            <c:LineIcon Data="{DynamicResource Icon.Refresh}" Width="18" Height="18"/>
+                        </Button>
+                    </Grid>
+                    <TextBlock Name="PART_Subtitle" Classes="optional muted" Text="{TemplateBinding Subtitle}"
+                               TextWrapping="Wrap"/>
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      IsVisible="{TemplateBinding Content,
+                                                  Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

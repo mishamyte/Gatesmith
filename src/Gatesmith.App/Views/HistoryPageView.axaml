@@ -23,7 +23,7 @@
                     <ContentPresenter Grid.Column="2" Content="{Binding}"
                                       ContentTemplate="{StaticResource ChangeWords}"/>
                     <c:Badge Grid.Column="3" Text="{Binding Badge}"
-                             Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"/>
+                             c:ToneClasses.Tone="{Binding Tone}"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -44,7 +44,7 @@
                     <TextBlock Grid.Column="1" Text="{Binding Readers}" TextWrapping="Wrap"/>
                     <TextBlock Grid.Column="2" Classes="muted" Text="{Binding What}" TextWrapping="Wrap"/>
                     <c:Badge Grid.Column="3" Text="{Binding Outcome}"
-                             Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"/>
+                             c:ToneClasses.Tone="{Binding Tone}"/>
                     <Button Grid.Column="4" Content="{l:Tr History_Open}" Command="{Binding OpenCommand}"/>
                 </Grid>
             </Border>
@@ -53,13 +53,11 @@
             <Border Classes="row">
                 <Grid ColumnDefinitions="60,Auto,*,Auto" ColumnSpacing="14">
                     <TextBlock Classes="muted" Text="{Binding When}"/>
-                    <Ellipse Grid.Column="1" Classes="dot" Classes.ok="{Binding IsOk}"
-                             Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"/>
+                    <Ellipse Grid.Column="1" Classes="dot" c:ToneClasses.Tone="{Binding Tone}"/>
                     <ContentPresenter Grid.Column="2" Content="{Binding}"
                                       ContentTemplate="{StaticResource ChangeWords}"/>
                     <c:Badge Grid.Column="3" Text="{Binding Badge}"
-                             Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}"
-                             Classes.bad="{Binding IsBad}" IsVisible="{Binding IsWrite}"/>
+                             c:ToneClasses.Tone="{Binding Tone}" IsVisible="{Binding IsWrite}"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -74,8 +72,7 @@
                     </StackPanel>
                     <StackPanel Grid.Column="1" Spacing="8">
                         <c:Badge Text="{Binding Outcome}"
-                                 Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}"
-                                 Classes.bad="{Binding IsBad}" HorizontalAlignment="Right"/>
+                                 c:ToneClasses.Tone="{Binding Tone}" HorizontalAlignment="Right"/>
                         <Button HorizontalAlignment="Right" Content="{l:Tr History_Open}"
                                 Command="{Binding OpenCommand}"/>
                     </StackPanel>
@@ -138,10 +135,7 @@
     </UserControl.Styles>
 
     <StackPanel Spacing="20">
-        <StackPanel Spacing="4">
-            <TextBlock Name="Title" Classes="h1" Text="{Binding Title}"/>
-            <TextBlock Name="About" Classes="muted" Text="{Binding About}" TextWrapping="Wrap"/>
-        </StackPanel>
+        <c:PageHeader Title="{Binding Title}" Subtitle="{Binding About}"/>
 
         <Border BorderBrush="{DynamicResource Gs.Border}" BorderThickness="0,0,0,1">
             <c:ChoiceList Classes="tabs" GroupName="historyTab" Name="Tabs" ItemsSource="{Binding Tabs}"/>
@@ -151,16 +145,12 @@
         <TextBlock Name="HistoryNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
 
         <!-- Setting back settings the reader does not hold as the change left them: the user's word first. -->
-        <Border Name="Confirm" Classes="card" IsVisible="{Binding IsConfirming}">
-            <StackPanel Spacing="12">
-                <TextBlock Name="ConfirmText" Text="{Binding ConfirmText}" TextWrapping="Wrap"/>
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Button Name="GoOn" Classes="accent" Content="{l:Tr History_GoOn}" Command="{Binding GoOnCommand}"/>
-                    <Button Name="Cancel" Content="{l:Tr History_Cancel}"
-                            Command="{Binding CancelCommand}"/>
-                </StackPanel>
+        <c:NoticeCard Name="Confirm" Classes="warn" Text="{Binding ConfirmText}" IsVisible="{Binding IsConfirming}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Name="GoOn" Classes="accent" Content="{l:Tr History_GoOn}" Command="{Binding GoOnCommand}"/>
+                <Button Name="Cancel" Content="{l:Tr History_Cancel}" Command="{Binding CancelCommand}"/>
             </StackPanel>
-        </Border>
+        </c:NoticeCard>
 
         <!-- This session (this run of the app): the changes it made. -->
         <StackPanel Name="ThisSession" Spacing="16" IsVisible="{Binding IsSession}">

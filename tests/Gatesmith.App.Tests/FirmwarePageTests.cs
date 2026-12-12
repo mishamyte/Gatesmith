@@ -158,7 +158,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Again"));
         Assert.True(Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible);
-        Assert.False(Named<NoticeCard>(window, "Stale").IsEffectivelyVisible);
+        Assert.False(Shows(window, "Stale"));
         Assert.Equal("This file fits your reader", Said(window, "Verdict"));
         flasher.PauseAt = null;
         Click(window, Named<Button>(window, "Start"));

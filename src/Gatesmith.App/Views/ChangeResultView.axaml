@@ -6,8 +6,7 @@
              x:DataType="vm:ChangeResult">
     <!-- How a change went: its mark and one sentence, then each step of applying it, then why it stopped. -->
     <StackPanel Spacing="14">
-        <c:OutcomeMark Name="Headline" Text="{Binding Headline}" Classes.ok="{Binding IsOk}"
-                       Classes.bad="{Binding IsBad}"/>
+        <c:OutcomeMark Name="Headline" Text="{Binding Headline}" c:ToneClasses.Tone="{Binding Tone}"/>
         <ItemsControl Name="Steps" ItemsSource="{Binding Steps}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:StepRow">
@@ -17,6 +16,6 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Name="ResultProblem" Classes="problem" Classes.warn="{Binding IsWarn}" Text="{Binding Problem}"/>
+        <TextBlock Name="ResultProblem" Classes="problem" c:ToneClasses.Tone="{Binding Tone}" Text="{Binding Problem}"/>
     </StackPanel>
 </UserControl>

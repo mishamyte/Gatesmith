@@ -326,7 +326,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm, _) = Connect(temp);
         Click(window, Named<RadioButton>(window, page));
-        var refresh = Named<Button>(window, "Refresh");
+        var refresh = Named<Button>(window, "PART_Refresh");
 
         Click(window, refresh);
 

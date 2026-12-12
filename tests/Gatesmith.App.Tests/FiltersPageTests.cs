@@ -193,17 +193,17 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, CardBar(window, "Review"));
 
         sim.Identity = "05 06 00 0B";
-        Click(window, Named<Button>(window, "Refresh"));
+        Click(window, Named<Button>(window, "PART_Refresh"));
 
         Assert.False(Named<ReviewCard>(window, "CardReviewCard").IsEffectivelyVisible);
         Assert.False(Toggle(rows, "MF3").IsChecked);
         Assert.Equal(string.Empty, sim.Codes);
 
         sim.Identity = SimReader.Z2;
-        Click(window, Named<Button>(window, "Refresh"));
+        Click(window, Named<Button>(window, "PART_Refresh"));
         Click(window, CardBar(window, "Review"));
         SendCard(window);
-        Click(window, Named<Button>(window, "Refresh"));
+        Click(window, Named<Button>(window, "PART_Refresh"));
 
         Assert.True(Named<Border>(window, "CardResult").IsEffectivelyVisible);
         Assert.True(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
@@ -392,7 +392,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.True(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
 
         ports.Reader!.Store("00 00 00 00 A7");
-        Click(window, Named<Button>(window, "Refresh"));
+        Click(window, Named<Button>(window, "PART_Refresh"));
 
         Assert.False(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
         Assert.Null(Named<TextBlock>(window, "FiltersMissing").Text);
@@ -408,7 +408,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Assert.DoesNotContain("Counter", Texts(Named<ItemsControl>(window, "On")));
 
         ports.Reader!.Filters = CounterOn;
-        Click(window, Named<Button>(window, "Refresh"));
+        Click(window, Named<Button>(window, "PART_Refresh"));
 
         Assert.Contains("Counter", Texts(Named<ItemsControl>(window, "On")));
         Assert.Equal(2, vm.Reader.Reads);
