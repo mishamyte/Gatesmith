@@ -160,7 +160,7 @@ type FilterSet =
         }
 
 /// The 32-byte block from the 2B reply. The bit map is the original's decode for models 1, 2, 15, 16 (B §2.1),
-/// checked on hardware only on a Matrix-II (SPEC §8 row 11); elsewhere, e.g. CP-Z-2, it is a working assumption.
+/// checked on hardware only on a Matrix-II (SPEC §8 row 11), and the CP-Z-2's own (FilterLayout.CpZ2).
 /// Two are equal when their 32 bytes are.
 [<Sealed; AllowNullLiteral(false)>]
 type FilterBlock(data: byte[]) =
@@ -187,19 +187,21 @@ type FilterBlock(data: byte[]) =
     /// this; callers must.
     member _.HasValidHeader = raw[0] = 0xAAuy && raw[1] = 0x55uy
 
-    member _.Decode(zeroInverted: bool) : FilterSet =
+    member _.Decode(layout: FilterLayout) : FilterSet =
+        let cpz2 = layout = FilterLayout.CpZ2
+
         {
             Filter1 = bit 4 0x10uy
             Otp1 = bit 8 0x02uy
             Counter = bit 0x10 0x01uy
             CounterMake = bit 0x10 0x04uy
             CounterDelete = bit 0x10 0x08uy
-            Zero = bit 0x10 0x10uy <> zeroInverted
+            Zero = bit 0x10 0x10uy = (layout = FilterLayout.Standard)
             Otp2Plus = bit 0x10 0x20uy
             Filter2 = bit 0x10 0x40uy
             Filter2Exception = bit 0x10 0x80uy
-            SmKeyPlus = bit 0x11 0x01uy
-            SmKey = bit 0x11 0x04uy
+            SmKeyPlus = if cpz2 then bit 0x11 0x04uy else bit 0x11 0x01uy
+            SmKey = if cpz2 then bit 0x11 0x02uy else bit 0x11 0x04uy
             Otp2 = bit 0x11 0x10uy
             Mf3 = bit 0x11 0x20uy
             ILogic = bit 0x12 0x01uy

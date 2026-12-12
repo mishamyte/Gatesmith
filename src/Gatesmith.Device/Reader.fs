@@ -474,7 +474,7 @@ type Reader(session: Session) =
             let mismatches =
                 match after with
                 | NonNull a when w.IsOk ->
-                    FilterPlan.changes expected (a.Decode caps.ZeroInverted)
+                    FilterPlan.changes expected (a.Decode caps.FilterLayout)
                     |> Array.filter (fun c -> c.Field <> FilterField.Filter1)
                 | _ -> [||]
 

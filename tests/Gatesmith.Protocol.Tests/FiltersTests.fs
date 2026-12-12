@@ -23,10 +23,53 @@ let ``TLV for the default switches matches the spec example`` () =
     test <@ Hex.format (FilterWrite.tlv FilterSet.Default) = expected @>
 
 [<Fact>]
-let ``Zero polarity flips on models 1 and 2`` () =
+let ``Zero polarity flips on models 1 and 2 and the CP-Z-2`` () =
     let b = blockWith [ 0, 0xAAuy; 1, 0x55uy; 0x10, 0x10uy ]
-    test <@ (b.Decode false).Zero @>
-    test <@ not (b.Decode true).Zero @>
+    test <@ (b.Decode FilterLayout.Standard).Zero @>
+    test <@ not (b.Decode FilterLayout.ZeroInverted).Zero @>
+    test <@ not (b.Decode FilterLayout.CpZ2).Zero @>
+
+/// Hardware, CP-Z-2 MF-I 1.7.20 (B §2.1, 2026-12-12): the block read after each parameters card, one switch changed
+/// at a time, and after 2C 00. Arguments: bytes 8 and 9 (alike), 0x0F, 0x10, 0x11, 0x1F; the switches that are on.
+[<Theory>]
+[<InlineData("00 D2 00 26 80", "Zero Mf3 SmKey SmKeyPlus")>] // before: OTP1, OTP2, OTP2+ off
+[<InlineData("00 D2 20 36 50", "Zero Otp2 Otp2Plus Mf3 SmKey SmKeyPlus")>] // OTP1 off, OTP2 on
+[<InlineData("00 D2 20 16 70", "Zero Otp2 Otp2Plus SmKey SmKeyPlus")>] // MF3 off
+[<InlineData("00 D2 30 16 60", "Otp2 Otp2Plus SmKey SmKeyPlus")>] // Zero off
+[<InlineData("00 D2 10 16 80", "Otp2 SmKey SmKeyPlus")>] // OTP2+ off
+[<InlineData("00 D2 10 14 82", "Otp2 SmKeyPlus")>] // SMK off
+[<InlineData("00 D2 10 10 86", "Otp2")>] // SMK+ off
+[<InlineData("00 D2 10 00 96", "")>] // OTP2 off, with OTP2+ asked on: OTP2+ stays off
+[<InlineData("02 CE 20 36 50", "Zero Otp1 Otp2 Otp2Plus Mf3 SmKey SmKeyPlus")>] // 2C 00: the factory defaults
+let ``the CP-Z-2 layout reads each parameters card as it was made`` (bytes: string) (on: string) =
+    let b = Hex.parse bytes
+
+    let block =
+        Hex.parse "AA 55 01 04 00 00 60 54 00 00 FE 7F FE 7F 22 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+
+    block[8] <- b[0]
+    block[9] <- b[0]
+    block[0x0F] <- b[1]
+    block[0x10] <- b[2]
+    block[0x11] <- b[3]
+    block[0x1F] <- b[4]
+    let s = (FilterBlock block).Decode FilterLayout.CpZ2
+
+    let shown =
+        [
+            "Zero", s.Zero
+            "Otp1", s.Otp1
+            "Otp2", s.Otp2
+            "Otp2Plus", s.Otp2Plus
+            "Mf3", s.Mf3
+            "SmKey", s.SmKey
+            "SmKeyPlus", s.SmKeyPlus
+        ]
+        |> List.filter snd
+        |> List.map fst
+        |> String.concat " "
+
+    test <@ shown = on @>
 
 [<Fact>]
 let ``header check`` () =

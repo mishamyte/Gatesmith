@@ -375,9 +375,9 @@ public sealed partial class FiltersPageViewModel : PageViewModel
         AutoChanges = [];
         if (autoSet is { Write: { Before: { } b, After: { } a } } && b.HasValidHeader && a.HasValidHeader)
         {
-            var zeroInverted = CapabilitiesModule.Of(autoSet.Device).ZeroInverted;
+            var layout = CapabilitiesModule.Of(autoSet.Device).FilterLayout;
             AutoChanges =
-                [.. FilterPlan.Changes(b.Decode(zeroInverted), a.Decode(zeroInverted)).Select(c => ChangeRow.Of(c))];
+                [.. FilterPlan.Changes(b.Decode(layout), a.Decode(layout)).Select(c => ChangeRow.Of(c))];
         }
     }
 

@@ -343,7 +343,7 @@ public sealed partial class ReaderService(
     /// <paramref name="edited"/> (after the interlocks), so a review shows exactly what it sends.
     /// </summary>
     internal static FilterChange[] FilterChanges(DeviceInfo device, FilterBlock before, FilterSet edited) =>
-        FilterPlan.Changes(before.Decode(CapabilitiesModule.Of(device).ZeroInverted), edited.WithInterlocks());
+        FilterPlan.Changes(before.Decode(CapabilitiesModule.Of(device).FilterLayout), edited.WithInterlocks());
 
     /// <summary>The problem to show for a device failure.</summary>
     internal static Problem Describe(DeviceException e) => new(

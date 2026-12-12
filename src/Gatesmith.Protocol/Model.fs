@@ -152,6 +152,17 @@ type FilterWriteKind =
     /// Z-2 op-code list (1F frames).
     | OpCodes = 3
 
+/// Where a reader keeps its filter switches in the 2B block (B §2.1).
+type FilterLayout =
+    /// The original's decode for models 15 and 16: the Zero bit set means on.
+    | Standard = 0
+    /// Models 1 and 2: as Standard, but the Zero bit set means off.
+    | ZeroInverted = 1
+    /// The CP-Z-2 MF-I (model 4), mapped one switch at a time with parameters cards on hardware (B §2.1): the Zero bit
+    /// set means off, SMK is 0x11.1 and SMK+ 0x11.2. ILogic, MPlus, the local filters, the filter modes and the
+    /// counters are read as Standard, unchecked.
+    | CpZ2 = 2
+
 /// A bootloader transfer mode (C §4.2): Old = 132-byte records, New = "PROG" + SLIP blocks (C §5).
 /// `Capabilities.BootMode` is the one the original pre-selects per model (C §4.1); a firmware file takes its family's
 /// (`RomImage.Mode`).
@@ -173,11 +184,9 @@ type Capabilities =
         ReadsFilters: bool
         /// Gatesmith also reads 2B in protected mode where the original does not, as the reader answers it: the CP-Z-2
         /// MF-I (model 4; fw 1.7.28 and 1.6.13 on hardware, SPEC §8 rows 6, 19, 24; 1.6.5 refuses it, row 23), whose
-        /// filters are otherwise set only automatically. Bits as in B §2.1: OTP1 and OTP2 confirmed on this model, the
-        /// other bits and Zero not inverted are not.
+        /// filters are otherwise set only automatically. Its bits are FilterLayout.CpZ2.
         AlsoReadsFilters: bool
-        /// The Zero filter bit means "off" (models 1, 2).
-        ZeroInverted: bool
+        FilterLayout: FilterLayout
         FilterWrite: FilterWriteKind
         BootMode: BootMode
         /// Number of entries in the Wiegand protocol list.
@@ -212,7 +221,10 @@ module Capabilities =
             LongWriteFrame = nfc
             ReadsFilters = matrix23 || m = 15 || m = 16
             AlsoReadsFilters = m = 4
-            ZeroInverted = matrix23
+            FilterLayout =
+                if matrix23 then FilterLayout.ZeroInverted
+                elif m = 4 then FilterLayout.CpZ2
+                else FilterLayout.Standard
             FilterWrite =
                 match m with
                 | 10

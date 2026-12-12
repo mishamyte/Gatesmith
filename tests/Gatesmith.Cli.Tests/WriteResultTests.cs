@@ -83,7 +83,7 @@ public class WriteResultTests
             after ? later : null,
             after ? null : "no reply");
 
-        Assert.Equal(code, FilterCommands.PrintAutoSetResult(a, zeroInverted: false));
+        Assert.Equal(code, FilterCommands.PrintAutoSetResult(a, FilterLayout.Standard));
     }
 
     private static DeviceParamWrite Param(

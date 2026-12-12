@@ -180,7 +180,7 @@ let ``Matrix-II in protected mode: a read includes 2B`` () =
 
         let! r = Reader(s).ReadAllAsync(false, ct)
         test <@ link.Written.Length = 3 && r.FiltersReadByDefault @>
-        test <@ r.Capabilities.ZeroInverted @>
+        test <@ r.Capabilities.FilterLayout = FilterLayout.ZeroInverted @>
     }
 
 [<Fact>]

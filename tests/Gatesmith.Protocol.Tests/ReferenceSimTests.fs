@@ -143,7 +143,7 @@ let predict (r: SimRun) : string list option =
 
                 match (FilterPlan.decide input).Path with
                 | FilterWritePath.AutoSet -> sent.Add(FilterWrite.autoSet ())
-                | FilterWritePath.Tlv -> sent.Add(FilterWrite.tlv (filters.Value.Decode caps.ZeroInverted))
+                | FilterWritePath.Tlv -> sent.Add(FilterWrite.tlv (filters.Value.Decode caps.FilterLayout))
                 | _ -> () // "not supported" / "The filter parameters were not read."
         | other -> failwith $"no prediction for step '{other}'"
 
@@ -248,7 +248,7 @@ let ``filter decode plus the interlock matches the original's check boxes, Zero 
     let caps = Capabilities.ofDevice (DeviceInfo.tryDecode r.Version).Value
 
     let decoded =
-        ((FilterBlock r.Filters.Value).Decode caps.ZeroInverted).WithInterlocks()
+        ((FilterBlock r.Filters.Value).Decode caps.FilterLayout).WithInterlocks()
 
     let shown =
         filterBoxes decoded

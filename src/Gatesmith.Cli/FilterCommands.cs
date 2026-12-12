@@ -68,7 +68,7 @@ public static class FilterCommands
     }
 
     /// <summary>Prints what automatic setup did and returns the exit code.</summary>
-    internal static int PrintAutoSetResult(AutoSetResult a, bool zeroInverted)
+    internal static int PrintAutoSetResult(AutoSetResult a, FilterLayout layout)
     {
         TechRow("Sent", Hex.Format(a.Frame));
         Row("Reply", a.Accepted ? "accepted" : "refused: it may need master mode");
@@ -87,7 +87,7 @@ public static class FilterCommands
                 // Switches are decoded only from blocks with the AA 55 header (B §2.1).
                 var decodable = b.HasValidHeader && f.HasValidHeader;
                 var switches = decodable
-                    ? FilterPlan.Changes(b.Decode(zeroInverted), f.Decode(zeroInverted)).ToList()
+                    ? FilterPlan.Changes(b.Decode(layout), f.Decode(layout)).ToList()
                     : [];
                 foreach (var x in switches)
                 {
@@ -138,8 +138,8 @@ public static class FilterCommands
         CliOptions options,
         CancellationToken ct)
     {
-        var zeroInverted = r.Capabilities.ZeroInverted;
-        var current = before.Decode(zeroInverted);
+        var layout = r.Capabilities.FilterLayout;
+        var current = before.Decode(layout);
         FilterSet edited;
         HashSet<FilterField>? asked;
         if (source is not null)
@@ -157,7 +157,7 @@ public static class FilterCommands
                 return 1;
             }
 
-            edited = saved.Decode(zeroInverted).WithInterlocks();
+            edited = saved.Decode(layout).WithInterlocks();
             asked = null;
         }
         else
@@ -233,7 +233,7 @@ public static class FilterCommands
 
         var frame = Requests.FilterAutoSet();
         var a = await run.Steps.RecordWriteAsync(frame, reader.AutoSetFiltersAsync(r.Device, ct));
-        return PrintAutoSetResult(a, r.Capabilities.ZeroInverted);
+        return PrintAutoSetResult(a, r.Capabilities.FilterLayout);
     }
 
     /// <summary><see cref="ArmWrite"/> with the parameter block as the backup; without one the write is refused.</summary>

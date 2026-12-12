@@ -719,7 +719,7 @@ public sealed class ReaderServiceTests : IDisposable
         ports.Reader = SimReader.NfcWithFilters();
         var service = await Connected();
         var r = service.Last!;
-        var edited = r.Filters!.Decode(false).With(FilterField.MPlus, true);
+        var edited = r.Filters!.Decode(FilterLayout.Standard).With(FilterField.MPlus, true);
 
         var applied = await service.ApplyFiltersAsync(r.Device, r.Params!, r.Filters, edited);
 
@@ -727,7 +727,7 @@ public sealed class ReaderServiceTests : IDisposable
         Assert.Equal(WriteOutcome.Verified, applied.Outcome);
         Assert.Null(applied.StoppedAt);
         Assert.Single(ports.Reader.Commands, c => c == Command.WriteFilters);
-        Assert.True(service.Last!.Filters!.Decode(false).MPlus);
+        Assert.True(service.Last!.Filters!.Decode(FilterLayout.Standard).MPlus);
         var session = Assert.Single(new SessionStore(temp.Path).List());
         Assert.Equal(WriteKind.Filters, session.LastWrite);
         Assert.Single(Directory.GetFiles(session.Folder, "*.json"));
@@ -739,7 +739,7 @@ public sealed class ReaderServiceTests : IDisposable
         ports.Reader = SimReader.NfcWithFilters();
         var service = await Connected();
         var r = service.Last!;
-        var edited = r.Filters!.Decode(false).With(FilterField.MPlus, true);
+        var edited = r.Filters!.Decode(FilterLayout.Standard).With(FilterField.MPlus, true);
         ports.Reader.AfterWrite = s => s.GarbleReads = true;
         await Apply(service, ParamField.Protocol, 1);
         Assert.True(service.IsStale);
@@ -759,7 +759,7 @@ public sealed class ReaderServiceTests : IDisposable
         ports.Reader = SimReader.NfcWithFilters();
         var service = await Connected();
         var r = service.Last!;
-        var edited = r.Filters!.Decode(false).With(FilterField.MPlus, true);
+        var edited = r.Filters!.Decode(FilterLayout.Standard).With(FilterField.MPlus, true);
         var other = new FilterBlock(Hex.Parse(SimReader.AutoSetFilters));
 
         var stale = await service.ApplyFiltersAsync(r.Device, r.Params!, other, edited);

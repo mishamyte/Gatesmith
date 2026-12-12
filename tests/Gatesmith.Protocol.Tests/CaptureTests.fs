@@ -77,7 +77,7 @@ let private decoded (r: RealReader) : Map<string, string> =
     let p = ParamBlock (reply replies["2A"]).Data
     let filterReply = reply replies["2B"]
     let filters = FilterBlock filterReply.Data
-    let fs = filters.Decode caps.ZeroInverted
+    let fs = filters.Decode caps.FilterLayout
 
     let on =
         [
@@ -406,7 +406,14 @@ let ``CP-Z-2 in master mode accepts 2C 00: it sets 0x11 bit 0x40 and its check b
     // Each 16-byte half of the CP-Z-2 block sums to A6, before and after: 0x1F is a check byte.
     test <@ halfSums before = (0xA6, 0xA6) && halfSums after = (0xA6, 0xA6) @>
     // No displayed switch changed.
-    test <@ FilterPlan.changes ((FilterBlock before).Decode false) ((FilterBlock after).Decode false) = [||] @>
+    test
+        <@
+            FilterPlan.changes
+                ((FilterBlock before).Decode FilterLayout.CpZ2)
+                ((FilterBlock after).Decode FilterLayout.CpZ2)
+                =
+                [||]
+        @>
 
 [<Fact>]
 let ``CP-Z-2 refuses 5E right after the user entered master mode, and the log holds no key bytes (hardware, TESTPLAN L4)``

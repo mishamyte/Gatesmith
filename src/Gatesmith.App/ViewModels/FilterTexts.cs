@@ -11,7 +11,7 @@ internal static class FilterTexts
 
     /// <summary>The filters as <paramref name="read"/> holds them, when they read as switches.</summary>
     public static FilterSet? AsRead(ReadResult? read) => read is { Filters: { HasValidHeader: true } f } r
-        ? f.Decode(r.Capabilities.ZeroInverted)
+        ? f.Decode(r.Capabilities.FilterLayout)
         : null;
 
     public static string Caption(FilterField field) => field switch

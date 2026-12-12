@@ -290,7 +290,7 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
     [Theory]
     [InlineData(false, "Not shown", "The Filters page says why.", "0.0.15")]
-    [InlineData(true, "8 on, 9 off", "The reader sets them itself, by automatic setup in master mode.", "1.7.28")]
+    [InlineData(true, "6 on, 11 off", "The reader sets them itself, by automatic setup in master mode.", "1.7.28")]
     public Task The_filters_row_says_when_they_are_not_shown_or_set_by_the_reader(
         bool cpz2, string value, string detail, string firmware) => Run(temp =>
     {

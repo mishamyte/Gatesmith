@@ -33,7 +33,7 @@
     { "field": "caps.readsFilters", "value": "false", "source": "reference-traffic", "note": "the original sent 28 and 2A only; Filters tab empty" },
     { "field": "filters.status", "value": "55", "source": "hardware", "note": "the original never asks model 4 for 2B" },
     { "field": "filters.header", "value": "true", "source": "hardware" },
-    { "field": "filters.on", "value": "Otp1 Otp2 Otp2Plus Mf3 SmKey", "source": "spec-only", "note": "the Matrix-II bit map applied to model 4: unverified" },
+    { "field": "filters.on", "value": "Zero Otp1 Otp2 Otp2Plus Mf3 SmKey SmKeyPlus", "source": "hardware", "note": "the CP-Z-2 layout, mapped with parameters cards on a 1.7.20 (B §2.1); these switch bytes are its factory defaults" },
     { "field": "keys.slot0.status", "value": "02", "source": "hardware", "note": "5E refused in normal operation" }
   ]
 }

@@ -489,7 +489,7 @@ public static class Commands
             return;
         }
 
-        var s = f.Decode(r.Capabilities.ZeroInverted);
+        var s = f.Decode(r.Capabilities.FilterLayout);
         (string Name, bool On)[] all =
         [
             ("Filter1", s.Filter1), ("Filter2", s.Filter2), ("Filter2 exception", s.Filter2Exception),
@@ -502,7 +502,7 @@ public static class Commands
         Field("Off", string.Join(", ", all.Where(x => !x.On).Select(x => x.Name)));
         if (!r.FiltersReadByDefault)
         {
-            Field("Note", "the switch layout is unverified on this model");
+            Field("Note", "OTP1, OTP2, OTP2+, MF3, Zero, SmKey and SmKey+ are mapped on hardware; the rest is not");
         }
     }
 
