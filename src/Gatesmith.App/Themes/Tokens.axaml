@@ -38,6 +38,14 @@
             <SolidColorBrush x:Key="Gs.Plate" Color="#222C36"/>
             <SolidColorBrush x:Key="Gs.PlateBorder" Color="#33404C"/>
             <SolidColorBrush x:Key="Gs.PlateTile" Color="#2E3A46"/>
+            <!-- What Fluent draws on the accent (a switch's knob when on, a picked radio button's dot) takes the
+                 accent's text colour, as an accent button: Fluent's own is white in either theme. -->
+            <StaticResource x:Key="ToggleSwitchKnobFillOn" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="ToggleSwitchKnobFillOnPointerOver" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="ToggleSwitchKnobFillOnPressed" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="RadioButtonCheckGlyphFill" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="RadioButtonCheckGlyphFillPointerOver" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="RadioButtonCheckGlyphFillPressed" ResourceKey="Gs.OnAccent"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="Gs.Bg" Color="#E9EDF0"/>
@@ -75,6 +83,14 @@
             <SolidColorBrush x:Key="Gs.Plate" Color="#1C242C"/>
             <SolidColorBrush x:Key="Gs.PlateBorder" Color="#1C242C"/>
             <SolidColorBrush x:Key="Gs.PlateTile" Color="#2A3540"/>
+            <!-- What Fluent draws on the accent (a switch's knob when on, a picked radio button's dot) takes the
+                 accent's text colour, as an accent button: Fluent's own is white in either theme. -->
+            <StaticResource x:Key="ToggleSwitchKnobFillOn" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="ToggleSwitchKnobFillOnPointerOver" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="ToggleSwitchKnobFillOnPressed" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="RadioButtonCheckGlyphFill" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="RadioButtonCheckGlyphFillPointerOver" ResourceKey="Gs.OnAccent"/>
+            <StaticResource x:Key="RadioButtonCheckGlyphFillPressed" ResourceKey="Gs.OnAccent"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

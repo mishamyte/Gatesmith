@@ -768,6 +768,17 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             palette.Accent.ShouldBe(Token(app, "Gs.Accent", variant));
             palette.RegionColor.ShouldBe(Token(app, "Gs.Bg", variant));
             palette.BaseHigh.ShouldBe(Token(app, "Gs.Text", variant));
+
+            // What Fluent draws on the accent takes the accent's text colour, as an accent button.
+            foreach (var key in new[] { "ToggleSwitchKnobFillOn", "RadioButtonCheckGlyphFill" })
+            {
+                foreach (var state in new[] { string.Empty, "PointerOver", "Pressed" })
+                {
+                    Token(app, key + state, variant).ShouldBe(Token(app, "Gs.OnAccent", variant), key + state);
+                }
+            }
+
+            Token(app, "ToggleSwitchFillOn", variant).ShouldBe(Token(app, "Gs.Accent", variant));
         }
     });
 
