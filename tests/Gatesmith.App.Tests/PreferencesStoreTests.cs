@@ -99,7 +99,7 @@ public sealed class PreferencesStoreTests
         var loaded = store.Load();
 
         loaded.Preferences.ShouldBe(AppPreferences.Default);
-        loaded.Problem.ShouldBeAssignableTo<IOException>();
+        loaded.Problem.ShouldNotBeNull().ShouldBeAssignableTo<IOException>();
     }
 
     [Theory]

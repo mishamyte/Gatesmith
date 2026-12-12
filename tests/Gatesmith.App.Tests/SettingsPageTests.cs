@@ -571,7 +571,8 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>The text blocks of a list of changes, in order: caption, before, after.</summary>
-    private static Color Color(IBrush? brush) => brush.ShouldBeAssignableTo<ISolidColorBrush>()!.Color;
+    private static Color Color(IBrush? brush) =>
+        brush.ShouldNotBeNull().ShouldBeAssignableTo<ISolidColorBrush>()!.Color;
 
     private static List<TextBlock> RowText(Window window, string list) =>
         [.. Named<ItemsPresenter>(Named<ChangeList>(window, list), "PART_ItemsPresenter")
