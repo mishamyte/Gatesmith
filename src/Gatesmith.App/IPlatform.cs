@@ -28,4 +28,10 @@ public interface IPlatform
     /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
     /// <exception cref="InvalidDataException">The file is larger than <paramref name="maxBytes"/>.</exception>
     Task<PickedFile?> PickFirmwareAsync(int maxBytes);
+
+    /// <summary>
+    /// Keeps the screen on while <paramref name="on"/>, so a phone does not go to sleep in the middle of a firmware
+    /// update. Nothing to do on a desktop.
+    /// </summary>
+    void KeepAwake(bool on);
 }

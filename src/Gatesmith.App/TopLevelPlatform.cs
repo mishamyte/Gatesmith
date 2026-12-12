@@ -5,11 +5,14 @@ using Avalonia.Platform.Storage;
 using Gatesmith.App.Localization;
 
 /// <summary>
-/// The platform behind the app's window or view, found when needed (an Android view can be re-attached).
+/// The platform behind the app's window or view, found when needed (an Android view can be re-attached). The head
+/// keeps the screen on through <paramref name="keepAwake"/> (Android's activity does); without one, nothing does.
 /// </summary>
-internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel) : IPlatform
+internal sealed class TopLevelPlatform(Func<TopLevel?> topLevel, Action<bool>? keepAwake = null) : IPlatform
 {
     public bool CanOpenFolders => !OperatingSystem.IsAndroid();
+
+    public void KeepAwake(bool on) => keepAwake?.Invoke(on);
 
     public async Task<bool> OpenFolderAsync(string folder)
     {

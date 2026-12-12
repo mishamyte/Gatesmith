@@ -44,7 +44,7 @@ dotnet tool restore && dotnet fantomas src tests                                
    logging, read-only retry), `Reader` (operations that hold the session lock: reads, keys, `WriteParamsAsync`,
    `WriteFiltersAsync`, `AutoSetFiltersAsync`, `ArmParametersCardAsync`: a Z-2's parameters card, B §5.5), `IFlasher`
    (firmware updates; its doc is the contract; `OldTypeFlasher` installs the 8-bit family over
-   `Session.BootExchangeAsync`, paced as the original; the desktop head gets it, Android not yet; App tests use a fake),
+   `Session.BootExchangeAsync`, paced as the original; both heads get it; App tests use a fake),
    `Backup` (versioned JSON restore point, no reflection), `SessionStore` (one folder per session: `steps.jsonl`,
    `traffic.jsonl`, backups; the archive reads it; `ImportLegacy` copies the old `logs`/`backups` folders in, once
    every old file could be read).
@@ -101,7 +101,9 @@ dotnet tool restore && dotnet fantomas src tests                                
    it may wait in update mode (`ReaderService.State`, which the Reader and Firmware pages show); a lost link closes the
    connection; `FlashRun` is the result). Closing the window during an update asks first (`MainViewModel.MayClose`, on
    `ReaderService.IsFlashing`); its Stop and close stops the update (`ReaderService.StopFlashAsync`), waits for its end,
-   at most `MainViewModel.StopLimit`, then closes. History copies in the folders an older Gatesmith kept
+   at most `MainViewModel.StopLimit`, then closes. While an update runs the screen stays on (`IPlatform.KeepAwake`:
+   Android's `KeepScreenOn`) and the back button stays on the page (`MainViewModel.Back`, which otherwise leaves
+   Preferences for the page shown before). History copies in the folders an older Gatesmith kept
    (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown; the Reader page lists this run's
    last changes (`HistoryRow.ThisRun`). History shows: this run's writes (`ReaderService.Sessions`), and the archive, a
    session opened as a timeline and exported as a zip; the record keeps English text, which `RecordTexts` reads back

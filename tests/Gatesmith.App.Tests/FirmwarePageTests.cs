@@ -392,6 +392,30 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task An_update_keeps_the_screen_on_and_the_back_button_cannot_leave_it() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var (window, vm, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+        Assert.Empty(platform.Awake);
+
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        Assert.Equal([true], platform.Awake);
+        Assert.True(vm.Back());
+        Assert.Same(vm.FirmwareNav.Page, vm.Current);
+        Assert.True(vm.Reader.IsFlashing);
+
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+
+        Assert.Equal([true, false], platform.Awake);
+        Assert.False(vm.Back());
+    });
+
+    [Fact]
     public Task Closing_during_an_update_asks_first_and_stops_it_before_closing() => Run(temp =>
     {
         var (window, vm, _) = Started(temp);

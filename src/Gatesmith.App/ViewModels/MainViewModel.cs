@@ -54,10 +54,16 @@ public sealed partial class MainViewModel : LocalizedObject
                 OnPropertyChanged(nameof(Status));
             }
 
-            // An update that ended while the question showed leaves nothing to stop: its result shows instead.
-            if (e.PropertyName is nameof(ReaderService.IsFlashing) && !reader.IsFlashing && !IsClosing)
+            if (e.PropertyName is nameof(ReaderService.IsFlashing))
             {
-                AsksToClose = false;
+                // A phone that went to sleep mid-update could stop the app, and with it the update.
+                platform.KeepAwake(reader.IsFlashing);
+
+                // An update that ended while the question showed leaves nothing to stop: its result shows instead.
+                if (!reader.IsFlashing && !IsClosing)
+                {
+                    AsksToClose = false;
+                }
             }
         };
 
@@ -134,6 +140,27 @@ public sealed partial class MainViewModel : LocalizedObject
 
         AsksToClose = true;
         return false;
+    }
+
+    /// <summary>
+    /// The platform's back button (Android): during an update it does nothing, as leaving the app could cut the update
+    /// off; on Preferences it goes back to the page shown before. Anywhere else the platform handles it.
+    /// </summary>
+    /// <returns>Whether the button was handled here.</returns>
+    public bool Back()
+    {
+        if (reader.IsFlashing)
+        {
+            return true;
+        }
+
+        if (!ShowsPreferences)
+        {
+            return false;
+        }
+
+        Show(openedFrom ?? ReaderNav);
+        return true;
     }
 
     /// <summary>Shows <paramref name="item"/>'s page: the one way to navigate.</summary>

@@ -40,6 +40,11 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     /// <summary>Gets or sets what the firmware picker throws, as a file that cannot be read.</summary>
     public Exception? FirmwareFails { get; set; }
 
+    /// <summary>Gets each keep-awake call, in order.</summary>
+    public List<bool> Awake { get; } = [];
+
+    public void KeepAwake(bool on) => Awake.Add(on);
+
     public Task<SaveChoice?> PickZipToSaveAsync(string name)
     {
         Suggested.Add(name);

@@ -185,6 +185,19 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Assert.True(wrong.Count == 0, $"{width} wide:\n" + string.Join("\n", wrong));
     });
 
+    [Fact]
+    public Task The_back_button_leaves_Preferences_for_the_page_shown_before_and_else_is_the_platforms() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        ShowFilters(window);
+        ShowPreferences(window);
+
+        Assert.True(vm.Back());
+        Assert.Same(vm.FiltersNav.Page, vm.Current);
+        Assert.False(vm.Back());
+        Assert.Same(vm.FiltersNav.Page, vm.Current);
+    });
+
     /// <summary>
     /// A parameters card on a small phone and at the narrowest wide width, in every language: its switches, its review
     /// and its result fit.
