@@ -322,6 +322,25 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task An_update_refused_at_its_backup_tells_the_platform_nothing() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var flasher = new FakeFlasher();
+        var (window, vm, _) = Connect(temp, null, platform, flasher);
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+
+        // No step was written since: Start stays on, and the backup's step is the first to fail.
+        using var steps = new ReadOnlyFile(temp.StepsFile());
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeTrue();
+
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        (platform.Updates.Count, flasher.Sent.Count, vm.Reader.IsFlashing).ShouldBe((0, 0, false));
+    });
+
+    [Fact]
     public Task A_failed_update_says_why_with_technical_details() => Run(temp =>
     {
         var (window, vm) = Chosen(temp, new FakeFlasher { Fails = true });

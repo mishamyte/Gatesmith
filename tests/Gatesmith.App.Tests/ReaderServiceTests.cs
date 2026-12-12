@@ -466,12 +466,17 @@ public sealed class ReaderServiceTests : IDisposable
         var service = await Connected(flasher);
         await service.ReadAsync();
         using var steps = new ReadOnlyFile(temp.StepsFile());
+        var raised = new List<string?>();
+        service.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
         var run = await Flash(service, Image(MatrixRom, 132));
 
         run!.Problem!.Key.ShouldBe("Apply_NoRecord");
         flasher.Sent.ShouldBeEmpty();
         service.State.ShouldBe(ReaderState.Current);
+
+        // Refused before it ran: it never counted as running, so no platform was told of it.
+        raised.ShouldNotContain(nameof(ReaderService.IsFlashing));
     }
 
     [Fact]

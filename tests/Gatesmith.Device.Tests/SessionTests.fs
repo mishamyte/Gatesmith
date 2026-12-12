@@ -333,19 +333,27 @@ let ``a bug on the write path is WriteUnconfirmed, and the traffic log keeps it 
         link.FailWrites(IndexOutOfRangeException "bug")
 
         let! code = failure s (Requests.restart ())
+        let noted = bugNoted log "System.IndexOutOfRangeException: bug"
+        test <@ code = Some ErrorCode.WriteUnconfirmed && noted @>
+    }
 
-        let notes =
-            log.Entries
-            |> Array.filter (fun e -> e.Direction = TrafficDirection.Note)
-            |> Array.map (fun e -> e.Note)
+/// A log that takes frames and refuses notes, with a bug.
+type private NoteRefusingLog() =
+    interface ITrafficLog with
+        member _.Write entry =
+            if entry.Direction = TrafficDirection.Note then
+                invalidOp "a bug in the log"
 
+        member _.Failure = null
+
+[<Fact>]
+let ``a bug on the write path is WriteUnconfirmed even when its note cannot be logged`` () =
+    task {
+        let s, link = sessionWith SessionOptions.NoRetries (NoteRefusingLog()) (fun _ -> [])
+        link.FailWrites(IndexOutOfRangeException "bug")
+
+        let! code = failure s (Requests.restart ())
         test <@ code = Some ErrorCode.WriteUnconfirmed @>
-
-        test
-            <@
-                notes
-                |> Array.exists (fun n -> n.StartsWith "not a link failure: System.IndexOutOfRangeException: bug")
-            @>
     }
 
 [<Fact>]

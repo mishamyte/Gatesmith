@@ -12,9 +12,9 @@ using global::Android.OS;
 /// stopping an app in the background nor sleep stops the update halfway: a foreground service for the connected
 /// converter, whose notification shows how far the update is (tapping it brings the app back), and a partial wake
 /// lock. It starts as an update starts, from a tap, while the app is on screen, so Android allows it. When it cannot
-/// start, or Android refuses the foreground anyway, nothing keeps the update going: the service stops (in the
-/// background only, Android would stop it soon after the app left the screen, and the update with it). When Android
-/// gives no wake lock, the service stays, but the phone may sleep. Either way app.log and logcat record why, and the
+/// start, nothing keeps the update going. When Android refuses the foreground anyway, the service stops too: in the
+/// background only, Android would stop it soon after the app left the screen, and the update with it. When Android
+/// gives no wake lock, the service stays, but the phone may sleep. In each case app.log and logcat record why, and the
 /// app is told to stay on screen.
 /// Used on the UI thread (Android's main thread), as the service's own calls are.
 /// </summary>
@@ -38,6 +38,9 @@ public sealed class UpdateService : Service
     /// <summary>The service, once Android started it in the foreground.</summary>
     private static UpdateService? running;
 
+    /// <summary>Whether a failed progress of the running update was logged: the next ones are not.</summary>
+    private static bool progressWarned;
+
     private PowerManager.WakeLock? wake;
     private string? channelName;
 
@@ -58,8 +61,8 @@ public sealed class UpdateService : Service
 
     /// <summary>
     /// Starts the service as an update starts, shows how far it is, and stops it as it ends (null): the service's part
-    /// of <see cref="MainActivity.ShowUpdate"/>. It throws nothing, and calls <paramref name="unguarded"/> when the
-    /// start fails; <see cref="OnStartCommand"/> calls it on a refusal.
+    /// of <see cref="MainActivity.ShowUpdate"/>, and throws nothing. It calls <paramref name="unguarded"/> when the
+    /// start fails; <see cref="OnStartCommand"/> calls it when Android refuses the foreground or gives no wake lock.
     /// </summary>
     /// <returns>Whether an update started or ended.</returns>
     public static bool Show(UpdateNotice? notice, Action unguarded)
@@ -71,12 +74,15 @@ public sealed class UpdateService : Service
             (before, asked, service, refused) = (asked, notice, running, notice is null ? null : unguarded);
         }
 
+        var starting = before is null && notice is not null;
         try
         {
             var context = Application.Context;
             switch (before, notice)
             {
                 case (null, not null):
+                    progressWarned = false;
+
                     // Null when Android found no such service: nothing keeps the update going then.
                     _ = context.StartService(new Intent(context, typeof(UpdateService)))
                         ?? throw new InvalidOperationException("Android did not find the update service");
@@ -92,8 +98,16 @@ public sealed class UpdateService : Service
         catch (Exception e)
         {
             // Called as the update starts, goes and ends: nothing may throw into it. A failed start leaves the update
-            // unguarded; a failed progress leaves the notification as it was; a failed end has the service stop itself.
-            if (before is null && notice is not null)
+            // unguarded; a failed progress leaves the notification as it was, said once an update so as not to crowd
+            // app.log out; a failed end has the service stop itself.
+            var progress = !starting && notice is not null;
+            if (!progress || !progressWarned)
+            {
+                Warn("The update service could not start, stop or show the update", e);
+            }
+
+            progressWarned |= progress;
+            if (starting)
             {
                 unguarded();
             }
@@ -101,11 +115,9 @@ public sealed class UpdateService : Service
             {
                 service?.StopItself();
             }
-
-            Warn("The update service could not start, stop or show the update", e);
         }
 
-        return (before is null) != (notice is null);
+        return starting || (before is not null && notice is null);
     }
 
     public override IBinder? OnBind(Intent? intent) => null;
@@ -140,9 +152,9 @@ public sealed class UpdateService : Service
         catch (Exception e)
         {
             // Android's refusal, or the notification could not be built: either way nothing keeps the update going.
-            unguarded?.Invoke();
-            StopSelf();
             Warn("The update could not run in the foreground", e);
+            unguarded?.Invoke();
+            StopItself();
             return StartCommandResult.NotSticky;
         }
 
@@ -161,14 +173,15 @@ public sealed class UpdateService : Service
                 wake.SetReferenceCounted(false);
             }
 
-            // Not counted: acquired again, a lock from an earlier update gets the whole WakeLimit anew.
+            // Not reference counted: acquired again, a lock from an earlier update, still held or run out, gets the
+            // whole WakeLimit anew.
             wake.Acquire((long)WakeLimit.TotalMilliseconds);
         }
         catch (Exception e)
         {
             // The phone may sleep off screen, and the update stall with it.
-            unguarded?.Invoke();
             Warn("The update could not keep the phone awake", e);
+            unguarded?.Invoke();
         }
 
         return StartCommandResult.NotSticky;
@@ -196,15 +209,33 @@ public sealed class UpdateService : Service
     }
 
     /// <summary>
-    /// Records in app.log and logcat what failed around an update on Android. It throws nothing, so logging never
-    /// stops the update or what is done about the failure.
+    /// Records in logcat and app.log what failed around an update on Android; called before what is done about it. It
+    /// throws nothing, and one that fails does not keep the other from recording it.
     /// </summary>
     internal static void Warn(string what, Exception e)
     {
+        string text;
         try
         {
-            Logger.TryGet(LogEventLevel.Warning, "Android")?.Log(null, "{What}: {Error}", what, e);
-            global::Android.Util.Log.Warn("Gatesmith", $"{what}: {e}");
+            text = $"{what}: {e}";
+        }
+        catch (Exception)
+        {
+            text = $"{what}: {e.GetType().FullName}";
+        }
+
+        try
+        {
+            global::Android.Util.Log.Warn("Gatesmith", text);
+        }
+        catch (Exception)
+        {
+            // app.log may still take it.
+        }
+
+        try
+        {
+            Logger.TryGet(LogEventLevel.Warning, "Android")?.Log(null, "{Text}", text);
         }
         catch (Exception)
         {

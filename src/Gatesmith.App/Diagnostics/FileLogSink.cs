@@ -6,8 +6,8 @@ using System.Text;
 using Avalonia.Logging;
 
 /// <summary>
-/// Avalonia's log in a text file, so a reason it gives (a folder that did not open, a binding that failed), or the
-/// app's own through it, reaches the diagnostic log for support. Only warnings and errors are kept. A line that would
+/// Avalonia's log in a text file, so a reason it gives (a folder that did not open, a binding that failed), and what
+/// the app logs through it, reach the diagnostic log for support. Only warnings and errors are kept. A line that would
 /// take the file past 1 MB starts a new one, the full one kept as <c>.old</c> (while another program holds either file,
 /// the line is appended and the next one tries again). Logging never throws: once the file cannot be written, logging
 /// stops for the rest of the run.

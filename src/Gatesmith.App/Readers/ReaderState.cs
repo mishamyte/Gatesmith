@@ -25,8 +25,8 @@ public enum ReaderState
 
     /// <summary>
     /// A firmware update runs on it now (<see cref="ReaderService.IsFlashing"/>): nothing else may start until it ends.
-    /// It takes the place of <see cref="Stale"/> or <see cref="UpdateMode"/> meanwhile; <see
-    /// cref="ReaderService.IsStale"/> still says the read is out of date.
+    /// It takes the place of any other state meanwhile; <see cref="ReaderService.IsStale"/> tells whether the read is
+    /// out of date.
     /// </summary>
     Updating,
 }

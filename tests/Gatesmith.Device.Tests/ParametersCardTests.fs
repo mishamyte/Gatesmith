@@ -48,22 +48,24 @@ type private HookLog(hook: HookLog -> unit) =
 
         member this.Failure = this.Failure
 
-/// A traffic log that throws `e` as the n-th 1F frame (from 1) is logged, before it goes out: a bug. It keeps the
-/// notes.
-type private TxThrowingLog(n: int, e: exn) =
+/// A traffic log that throws `e` as the n-th 1F frame (from 1) is logged, before it goes out: a bug. With `always`, it
+/// throws at every line from then on, notes too. It keeps what it took in `Memory`.
+type private TxThrowingLog(n: int, e: exn, always: bool) =
     let mutable seen = 0
-    member val Notes = ResizeArray<string>()
+    member val Memory = MemoryTrafficLog()
 
     interface ITrafficLog with
         member this.Write entry =
-            if entry.Direction = TrafficDirection.Note then
-                this.Notes.Add entry.Note
+            let code =
+                entry.Direction = TrafficDirection.Tx && entry.Command = Command.Z2FilterCode
 
-            if entry.Direction = TrafficDirection.Tx && entry.Command = Command.Z2FilterCode then
+            if code then
                 seen <- seen + 1
 
-                if seen = n then
-                    raise e
+            if (code && seen = n) || (always && seen >= n) then
+                raise e
+
+            (this.Memory :> ITrafficLog).Write entry
 
         member _.Failure = null
 
@@ -181,7 +183,7 @@ let ``the link lost between two codes: WriteUnconfirmed, as the first went out``
 [<Fact>]
 let ``a bug before the second code went out: WriteUnconfirmed, and only the first code is sent`` () =
     task {
-        let log = TxThrowingLog(2, InvalidOperationException "a bug")
+        let log = TxThrowingLog(2, InvalidOperationException "a bug", false)
 
         let s, link =
             sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
@@ -193,14 +195,26 @@ let ``a bug before the second code went out: WriteUnconfirmed, and only the firs
         test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf link = [ "01" ] @>
         test <@ e.Message = "1 of 8 codes accepted, then nothing more was sent: InvalidOperationException: a bug" @>
         test <@ e.InnerException :? InvalidOperationException @>
-        // The traffic log keeps the bug whole, its stack trace too.
-        let notes = List.ofSeq log.Notes
+        let noted = bugNoted log.Memory "System.InvalidOperationException: a bug"
+        test <@ noted @>
+    }
 
-        test
-            <@
-                notes
-                |> List.exists (fun n -> n.StartsWith "not a device failure: System.InvalidOperationException")
-            @>
+[<Fact>]
+let ``a bug before the second code, in a log that then refuses its note too: WriteUnconfirmed, the first code sent``
+    ()
+    =
+    task {
+        let log = TxThrowingLog(2, ObjectDisposedException "traffic", true)
+
+        let s, link =
+            sessionWith SessionOptions.NoRetries log (z2Answering (fun _ -> [ ok ]))
+
+        let! e =
+            Assert.ThrowsAsync<ParametersCardUnconfirmedException>(fun () ->
+                Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
+
+        test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf link = [ "01" ] @>
+        test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
 
         test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
     }

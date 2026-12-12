@@ -210,8 +210,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// A Z-2 desktop reader, up to date: it sets no filters of its own, and the Filters page makes parameters cards
     /// with it for other readers.
     /// </summary>
-    public bool MakesCards =>
-        reader.Last is { } r && r.Capabilities.MakesCards && reader.State == ReaderState.Current;
+    public bool MakesCards => reader.Fresh is { Capabilities.MakesCards: true };
 
     /// <summary>Gatesmith knows the model and changes it: the list of what it holds leads to the pages.</summary>
     public bool CanChange => reader.Last is { Device.Model: not null, Capabilities.ReadsParams: true };

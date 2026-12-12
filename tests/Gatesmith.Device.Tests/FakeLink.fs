@@ -107,6 +107,14 @@ type FakeLink(time: FakeTimeProvider, respond: byte[] -> byte[] list) =
 
         member _.DisposeAsync() = ValueTask.CompletedTask
 
+/// Whether the log holds `bug` (its type and message) whole, its stack trace too, as a note.
+let bugNoted (log: MemoryTrafficLog) (bug: string) =
+    log.Entries
+    |> Array.exists (fun e ->
+        e.Direction = TrafficDirection.Note
+        && e.Note.StartsWith $"not a device failure: {bug}"
+        && e.Note.Contains "   at ")
+
 /// A session over a fake link, with a memory log and fake time.
 let session (respond: byte[] -> byte[] list) =
     let time = FakeTimeProvider()

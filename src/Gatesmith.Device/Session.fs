@@ -137,10 +137,22 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     let fail code (message: string) = DeviceException(code, message)
 
-    /// A failure of the link that is not a DeviceException, after a write frame went out: a bug, which the traffic
-    /// log keeps whole (its stack trace too), as the error that reports it keeps only its message.
+    /// Writes a note while an error is made, such as one that reports a write's outcome: a log that fails here too is
+    /// left alone, so the error goes on as it is.
+    let tryNote (text: string) =
+        try
+            entry TrafficDirection.Note lastCommand "" text
+        with _ ->
+            ()
+
+    /// Writes a bug whole (its stack trace too) into the traffic log, as the app and the record keep only the message
+    /// of the error that reports it; never throws.
+    let noteBug (e: exn) = tryNote $"not a device failure: {e}"
+
+    /// What a write's exchange threw after the frame started out, other than a DeviceException: a bug, not a failure
+    /// of the link, noted whole (noteBug).
     let lost (e: exn) =
-        entry TrafficDirection.Note lastCommand "" $"not a link failure: {e}"
+        noteBug e
         DeviceException(ErrorCode.LinkLost, $"{link.Name}: {e.GetType().Name}: {e.Message}", e)
 
     /// Any failure after a write frame went out: the reader may have stored it.
@@ -248,6 +260,12 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     /// Writes a note line into the traffic log.
     member _.Note(text: string) = entry TrafficDirection.Note 0uy "" text
 
+    /// Writes a note while an error is made; never throws, so the error goes on as it is.
+    member internal _.TryNote(text: string) = tryNote text
+
+    /// Writes a bug whole into the traffic log as its error is made; never throws.
+    member internal _.NoteBug(e: exn) = noteBug e
+
     /// Why no write goes out: the session's log (its record or traffic log) stopped; null while it works.
     member _.LogFailure: exn | null = log.Failure
 
@@ -329,8 +347,9 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
             })
 
     /// Sends one request frame and returns the reply. Cancellation is honoured before sending, and while waiting
-    /// for a read's reply; once a write frame goes out, only the timeouts end the wait. One exchange at a time: a second concurrent call throws. Multi-request operations hold
-    /// LockAsync so no other operation's requests land between theirs.
+    /// for a read's reply; once a write frame goes out, only the timeouts end the wait. One exchange at a time: a
+    /// second concurrent call throws. Multi-request operations hold LockAsync so no other operation's requests land
+    /// between theirs.
     member this.TransactAsync(request: byte[], ct: CancellationToken) : Task<Reply> =
         this.TransactAsync(request, true, ct)
 

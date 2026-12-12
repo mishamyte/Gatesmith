@@ -60,7 +60,10 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         Rebuild();
     }
 
-    /// <summary>Why this page cannot change the reader's filters; null when it can, or no reader was read.</summary>
+    /// <summary>
+    /// Why this page cannot change the reader's filters; null when it can, when no reader was read, or while the read
+    /// may be out of date (a notice says so then).
+    /// </summary>
     public override string? ReadNote => Fresh is not { } r ? null : r switch
     {
         { Device.Model: null } => L["Reader_NoteUnknown"],
@@ -74,7 +77,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     /// <summary>
     /// The filters as read, beside a page that cannot switch them one by one; not while the read may be out of date.
     /// </summary>
-    public bool ShowsFiltersNow => NowSet is not null && !CanSwitch && !reader.IsStale;
+    public bool ShowsFiltersNow => Fresh is not null && NowSet is not null && !CanSwitch;
 
     /// <summary>
     /// Why no filters show though the read asked for them, where no note already says why: a refusal, which a CP-Z-2
@@ -228,8 +231,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     private ReadResult? Last => reader.Last;
 
-    /// <summary>The last read while it is up to date; null while it may not be what the reader holds.</summary>
-    private ReadResult? Fresh => reader.IsStale ? null : Last;
+    private ReadResult? Fresh => reader.Fresh;
 
     /// <summary>The filter block, when it was read in protected mode and reads as switches.</summary>
     private FilterBlock? ReadBlock =>

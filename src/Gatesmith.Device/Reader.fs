@@ -288,7 +288,7 @@ type Reader(session: Session) =
                 let! r = session.TransactAsync(request, CancellationToken.None)
                 return Ok r
             with e ->
-                session.Note $"read-back after the write failed: {e}"
+                session.TryNote $"read-back after the write failed: {e}"
                 return Error e.Message
         }
 
@@ -598,8 +598,7 @@ type Reader(session: Session) =
                                 | :? DeviceException
                                 | :? WriteNotRecordedException -> e.Message
                                 | _ ->
-                                    // A bug: the traffic log keeps it whole, as the error keeps only its message.
-                                    session.Note $"not a device failure: {e}"
+                                    session.NoteBug e
                                     $"{e.GetType().Name}: {e.Message}"
 
                             return raise (partly $"nothing more was sent: {why}" e accepted)

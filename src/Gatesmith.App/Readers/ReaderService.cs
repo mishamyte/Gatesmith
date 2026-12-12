@@ -7,11 +7,11 @@ using Gatesmith.Protocol;
 
 /// <summary>
 /// The reader the app works with: the converter ports, the open connection and what was last read from it. Listing,
-/// connecting, reading and disconnecting report a device failure as <see cref="Problem"/> instead of throwing; a
-/// change reports how it went in the <see cref="ChangeApply{TWrite}"/> it returns, a firmware update in the
-/// <see cref="FlashRun"/>. Anything else is a bug and reaches the crash handler; one the session turns into a device
-/// failure, as a write went out, is kept whole in its traffic log. One operation runs at a time.
-/// Firmware goes through <paramref name="flasher"/>: with none, the app checks files but installs none.
+/// connecting, reading and disconnecting report a device failure as <see cref="Problem"/> instead of throwing; a change
+/// reports how it went in the <see cref="ChangeApply{TWrite}"/> it returns, a firmware update in the <see
+/// cref="FlashRun"/>. Anything else is a bug and reaches the crash handler, but one the device layer reports as a
+/// device failure, as a write went out, is written whole into the session's traffic log instead. One operation runs at
+/// a time. Firmware goes through <paramref name="flasher"/>: with none, the app checks files but installs none.
 /// </summary>
 public sealed partial class ReaderService(
     SessionStore store, IReaderPorts ports, string tool, IFlasher? flasher = null) : ObservableObject
@@ -64,8 +64,8 @@ public sealed partial class ReaderService(
 
     /// <summary>
     /// <see cref="Last"/> may not be what the reader holds or runs now: a change was sent and the read after it failed,
-    /// or a firmware update started (a finished one reads again). Cleared by the next read that works, or when the
-    /// connection closes.
+    /// a firmware update started (a finished one reads again), or the reader answered as another one. Cleared by the
+    /// next read that works, or when the connection closes.
     /// </summary>
     [ObservableProperty]
     public partial bool IsStale { get; private set; }
@@ -117,10 +117,18 @@ public sealed partial class ReaderService(
     /// expected to answer reads (an update may start again on it while it is the reader read last and the record
     /// works).
     /// </summary>
-    public ReaderState State => IsFlashing ? ReaderState.Updating
-        : updating is null ? IsStale ? ReaderState.Stale : ReaderState.Current
-        : Last is not null && RecordProblem is null ? ReaderState.UpdateMode
-        : ReaderState.UpdateModeStuck;
+    public ReaderState State =>
+        IsFlashing ? ReaderState.Updating
+        : updating is not null
+            ? Last is not null && RecordProblem is null ? ReaderState.UpdateMode : ReaderState.UpdateModeStuck
+        : IsStale ? ReaderState.Stale
+        : ReaderState.Current;
+
+    /// <summary>
+    /// The last read while it is what the reader holds (<see cref="State"/> is Current); null otherwise, or when none
+    /// was read. What a page offers to change starts from it.
+    /// </summary>
+    public ReadResult? Fresh => State == ReaderState.Current ? Last : null;
 
     /// <summary>Lists the converter ports again.</summary>
     public void ListPorts()
@@ -311,8 +319,8 @@ public sealed partial class ReaderService(
         var running = FlashCoreAsync(device, image, progress, stop);
         if (IsFlashing && !running.IsCompleted)
         {
-            // This call started and waits (one refused while another runs has ended): StopFlashAsync waits for this
-            // task, which ends once the next operation may run.
+            // This call started and waits (one made while another runs started nothing and has ended): StopFlashAsync
+            // waits for this task, which ends once the next operation may run.
             flashing = running;
         }
 
@@ -355,7 +363,7 @@ public sealed partial class ReaderService(
             : connection is null || Last is null ? ("Firmware_Connect", "no reader was read")
             : !Last.Device.Equals(device)
                 ? ("Firmware_ReaderChanged", "another reader was read since the file was checked")
-            : State == ReaderState.Stale ? ("Reader_NoteStale", "the last read may not be what the reader runs")
+            : IsStale && updating is null ? ("Reader_NoteStale", "the last read may not be what the reader runs")
             : fit is not (RomFit.Fits or RomFit.Unsure)
                 ? ("Firmware_NotForReader", $"the file is not for this reader ({fit})")
             : Last.Params is null ? ("Apply_NoBackup", "the last read has no settings to back up")
@@ -608,9 +616,9 @@ public sealed partial class ReaderService(
         FlashRun? run = null;
         await Run(async () =>
         {
-            // Refused before it runs, so nothing tells the platform of an update that never started. WhyNotFlash
-            // finds the connection, the flasher and the settings; the update may set them back, so the backup keeps
-            // them.
+            // Refused before IsFlashing is set, so the platform is told of no update that never started. WhyNotFlash
+            // makes sure of the connection, the flasher and the settings; the update may set the settings back, so
+            // the backup keeps them.
             if ((WhyNotFlash(device, image)
                     ?? SaveBackup(connection!, device, Last!.Params!, Last.Filters)) is { } no)
             {
@@ -622,8 +630,7 @@ public sealed partial class ReaderService(
             flashStop = stopping;
             try
             {
-                // Inside the try: whatever its handlers throw, the update ends as not flashing. Run raises State as
-                // it ends.
+                // Inside the try: whatever its handlers throw, the update ends as not flashing.
                 OnPropertyChanged(nameof(IsFlashing));
                 OnPropertyChanged(nameof(State));
                 await UpdateAsync();
@@ -632,6 +639,7 @@ public sealed partial class ReaderService(
             {
                 (flashStop, flashing) = (null, null);
                 OnPropertyChanged(nameof(IsFlashing));
+                OnPropertyChanged(nameof(State));
             }
         });
         return run;

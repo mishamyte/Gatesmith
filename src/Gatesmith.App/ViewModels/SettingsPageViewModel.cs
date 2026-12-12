@@ -51,7 +51,7 @@ public sealed partial class SettingsPageViewModel : ConnectedPageViewModel
     public override string? ReadNote => Last is { } r ? ReaderPageViewModel.ParamsNote(r) : null;
 
     /// <summary>The reader was read, but Gatesmith offers none of its settings.</summary>
-    public bool Unsupported => Last is not null && Rows.Count == 0 && ReadNote is null && !reader.IsStale;
+    public bool Unsupported => reader.Fresh is not null && Rows.Count == 0 && ReadNote is null;
 
     public bool IsEditing => Editing && Rows.Count > 0 && !reader.IsStale;
 

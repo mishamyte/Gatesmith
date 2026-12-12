@@ -44,16 +44,25 @@ public sealed class MainActivity : AvaloniaMainActivity
             return;
         }
 
-        // Called on the UI thread, inside the update's start or end: nothing here may throw into it.
+        // Called on the UI thread, inside the update's start or end: nothing here may throw into it. The service keeps
+        // the update going whatever fails here, so a failure is only logged, and one does not stop the other.
+        MainActivity? activity;
+        lock (Gate)
+        {
+            activity = shown;
+        }
+
         try
         {
-            MainActivity? activity;
-            lock (Gate)
-            {
-                activity = shown;
-            }
-
             activity?.ApplyAwake();
+        }
+        catch (Exception e)
+        {
+            UpdateService.Warn("The screen could not be kept on, or let go", e);
+        }
+
+        try
+        {
             if (notice is not null)
             {
                 activity?.AskToNotify();
@@ -61,7 +70,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         }
         catch (Exception e)
         {
-            UpdateService.Warn("The screen could not be kept on, or notifications asked for", e);
+            UpdateService.Warn("Notifications could not be asked for", e);
         }
     }
 

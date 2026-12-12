@@ -11,16 +11,15 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // A crash would otherwise leave no trace: there is no console, and app.log keeps logged warnings and errors
-        // only.
+        // A crash would otherwise leave no trace: there is no console, and app.log keeps only warnings and errors.
         AppDomain.CurrentDomain.UnhandledException += CrashFile.OnUnhandled;
 
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
     /// <summary>
-    /// Also used by the XAML previewer. Avalonia's warnings and errors go to <c>app.log</c> in the sessions folder,
-    /// which Preferences opens.
+    /// Also used by the XAML previewer. Warnings and errors logged through Avalonia's logger, the app's own too, go to
+    /// <c>app.log</c> in the sessions folder, which Preferences opens.
     /// </summary>
     public static AppBuilder BuildAvaloniaApp()
     {

@@ -1,38 +1,21 @@
 namespace Gatesmith.App;
 
 using Avalonia.Controls;
-using Avalonia.Logging;
 using Avalonia.Platform.Storage;
 using Gatesmith.App.Localization;
 
 /// <summary>
 /// The platform behind the app's window or view, found when needed (an Android view can be re-attached). The head
 /// shows a running firmware update through <paramref name="showUpdate"/> (Android's does); without one, nothing does.
+/// It keeps <see cref="IPlatform.ShowUpdate"/>'s contract itself, as only the head knows which of its failures leave
+/// the update unguarded: it throws nothing.
 /// </summary>
 internal sealed class TopLevelPlatform(
     Func<TopLevel?> topLevel, Action<UpdateNotice?, Action>? showUpdate = null) : IPlatform
 {
     public bool CanOpenFolders => !OperatingSystem.IsAndroid();
 
-    /// <summary>
-    /// Hands the notice to the head. Nothing may throw into the update's run (<see cref="IPlatform.ShowUpdate"/>), so
-    /// an error the head let through is logged, and while an update runs the head may not keep it going off screen.
-    /// </summary>
-    public void ShowUpdate(UpdateNotice? notice, Action unguarded)
-    {
-        try
-        {
-            showUpdate?.Invoke(notice, unguarded);
-        }
-        catch (Exception e)
-        {
-            Logger.TryGet(LogEventLevel.Error, LogArea.Platform)?.Log(this, "Could not show the update: {Error}", e);
-            if (notice is not null)
-            {
-                unguarded();
-            }
-        }
-    }
+    public void ShowUpdate(UpdateNotice? notice, Action unguarded) => showUpdate?.Invoke(notice, unguarded);
 
     public async Task<bool> OpenFolderAsync(string folder)
     {
