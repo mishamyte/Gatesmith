@@ -30,8 +30,10 @@ public interface IPlatform
     Task<PickedFile?> PickFirmwareAsync(int maxBytes);
 
     /// <summary>
-    /// Keeps the screen on while <paramref name="on"/>, so a phone does not go to sleep in the middle of a firmware
-    /// update. Nothing to do on a desktop.
+    /// Tells that a firmware update runs and how far it is (<paramref name="notice"/>), or with null that it ended. On
+    /// Android the screen stays on meanwhile, and a foreground service shows the notice and keeps the app running and
+    /// the phone awake once the app leaves the screen, so neither sleep nor Android stops the update halfway. Nothing
+    /// to do on a desktop.
     /// </summary>
-    void KeepAwake(bool on);
+    void ShowUpdate(UpdateNotice? notice);
 }

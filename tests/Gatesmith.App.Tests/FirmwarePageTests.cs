@@ -421,6 +421,40 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         PressBack(window).ShouldBeFalse();
     });
 
+    [Fact]
+    public Task A_phone_shows_how_far_an_update_is_until_it_ends() => Run(temp =>
+    {
+        var platform = new FakePlatform { Firmware = MatrixFile };
+        var (window, vm, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
+        ShowFirmware(window);
+        Click(window, Named<Button>(window, "ChooseFile"));
+
+        Click(window, Named<Button>(window, "Start"));
+        Dispatch();
+
+        var shown = platform.Updates.Select(u => u.ShouldNotBeNull()).ToList();
+        shown[0].ShouldBe(new UpdateNotice(
+            "Firmware updates", "Updating the reader's firmware", "Keep the converter plugged in until the update ends.", 0));
+        shown.Select(u => u.Percent).ShouldBeInOrder();
+        shown.Select(u => u.Percent).Distinct().Count().ShouldBe(shown.Count);
+        shown[^1].Percent.ShouldBe((int)Page(vm).Percent);
+        shown[^1].Percent.ShouldBeGreaterThan(0);
+
+        // The language changes the notice too.
+        ShowPreferences(window);
+        Click(window, Radio(window, "Українська"));
+        platform.Updates[^1].ShouldNotBeNull().Title.ShouldBe("Оновлення прошивки зчитувача");
+        ShowFirmware(window);
+
+        Click(window, Named<Button>(window, "Stop"));
+        Dispatch();
+        var ended = platform.Updates.Count;
+        Dispatch();
+
+        platform.Updates[^1].ShouldBeNull();
+        platform.Updates.Count.ShouldBe(ended);
+    });
+
     /// <summary>The screen may sleep again however an update ends: done, failed, or with the link lost.</summary>
     [Theory]
     [InlineData("done")]

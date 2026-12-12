@@ -1,6 +1,7 @@
 namespace Gatesmith.Android;
 
 using Avalonia.Android;
+using Gatesmith.App;
 using global::Android.App;
 using global::Android.Content.PM;
 using global::Android.Hardware.Usb;
@@ -9,8 +10,9 @@ using global::Android.Views;
 
 /// <summary>
 /// The one screen. A converter in <c>Resources/xml/device_filter.xml</c> plugged in offers to open it, and opening it
-/// that way gives the app access to that converter; one task, so the prompt brings back the running app. It keeps the
-/// screen on while the app asks (<see cref="KeepAwake"/>: a firmware update), also once Android made it anew.
+/// that way gives the app access to that converter; one task, so the prompt brings back the running app, as does the
+/// notification of a firmware update (<see cref="ShowUpdate"/>), for which it keeps the screen on, also once Android
+/// made it anew.
 /// </summary>
 [Activity(
     Label = "Gatesmith",
@@ -31,17 +33,30 @@ public sealed class MainActivity : AvaloniaMainActivity
     private static MainActivity? shown;
     private static bool awake;
 
-    /// <summary>Keeps the screen on while <paramref name="on"/>, from any thread.</summary>
-    public static void KeepAwake(bool on)
+    /// <summary>
+    /// Shows a running firmware update (<see cref="UpdateService"/>, which keeps the app running) and keeps the screen
+    /// on for it, from any thread; null when it ended.
+    /// </summary>
+    public static void ShowUpdate(UpdateNotice? notice)
     {
         MainActivity? activity;
+        bool starts;
         lock (Gate)
         {
-            awake = on;
+            starts = notice is not null && !awake;
+            awake = notice is not null;
             activity = shown;
         }
 
-        activity?.RunOnUiThread(activity.ApplyAwake);
+        UpdateService.Show(notice);
+        activity?.RunOnUiThread(() =>
+        {
+            activity.ApplyAwake();
+            if (starts)
+            {
+                activity.AskToNotify();
+            }
+        });
     }
 
     protected override void OnCreate(Bundle? savedInstanceState)
@@ -66,6 +81,19 @@ public sealed class MainActivity : AvaloniaMainActivity
         }
 
         base.OnDestroy();
+    }
+
+    /// <summary>
+    /// From Android 13, asks as an update starts for leave to show notifications, without which the update's shows only
+    /// in the list of running apps. The update goes on meanwhile; Android stops asking once the user said no twice.
+    /// </summary>
+    private void AskToNotify()
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(33)
+            && CheckSelfPermission(global::Android.Manifest.Permission.PostNotifications) != Permission.Granted)
+        {
+            RequestPermissions([global::Android.Manifest.Permission.PostNotifications], 0);
+        }
     }
 
     /// <summary>Sets the window's keep-screen-on flag as asked last; on the UI thread.</summary>

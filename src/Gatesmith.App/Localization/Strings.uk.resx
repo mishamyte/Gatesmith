@@ -1056,6 +1056,15 @@
   <data name="Firmware_StageReadAgain" xml:space="preserve">
     <value>Повторне читання зчитувача</value>
   </data>
+  <data name="Firmware_NoticeChannel" xml:space="preserve">
+    <value>Оновлення прошивки</value>
+  </data>
+  <data name="Firmware_NoticeTitle" xml:space="preserve">
+    <value>Оновлення прошивки зчитувача</value>
+  </data>
+  <data name="Firmware_NoticeText" xml:space="preserve">
+    <value>Не від'єднуйте конвертер, доки оновлення не завершиться.</value>
+  </data>
   <data name="Firmware_Percent" xml:space="preserve">
     <value>{0} %</value>
   </data>

@@ -15,7 +15,12 @@ public sealed partial class MainViewModel : LocalizedObject
     public static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(30);
 
     private readonly ReaderService reader;
+    private readonly IPlatform platform;
+    private readonly FirmwarePageViewModel updates;
     private bool noticeDismissed;
+
+    /// <summary>What the platform was told of the running update last; null while none runs.</summary>
+    private UpdateNotice? updateShown;
 
     /// <summary>The page shown before Preferences, however it was opened, for the phone's close button.</summary>
     private NavItem? openedFrom;
@@ -23,11 +28,22 @@ public sealed partial class MainViewModel : LocalizedObject
     public MainViewModel(PreferencesViewModel preferences, ReaderService reader, IPlatform platform)
     {
         this.reader = reader;
+        this.platform = platform;
         Preferences = preferences;
         AutoConnect = new AutoConnect(reader, () => preferences.Current.AutoConnect);
         var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage);
         SettingsNav = Nav(settingsPage);
-        FirmwareNav = Nav(new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage));
+        updates = new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage);
+        FirmwareNav = Nav(updates);
+
+        // The page's progress refreshes it whole (an empty name).
+        updates.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is "" or nameof(FirmwarePageViewModel.Percent))
+            {
+                ShowUpdate();
+            }
+        };
         var firmware = FirmwareNav;
         FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage, () => Show(firmware)));
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
@@ -56,8 +72,7 @@ public sealed partial class MainViewModel : LocalizedObject
 
             if (e.PropertyName is nameof(ReaderService.IsFlashing))
             {
-                // A phone that went to sleep mid-update could stop the app, and with it the update.
-                platform.KeepAwake(reader.IsFlashing);
+                ShowUpdate();
 
                 // An update that ended while the question showed leaves nothing to stop: its result shows instead.
                 if (!reader.IsFlashing && !IsClosing)
@@ -246,4 +261,24 @@ public sealed partial class MainViewModel : LocalizedObject
     }
 
     private void ShowReaderPage() => Show(ReaderNav);
+
+    /// <summary>
+    /// Tells the platform that an update runs and how far it is, or that none does, each time that changes: a phone
+    /// that went to sleep, or an app Android stopped in the background, would stop the update with it.
+    /// </summary>
+    private void ShowUpdate()
+    {
+        var notice = reader.IsFlashing
+            ? new UpdateNotice(
+                Localizer.Instance["Firmware_NoticeChannel"],
+                Localizer.Instance["Firmware_NoticeTitle"],
+                Localizer.Instance["Firmware_NoticeText"],
+                (int)updates.Percent)
+            : null;
+        if (notice != updateShown)
+        {
+            updateShown = notice;
+            platform.ShowUpdate(notice);
+        }
+    }
 }

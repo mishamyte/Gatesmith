@@ -1056,6 +1056,15 @@
   <data name="Firmware_StageReadAgain" xml:space="preserve">
     <value>Reading the reader again</value>
   </data>
+  <data name="Firmware_NoticeChannel" xml:space="preserve">
+    <value>Firmware updates</value>
+  </data>
+  <data name="Firmware_NoticeTitle" xml:space="preserve">
+    <value>Updating the reader's firmware</value>
+  </data>
+  <data name="Firmware_NoticeText" xml:space="preserve">
+    <value>Keep the converter plugged in until the update ends.</value>
+  </data>
   <data name="Firmware_Percent" xml:space="preserve">
     <value>{0}%</value>
   </data>

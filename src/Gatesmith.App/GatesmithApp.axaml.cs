@@ -16,10 +16,11 @@ using Gatesmith.Device;
 /// The app. With a desktop or single-view (Android) lifetime it builds the shell from the preferences in
 /// <see cref="SessionStore.DefaultRoot"/> and shows it in the main window or view. Without a lifetime (the headless
 /// tests, the XAML previewer) it only provides its styles and resources. Firmware is installed through
-/// <paramref name="flasher"/>; with none, the shell only checks firmware files. A phone keeps its screen on during an
-/// update through <paramref name="keepAwake"/>, which the head gives.
+/// <paramref name="flasher"/>; with none, the shell only checks firmware files. A phone shows an update running, and
+/// stays awake for it, through <paramref name="showUpdate"/>, which the head gives.
 /// </summary>
-public sealed class GatesmithApp(IReaderPorts ports, IFlasher? flasher = null, Action<bool>? keepAwake = null)
+public sealed class GatesmithApp(
+    IReaderPorts ports, IFlasher? flasher = null, Action<UpdateNotice?>? showUpdate = null)
     : Application
 {
     /// <summary>Initializes a new instance of the <see cref="GatesmithApp"/> class that cannot reach readers.</summary>
@@ -60,7 +61,7 @@ public sealed class GatesmithApp(IReaderPorts ports, IFlasher? flasher = null, A
                 var shell =
                     CreateMain(
                         SessionStore.DefaultRoot,
-                        new TopLevelPlatform(() => TopLevel.GetTopLevel(view), keepAwake),
+                        new TopLevelPlatform(() => TopLevel.GetTopLevel(view), showUpdate),
                         ports,
                         flasher);
                 view.DataContext = shell;
