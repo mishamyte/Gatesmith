@@ -50,12 +50,20 @@ public sealed class MainActivity : AvaloniaMainActivity
             activity = shown;
         }
 
+        // On the UI thread this runs at once, inside the update's start: nothing here may throw into it.
         activity?.RunOnUiThread(() =>
         {
-            activity.ApplyAwake();
-            if (notice is not null)
+            try
             {
-                activity.AskToNotify();
+                activity.ApplyAwake();
+                if (notice is not null)
+                {
+                    activity.AskToNotify();
+                }
+            }
+            catch (Java.Lang.Exception e)
+            {
+                UpdateService.Warn("The screen could not be kept on, or notifications asked for", e);
             }
         });
     }

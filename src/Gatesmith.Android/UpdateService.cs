@@ -148,7 +148,8 @@ public sealed class UpdateService : Service
         base.OnDestroy();
     }
 
-    private static void Warn(string what, Java.Lang.Exception e) =>
+    /// <summary>Records in app.log what Android refused for an update, which goes on without it.</summary>
+    internal static void Warn(string what, Java.Lang.Exception e) =>
         Logger.TryGet(LogEventLevel.Warning, "Android")?.Log(null, "{What}: {Error}", what, e.Message);
 
     private void Notify(UpdateNotice notice) => NotificationManager.FromContext(this)?.Notify(NoticeId, Build(notice));
