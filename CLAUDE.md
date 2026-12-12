@@ -92,8 +92,10 @@ dotnet tool restore && dotnet fantomas src tests                                
    every field the write sets (`ReaderService.Plan`, the plan `ApplyParamsAsync` sends), drops its edits and result when
    another reader is read (a refused change keeps its result), and its undo stages the reverse change for a new review.
    The Filters page follows `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are),
-   automatic setup in master mode (Start, or Enter), or the filters as read (on and off badges); when none came, a card
-   says why and the way forward (newer firmware, or reading again). The Firmware page checks a file against the reader
+   automatic setup in master mode (Start, or Enter), a parameters card on a Z-2 (`ParametersCardViewModel`: from the
+   factory settings, reviewed, sent by `ReaderService.MakeCardAsync`, a `CardRun` with no backup or read-back), or
+   the filters as read (on and off badges); when none came, a card says why and the way forward (newer firmware, or
+   reading again). The Firmware page checks a file against the reader
    read last and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date
    and the file is for the reader or may be (`Unsure`); after an unfinished update the same reader may start again, as
    it may wait in update mode (`ReaderService.State`, which the Reader and Firmware pages show); a lost link closes the

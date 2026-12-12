@@ -74,8 +74,12 @@
                     <c:HoldRow Name="FiltersRow" Caption="{l:Tr Nav_Filters}" Value="{Binding FiltersSummary}"
                                Detail="{Binding FiltersDetail}"
                                Classes.top="{Binding Output, Converter={x:Static ObjectConverters.IsNull}}">
-                        <Button Name="SeeFilters" Content="{l:Tr Reader_SeeFilters}"
-                                Command="{Binding OpenFiltersCommand}" IsVisible="{Binding CanChange}"/>
+                        <Panel>
+                            <Button Name="SeeFilters" Content="{l:Tr Reader_SeeFilters}"
+                                    Command="{Binding OpenFiltersCommand}" IsVisible="{Binding CanChange}"/>
+                            <Button Name="MakeCard" Content="{l:Tr Reader_MakeCard}"
+                                    Command="{Binding OpenFiltersCommand}" IsVisible="{Binding MakesCards}"/>
+                        </Panel>
                     </c:HoldRow>
                     <c:HoldRow Name="FirmwareRow" Caption="{l:Tr Nav_Firmware}" Value="{Binding FirmwareVersion}"
                                Detail="{l:Tr Reader_FirmwareFiles}">

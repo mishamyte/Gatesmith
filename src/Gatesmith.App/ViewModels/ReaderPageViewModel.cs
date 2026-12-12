@@ -185,14 +185,16 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// <summary>The Settings page can change this reader's settings.</summary>
     public bool CanChangeSettings => reader.Last is { } r && Offered(r).Length > 0;
 
-    /// <summary>How many filters are on and off, or that none show.</summary>
+    /// <summary>How many filters are on and off, that none show, or that a Z-2 makes parameters cards.</summary>
     public string? FiltersSummary => reader.Last is null ? null
+        : MakesCards ? L["Reader_FiltersCard"]
         : FilterSet is { } s && FilterFields.All.Count(s.Get) is var on
             ? L.Format("Reader_FiltersOnOff", on, FilterFields.All.Length - on)
             : L["Reader_FiltersNotShown"];
 
     /// <summary>How the filters change on this model, or where to see why none show.</summary>
     public string? FiltersDetail => reader.Last is not { } r ? null
+        : MakesCards ? L["Reader_FiltersCardDetail"]
         : FilterSet is null ? L["Reader_FiltersWhy"]
         : r.Capabilities.FilterWrite switch
         {
@@ -200,6 +202,14 @@ public sealed partial class ReaderPageViewModel : PageViewModel
             FilterWriteKind.AutoOnly => L["Reader_FiltersAuto"],
             _ => L["Reader_FiltersReadOnly"],
         };
+
+    /// <summary>
+    /// A Z-2 desktop reader, up to date: it sets no filters of its own, and the Filters page makes parameters cards
+    /// with it for other readers.
+    /// </summary>
+    public bool MakesCards =>
+        reader.Last is { Device.Model: not null, Capabilities.FilterWrite: FilterWriteKind.OpCodes }
+        && reader.State == ReaderState.Current;
 
     /// <summary>Gatesmith knows the model and changes it: the list of what it holds leads to the pages.</summary>
     public bool CanChange => reader.Last is { Device.Model: not null, Capabilities.ReadsParams: true };

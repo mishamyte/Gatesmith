@@ -2,6 +2,7 @@ namespace Gatesmith.App.Tests;
 
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Gatesmith.App.Controls;
 using Gatesmith.App.ViewModels;
 using Gatesmith.Protocol;
@@ -50,14 +51,88 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
-    public Task A_desktop_reader_is_read_only() => Run(temp =>
+    public Task A_desktop_reader_makes_a_parameters_card_reviewed_then_sent_once() => Run(temp =>
     {
-        var (window, _, _) = Connect(temp, new SimReader("01 00 00 0A"));
+        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Z2));
         ShowFilters(window);
+        var rows = Named<ItemsControl>(window, "CardRows");
 
-        Assert.True(Named<NoticeCard>(window, "FiltersNote").IsEffectivelyVisible);
+        Assert.True(Named<StackPanel>(window, "CardEdit").IsEffectivelyVisible);
+        Assert.False(Named<NoticeCard>(window, "FiltersNote").IsEffectivelyVisible);
         Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
         Assert.False(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
+        Assert.Equal(FilterFields.OnCard.Length, rows.GetVisualDescendants().OfType<ToggleSwitch>().Count());
+        Assert.True(Toggle(rows, "OTP 1").IsChecked);
+        Assert.False(Named<Button>(window, "CardReset").IsVisible);
+        Snapshot(window, "Light-English-filters-card");
+
+        Toggle(rows, "OTP 1").IsChecked = false;
+        Toggle(rows, "MF3").IsChecked = false;
+        Dispatch();
+        Assert.Contains("factory: On", Texts(rows));
+        Click(window, Named<Button>(window, "CardReview"));
+
+        var review = Named<ReviewCard>(window, "CardReviewCard");
+        Assert.True(review.IsEffectivelyVisible);
+        Assert.Equal(["OTP 1", "On", "Off", "MF3", "On", "Off"], Texts(Named<ItemsControl>(window, "CardChanges")));
+        Assert.DoesNotContain(Command.Z2FilterCode, ports.Reader!.Commands);
+        Snapshot(window, "Light-English-filters-card-review");
+
+        Click(window, Named<Button>(review, "Apply"));
+
+        Assert.Equal("01 04 11 08 0D 13 19 17", Codes(ports.Reader));
+        Assert.Equal("The Z-2 is ready to write the card: its light turns yellow.", Said(window, "CardHeadline"));
+        Assert.True(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
+        Snapshot(window, "Light-English-filters-card-result");
+
+        Click(window, Named<Button>(window, "CardDone"));
+        Assert.False(Toggle(rows, "OTP 1").IsChecked);
+        ShowHistory(window);
+        Assert.Contains("Parameters card", Texts(window));
+    });
+
+    [Fact]
+    public Task On_a_parameters_card_OTP_2_off_turns_OTP_2_Plus_off_and_locks_it() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Z2));
+        ShowFilters(window);
+        var rows = Named<ItemsControl>(window, "CardRows");
+
+        Toggle(rows, "OTP 2").IsChecked = false;
+        Dispatch();
+
+        Assert.False(Toggle(rows, "OTP 2 Plus").IsChecked);
+        Assert.False(Toggle(rows, "OTP 2 Plus").IsEffectivelyEnabled);
+        Click(window, Named<Button>(window, "CardReview"));
+        Assert.Equal(
+            ["OTP 2", "On", "Off", "OTP 2 Plus", "On", "Off"], Texts(Named<ItemsControl>(window, "CardChanges")));
+
+        Click(window, Named<Button>(Named<ReviewCard>(window, "CardReviewCard"), "Apply"));
+
+        // OTP 2 Plus goes as the original sends it: a reader keeps it off without OTP 2 (hardware).
+        Assert.Equal("01 05 08 0D 13 19 17", Codes(ports.Reader!));
+        Click(window, Named<Button>(window, "CardDone"));
+        Toggle(rows, "OTP 2").IsChecked = true;
+        Dispatch();
+        Assert.True(Toggle(rows, "OTP 2 Plus").IsChecked);
+        Assert.True(Toggle(rows, "OTP 2 Plus").IsEffectivelyEnabled);
+    });
+
+    [Fact]
+    public Task A_Z2_that_has_not_seen_its_Object_card_says_so_and_takes_no_more_codes() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Z2) { CardStatus = 0x20 });
+        ShowFilters(window);
+
+        Click(window, Named<Button>(window, "CardReview"));
+        Assert.Equal(["Every filter at its factory setting."], Texts(Named<ReviewCard>(window, "CardReviewCard"))
+            .Where(t => t is not null && t.StartsWith("Every", StringComparison.Ordinal)).ToList());
+        Click(window, Named<Button>(Named<ReviewCard>(window, "CardReviewCard"), "Apply"));
+
+        Assert.Equal("01", Codes(ports.Reader!));
+        Assert.StartsWith("The Z-2 has not seen the Object card", Said(window, "CardHeadline"));
+        Assert.False(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
+        Assert.Empty(Marks(window, "CardHeadline"));
     });
 
     [Fact]
@@ -383,4 +458,9 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Done"));
         Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
     });
+
+    /// <summary>The parameters card codes the Z-2 was sent, in order.</summary>
+    private static string Codes(SimReader sim) =>
+        string.Join(
+            ' ', sim.Written.Select(Hex.Parse).Where(f => f[3] == Command.Z2FilterCode).Select(f => $"{f[4]:X2}"));
 }

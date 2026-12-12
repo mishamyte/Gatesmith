@@ -142,7 +142,7 @@
     <value>Gatesmith не знає цієї моделі, тож лише показує прочитане й нічого не змінює.</value>
   </data>
   <data name="Reader_NoteDesktop" xml:space="preserve">
-    <value>Настільний зчитувач: Gatesmith читає його, але не змінює налаштувань.</value>
+    <value>Настільний зчитувач: Gatesmith читає його і створює ним картки з параметрами, але не змінює його налаштувань.</value>
   </data>
   <data name="Reader_Technical" xml:space="preserve">
     <value>Технічні деталі: {0}</value>
@@ -544,7 +544,7 @@
     <value>Фільтри не показано</value>
   </data>
   <data name="Filters_ParamsCard" xml:space="preserve">
-    <value>Щоб вмикати ці фільтри поодинці, Iron Logic використовує картку з параметрами: запишіть її програмою Iron Logic на настільному зчитувачі Z-2 USB MF (Gatesmith цього не вміє), потім піднесіть до цього зчитувача його картку об'єкта, а тоді картку з параметрами.</value>
+    <value>Щоб вмикати ці фільтри поодинці, створіть картку з параметрами: під'єднайте настільний зчитувач Z-2 USB MF і відкрийте цю сторінку. Потім піднесіть до цього зчитувача його картку об'єкта, а тоді картку з параметрами.</value>
   </data>
   <data name="Filters_Bytes" xml:space="preserve">
     <value>Змінені байти: {0}</value>
@@ -700,7 +700,7 @@
     <value>Оновлення прошивки</value>
   </data>
   <data name="Write_ParametersCard" xml:space="preserve">
-    <value>Картка параметрів</value>
+    <value>Картка з параметрами</value>
   </data>
   <data name="Write_Other" xml:space="preserve">
     <value>Інша зміна</value>
@@ -1151,5 +1151,74 @@
   </data>
   <data name="Close_Stopping" xml:space="preserve">
     <value>Чекаємо, доки оновлення закінчиться…</value>
+  </data>
+  <data name="Card_Title" xml:space="preserve">
+    <value>Картка з параметрами</value>
+  </data>
+  <data name="Card_Intro" xml:space="preserve">
+    <value>Z-2 запише ці фільтри на картку, а зчитувач у захищеному режимі візьме їх із неї. Z-2 має побачити картку об'єкта після того, як його під'єднали.</value>
+  </data>
+  <data name="Card_Factory" xml:space="preserve">
+    <value>заводське: {0}</value>
+  </data>
+  <data name="Card_Review" xml:space="preserve">
+    <value>Переглянути картку</value>
+  </data>
+  <data name="Card_Reset" xml:space="preserve">
+    <value>Заводські налаштування</value>
+  </data>
+  <data name="Card_ReviewTitle" xml:space="preserve">
+    <value>Перегляньте картку з параметрами</value>
+  </data>
+  <data name="Card_ReviewHelp" xml:space="preserve">
+    <value>Gatesmith перевірить, що Z-2 той самий, що й прочитаний, і надішле йому кожен фільтр один раз. Нічого не запишеться, доки до Z-2 не піднесуть картку.</value>
+  </data>
+  <data name="Card_Send" xml:space="preserve">
+    <value>Надіслати на Z-2</value>
+  </data>
+  <data name="Card_Sending" xml:space="preserve">
+    <value>Надсилання…</value>
+  </data>
+  <data name="Card_Differs" xml:space="preserve">
+    <value>Не так, як із заводу:</value>
+  </data>
+  <data name="Card_AllFactory" xml:space="preserve">
+    <value>Усі фільтри як із заводу.</value>
+  </data>
+  <data name="Card_Armed" xml:space="preserve">
+    <value>Z-2 готовий записати картку: його індикатор стає жовтим.</value>
+  </data>
+  <data name="Card_Next1" xml:space="preserve">
+    <value>Піднесіть до Z-2 ключ, створений із цією карткою об'єкта, або стару картку з параметрами. Коли індикатор стане червоним, ця картка стала карткою з параметрами.</value>
+  </data>
+  <data name="Card_Next2" xml:space="preserve">
+    <value>На зчитувачі в захищеному режимі: піднесіть картку об'єкта, а тоді протягом приблизно 15 секунд картку з параметрами.</value>
+  </data>
+  <data name="Card_Again" xml:space="preserve">
+    <value>Картка з параметрами, яку піднесли до Z-2, коли його індикатор червоний, знову стає ключем.</value>
+  </data>
+  <data name="Card_NoObject" xml:space="preserve">
+    <value>Z-2 не бачив картки об'єкта, відколи його під'єднали. Піднесіть до нього картку об'єкта, а тоді надішліть картку знову.</value>
+  </data>
+  <data name="Card_Refused" xml:space="preserve">
+    <value>Z-2 відхилив картку. Нічого не запишеться.</value>
+  </data>
+  <data name="Card_Partly" xml:space="preserve">
+    <value>Z-2 прийняв лише частину картки. Надішліть її знову, перш ніж підносити до Z-2 картку.</value>
+  </data>
+  <data name="Card_NoAnswer" xml:space="preserve">
+    <value>Z-2 не відповів, тож він може бути готовий або ні. Надішліть картку знову, перш ніж підносити до Z-2 картку.</value>
+  </data>
+  <data name="Card_Codes" xml:space="preserve">
+    <value>Коди: {0} (прийнято {1} з {2})</value>
+  </data>
+  <data name="Reader_FiltersCard" xml:space="preserve">
+    <value>Записує картки з параметрами</value>
+  </data>
+  <data name="Reader_FiltersCardDetail" xml:space="preserve">
+    <value>Настільний зчитувач записує фільтри на картку для іншого зчитувача.</value>
+  </data>
+  <data name="Reader_MakeCard" xml:space="preserve">
+    <value>Створити картку</value>
   </data>
 </root>

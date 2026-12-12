@@ -186,6 +186,35 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
+    /// A parameters card on a small phone and at the narrowest wide width, in every language: its switches, its review
+    /// and its result fit.
+    /// </summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(MainView.CompactWidth)]
+    public Task A_parameters_card_fits_its_width_in_every_language(double width) => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp, new SimReader(SimReader.Z2));
+        Resize(window, width);
+
+        var wrong = new List<string>();
+        foreach (var language in EachLanguage(window, vm))
+        {
+            vm.Show(vm.FiltersNav);
+            Dispatch();
+            wrong.AddRange(Misfits(window).Select(t => $"{language} switches: {t}"));
+            Click(window, Named<Button>(window, "CardReview"));
+            wrong.AddRange(Misfits(window).Select(t => $"{language} review: {t}"));
+            Click(window, Named<Button>(Named<ReviewCard>(window, "CardReviewCard"), "Apply"));
+            wrong.AddRange(Misfits(window).Select(t => $"{language} result: {t}"));
+            Snapshot(window, $"Light-{language}-{width}-card-result");
+            Click(window, Named<Button>(window, "CardDone"));
+        }
+
+        Assert.True(wrong.Count == 0, $"{width} wide:\n" + string.Join("\n", wrong));
+    });
+
+    /// <summary>
     /// In the background the app stops looking at the ports (a converter plugged in then is not connected, however
     /// long it waits), and when it comes back it looks at once. Waits past one 2 s watch.
     /// </summary>

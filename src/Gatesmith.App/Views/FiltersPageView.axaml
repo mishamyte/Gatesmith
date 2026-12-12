@@ -115,23 +115,65 @@
                     <c:FieldRow Caption="{l:Tr Filters_Mode}" ControlBelow="True">
                         <c:ChoiceList Classes="row" GroupName="filterMode" Name="Modes" ItemsSource="{Binding Modes}"/>
                     </c:FieldRow>
-                    <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:FilterRow">
-                                <c:FieldRow Caption="{Binding Caption}" Was="{Binding Was}"
-                                            IsChanged="{Binding IsChanged}" IsEnabled="{Binding IsEnabled}">
-                                    <ToggleSwitch IsChecked="{Binding IsOn}"
-                                                  AutomationProperties.Name="{Binding Caption}"/>
-                                </c:FieldRow>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl Name="Rows" ItemsSource="{Binding Rows}"
+                                  ItemTemplate="{StaticResource FilterRowTemplate}"/>
                 </StackPanel>
             </Border>
             <c:PendingBar Name="Pending" Text="{Binding PendingText}" IsPending="{Binding HasChanges}"
                           CanReview="{Binding CanReview}" ReviewCommand="{Binding ReviewCommand}"
                           DiscardCommand="{Binding DiscardCommand}"/>
         </StackPanel>
+
+        <!-- A parameters card through a Z-2 desktop reader: its switches, a review, then what to do next. -->
+        <Panel IsVisible="{Binding IsCard}">
+            <StackPanel Spacing="16" DataContext="{Binding Card}" x:DataType="vm:ParametersCardViewModel">
+                <TextBlock Name="CardNotice" Classes="optional" Text="{Binding Notice}" TextWrapping="Wrap"/>
+                <StackPanel Name="CardEdit" Spacing="16" IsVisible="{Binding IsEditing}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="h2" Text="{l:Tr Card_Title}"/>
+                        <TextBlock Name="CardIntro" Classes="muted" Text="{l:Tr Card_Intro}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock Name="CardRecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
+                    <Border Classes="card" Padding="8">
+                        <ItemsControl Name="CardRows" ItemsSource="{Binding Rows}"
+                                      ItemTemplate="{StaticResource FilterRowTemplate}"/>
+                    </Border>
+                    <WrapPanel ItemSpacing="10" LineSpacing="10">
+                        <Button Name="CardReview" Classes="accent" Content="{l:Tr Card_Review}"
+                                Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}"/>
+                        <Button Name="CardReset" Content="{l:Tr Card_Reset}" Command="{Binding ResetCommand}"
+                                IsVisible="{Binding HasChanges}"/>
+                    </WrapPanel>
+                </StackPanel>
+
+                <c:ReviewCard Name="CardReviewCard" Title="{l:Tr Card_ReviewTitle}" Help="{l:Tr Card_ReviewHelp}"
+                              ApplyText="{l:Tr Card_Send}" BusyText="{l:Tr Card_Sending}"
+                              ApplyCommand="{Binding SendCommand}" BackCommand="{Binding BackCommand}"
+                              IsBusy="{Binding IsBusy}" IsVisible="{Binding IsReviewing}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="muted small" Text="{Binding ChangesCaption}" TextWrapping="Wrap"/>
+                        <ItemsControl Name="CardChanges" Classes="changes asked" ItemsSource="{Binding Changes}"
+                                      ItemTemplate="{StaticResource ChangeRowTemplate}"/>
+                    </StackPanel>
+                </c:ReviewCard>
+
+                <Border Name="CardResult" Classes="card" IsVisible="{Binding IsResult}">
+                    <StackPanel Spacing="14">
+                        <c:OutcomeMark Name="CardHeadline" Text="{Binding Headline}" Classes.ok="{Binding IsArmed}"/>
+                        <ItemsControl Name="CardNext" ItemsSource="{Binding NextSteps}" IsVisible="{Binding IsArmed}"
+                                      ItemTemplate="{StaticResource HelpStepTemplate}"/>
+                        <TextBlock Name="CardAgain" Classes="muted small" Text="{l:Tr Card_Again}"
+                                   TextWrapping="Wrap" IsVisible="{Binding IsArmed}"/>
+                        <TextBlock Name="CardProblem" Classes="problem warn" Text="{Binding Problem}"/>
+                        <TextBlock Name="CardNote" Classes="optional" Text="{Binding Note}" TextWrapping="Wrap"/>
+                        <SelectableTextBlock Name="CardCodes" Classes="optional muted small" Text="{Binding Codes}"
+                                             TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
+                        <Button Name="CardDone" Classes="accent" Content="{l:Tr Settings_Done}"
+                                Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Panel>
 
         <!-- Review -->
         <c:ReviewCard Name="ReviewCard" Title="{l:Tr Filters_ReviewTitle}"

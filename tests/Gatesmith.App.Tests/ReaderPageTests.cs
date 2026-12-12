@@ -314,18 +314,29 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
-    public Task A_desktop_reader_is_read_but_not_offered_for_changes() => Run(temp =>
+    public Task A_desktop_reader_is_read_and_leads_to_parameters_cards_only() => Run(temp =>
     {
-        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader("01 00 01 0A") };
-        var (window, _) = Open(temp, ports: ports);
+        var ports = new FakeReaderPorts(FakeReaderPorts.Z397) { Reader = new SimReader(SimReader.Z2) };
+        var (window, vm) = Open(temp, ports: ports);
 
         Click(window, Named<Button>(window, "Connect"));
 
         Assert.Equal("Z-2 USB MF", Named<TextBlock>(window, "Model").Text);
         Assert.Equal(
-            "A desktop reader: Gatesmith reads it but does not change its settings.",
+            "A desktop reader: Gatesmith reads it and makes parameters cards with it, but does not change its "
+            + "settings.",
             Named<NoticeCard>(window, "Note").Text);
         Assert.DoesNotContain(Command.ReadParams, ports.Reader.Commands);
+        var filters = Named<HoldRow>(window, "FiltersRow");
+        Assert.Equal("Makes parameters cards", filters.Value);
+        Assert.False(Named<Button>(window, "SeeFilters").IsVisible);
+        Assert.False(Named<Button>(window, "UpdateFirmware").IsVisible);
+        Snapshot(window, "Light-English-reader-z2");
+
+        Click(window, Named<Button>(window, "MakeCard"));
+
+        Assert.Same(vm.FiltersNav.Page, vm.Current);
+        Assert.True(Named<StackPanel>(window, "CardEdit").IsEffectivelyVisible);
     });
 
     [Fact]

@@ -10,10 +10,11 @@ using Gatesmith.Protocol;
 /// <summary>
 /// The reader's filters: which card types it accepts. What the page offers follows the reader: the switches one by
 /// one (models 15 and 16, reviewed and applied as settings are), automatic setup in master mode (the CP-Z-2 and other
-/// readers that set their filters only that way), or the filters as read, with why they cannot be changed here.
-/// Nothing is sent before Apply or Start. Edits, the review and the last result belong to one reader.
+/// readers that set their filters only that way), a parameters card for another reader (a Z-2 desktop reader,
+/// <see cref="Card"/>), or the filters as read, with why they cannot be changed here. Nothing is sent before Apply,
+/// Start or Send. Edits, the review and the last result belong to one reader.
 /// </summary>
-public sealed partial class FiltersPageViewModel : PageViewModel
+public sealed partial class FiltersPageViewModel : PageViewModel, IFilterSwitches
 {
     /// <summary>The switches listed one by one; Filter 1 and Filter 2 are the filter mode.</summary>
     private static readonly FilterField[] Listed =
@@ -51,11 +52,13 @@ public sealed partial class FiltersPageViewModel : PageViewModel
                 () => Set(FilterField.Filter2, true)),
         ];
         Rows = [.. Listed.Select(f => new FilterRow(this, f))];
+        Card = new ParametersCardViewModel(reader, () => preferences.Current.ShowTechnical);
         reader.PropertyChanged += (_, e) => ReaderChanged(e.PropertyName);
         preferences.PropertyChanged += (_, _) =>
         {
             // Technical details on or off changes what problems say and whether the bytes are listed.
             Result?.Refresh();
+            Card.Refresh();
             Refresh();
         };
         Rebuild();
@@ -79,7 +82,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     public string? Note => Last is not { } r || reader.IsStale ? null : r switch
     {
         { Device.Model: null } => L["Reader_NoteUnknown"],
-        { Capabilities.FilterWrite: FilterWriteKind.OpCodes } => L["Reader_NoteDesktop"],
+        { Capabilities.FilterWrite: FilterWriteKind.OpCodes } => null,
         { Capabilities.FilterWrite: FilterWriteKind.NotSupported } => L["Filters_ReadOnly"],
         { Params: null } => ReaderPageViewModel.ParamsNote(r),
         { Capabilities.FilterWrite: FilterWriteKind.Tlv } when ReadBlock is null => L["Filters_NotRead"],
@@ -125,6 +128,12 @@ public sealed partial class FiltersPageViewModel : PageViewModel
 
     /// <summary>No filter is on, as read.</summary>
     public bool NoneOn => NowSet is { } s && !FilterFields.All.Any(s.Get);
+
+    /// <summary>A Z-2 desktop reader was read: the page makes parameters cards with it (<see cref="Card"/>).</summary>
+    public bool IsCard => Note is null && Last is { Capabilities.FilterWrite: FilterWriteKind.OpCodes } && !IsStale;
+
+    /// <summary>The parameters card a Z-2 desktop reader makes.</summary>
+    public ParametersCardViewModel Card { get; }
 
     /// <summary>The switches can be set one by one here: a review or a result is not shown.</summary>
     public bool IsEditing => CanSwitch && review is null && applied is null;
@@ -233,6 +242,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel
 
     public string? Problem => reader.Problem?.Text(preferences.Current.ShowTechnical);
 
+    FilterSet? IFilterSwitches.Shown => Shown;
+
     /// <summary>The switches as the reader holds them, when it takes them one by one and they were read.</summary>
     internal FilterSet? Current => CanSwitch && ReadBlock is not null ? NowSet : null;
 
@@ -265,6 +276,16 @@ public sealed partial class FiltersPageViewModel : PageViewModel
 
     /// <summary>Gets a value indicating whether the last read is not the reader the edits were made for.</summary>
     private bool OtherReader => Last is not { } r || (editsFor is { } d && !d.Equals(r.Device));
+
+    bool IFilterSwitches.Allows(FilterField field) => Allows(field);
+
+    bool IFilterSwitches.IsChanged(FilterField field) => IsChanged(field);
+
+    string? IFilterSwitches.Was(FilterField field) => IsChanged(field) && Current is { } c
+        ? L.Format("Settings_Was", FilterTexts.Value(c.Get(field)))
+        : null;
+
+    void IFilterSwitches.Set(FilterField field, bool on) => Set(field, on);
 
     /// <summary>
     /// The other switches allow changing <paramref name="field"/> (B §5.3, except that Filter 2 also locks OTP 2 Plus,
@@ -311,6 +332,8 @@ public sealed partial class FiltersPageViewModel : PageViewModel
     {
         if (applying || property is not (nameof(ReaderService.Last) or nameof(ReaderService.Port) or null or ""))
         {
+            // Busy, the record's state: the card's buttons follow them too.
+            Card.Refresh();
             Refresh();
             return;
         }
@@ -333,6 +356,7 @@ public sealed partial class FiltersPageViewModel : PageViewModel
             ListResult();
         }
 
+        Card.ReaderChanged();
         Rebuild();
     }
 

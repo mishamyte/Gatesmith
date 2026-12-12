@@ -248,6 +248,80 @@ public sealed partial class ReaderService(
     }
 
     /// <summary>
+    /// Sends <paramref name="card"/>'s codes to the Z-2 last read as <paramref name="device"/>, which then writes the
+    /// switches on the next card shown to it: a parameters card. Refuses (recorded, nothing sent) unless the last read
+    /// is up to date and still that reader; 28 is sent again first. Each code goes once, stopping at the first the
+    /// Z-2 refuses; nothing is backed up or read back, as the Z-2 holds nothing of the card. Afterwards the Z-2 is read
+    /// again, as after a change.
+    /// </summary>
+    /// <returns>What the codes did, or null when another operation was running and nothing started.</returns>
+    /// <exception cref="ArgumentException">The reader makes no parameters cards (Z-2 desktop readers do).</exception>
+    public async Task<CardRun?> MakeCardAsync(DeviceInfo device, FilterSet card)
+    {
+        if (FilterPlan.Decide(new FilterPlanInput(device, false, false)).Path != FilterWritePath.ParametersCard)
+        {
+            throw new ArgumentException("this reader makes no parameters cards", nameof(device));
+        }
+
+        CardRun? made = null;
+        await Run(async () =>
+        {
+            CardRun Stopped(Problem problem, string why)
+            {
+                connection?.Steps.Refused($"nothing sent: {why}");
+                return new(device, null, null, problem, false);
+            }
+
+            if (connection is not { } c || Last is not { } r || IsStale || !r.Device.Equals(device))
+            {
+                var (key, why) = IsStale
+                    ? ("Reader_NoteStale", "the last read may not be what the reader holds now")
+                    : ("Error_ReaderChanged", "the reader was read again since the card was reviewed");
+                made = Stopped(new Problem(key, why), why);
+                return;
+            }
+
+            if (c.WriteBlocker is { } blocker)
+            {
+                made = Stopped(new Problem("Apply_NoRecord", blocker), blocker);
+                return;
+            }
+
+            try
+            {
+                var w = await c.Steps.RecordWriteAsync(
+                    c.Reader.ArmParametersCardAsync(device, card, CancellationToken.None), card);
+                made = new(device, w, w.Outcome, null, c.Steps.Failure is not null);
+            }
+            catch (DeviceException e) when (e.Code == ErrorCode.WriteUnconfirmed)
+            {
+                made = new(device, null, WriteOutcome.Unconfirmed, Describe(e), c.Steps.Failure is not null);
+            }
+            catch (DeviceException e)
+            {
+                // Any failure after a code went out is WriteUnconfirmed: this one came before the first.
+                made = Stopped(Describe(e), e.Message);
+            }
+            catch (WriteNotRecordedException e)
+            {
+                made = Stopped(new Problem("Apply_NoRecord", c.WriteBlocker ?? e.Message), e.Message);
+            }
+
+            try
+            {
+                await ReadCoreAsync();
+            }
+            catch (DeviceException) when (made.WasSent)
+            {
+                // Until a read works, the last one may not be what the reader holds.
+                IsStale = true;
+                throw;
+            }
+        });
+        return made;
+    }
+
+    /// <summary>
     /// Records the end of the session as the app exits; while an operation runs it records none, so the session stays
     /// unfinished.
     /// </summary>

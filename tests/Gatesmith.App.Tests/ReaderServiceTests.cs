@@ -819,6 +819,66 @@ public sealed class ReaderServiceTests : IDisposable
         Assert.DoesNotContain(Command.WriteFilters, ports.Reader.Commands);
     }
 
+    [Fact]
+    public async Task A_parameters_card_goes_to_the_Z2_once_and_is_recorded_with_its_switches()
+    {
+        ports.Reader = new SimReader(SimReader.Z2);
+        var service = await Connected();
+        var card = FilterSet.Default.With(FilterField.Mf3, false);
+
+        var made = await service.MakeCardAsync(service.Last!.Device, card);
+
+        Assert.Equal(WriteOutcome.Applied, made!.Outcome);
+        Assert.True(made.Write!.Armed);
+        Assert.Equal(FilterWrite.Z2Frames(card).Select(Hex.Format), ports.Reader.Written.Where(f => f[9..11] == "1F"));
+        var store = new SessionStore(temp.Path);
+        var session = Assert.Single(store.List());
+        Assert.Equal(WriteKind.ParametersCard, session.LastWrite);
+        Assert.Empty(Directory.GetFiles(session.Folder, "*.json"));
+        var sent = store.Load(session.Id).Steps.Single(x => x.Kind == StepKind.Sent);
+        Assert.Equal(["MF3"], sent.Changes.Select(c => c.Field));
+    }
+
+    [Fact]
+    public async Task A_parameters_card_for_another_reader_than_the_one_read_sends_nothing()
+    {
+        ports.Reader = new SimReader(SimReader.Z2);
+        var service = await Connected();
+        var other = DeviceInfo.TryDecode(Hex.Parse("05 06 00 0B"))!;
+
+        var made = await service.MakeCardAsync(other, FilterSet.Default);
+
+        Assert.False(made!.WasSent);
+        Assert.Equal("Error_ReaderChanged", made.Problem!.Key);
+        Assert.DoesNotContain(Command.Z2FilterCode, ports.Reader.Commands);
+        Assert.Equal(1, Refusals());
+    }
+
+    [Fact]
+    public async Task A_parameters_card_whose_answer_is_lost_is_unconfirmed_and_the_Z2_is_read_again()
+    {
+        ports.Reader = new SimReader(SimReader.Z2);
+        var service = await Connected();
+        ports.Reader.AfterWrite = sim => sim.Unplugged = true;
+
+        var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
+
+        Assert.Equal(WriteOutcome.Unconfirmed, made!.Outcome);
+        Assert.Single(ports.Reader.Commands, c => c == Command.Z2FilterCode);
+        Assert.Equal("Error_LinkLost", service.Problem!.Key);
+        Assert.Null(service.Port);
+    }
+
+    [Fact]
+    public async Task Only_a_Z2_makes_parameters_cards()
+    {
+        var service = await Connected();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.MakeCardAsync(service.Last!.Device, FilterSet.Default));
+        Assert.DoesNotContain(Command.Z2FilterCode, ports.Reader.Commands);
+    }
+
     private static Task<ChangeApply<ParamWriteResult>?> Apply(ReaderService service, ParamField field, int value) =>
         service.ApplyParamsAsync(service.Last!.Device, service.Last.Params!, [new ParamEdit(field, value)]);
 

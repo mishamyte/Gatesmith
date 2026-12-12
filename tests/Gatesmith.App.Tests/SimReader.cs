@@ -22,6 +22,9 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// <summary>A CP-Z-2 MF-I 1.7.28, as captured: it sets its filters only automatically.</summary>
     public const string Cpz2 = "1C 07 01 04";
 
+    /// <summary>A Z-2 USB MF desktop reader, firmware 0.6.5: it reads no settings and makes parameters cards.</summary>
+    public const string Z2 = "05 06 00 0A";
+
     /// <summary>The default switches as a 2B block, Zero not inverted (B §5.2).</summary>
     public const string DefaultFilters =
         "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
@@ -85,8 +88,8 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     public string? StoresInstead { get; set; }
 
     /// <summary>
-    /// Gets or sets what happens once the 1C or 2C reply is queued, before it is read: <see cref="Unplugged"/> loses
-    /// the reply, and the read settings shape the read-back.
+    /// Gets or sets what happens once the 1C, 2C or 1F reply is queued, before it is read: <see cref="Unplugged"/>
+    /// loses the reply, and the read settings shape the read-back.
     /// </summary>
     public Action<SimReader>? AfterWrite { get; set; }
 
@@ -95,6 +98,9 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
 
     /// <summary>Gets or sets the status 2C answers with (55 accepts and stores).</summary>
     public byte FilterWriteStatus { get; set; } = Ok;
+
+    /// <summary>Gets or sets the status a Z-2 answers each parameters card code (1F) with.</summary>
+    public byte CardStatus { get; set; } = Ok;
 
     /// <summary>Gets or sets the block an accepted 2C 00 leaves, as hex; null leaves the block as it was.</summary>
     public string? AutoSetsTo { get; set; }
@@ -121,7 +127,7 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
         var request = frame.ToArray();
         Written.Add(Hex.Format(request));
         incoming.Enqueue(Reply(request));
-        if (request[3] is Command.WriteParams or Command.WriteFilters)
+        if (request[3] is Command.WriteParams or Command.WriteFilters or Command.Z2FilterCode)
         {
             AfterWrite?.Invoke(this);
         }
@@ -194,6 +200,8 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
 
                 var written = Frame.Build(FrameType.Normal, command, [FilterWriteStatus]);
                 return GarbleFilterWrites ? Garbled(written) : written;
+            case Command.Z2FilterCode:
+                return Frame.Build(FrameType.Normal, command, [CardStatus]);
             default:
                 return Frame.Build(FrameType.Normal, command, [Refused]);
         }
