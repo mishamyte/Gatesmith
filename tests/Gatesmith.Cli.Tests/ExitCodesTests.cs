@@ -22,7 +22,7 @@ public class ExitCodesTests
     [MemberData(nameof(Cases))]
     public void Each_expected_exception_has_its_exit_code(Exception ex, int code)
     {
-        Assert.Equal(code, ExitCodes.Describe(ex)?.Code);
+        (ExitCodes.Describe(ex)?.Code).ShouldBe(code);
     }
 
     [Fact]
@@ -30,12 +30,12 @@ public class ExitCodesTests
     {
         var lines = ExitCodes.Describe(new DeviceException(ErrorCode.WriteUnconfirmed, "x"))!.Value.Lines;
 
-        Assert.Contains(lines, l => l.Contains("gatesmith read", StringComparison.Ordinal));
+        lines.ShouldContain(l => l.Contains("gatesmith read", StringComparison.Ordinal));
     }
 
     [Fact]
     public void An_unexpected_exception_is_left_to_crash()
     {
-        Assert.Null(ExitCodes.Describe(new NullReferenceException()));
+        ExitCodes.Describe(new NullReferenceException()).ShouldBeNull();
     }
 }

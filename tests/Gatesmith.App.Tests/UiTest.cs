@@ -54,7 +54,7 @@ public abstract class UiTest(UiSession ui)
 
         foreach (var text in Texts(window).Where(t => !string.IsNullOrEmpty(t) && !t.All(char.IsAsciiDigit)))
         {
-            Assert.True(allowed.Contains(text!), $"{where}: '{text}' is not in the Ukrainian table");
+            allowed.Contains(text!).ShouldBeTrue($"{where}: '{text}' is not in the Ukrainian table");
         }
     }
 
@@ -239,7 +239,7 @@ public abstract class UiTest(UiSession ui)
         Dispatcher.UIThread.RunJobs();
         using var frame = window.CaptureRenderedFrame();
 
-        Assert.NotNull(frame);
+        frame.ShouldNotBeNull();
         if (Environment.GetEnvironmentVariable("GATESMITH_SNAPSHOTS") is { Length: > 0 } folder)
         {
             Directory.CreateDirectory(folder);

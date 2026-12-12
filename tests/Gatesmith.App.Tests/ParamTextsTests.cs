@@ -16,9 +16,8 @@ public sealed class ParamTextsTests
 
         foreach (var field in Enum.GetValues<ParamField>())
         {
-            Assert.True(
-                ParamEdits.Choices(device, field) is [0, 1] == ParamTexts.IsSwitch(field),
-                $"{field}: choices {string.Join(", ", ParamEdits.Choices(device, field))}");
+            var choices = ParamEdits.Choices(device, field);
+            ParamTexts.IsSwitch(field).ShouldBe(choices is [0, 1], $"{field}: choices {string.Join(", ", choices)}");
         }
     }
 }

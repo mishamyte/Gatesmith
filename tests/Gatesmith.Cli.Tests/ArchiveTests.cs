@@ -29,38 +29,34 @@ public class ArchiveTests
     public void A_session_result_reads_as_its_outcome_or_exit_code(
         WriteOutcome? outcome, int? exit, int writes, bool imported, string expected)
     {
-        Assert.Equal(expected, ArchiveCommands.ResultText(Summary(outcome, exit, writes, imported)));
+        ArchiveCommands.ResultText(Summary(outcome, exit, writes, imported)).ShouldBe(expected);
     }
 
     [Fact]
     public void Only_a_restore_that_exits_3_after_a_verified_write_is_incomplete()
     {
-        Assert.Equal(
-            "verified, restore incomplete",
-            ArchiveCommands.ResultText(Summary(WriteOutcome.Verified, 3, 1, false, lastWrite: WriteKind.Restore)));
-        Assert.Equal(
-            "verified",
-            ArchiveCommands.ResultText(Summary(WriteOutcome.Verified, 3, 1, false, lastWrite: WriteKind.Params)));
+        ArchiveCommands.ResultText(Summary(WriteOutcome.Verified, 3, 1, false, lastWrite: WriteKind.Restore)).ShouldBe(
+            "verified, restore incomplete");
+        ArchiveCommands.ResultText(Summary(WriteOutcome.Verified, 3, 1, false, lastWrite: WriteKind.Params)).ShouldBe(
+            "verified");
     }
 
     [Fact]
     public void A_session_that_stopped_during_a_write_says_to_read_the_reader()
     {
-        Assert.Equal(
-            "did not finish during a write: read the reader again",
-            ArchiveCommands.ResultText(Summary(null, null, 0, false, inFlight: true)));
-        Assert.Equal("done", ArchiveCommands.ResultText(Summary(null, 0, 0, false, inFlight: true)));
+        ArchiveCommands.ResultText(Summary(null, null, 0, false, inFlight: true)).ShouldBe(
+            "did not finish during a write: read the reader again");
+        ArchiveCommands.ResultText(Summary(null, 0, 0, false, inFlight: true)).ShouldBe("done");
 
         // An earlier write's outcome does not speak for the one that may have gone out last.
-        Assert.Equal(
-            "did not finish during a write: read the reader again",
-            ArchiveCommands.ResultText(Summary(WriteOutcome.Verified, null, 2, false, inFlight: true)));
+        ArchiveCommands.ResultText(Summary(WriteOutcome.Verified, null, 2, false, inFlight: true)).ShouldBe(
+            "did not finish during a write: read the reader again");
     }
 
     [Fact]
     public void A_session_whose_record_cannot_be_read_says_so()
     {
-        Assert.Equal("record not readable", ArchiveCommands.ResultText(Summary(null, null, 0, false, problem: "in use")));
+        ArchiveCommands.ResultText(Summary(null, null, 0, false, problem: "in use")).ShouldBe("record not readable");
     }
 
     [Theory]
@@ -73,7 +69,7 @@ public class ArchiveTests
     [InlineData(WriteOutcome.Unconfirmed, 3)]
     public void Each_outcome_has_one_exit_code(WriteOutcome outcome, int code)
     {
-        Assert.Equal(code, Commands.ExitCode(outcome));
+        Commands.ExitCode(outcome).ShouldBe(code);
     }
 
     [Fact]
@@ -81,11 +77,11 @@ public class ArchiveTests
     {
         foreach (var o in Enum.GetValues<WriteOutcome>())
         {
-            Assert.NotEqual(o.ToString(), ArchiveCommands.OutcomeText(o));
+            ArchiveCommands.OutcomeText(o).ShouldNotBe(o.ToString());
         }
 
         var kinds = Enum.GetValues<WriteKind>().Select(k => ArchiveCommands.WriteText(k)).ToList();
-        Assert.Equal(kinds.Count, kinds.Distinct().Count());
+        kinds.Distinct().Count().ShouldBe(kinds.Count);
     }
 
     [Theory]
@@ -94,7 +90,7 @@ public class ArchiveTests
     [InlineData(7300, "2 h")]
     public void The_length_is_rounded_down_to_one_unit(int seconds, string expected)
     {
-        Assert.Equal(expected, ArchiveCommands.Took(Summary(null, 0, 0, false, seconds)));
+        ArchiveCommands.Took(Summary(null, 0, 0, false, seconds)).ShouldBe(expected);
     }
 
     private static SessionSummary Summary(

@@ -23,9 +23,9 @@ public sealed class AutoConnectTests : IDisposable
         await auto.WatchAsync();
         await auto.WatchAsync();
 
-        Assert.Equal(FakeReaderPorts.Z397, service.Port);
-        Assert.NotNull(service.Last);
-        Assert.Equal(["COM11"], ports.Opened);
+        service.Port.ShouldBe(FakeReaderPorts.Z397);
+        service.Last.ShouldNotBeNull();
+        ports.Opened.ShouldBe(["COM11"]);
     }
 
     [Fact]
@@ -42,9 +42,9 @@ public sealed class AutoConnectTests : IDisposable
         ports.Ports.Add(FakeReaderPorts.Z397);
         await auto.WatchAsync();
 
-        Assert.Null(afterDisconnect);
-        Assert.Equal(FakeReaderPorts.Z397, service.Port);
-        Assert.Equal(["COM11", "COM11"], ports.Opened);
+        afterDisconnect.ShouldBeNull();
+        service.Port.ShouldBe(FakeReaderPorts.Z397);
+        ports.Opened.ShouldBe(["COM11", "COM11"]);
     }
 
     [Fact]
@@ -58,8 +58,8 @@ public sealed class AutoConnectTests : IDisposable
 
         await auto.WatchAsync();
 
-        Assert.Null(service.Port);
-        Assert.Single(ports.Opened);
+        service.Port.ShouldBeNull();
+        ports.Opened.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -72,10 +72,10 @@ public sealed class AutoConnectTests : IDisposable
         var problem = service.Problem;
         await auto.WatchAsync();
 
-        Assert.NotNull(problem);
-        Assert.Same(problem, service.Problem);
-        Assert.Single(ports.Opened);
-        Assert.Null(service.BusyPort);
+        problem.ShouldNotBeNull();
+        service.Problem.ShouldBeSameAs(problem);
+        ports.Opened.ShouldHaveSingleItem();
+        service.BusyPort.ShouldBeNull();
     }
 
     /// <summary>
@@ -97,12 +97,12 @@ public sealed class AutoConnectTests : IDisposable
         ports.OpenFailure = null;
         await auto.WatchAsync();
 
-        Assert.Equal((null, 1, problem), whileBusy);
-        Assert.Equal(["COM11", "COM11", "COM11", "COM11", "COM11"], ports.Opened);
-        Assert.Equal(FakeReaderPorts.Z397, service.Port);
-        Assert.Equal(2, service.Sessions.Count);
-        Assert.Null(service.BusyPort);
-        Assert.Null(service.Problem);
+        whileBusy.ShouldBe((null, 1, problem));
+        ports.Opened.ShouldBe(["COM11", "COM11", "COM11", "COM11", "COM11"]);
+        service.Port.ShouldBe(FakeReaderPorts.Z397);
+        service.Sessions.Count.ShouldBe(2);
+        service.BusyPort.ShouldBeNull();
+        service.Problem.ShouldBeNull();
     }
 
     [Fact]
@@ -116,10 +116,10 @@ public sealed class AutoConnectTests : IDisposable
         ports.Ports.Clear();
         await auto.WatchAsync();
 
-        Assert.Equal(FakeReaderPorts.Z397, busy);
-        Assert.Null(service.BusyPort);
-        Assert.Null(service.Problem);
-        Assert.Single(ports.Opened);
+        busy.ShouldBe(FakeReaderPorts.Z397);
+        service.BusyPort.ShouldBeNull();
+        service.Problem.ShouldBeNull();
+        ports.Opened.ShouldHaveSingleItem();
     }
 
     /// <summary>A port freed that then fails another way says so once, and is not looked at again.</summary>
@@ -136,10 +136,10 @@ public sealed class AutoConnectTests : IDisposable
         await auto.WatchAsync();
         await auto.WatchAsync();
 
-        Assert.Equal(["COM11", "COM11", "COM11"], ports.Opened);
-        Assert.Equal("Error_PortError", service.Problem?.Key);
-        Assert.Null(service.BusyPort);
-        Assert.Equal(2, service.Sessions.Count);
+        ports.Opened.ShouldBe(["COM11", "COM11", "COM11"]);
+        (service.Problem?.Key).ShouldBe("Error_PortError");
+        service.BusyPort.ShouldBeNull();
+        service.Sessions.Count.ShouldBe(2);
     }
 
     /// <summary>A port another program keeps does not stop a Z-397 plugged in meanwhile from connecting.</summary>
@@ -155,8 +155,8 @@ public sealed class AutoConnectTests : IDisposable
         ports.Ports.Add(FakeReaderPorts.Z397);
         await auto.WatchAsync();
 
-        Assert.Equal(FakeReaderPorts.Z397, service.Port);
-        Assert.Equal(["COM7", "COM7", "COM11"], ports.Opened);
+        service.Port.ShouldBe(FakeReaderPorts.Z397);
+        ports.Opened.ShouldBe(["COM7", "COM7", "COM11"]);
     }
 
     /// <summary>
@@ -175,9 +175,9 @@ public sealed class AutoConnectTests : IDisposable
         ports.Held.Clear();
         await auto.WatchAsync();
 
-        Assert.Equal(FakeReaderPorts.Z397, busy);
-        Assert.Null(service.Port);
-        Assert.Single(ports.Opened);
+        busy.ShouldBe(FakeReaderPorts.Z397);
+        service.Port.ShouldBeNull();
+        ports.Opened.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -197,10 +197,10 @@ public sealed class AutoConnectTests : IDisposable
         ports.Ports.Add(FakeReaderPorts.Z397);
         await auto.WatchAsync();
 
-        Assert.NotNull(lost);
-        Assert.Null(afterLoss);
-        Assert.Equal(FakeReaderPorts.Z397, service.Port);
-        Assert.Equal(["COM11", "COM11"], ports.Opened);
+        lost.ShouldNotBeNull();
+        afterLoss.ShouldBeNull();
+        service.Port.ShouldBe(FakeReaderPorts.Z397);
+        ports.Opened.ShouldBe(["COM11", "COM11"]);
     }
 
     /// <summary>
@@ -217,15 +217,15 @@ public sealed class AutoConnectTests : IDisposable
         await auto.WatchAsync();
         var problem = service.Problem;
         var afterUnplug = service.Port;
-        var ended = Assert.Single(new SessionStore(temp.Path).List());
+        var ended = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
         ports.Ports.Add(FakeReaderPorts.Z397);
         await auto.WatchAsync();
 
-        Assert.Equal("Error_LinkLost", problem?.Key);
-        Assert.Null(afterUnplug);
-        Assert.Equal(1, ended.ExitCode);
-        Assert.Equal(FakeReaderPorts.Z397, service.Port);
-        Assert.Equal(["COM11", "COM11"], ports.Opened);
+        (problem?.Key).ShouldBe("Error_LinkLost");
+        afterUnplug.ShouldBeNull();
+        ended.ExitCode.ShouldBe(1);
+        service.Port.ShouldBe(FakeReaderPorts.Z397);
+        ports.Opened.ShouldBe(["COM11", "COM11"]);
     }
 
     /// <summary>
@@ -242,9 +242,9 @@ public sealed class AutoConnectTests : IDisposable
         ports.Ports[0] = replugged;
         await auto.WatchAsync();
 
-        Assert.Equal(replugged, service.Port);
-        Assert.Equal(["COM11", "USB 001/005"], ports.Opened);
-        Assert.Equal<int?>([null, 1], new SessionStore(temp.Path).List().Select(s => s.ExitCode).Order());
+        service.Port.ShouldBe(replugged);
+        ports.Opened.ShouldBe(["COM11", "USB 001/005"]);
+        new SessionStore(temp.Path).List().Select(s => s.ExitCode).Order().ShouldBe([null, 1]);
     }
 
     /// <summary>
@@ -268,11 +268,11 @@ public sealed class AutoConnectTests : IDisposable
         var afterRead = service.Port;
         await auto.WatchAsync();
 
-        Assert.Equal(FakeReaderPorts.Z397, portDuring);
-        Assert.Null(problemDuring);
-        Assert.Equal(FakeReaderPorts.Z397, afterRead);
-        Assert.Null(service.Port);
-        Assert.Equal("Error_LinkLost", service.Problem?.Key);
+        portDuring.ShouldBe(FakeReaderPorts.Z397);
+        problemDuring.ShouldBeNull();
+        afterRead.ShouldBe(FakeReaderPorts.Z397);
+        service.Port.ShouldBeNull();
+        (service.Problem?.Key).ShouldBe("Error_LinkLost");
     }
 
     /// <summary>A failed listing empties the list: it is not an unplug, which would undo Disconnect.</summary>
@@ -291,12 +291,12 @@ public sealed class AutoConnectTests : IDisposable
         ports.ListFailure = null;
         await auto.WatchAsync();
 
-        Assert.Equal("Error_ListPorts", failed?.Key);
-        Assert.Same(failed, kept);
-        Assert.Null(service.Problem);
-        Assert.Equal([FakeReaderPorts.Z397], service.Ports);
-        Assert.Null(service.Port);
-        Assert.Single(ports.Opened);
+        (failed?.Key).ShouldBe("Error_ListPorts");
+        kept.ShouldBeSameAs(failed);
+        service.Problem.ShouldBeNull();
+        service.Ports.ShouldBe([FakeReaderPorts.Z397]);
+        service.Port.ShouldBeNull();
+        ports.Opened.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -310,8 +310,8 @@ public sealed class AutoConnectTests : IDisposable
         enabled = false;
         await auto.WatchAsync();
 
-        Assert.Null(service.Port);
-        Assert.Empty(ports.Opened);
+        service.Port.ShouldBeNull();
+        ports.Opened.ShouldBeEmpty();
     }
 
     [Fact]
@@ -327,9 +327,9 @@ public sealed class AutoConnectTests : IDisposable
         ports.ListFailure = new DeviceException(ErrorCode.PortBusy, "the registry is busy");
         await auto.WatchAsync();
 
-        Assert.Equal(0, changes);
-        Assert.Equal([FakeReaderPorts.Z397], service.Ports);
-        Assert.Null(service.Problem);
+        changes.ShouldBe(0);
+        service.Ports.ShouldBe([FakeReaderPorts.Z397]);
+        service.Problem.ShouldBeNull();
     }
 
     private (ReaderService Service, AutoConnect Auto) Watching()

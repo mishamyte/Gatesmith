@@ -18,7 +18,7 @@ public class RealPathTests
 
         var path = SerialPorts.RealPath("/sys/class/tty/ttyUSB0/device", p => links.GetValueOrDefault(p));
 
-        Assert.Equal($"{Interface}/ttyUSB0", path);
+        path.ShouldBe($"{Interface}/ttyUSB0");
     }
 
     [Fact]
@@ -26,13 +26,13 @@ public class RealPathTests
     {
         var links = new Dictionary<string, string> { ["/a/b"] = "/c/d" };
 
-        Assert.Equal("/c/d/e", SerialPorts.RealPath("/a/b/e", p => links.GetValueOrDefault(p)));
+        SerialPorts.RealPath("/a/b/e", p => links.GetValueOrDefault(p)).ShouldBe("/c/d/e");
     }
 
     [Fact]
     public void Dots_and_parents_above_the_root_are_handled()
     {
-        Assert.Equal("/b", SerialPorts.RealPath("/../a/./../b", _ => null));
+        SerialPorts.RealPath("/../a/./../b", _ => null).ShouldBe("/b");
     }
 
     [Fact]
@@ -40,6 +40,6 @@ public class RealPathTests
     {
         var links = new Dictionary<string, string> { ["/a"] = "b", ["/b"] = "a" };
 
-        Assert.Null(SerialPorts.RealPath("/a/x", p => links.GetValueOrDefault(p)));
+        SerialPorts.RealPath("/a/x", p => links.GetValueOrDefault(p)).ShouldBeNull();
     }
 }

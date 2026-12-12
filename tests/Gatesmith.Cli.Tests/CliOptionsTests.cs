@@ -6,7 +6,7 @@ public class CliOptionsTests
     [Fact]
     public void No_arguments_is_help()
     {
-        Assert.Equal("help", CliOptions.Parse([]).Command);
+        CliOptions.Parse([]).Command.ShouldBe("help");
     }
 
     [Theory]
@@ -14,7 +14,7 @@ public class CliOptionsTests
     [InlineData("--port")]
     public void An_unknown_command_is_refused(string command)
     {
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse([command]));
+        Should.Throw<ArgumentException>(() => CliOptions.Parse([command]));
     }
 
     [Fact]
@@ -22,8 +22,8 @@ public class CliOptionsTests
     {
         var o = CliOptions.Parse(["write", "--lock", "on", "--protocol", "2", "--port", "COM11"]);
 
-        Assert.Equal([new OptionEdit("--lock", "on"), new OptionEdit("--protocol", "2")], o.Edits);
-        Assert.Equal("COM11", o.Port);
+        o.Edits.ShouldBe([new OptionEdit("--lock", "on"), new OptionEdit("--protocol", "2")]);
+        o.Port.ShouldBe("COM11");
     }
 
     [Theory]
@@ -35,7 +35,7 @@ public class CliOptionsTests
     [InlineData("read", "--yes")]
     public void An_option_of_another_command_is_refused(params string[] args)
     {
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
+        Should.Throw<ArgumentException>(() => CliOptions.Parse(args));
     }
 
     [Theory]
@@ -45,7 +45,7 @@ public class CliOptionsTests
     [InlineData("flash", "a.rom", "--no-log")]
     public void Writes_are_always_logged(params string[] args)
     {
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
+        Should.Throw<ArgumentException>(() => CliOptions.Parse(args));
     }
 
     [Theory]
@@ -57,14 +57,14 @@ public class CliOptionsTests
     [InlineData("flash", "a.rom", "--dry-run", "--yes")]
     public void Options_that_exclude_each_other_are_refused(params string[] args)
     {
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
+        Should.Throw<ArgumentException>(() => CliOptions.Parse(args));
     }
 
     [Fact]
     public void Restore_needs_a_backup_file()
     {
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["restore"]));
-        Assert.Equal("b.json", CliOptions.Parse(["restore", "b.json", "--yes"]).BackupFile);
+        Should.Throw<ArgumentException>(() => CliOptions.Parse(["restore"]));
+        CliOptions.Parse(["restore", "b.json", "--yes"]).BackupFile.ShouldBe("b.json");
     }
 
     [Fact]
@@ -73,25 +73,25 @@ public class CliOptionsTests
         var plain = CliOptions.Parse(["flash", "a.rom", "--port", "COM11"]);
         var resumed = CliOptions.Parse(["flash", "a.rom", "--resume", "b.json", "--yes"]);
 
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["flash"]));
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["flash", "a.rom", "b.rom"]));
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["read", "--resume", "b.json"]));
-        Assert.Equal(("a.rom", null), (plain.RomFile, plain.ResumeFrom));
-        Assert.Equal(("a.rom", "b.json"), (resumed.RomFile, resumed.ResumeFrom));
-        Assert.Null(resumed.BackupFile);
+        Should.Throw<ArgumentException>(() => CliOptions.Parse(["flash"]));
+        Should.Throw<ArgumentException>(() => CliOptions.Parse(["flash", "a.rom", "b.rom"]));
+        Should.Throw<ArgumentException>(() => CliOptions.Parse(["read", "--resume", "b.json"]));
+        (plain.RomFile, plain.ResumeFrom).ShouldBe(("a.rom", null));
+        (resumed.RomFile, resumed.ResumeFrom).ShouldBe(("a.rom", "b.json"));
+        resumed.BackupFile.ShouldBeNull();
     }
 
     [Fact]
     public void An_option_without_its_value_is_refused()
     {
-        var e = Assert.Throws<ArgumentException>(() => CliOptions.Parse(["read", "--port"]));
-        Assert.Contains("needs a value", e.Message, StringComparison.Ordinal);
+        var e = Should.Throw<ArgumentException>(() => CliOptions.Parse(["read", "--port"]));
+        e.Message.ShouldContain("needs a value", Case.Sensitive);
     }
 
     [Fact]
     public void No_log_is_allowed_for_reads()
     {
-        Assert.True(CliOptions.Parse(["read", "--no-log", "--technical"]).NoLog);
+        CliOptions.Parse(["read", "--no-log", "--technical"]).NoLog.ShouldBeTrue();
     }
 
     [Fact]
@@ -100,9 +100,9 @@ public class CliOptionsTests
         var list = CliOptions.Parse(["archive"]);
         var export = CliOptions.Parse(["archive", "20261210-120000-000-write", "--export", "s.zip"]);
 
-        Assert.Null(list.Session);
-        Assert.Equal("20261210-120000-000-write", export.Session);
-        Assert.Equal("s.zip", export.ExportPath);
+        list.Session.ShouldBeNull();
+        export.Session.ShouldBe("20261210-120000-000-write");
+        export.ExportPath.ShouldBe("s.zip");
     }
 
     [Theory]
@@ -111,6 +111,6 @@ public class CliOptionsTests
     [InlineData("read", "--export", "s.zip")]
     public void Archive_options_that_do_not_fit_are_refused(params string[] args)
     {
-        Assert.Throws<ArgumentException>(() => CliOptions.Parse(args));
+        Should.Throw<ArgumentException>(() => CliOptions.Parse(args));
     }
 }

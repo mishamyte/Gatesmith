@@ -27,14 +27,14 @@ public class WriteResultTests
     {
         var w = Param(status, readBack ? Changed : null, mismatch ? One : None, elsewhere ? One : None);
 
-        Assert.Equal(code, Commands.PrintWriteResult(w));
+        Commands.PrintWriteResult(w).ShouldBe(code);
     }
 
     [Fact]
     public void A_refused_parameter_write_whose_read_back_changed_wrote_something()
     {
-        Assert.Equal(3, Commands.PrintWriteResult(Param(Refused, Changed, None, None)));
-        Assert.Equal(1, Commands.PrintWriteResult(Param(Refused, Before, None, None)));
+        Commands.PrintWriteResult(Param(Refused, Changed, None, None)).ShouldBe(3);
+        Commands.PrintWriteResult(Param(Refused, Before, None, None)).ShouldBe(1);
     }
 
     [Theory]
@@ -62,7 +62,7 @@ public class WriteResultTests
             after == "mismatch" ? [new FilterChange(FilterField.Zero, true, false)] : [],
             after == "none" ? "no reply" : null);
 
-        Assert.Equal(code, FilterCommands.PrintFilterWriteResult(w));
+        FilterCommands.PrintFilterWriteResult(w).ShouldBe(code);
     }
 
     [Theory]
@@ -84,7 +84,7 @@ public class WriteResultTests
             after ? later : null,
             after ? null : "no reply");
 
-        Assert.Equal(code, FilterCommands.PrintAutoSetResult(a, FilterLayout.Standard));
+        FilterCommands.PrintAutoSetResult(a, FilterLayout.Standard).ShouldBe(code);
     }
 
     [Theory]
@@ -96,7 +96,7 @@ public class WriteResultTests
     {
         var c = new DeviceCard(FilterSet.Default, accepted, status);
 
-        Assert.Equal(code, FilterCommands.PrintCardResult(c));
+        FilterCommands.PrintCardResult(c).ShouldBe(code);
     }
 
     [Theory]
@@ -106,8 +106,8 @@ public class WriteResultTests
     {
         var options = CliOptions.Parse(["filters", "--port", "COM14", .. option]);
 
-        Assert.NotNull(FilterCommands.CardRefusal(options));
-        Assert.Null(FilterCommands.CardRefusal(CliOptions.Parse(["filters", "--port", "COM14", "--otp1", "off"])));
+        FilterCommands.CardRefusal(options).ShouldNotBeNull();
+        FilterCommands.CardRefusal(CliOptions.Parse(["filters", "--port", "COM14", "--otp1", "off"])).ShouldBeNull();
     }
 
     private static DeviceParamWrite Param(

@@ -12,7 +12,7 @@ public sealed class LocalizerTests(UiSession ui)
 {
     [Fact]
     public Task A_missing_string_shows_its_key() => OnUiThread(() =>
-        Assert.Equal("Nope_Missing", Localizer.Instance["Nope_Missing"]));
+        Localizer.Instance["Nope_Missing"].ShouldBe("Nope_Missing"));
 
     [Fact]
     public Task A_change_of_language_is_told_once_and_a_repeat_not_at_all() => OnUiThread(() =>
@@ -26,8 +26,8 @@ public sealed class LocalizerTests(UiSession ui)
             Localizer.Instance.Use(LanguageChoice.Russian);
             Localizer.Instance.Use(LanguageChoice.Russian);
 
-            Assert.Equal(["Culture", "Item[]"], changed);
-            Assert.Equal("Считыватель", Localizer.Instance["Nav_Reader"]);
+            changed.ShouldBe(["Culture", "Item[]"]);
+            Localizer.Instance["Nav_Reader"].ShouldBe("Считыватель");
         }
         finally
         {
@@ -52,9 +52,9 @@ public sealed class LocalizerTests(UiSession ui)
             other.Start();
             other.Join();
 
-            Assert.IsType<InvalidOperationException>(refused);
-            Assert.Equal(before, Localizer.Instance.Culture.Name);
-            Assert.Equal(0, told);
+            refused.ShouldBeOfType<InvalidOperationException>();
+            Localizer.Instance.Culture.Name.ShouldBe(before);
+            told.ShouldBe(0);
         }
         finally
         {
@@ -76,10 +76,10 @@ public sealed class LocalizerTests(UiSession ui)
             Localizer.Instance.Use(LanguageChoice.Ukrainian);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Contains(page, changed);
-            Assert.Contains(choice, changed);
-            Assert.Equal("Зчитувач", page.Title);
-            Assert.Equal("Темна", choice.Label);
+            changed.ShouldContain(page);
+            changed.ShouldContain(choice);
+            page.Title.ShouldBe("Зчитувач");
+            choice.Label.ShouldBe("Темна");
         }
         finally
         {

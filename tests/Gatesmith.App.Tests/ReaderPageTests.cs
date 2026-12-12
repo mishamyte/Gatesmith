@@ -23,17 +23,17 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         var ports = new FakeReaderPorts();
         var (window, _) = Open(temp, ports: ports);
 
-        Assert.Contains("No converter found", Texts(window));
-        Assert.False(Named<Button>(window, "Connect").IsEffectivelyVisible);
+        Texts(window).ShouldContain("No converter found");
+        Named<Button>(window, "Connect").IsEffectivelyVisible.ShouldBeFalse();
 
         ports.Ports.Add(FakeReaderPorts.Z397);
         Click(window, Named<Button>(window, "LookAgain"));
 
-        Assert.DoesNotContain("No converter found", Texts(window));
-        Assert.Equal("Z-397 Guard converter", Named<TextBlock>(window, "PortName").Text);
-        Assert.Equal("Port COM11", Named<TextBlock>(window, "PortWhere").Text);
-        Assert.Empty(CheckedRadios(window, "port"));
-        Assert.Empty(ports.Opened);
+        Texts(window).ShouldNotContain("No converter found");
+        Named<TextBlock>(window, "PortName").Text.ShouldBe("Z-397 Guard converter");
+        Named<TextBlock>(window, "PortWhere").Text.ShouldBe("Port COM11");
+        CheckedRadios(window, "port").ShouldBeEmpty();
+        ports.Opened.ShouldBeEmpty();
     });
 
     [Fact]
@@ -51,12 +51,12 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         gate.SetResult();
         Dispatch();
 
-        Assert.Equal("Reading the reader…", connecting);
-        Assert.Equal((true, false, false), shown);
-        Assert.Equal("Connecting…", status);
-        Assert.False(Named<Border>(window, "ConnectCard").IsEffectivelyVisible);
-        Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
-        Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
+        connecting.ShouldBe("Reading the reader…");
+        shown.ShouldBe((true, false, false));
+        status.ShouldBe("Connecting…");
+        Named<Border>(window, "ConnectCard").IsEffectivelyVisible.ShouldBeFalse();
+        Named<TextBlock>(window, "Status").Text.ShouldBe("Z-397 Guard on COM11");
+        Named<TextBlock>(window, "Model").Text.ShouldBe("Matrix-II MF-I");
     });
 
     [Fact]
@@ -73,9 +73,9 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         ports.Ports.Remove(FakeReaderPorts.Other);
         Watch(vm);
 
-        Assert.Equal(["USB serial converter on COM7"], kept);
-        Assert.Equal(["Z-397 Guard on COM11"], CheckedRadios(window, "port"));
-        Assert.Empty(ports.Opened);
+        kept.ShouldBe(["USB serial converter on COM7"]);
+        CheckedRadios(window, "port").ShouldBe(["Z-397 Guard on COM11"]);
+        ports.Opened.ShouldBeEmpty();
     });
 
     [Fact]
@@ -85,26 +85,25 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp, ports: ports);
         ShowPreferences(window);
         Click(window, Named<ToggleSwitch>(window, "AutoConnect"));
-        Assert.False(Store(temp).Load().Preferences.AutoConnect);
+        Store(temp).Load().Preferences.AutoConnect.ShouldBeFalse();
         ShowReader(window);
 
         ports.Ports.Add(FakeReaderPorts.Z397);
         Watch(vm);
 
-        Assert.Equal("Z-397 Guard converter", Named<TextBlock>(window, "PortName").Text);
-        Assert.Equal(
-            "Connecting automatically is off, so Gatesmith waits for you.",
-            Named<TextBlock>(window, "WaitReason").Text);
-        Assert.Empty(ports.Opened);
+        Named<TextBlock>(window, "PortName").Text.ShouldBe("Z-397 Guard converter");
+        Named<TextBlock>(window, "WaitReason").Text.ShouldBe(
+            "Connecting automatically is off, so Gatesmith waits for you.");
+        ports.Opened.ShouldBeEmpty();
 
         // Turned on again from the reader page, where it says why it waits.
         Click(window, Named<Button>(window, "ConnectByItself"));
         Dispatch();
-        Assert.True(Store(temp).Load().Preferences.AutoConnect);
+        Store(temp).Load().Preferences.AutoConnect.ShouldBeTrue();
         Watch(vm);
 
-        Assert.Equal(["COM11"], ports.Opened);
-        Assert.NotNull(vm.Reader.Last);
+        ports.Opened.ShouldBe(["COM11"]);
+        vm.Reader.Last.ShouldNotBeNull();
     });
 
     [Fact]
@@ -115,18 +114,23 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
-        Assert.Equal("Firmware 0.0.15", Named<TextBlock>(window, "Firmware").Text);
-        Assert.Equal("Protected mode", Named<HoldRow>(window, "ModeRow").Value);
-        Assert.StartsWith("Only cards prepared with the reader's key work", Named<HoldRow>(window, "ModeRow").Detail);
-        Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Port").Text);
-        Assert.StartsWith("Read at ", Named<TextBlock>(window, "ReadAt").Text);
-        Assert.Equal("Connected", Named<Faceplate>(window, "Faceplate").Status);
-        Assert.Equal("Factory settings", Named<HoldRow>(window, "OutputRow").Value);
-        Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
-        Assert.Contains("connected", Named<Avalonia.Controls.Shapes.Ellipse>(window, "StatusDot").Classes);
-        Assert.All(ports.Reader.Commands, c => Assert.Contains(c, ReadOnly));
-        Assert.True(vm.IsConnected);
+        Named<TextBlock>(window, "Model").Text.ShouldBe("Matrix-II MF-I");
+        Named<TextBlock>(window, "Firmware").Text.ShouldBe("Firmware 0.0.15");
+        Named<HoldRow>(window, "ModeRow").Value.ShouldBe("Protected mode");
+        Named<HoldRow>(window, "ModeRow").Detail.ShouldStartWith(
+            "Only cards prepared with the reader's key work", Case.Sensitive);
+        Named<TextBlock>(window, "Port").Text.ShouldBe("Z-397 Guard on COM11");
+        Named<TextBlock>(window, "ReadAt").Text.ShouldStartWith("Read at ", Case.Sensitive);
+        Named<Faceplate>(window, "Faceplate").Status.ShouldBe("Connected");
+        Named<HoldRow>(window, "OutputRow").Value.ShouldBe("Factory settings");
+        Named<TextBlock>(window, "Status").Text.ShouldBe("Z-397 Guard on COM11");
+        Named<Avalonia.Controls.Shapes.Ellipse>(window, "StatusDot").Classes.ShouldContain("connected");
+        foreach (var c in ports.Reader.Commands)
+        {
+            ReadOnly.ShouldContain(c);
+        }
+
+        vm.IsConnected.ShouldBeTrue();
     });
 
     [Fact]
@@ -135,11 +139,11 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         var ports = new FakeReaderPorts(FakeReaderPorts.Other, FakeReaderPorts.Z397);
         var (window, _) = Open(temp, ports: ports);
 
-        Assert.Equal(["Z-397 Guard on COM11"], CheckedRadios(window, "port"));
+        CheckedRadios(window, "port").ShouldBe(["Z-397 Guard on COM11"]);
         Click(window, Radio(window, "USB serial converter on COM7"));
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.Equal(["COM7"], ports.Opened);
+        ports.Opened.ShouldBe(["COM7"]);
     });
 
     [Fact]
@@ -147,14 +151,14 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm, _) = Connect(temp);
 
-        Assert.False(Named<SelectableTextBlock>(window, "Technical").IsVisible);
+        Named<SelectableTextBlock>(window, "Technical").IsVisible.ShouldBeFalse();
         vm.Preferences.SetTechnical(true);
         Dispatch();
 
         var technical = Named<SelectableTextBlock>(window, "Technical").Text;
-        Assert.Contains("28 0F 00 00 01", technical);
-        Assert.Contains("2A status 55 01 00 00 00 A6", technical);
-        Assert.Contains("USB 0403:1237", technical);
+        technical.ShouldNotBeNull().ShouldContain("28 0F 00 00 01", Case.Sensitive);
+        technical.ShouldNotBeNull().ShouldContain("2A status 55 01 00 00 00 A6", Case.Sensitive);
+        technical.ShouldNotBeNull().ShouldContain("USB 0403:1237", Case.Sensitive);
     });
 
     /// <summary>
@@ -173,21 +177,20 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.False(vm.Preferences.Current.AutoConnect);
-        Assert.StartsWith(
-            "Another program is using this port, such as Iron Logic's configurator or a terminal.",
-            Named<NoticeCard>(window, "ConnectProblem").Text);
-        Assert.Null(Named<TextBlock>(window, "Problem").Text);
-        Assert.Equal("Z-397 Guard on COM11: port in use", Named<TextBlock>(window, "Status").Text);
-        Assert.False(vm.IsConnected);
-        Assert.True(Named<Button>(window, "Connect").IsEffectivelyVisible);
-        Assert.Equal("Try now", Named<BusyLabel>(window, "ConnectText").Shown);
+        vm.Preferences.Current.AutoConnect.ShouldBeFalse();
+        Named<NoticeCard>(window, "ConnectProblem").Text.ShouldStartWith(
+            "Another program is using this port, such as Iron Logic's configurator or a terminal.", Case.Sensitive);
+        Named<TextBlock>(window, "Problem").Text.ShouldBeNull();
+        Named<TextBlock>(window, "Status").Text.ShouldBe("Z-397 Guard on COM11: port in use");
+        vm.IsConnected.ShouldBeFalse();
+        Named<Button>(window, "Connect").IsEffectivelyVisible.ShouldBeTrue();
+        Named<BusyLabel>(window, "ConnectText").Shown.ShouldBe("Try now");
 
         ports.OpenFailure = null;
         Watch(vm);
 
-        Assert.True(vm.IsConnected);
-        Assert.Equal("Z-397 Guard on COM11", Named<TextBlock>(window, "Status").Text);
+        vm.IsConnected.ShouldBeTrue();
+        Named<TextBlock>(window, "Status").Text.ShouldBe("Z-397 Guard on COM11");
     });
 
     /// <summary>A busy port unplugged is not waited for: its promise to connect goes, and its status too.</summary>
@@ -202,9 +205,9 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         ports.Ports.Clear();
         Watch(vm);
 
-        Assert.Equal("No reader connected", Named<TextBlock>(window, "Status").Text);
-        Assert.Null(Named<TextBlock>(window, "Problem").Text);
-        Assert.True(Named<Border>(window, "NoPorts").IsEffectivelyVisible);
+        Named<TextBlock>(window, "Status").Text.ShouldBe("No reader connected");
+        Named<TextBlock>(window, "Problem").Text.ShouldBeNull();
+        Named<Border>(window, "NoPorts").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     /// <summary>A problem with no ports to offer shows at the top of the page.</summary>
@@ -217,8 +220,8 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         };
         var (window, _) = Open(temp, ports: ports);
 
-        Assert.Equal("The list of ports could not be read.", Named<TextBlock>(window, "Problem").Text);
-        Assert.False(Named<Border>(window, "ConnectCard").IsEffectivelyVisible);
+        Named<TextBlock>(window, "Problem").Text.ShouldBe("The list of ports could not be read.");
+        Named<Border>(window, "ConnectCard").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -230,11 +233,10 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "ReadAgain"));
 
         // The port is still listed, so the problem shows beside it, where Connect tries again.
-        Assert.Equal(
-            "The converter was unplugged or the port closed.", Named<NoticeCard>(window, "ConnectProblem").Text);
-        Assert.False(vm.IsConnected);
-        Assert.True(ports.Reader.Closed);
-        Assert.Equal("No reader connected", Named<TextBlock>(window, "Status").Text);
+        Named<NoticeCard>(window, "ConnectProblem").Text.ShouldBe("The converter was unplugged or the port closed.");
+        vm.IsConnected.ShouldBeFalse();
+        ports.Reader.Closed.ShouldBeTrue();
+        Named<TextBlock>(window, "Status").Text.ShouldBe("No reader connected");
     });
 
     [Fact]
@@ -244,9 +246,9 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Disconnect"));
 
-        Assert.False(vm.IsConnected);
-        Assert.True(ports.Reader.Closed);
-        Assert.Equal(0, Assert.Single(new SessionStore(temp.Path).List()).ExitCode);
+        vm.IsConnected.ShouldBeFalse();
+        ports.Reader.Closed.ShouldBeTrue();
+        new SessionStore(temp.Path).List().ShouldHaveSingleItem().ExitCode.ShouldBe(0);
     });
 
     [Fact]
@@ -259,17 +261,17 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Connect"));
 
         var plate = Named<Faceplate>(window, "Faceplate");
-        Assert.Equal("Not read", plate.Status);
-        Assert.True(plate.IsWaiting);
-        Assert.False(Named<Border>(window, "Holds").IsEffectivelyVisible);
-        Assert.StartsWith("The reader's answer came garbled.", Named<TextBlock>(window, "Problem").Text);
+        plate.Status.ShouldBe("Not read");
+        plate.IsWaiting.ShouldBeTrue();
+        Named<Border>(window, "Holds").IsEffectivelyVisible.ShouldBeFalse();
+        Named<TextBlock>(window, "Problem").Text.ShouldStartWith("The reader's answer came garbled.", Case.Sensitive);
 
         ports.Reader.GarbleReads = false;
         Click(window, Named<Button>(window, "ReadAgain"));
 
-        Assert.Equal("Connected", plate.Status);
-        Assert.False(plate.IsWaiting);
-        Assert.True(Named<Border>(window, "Holds").IsEffectivelyVisible);
+        plate.Status.ShouldBe("Connected");
+        plate.IsWaiting.ShouldBeFalse();
+        Named<Border>(window, "Holds").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -278,14 +280,14 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         var (window, vm, _) = Connect(temp, SimReader.NfcWithFilters());
         var filters = Named<HoldRow>(window, "FiltersRow");
 
-        Assert.Equal("8 on, 9 off", filters.Value);
-        Assert.Null(filters.Detail);
+        filters.Value.ShouldBe("8 on, 9 off");
+        filters.Detail.ShouldBeNull();
         Click(window, Named<Button>(window, "SeeFilters"));
-        Assert.Same(vm.FiltersNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.FiltersNav.Page);
 
         ShowReader(window);
         Click(window, Named<Button>(window, "UpdateFirmware"));
-        Assert.Same(vm.FirmwareNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
     });
 
     [Theory]
@@ -297,9 +299,9 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         var (window, _, _) = Connect(temp, cpz2 ? SimReader.Cpz2AutoSetting(SimReader.DefaultFilters) : null);
         var filters = Named<HoldRow>(window, "FiltersRow");
 
-        Assert.Equal(value, filters.Value);
-        Assert.Equal(detail, filters.Detail);
-        Assert.Equal(firmware, Named<HoldRow>(window, "FirmwareRow").Value);
+        filters.Value.ShouldBe(value);
+        filters.Detail.ShouldBe(detail);
+        Named<HoldRow>(window, "FirmwareRow").Value.ShouldBe(firmware);
     });
 
     [Fact]
@@ -309,8 +311,8 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "ChangeSettings"));
 
-        Assert.Same(vm.SettingsNav.Page, vm.Current);
-        Assert.Equal(["SettingsButton"], Checked(window));
+        vm.Current.ShouldBeSameAs(vm.SettingsNav.Page);
+        Checked(window).ShouldBe(["SettingsButton"]);
     });
 
     [Fact]
@@ -321,22 +323,21 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.Equal("Z-2 USB MF", Named<TextBlock>(window, "Model").Text);
-        Assert.Equal(
+        Named<TextBlock>(window, "Model").Text.ShouldBe("Z-2 USB MF");
+        Named<NoticeCard>(window, "Note").Text.ShouldBe(
             "A desktop reader: Gatesmith reads it and makes parameters cards with it, but does not change its "
-            + "settings.",
-            Named<NoticeCard>(window, "Note").Text);
-        Assert.DoesNotContain(Command.ReadParams, ports.Reader.Commands);
+            + "settings.");
+        ports.Reader.Commands.ShouldNotContain(Command.ReadParams);
         var filters = Named<HoldRow>(window, "FiltersRow");
-        Assert.Equal("Makes parameters cards", filters.Value);
-        Assert.False(Named<Button>(window, "SeeFilters").IsVisible);
-        Assert.False(Named<Button>(window, "UpdateFirmware").IsVisible);
+        filters.Value.ShouldBe("Makes parameters cards");
+        Named<Button>(window, "SeeFilters").IsVisible.ShouldBeFalse();
+        Named<Button>(window, "UpdateFirmware").IsVisible.ShouldBeFalse();
         Snapshot(window, "Light-English-reader-z2");
 
         Click(window, Named<Button>(window, "MakeCard"));
 
-        Assert.Same(vm.FiltersNav.Page, vm.Current);
-        Assert.True(Named<StackPanel>(window, "CardEdit").IsEffectivelyVisible);
+        vm.Current.ShouldBeSameAs(vm.FiltersNav.Page);
+        Named<StackPanel>(window, "CardEdit").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -347,8 +348,9 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.StartsWith("The reader refused to give its settings.", Named<NoticeCard>(window, "Note").Text);
-        Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "Model").Text);
+        Named<NoticeCard>(window, "Note").Text.ShouldStartWith(
+            "The reader refused to give its settings.", Case.Sensitive);
+        Named<TextBlock>(window, "Model").Text.ShouldBe("Matrix-II MF-I");
     });
 
     [Fact]
@@ -359,7 +361,8 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.StartsWith("The reader sent only part of its settings.", Named<NoticeCard>(window, "Note").Text);
+        Named<NoticeCard>(window, "Note").Text.ShouldStartWith(
+            "The reader sent only part of its settings.", Case.Sensitive);
     });
 
     [Fact]
@@ -370,27 +373,27 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Connect"));
 
-        Assert.Equal("Прошивка 0.0.15", Named<TextBlock>(window, "Firmware").Text);
-        Assert.Equal("Захищений режим", Named<HoldRow>(window, "ModeRow").Value);
-        Assert.Equal("Z-397 Guard на COM11", Named<TextBlock>(window, "Status").Text);
-        Assert.Equal("Конвертер не знайдено", Localizer.Instance["Reader_NoPorts"]);
-        Assert.True(vm.IsConnected);
+        Named<TextBlock>(window, "Firmware").Text.ShouldBe("Прошивка 0.0.15");
+        Named<HoldRow>(window, "ModeRow").Value.ShouldBe("Захищений режим");
+        Named<TextBlock>(window, "Status").Text.ShouldBe("Z-397 Guard на COM11");
+        Localizer.Instance["Reader_NoPorts"].ShouldBe("Конвертер не знайдено");
+        vm.IsConnected.ShouldBeTrue();
     });
 
     [Fact]
     public Task Recent_changes_list_this_sessions_writes_and_lead_to_history() => Run(temp =>
     {
         var (window, vm, _) = Connect(temp);
-        Assert.False(Named<Border>(window, "Recent").IsEffectivelyVisible);
+        Named<Border>(window, "Recent").IsEffectivelyVisible.ShouldBeFalse();
 
         ChangeProtocol(window);
         ShowReader(window);
 
         Snapshot(window, "Light-English-reader-recent");
         var recent = Texts(Named<ItemsControl>(window, "RecentChanges"));
-        Assert.Contains("Settings changed", recent);
-        Assert.Contains("Verified", recent);
+        recent.ShouldContain("Settings changed");
+        recent.ShouldContain("Verified");
         Click(window, Named<Button>(window, "SeeAll"));
-        Assert.Same(vm.HistoryNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.HistoryNav.Page);
     });
 }

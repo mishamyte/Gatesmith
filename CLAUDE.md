@@ -150,8 +150,11 @@ dotnet tool restore && dotnet fantomas src tests                                
 
 ## Tests and fixtures
 
-- xUnit + **Unquote** (`test <@ … @>`, `raises<…>`), FsCheck for invariants. `Gatesmith.Cli.Tests` is C# with plain
-  xUnit asserts; it reaches `internal` helpers (`Run.PickPort`, `SerialPorts.RealPath`) through `InternalsVisibleTo`.
+- xUnit + **Unquote** (`test <@ … @>`, `raises<…>`), FsCheck for invariants. The C# test projects (App, Cli, Usb.Ftdi)
+  assert with **Shouldly** (`x.ShouldBe(y)`, `Should.Throw<…>`, which also takes a derived exception). Its string
+  `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case unless given `Case.Sensitive`, so pass it; keep
+  `?.` out of a receiver (`(a?.B).ShouldBe(c)`, or the assertion is skipped when `a` is null). `Gatesmith.Cli.Tests`
+  reaches `internal` helpers (`Run.PickPort`, `SerialPorts.RealPath`) through `InternalsVisibleTo`.
 - Unquote cannot evaluate `Nullable` members or struct locals (`JsonElement`) inside a quotation, and
   quotations lose F# `| null` annotations: bind such values outside the quotation first.
 - `tests/fixtures/captures/<reader>/` holds raw bytes only. `tests/fixtures/expected/<reader>.json` holds

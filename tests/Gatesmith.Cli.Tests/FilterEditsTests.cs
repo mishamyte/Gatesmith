@@ -11,9 +11,9 @@ public class FilterEditsTests
         var start = FilterSet.Default.With(FilterField.Filter1, true);
         var (set, asked) = FilterEdits.Apply(start, [new OptionEdit("--mode", "2")]);
 
-        Assert.True(set.Filter2);
-        Assert.False(set.Filter1);
-        Assert.Contains(FilterField.Filter2, asked);
+        set.Filter2.ShouldBeTrue();
+        set.Filter1.ShouldBeFalse();
+        asked.ShouldContain(FilterField.Filter2);
     }
 
     [Fact]
@@ -21,9 +21,9 @@ public class FilterEditsTests
     {
         var start = FilterSet.Default.With(FilterField.Filter1, true).With(FilterField.Filter2, false);
 
-        var e = Assert.Throws<ArgumentException>(
+        var e = Should.Throw<ArgumentException>(
             () => FilterEdits.Apply(start, [new OptionEdit("--filter2-exc", "on")]));
-        Assert.Contains("--mode 2", e.Message, StringComparison.Ordinal);
+        e.Message.ShouldContain("--mode 2", Case.Sensitive);
     }
 
     [Theory]
@@ -31,7 +31,7 @@ public class FilterEditsTests
     [InlineData("--zero", "yes")]
     public void Bad_values_are_refused(string option, string value)
     {
-        Assert.Throws<ArgumentException>(() => FilterEdits.Apply(FilterSet.Default, [new OptionEdit(option, value)]));
+        Should.Throw<ArgumentException>(() => FilterEdits.Apply(FilterSet.Default, [new OptionEdit(option, value)]));
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public class FilterEditsTests
     {
         var card = FilterEdits.Card([new OptionEdit("--otp1", "off"), new OptionEdit("--mf3", "off")]);
 
-        Assert.Equal(FilterSet.Default.With(FilterField.Otp1, false).With(FilterField.Mf3, false), card);
+        card.ShouldBe(FilterSet.Default.With(FilterField.Otp1, false).With(FilterField.Mf3, false));
     }
 
     [Theory]
@@ -48,18 +48,18 @@ public class FilterEditsTests
     [InlineData("--mode")]
     public void A_parameters_card_refuses_switches_it_does_not_carry(string option)
     {
-        var e = Assert.Throws<ArgumentException>(() => FilterEdits.Card([new OptionEdit(option, "on")]));
+        var e = Should.Throw<ArgumentException>(() => FilterEdits.Card([new OptionEdit(option, "on")]));
 
-        Assert.Contains("not on a parameters card", e.Message, StringComparison.Ordinal);
+        e.Message.ShouldContain("not on a parameters card", Case.Sensitive);
     }
 
     [Fact]
     public void A_parameters_card_refuses_OTP_2_Plus_on_without_OTP_2()
     {
-        var e = Assert.Throws<ArgumentException>(
+        var e = Should.Throw<ArgumentException>(
             () => FilterEdits.Card([new OptionEdit("--otp2", "off"), new OptionEdit("--otp2-plus", "on")]));
 
-        Assert.Contains("needs --otp2 on", e.Message, StringComparison.Ordinal);
+        e.Message.ShouldContain("needs --otp2 on", Case.Sensitive);
     }
 
     [Fact]
@@ -68,13 +68,13 @@ public class FilterEditsTests
         // OTP 2 Plus stays on in the card, so the codes are the original's; the reader that takes it holds it off.
         var card = FilterEdits.Card([new OptionEdit("--otp2", "off")]);
 
-        Assert.True(card.Otp2Plus);
-        Assert.Equal("01 05 08 0D 13 19 17", Hex.Format(FilterWrite.CardCodes(card)));
-        Assert.False(FilterWrite.CardResult(card).Otp2Plus);
+        card.Otp2Plus.ShouldBeTrue();
+        Hex.Format(FilterWrite.CardCodes(card)).ShouldBe("01 05 08 0D 13 19 17");
+        FilterWrite.CardResult(card).Otp2Plus.ShouldBeFalse();
 
         // Asking for OTP 2 Plus off too changes nothing the reader takes, so the codes stay the same.
         var both = FilterEdits.Card([new OptionEdit("--otp2", "off"), new OptionEdit("--otp2-plus", "off")]);
-        Assert.Equal(FilterWrite.CardCodes(card), FilterWrite.CardCodes(both));
+        FilterWrite.CardCodes(both).ShouldBe(FilterWrite.CardCodes(card));
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class FilterEditsTests
     {
         var (set, asked) = FilterEdits.Apply(FilterSet.Default, [new OptionEdit("--zero", "on")]);
 
-        Assert.True(set.Zero);
-        Assert.Equal([FilterField.Zero], asked);
+        set.Zero.ShouldBeTrue();
+        asked.ShouldBe([FilterField.Zero]);
     }
 }

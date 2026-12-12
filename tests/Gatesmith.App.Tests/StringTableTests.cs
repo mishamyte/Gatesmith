@@ -17,7 +17,7 @@ public sealed partial class StringTableTests
         var english = Load("Strings.resx");
         var translated = Load($"Strings.{language}.resx");
 
-        Assert.Equal(english.Keys.Order(), translated.Keys.Order());
+        translated.Keys.Order().ShouldBe(english.Keys.Order());
     }
 
     [Theory]
@@ -29,8 +29,7 @@ public sealed partial class StringTableTests
 
         foreach (var (key, text) in english)
         {
-            Assert.True(
-                Placeholders(text).SequenceEqual(Placeholders(translated[key])),
+            Placeholders(text).SequenceEqual(Placeholders(translated[key])).ShouldBeTrue(
                 $"{key}: '{text}' and '{translated[key]}' differ in placeholders");
         }
     }
@@ -43,9 +42,9 @@ public sealed partial class StringTableTests
     {
         foreach (var (key, text) in Load(file))
         {
-            Assert.False(string.IsNullOrWhiteSpace(text), $"{file}: {key} is empty");
-            Assert.DoesNotContain("V15", text, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("Avto", text, StringComparison.OrdinalIgnoreCase);
+            string.IsNullOrWhiteSpace(text).ShouldBeFalse($"{file}: {key} is empty");
+            text.ShouldNotContain("V15", Case.Insensitive);
+            text.ShouldNotContain("Avto", Case.Insensitive);
         }
     }
 
@@ -66,7 +65,7 @@ public sealed partial class StringTableTests
             {
                 var args = Enumerable.Range(0, count).Select(i => (object)$"arg{i}").ToArray();
                 var formatted = string.Format(culture, text, args);
-                Assert.DoesNotContain("{", formatted);
+                formatted.ShouldNotContain("{", Case.Sensitive);
             }
         }
     }
@@ -80,7 +79,7 @@ public sealed partial class StringTableTests
 
         foreach (var (key, text) in english)
         {
-            Assert.True(translated[key] != text, $"{key} is still English in {language}");
+            translated[key].ShouldNotBe(text, $"{key} is still English in {language}");
         }
     }
 
@@ -108,16 +107,17 @@ public sealed partial class StringTableTests
                 {
                     foreach (var node in element.Nodes().OfType<XText>())
                     {
-                        Assert.True(string.IsNullOrWhiteSpace(node.Value), $"{name}: <{element.Name.LocalName}>{node}");
+                        string.IsNullOrWhiteSpace(node.Value).ShouldBeTrue($"{name}: <{element.Name.LocalName}>{node}");
                     }
                 }
 
                 foreach (var a in element.Attributes())
                 {
-                    Assert.True(!AnyTrPattern().IsMatch(a.Value) || ExactTrPattern().IsMatch(a.Value), $"{name}: {a}");
+                    (!AnyTrPattern().IsMatch(a.Value) || ExactTrPattern().IsMatch(a.Value)).ShouldBeTrue(
+                        $"{name}: {a}");
                     var literal = textAttributes.Contains(a.Name.LocalName) && !a.Value.StartsWith('{');
-                    Assert.True(!literal || a.Value is "" or "Gatesmith", $"{name}: {a}");
-                    Assert.False(BindingTextPattern().IsMatch(a.Value), $"{name}: {a}");
+                    (!literal || a.Value is "" or "Gatesmith").ShouldBeTrue($"{name}: {a}");
+                    BindingTextPattern().IsMatch(a.Value).ShouldBeFalse($"{name}: {a}");
                 }
             }
         }
@@ -129,7 +129,7 @@ public sealed partial class StringTableTests
         var keys = Load("Strings.resx").Keys.ToHashSet();
         var used = UsedKeys();
 
-        Assert.Empty(used.Except(keys));
+        used.Except(keys).ShouldBeEmpty();
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed partial class StringTableTests
     {
         var used = UsedKeys();
 
-        Assert.Empty(Load("Strings.resx").Keys.Except(used));
+        Load("Strings.resx").Keys.Except(used).ShouldBeEmpty();
     }
 
     private static Dictionary<string, string> Load(string file) =>

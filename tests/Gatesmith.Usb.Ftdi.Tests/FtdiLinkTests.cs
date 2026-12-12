@@ -22,8 +22,8 @@ public sealed class FtdiLinkTests
             (Ftdi.Reset, 1, 0),
             (Ftdi.Reset, 2, 0),
         ];
-        Assert.Equal(expected, usb.Requests.ToArray());
-        Assert.Equal("usb-test", link.Name);
+        usb.Requests.ToArray().ShouldBe(expected);
+        link.Name.ShouldBe("usb-test");
     }
 
     [Fact]
@@ -31,11 +31,11 @@ public sealed class FtdiLinkTests
     {
         var usb = new FakeUsb { Refuses = Ftdi.SetData };
 
-        var e = Assert.Throws<DeviceException>(() => FtdiLink.Open(usb));
+        var e = Should.Throw<DeviceException>(() => FtdiLink.Open(usb));
 
-        Assert.Equal(ErrorCode.PortError, e.Code);
-        Assert.Contains("8N1", e.Message, StringComparison.Ordinal);
-        Assert.True(usb.Disposed);
+        e.Code.ShouldBe(ErrorCode.PortError);
+        e.Message.ShouldContain("8N1", Case.Sensitive);
+        usb.Disposed.ShouldBeTrue();
     }
 
     [Fact]
@@ -43,10 +43,10 @@ public sealed class FtdiLinkTests
     {
         var usb = new FakeUsb { PacketSize = 2 };
 
-        var e = Assert.Throws<DeviceException>(() => FtdiLink.Open(usb));
+        var e = Should.Throw<DeviceException>(() => FtdiLink.Open(usb));
 
-        Assert.Equal(ErrorCode.PortError, e.Code);
-        Assert.True(usb.Disposed);
+        e.Code.ShouldBe(ErrorCode.PortError);
+        usb.Disposed.ShouldBeTrue();
     }
 
     [Fact]
@@ -54,10 +54,10 @@ public sealed class FtdiLinkTests
     {
         var usb = new FakeUsb { RequestThrows = new InvalidOperationException("device gone") };
 
-        var e = Assert.Throws<DeviceException>(() => FtdiLink.Open(usb));
+        var e = Should.Throw<DeviceException>(() => FtdiLink.Open(usb));
 
-        Assert.Equal(ErrorCode.LinkLost, e.Code);
-        Assert.True(usb.Disposed);
+        e.Code.ShouldBe(ErrorCode.LinkLost);
+        usb.Disposed.ShouldBeTrue();
     }
 
     [Fact]
@@ -75,11 +75,11 @@ public sealed class FtdiLinkTests
         while (got.Count < 64)
         {
             var n = await link.ReadAsync(buffer, Wait, CancellationToken.None);
-            Assert.True(n > 0);
+            n.ShouldBeGreaterThan(0);
             got.AddRange(buffer[..n]);
         }
 
-        Assert.Equal([.. full, 0xA0, 0x55], got);
+        got.ShouldBe([.. full, 0xA0, 0x55]);
     }
 
     [Fact]
@@ -90,8 +90,8 @@ public sealed class FtdiLinkTests
 
         var n = await link.ReadAsync(new byte[8], TimeSpan.FromMilliseconds(150), CancellationToken.None);
 
-        Assert.Equal(0, n);
-        Assert.True(usb.Polls > 0);
+        n.ShouldBe(0);
+        usb.Polls.ShouldBeGreaterThan(0);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class FtdiLinkTests
 
         await link.WriteAsync(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, CancellationToken.None);
 
-        Assert.Equal([1, 2, 3, 4, 5, 6, 7], usb.Written.ToArray());
+        usb.Written.ToArray().ShouldBe([1, 2, 3, 4, 5, 6, 7]);
     }
 
     [Fact]
@@ -112,15 +112,15 @@ public sealed class FtdiLinkTests
         await using var link = FtdiLink.Open(usb);
         usb.Send([0x42]);
         var first = new byte[8];
-        Assert.Equal(1, await link.ReadAsync(first, Wait, CancellationToken.None));
+        (await link.ReadAsync(first, Wait, CancellationToken.None)).ShouldBe(1);
 
         usb.Unplugged = true;
 
-        var read = await Assert.ThrowsAsync<DeviceException>(() => link.ReadAsync(new byte[8], Wait, default));
-        var write = await Assert.ThrowsAsync<DeviceException>(() => link.WriteAsync(new byte[] { 1 }, default));
-        Assert.Equal(ErrorCode.LinkLost, read.Code);
-        Assert.Contains("unplugged", read.Message, StringComparison.Ordinal);
-        Assert.Equal(ErrorCode.LinkLost, write.Code);
+        var read = await Should.ThrowAsync<DeviceException>(() => link.ReadAsync(new byte[8], Wait, default));
+        var write = await Should.ThrowAsync<DeviceException>(() => link.WriteAsync(new byte[] { 1 }, default));
+        read.Code.ShouldBe(ErrorCode.LinkLost);
+        read.Message.ShouldContain("unplugged", Case.Sensitive);
+        write.Code.ShouldBe(ErrorCode.LinkLost);
     }
 
     [Fact]
@@ -130,10 +130,10 @@ public sealed class FtdiLinkTests
         await using var link = FtdiLink.Open(usb);
         usb.Throw();
 
-        var e = await Assert.ThrowsAsync<DeviceException>(() => link.ReadAsync(new byte[8], Wait, default));
+        var e = await Should.ThrowAsync<DeviceException>(() => link.ReadAsync(new byte[8], Wait, default));
 
-        Assert.Equal(ErrorCode.LinkLost, e.Code);
-        Assert.IsType<InvalidOperationException>(e.InnerException);
+        e.Code.ShouldBe(ErrorCode.LinkLost);
+        e.InnerException.ShouldBeOfType<InvalidOperationException>();
     }
 
     [Fact]
@@ -143,10 +143,10 @@ public sealed class FtdiLinkTests
         await using var link = FtdiLink.Open(usb);
         usb.Unplugged = true;
 
-        var e = await Assert.ThrowsAsync<DeviceException>(() => link.WriteAsync(new byte[] { 1, 2 }, default));
+        var e = await Should.ThrowAsync<DeviceException>(() => link.WriteAsync(new byte[] { 1, 2 }, default));
 
-        Assert.Equal(ErrorCode.LinkLost, e.Code);
-        Assert.Empty(usb.Written);
+        e.Code.ShouldBe(ErrorCode.LinkLost);
+        usb.Written.ShouldBeEmpty();
     }
 
     [Fact]
@@ -155,12 +155,12 @@ public sealed class FtdiLinkTests
         var usb = new FakeUsb { WriteChunk = 3, WriteLimit = 3 };
         await using var link = FtdiLink.Open(usb);
 
-        var e = await Assert.ThrowsAsync<DeviceException>(
+        var e = await Should.ThrowAsync<DeviceException>(
             () => link.WriteAsync(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, default));
 
-        Assert.Equal(ErrorCode.LinkLost, e.Code);
-        Assert.Equal([1, 2, 3], usb.Written.ToArray());
-        Assert.Equal(2, usb.BulkOuts);
+        e.Code.ShouldBe(ErrorCode.LinkLost);
+        usb.Written.ToArray().ShouldBe([1, 2, 3]);
+        usb.BulkOuts.ShouldBe(2);
     }
 
     [Fact]
@@ -170,10 +170,10 @@ public sealed class FtdiLinkTests
         var link = FtdiLink.Open(usb);
         await link.DisposeAsync();
 
-        var e = await Assert.ThrowsAsync<DeviceException>(() => link.WriteAsync(new byte[] { 1 }, default));
+        var e = await Should.ThrowAsync<DeviceException>(() => link.WriteAsync(new byte[] { 1 }, default));
 
-        Assert.Equal(ErrorCode.LinkLost, e.Code);
-        Assert.Equal(0, usb.BulkOuts);
+        e.Code.ShouldBe(ErrorCode.LinkLost);
+        usb.BulkOuts.ShouldBe(0);
     }
 
     [Fact]
@@ -185,8 +185,8 @@ public sealed class FtdiLinkTests
         await link.DisposeAsync();
         await link.DisposeAsync();
 
-        Assert.True(usb.Disposed);
-        var e = await Assert.ThrowsAsync<DeviceException>(() => link.ReadAsync(new byte[8], Wait, default));
-        Assert.Equal(ErrorCode.LinkLost, e.Code);
+        usb.Disposed.ShouldBeTrue();
+        var e = await Should.ThrowAsync<DeviceException>(() => link.ReadAsync(new byte[8], Wait, default));
+        e.Code.ShouldBe(ErrorCode.LinkLost);
     }
 }

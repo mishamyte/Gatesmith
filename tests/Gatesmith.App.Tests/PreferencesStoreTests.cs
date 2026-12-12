@@ -11,8 +11,8 @@ public sealed class PreferencesStoreTests
 
         var loaded = Store(temp).Load();
 
-        Assert.Equal(AppPreferences.Default, loaded.Preferences);
-        Assert.Null(loaded.Problem);
+        loaded.Preferences.ShouldBe(AppPreferences.Default);
+        loaded.Problem.ShouldBeNull();
     }
 
     [Theory]
@@ -28,8 +28,8 @@ public sealed class PreferencesStoreTests
 
         store.Save(p);
 
-        Assert.Equal(new LoadedPreferences(p, null), store.Load());
-        Assert.False(File.Exists(store.TemporaryPath));
+        store.Load().ShouldBe(new LoadedPreferences(p, null));
+        File.Exists(store.TemporaryPath).ShouldBeFalse();
     }
 
     [Theory]
@@ -43,10 +43,10 @@ public sealed class PreferencesStoreTests
         var store = Store(temp);
         File.WriteAllText(store.Path, json);
 
-        Assert.Equal(on, store.Load().Preferences.AutoConnect);
+        store.Load().Preferences.AutoConnect.ShouldBe(on);
 
         store.Save(AppPreferences.Default with { AutoConnect = false });
-        Assert.False(store.Load().Preferences.AutoConnect);
+        store.Load().Preferences.AutoConnect.ShouldBeFalse();
     }
 
     /// <summary>Files already on disk hold these words: a renamed word would read as the default.</summary>
@@ -61,10 +61,10 @@ public sealed class PreferencesStoreTests
         var store = Store(temp);
         File.WriteAllText(store.Path, $$"""{"language": "{{word}}", "theme": "dark", "technical": true}""");
 
-        Assert.Equal(new AppPreferences(choice, ThemeChoice.Dark, true), store.Load().Preferences);
+        store.Load().Preferences.ShouldBe(new AppPreferences(choice, ThemeChoice.Dark, true));
 
         store.Save(new AppPreferences(choice, ThemeChoice.Dark, true));
-        Assert.Contains($"\"language\": \"{word}\"", File.ReadAllText(store.Path));
+        File.ReadAllText(store.Path).ShouldContain($"\"language\": \"{word}\"", Case.Sensitive);
     }
 
     [Theory]
@@ -77,10 +77,10 @@ public sealed class PreferencesStoreTests
         var store = Store(temp);
         File.WriteAllText(store.Path, $$"""{"language": "uk", "theme": "{{word}}", "technical": false}""");
 
-        Assert.Equal(new AppPreferences(LanguageChoice.Ukrainian, choice, false), store.Load().Preferences);
+        store.Load().Preferences.ShouldBe(new AppPreferences(LanguageChoice.Ukrainian, choice, false));
 
         store.Save(new AppPreferences(LanguageChoice.Ukrainian, choice, false));
-        Assert.Contains($"\"theme\": \"{word}\"", File.ReadAllText(store.Path));
+        File.ReadAllText(store.Path).ShouldContain($"\"theme\": \"{word}\"", Case.Sensitive);
     }
 
     [Fact]
@@ -98,8 +98,8 @@ public sealed class PreferencesStoreTests
 
         var loaded = store.Load();
 
-        Assert.Equal(AppPreferences.Default, loaded.Preferences);
-        Assert.IsAssignableFrom<IOException>(loaded.Problem);
+        loaded.Preferences.ShouldBe(AppPreferences.Default);
+        loaded.Problem.ShouldBeAssignableTo<IOException>();
     }
 
     [Theory]
@@ -113,8 +113,8 @@ public sealed class PreferencesStoreTests
 
         var loaded = Store(temp).Load();
 
-        Assert.Equal(AppPreferences.Default, loaded.Preferences);
-        Assert.NotNull(loaded.Problem);
+        loaded.Preferences.ShouldBe(AppPreferences.Default);
+        loaded.Problem.ShouldNotBeNull();
     }
 
     [Fact]
@@ -127,8 +127,8 @@ public sealed class PreferencesStoreTests
 
         var loaded = Store(temp).Load();
 
-        Assert.Equal(new AppPreferences(LanguageChoice.System, ThemeChoice.Dark, false), loaded.Preferences);
-        Assert.Null(loaded.Problem);
+        loaded.Preferences.ShouldBe(new AppPreferences(LanguageChoice.System, ThemeChoice.Dark, false));
+        loaded.Problem.ShouldBeNull();
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class PreferencesStoreTests
         File.WriteAllText(temp.File("blocker"), string.Empty);
         var store = new PreferencesStore(Path.Combine(temp.File("blocker"), PreferencesStore.FileName));
 
-        Assert.ThrowsAny<IOException>(() => store.Save(AppPreferences.Default));
+        Should.Throw<IOException>(() => store.Save(AppPreferences.Default));
     }
 
     [Fact]
@@ -151,8 +151,8 @@ public sealed class PreferencesStoreTests
         // The view model reports exactly these two; anything else would be a crash.
         var e = Record.Exception(() => store.Save(AppPreferences.Default));
 
-        Assert.True(e is IOException or UnauthorizedAccessException, e?.ToString());
-        Assert.False(File.Exists(store.TemporaryPath));
+        (e is IOException or UnauthorizedAccessException).ShouldBeTrue(e?.ToString());
+        File.Exists(store.TemporaryPath).ShouldBeFalse();
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed class PreferencesStoreTests
             {
                 var p = new AppPreferences(language, theme, true);
                 store.Save(p);
-                Assert.Equal(p, store.Load().Preferences);
+                store.Load().Preferences.ShouldBe(p);
             }
         }
     }

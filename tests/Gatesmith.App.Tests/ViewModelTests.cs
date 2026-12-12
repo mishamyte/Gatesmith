@@ -22,7 +22,7 @@ public sealed class ViewModelTests
         var apply = typeof(FromView).GetMethod(nameof(FromView.Apply))!;
         foreach (var property in Properties(type).Where(p => p.SetMethod is { IsPublic: true }))
         {
-            Assert.True(Calls(property.SetMethod!, apply), $"{type.Name}.{property.Name}: call FromView.Apply");
+            Calls(property.SetMethod!, apply).ShouldBeTrue($"{type.Name}.{property.Name}: call FromView.Apply");
         }
     }
 
@@ -32,8 +32,7 @@ public sealed class ViewModelTests
     {
         foreach (var property in Properties(type).Where(p => typeof(ICommand).IsAssignableFrom(p.PropertyType)))
         {
-            Assert.True(
-                typeof(IAsyncRelayCommand).IsAssignableFrom(property.PropertyType),
+            typeof(IAsyncRelayCommand).IsAssignableFrom(property.PropertyType).ShouldBeTrue(
                 $"{type.Name}.{property.Name}: make its method async");
         }
     }

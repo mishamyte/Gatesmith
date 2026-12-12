@@ -20,11 +20,11 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
 
         Lay(panel, 500);
 
-        Assert.Equal(new Rect(0, 0, 240, 80), Slot(cards[0]));
-        Assert.Equal(new Rect(260, 0, 240, 80), Slot(cards[1]));
-        Assert.Equal(new Rect(0, 100, 240, 40), Slot(cards[2]));
-        Assert.Equal(new Rect(260, 100, 240, 40), Slot(cards[3]));
-        Assert.Equal(140, panel.DesiredSize.Height);
+        Slot(cards[0]).ShouldBe(new Rect(0, 0, 240, 80));
+        Slot(cards[1]).ShouldBe(new Rect(260, 0, 240, 80));
+        Slot(cards[2]).ShouldBe(new Rect(0, 100, 240, 40));
+        Slot(cards[3]).ShouldBe(new Rect(260, 100, 240, 40));
+        panel.DesiredSize.Height.ShouldBe(140);
     });
 
     [Fact]
@@ -35,8 +35,8 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
 
         Lay(panel, 500);
 
-        Assert.Equal(new Rect(0, 0, 380, 50), Slot(cards[0]));
-        Assert.Equal(new Rect(400, 0, 100, 50), Slot(cards[1]));
+        Slot(cards[0]).ShouldBe(new Rect(0, 0, 380, 50));
+        Slot(cards[1]).ShouldBe(new Rect(400, 0, 100, 50));
     });
 
     [Fact]
@@ -48,13 +48,13 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
 
         Lay(panel, 500);
 
-        Assert.Equal(new Rect(0, 0, 380, 70), Slot(cards[0]));
-        Assert.Equal(new Rect(400, 0, 100, 70), Slot(cards[2]));
+        Slot(cards[0]).ShouldBe(new Rect(0, 0, 380, 70));
+        Slot(cards[2]).ShouldBe(new Rect(400, 0, 100, 70));
 
         cards[2].IsVisible = false;
         Lay(panel, 500);
 
-        Assert.Equal(new Rect(0, 0, 500, 50), Slot(cards[0]));
+        Slot(cards[0]).ShouldBe(new Rect(0, 0, 500, 50));
     });
 
     [Fact]
@@ -65,9 +65,9 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
 
         Lay(panel, 300);
 
-        Assert.Equal(new Rect(0, 0, 300, 50), Slot(cards[0]));
-        Assert.Equal(new Rect(0, 70, 300, 80), Slot(cards[1]));
-        Assert.Equal(150, panel.DesiredSize.Height);
+        Slot(cards[0]).ShouldBe(new Rect(0, 0, 300, 50));
+        Slot(cards[1]).ShouldBe(new Rect(0, 70, 300, 80));
+        panel.DesiredSize.Height.ShouldBe(150);
     });
 
     [Fact]
@@ -78,13 +78,13 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
 
         Lay(panel, 420);
 
-        Assert.Equal(new Rect(0, 0, 300, 80), Slot(cards[0]));
-        Assert.Equal(new Rect(320, 0, 100, 80), Slot(cards[1]));
+        Slot(cards[0]).ShouldBe(new Rect(0, 0, 300, 80));
+        Slot(cards[1]).ShouldBe(new Rect(320, 0, 100, 80));
 
         Lay(panel, 419);
 
-        Assert.Equal(new Rect(0, 0, 419, 50), Slot(cards[0]));
-        Assert.Equal(new Rect(0, 70, 419, 80), Slot(cards[1]));
+        Slot(cards[0]).ShouldBe(new Rect(0, 0, 419, 50));
+        Slot(cards[1]).ShouldBe(new Rect(0, 70, 419, 80));
     });
 
     [Fact]
@@ -92,10 +92,10 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
     {
         var panel = new PairPanel();
 
-        Assert.Throws<ArgumentException>(() => panel.Spacing = -1);
-        Assert.Throws<ArgumentException>(() => panel.SideWidth = double.PositiveInfinity);
-        Assert.Throws<ArgumentException>(() => panel.SideWidth = -1);
-        Assert.Throws<ArgumentException>(() => panel.MainMinWidth = -1);
+        Should.Throw<ArgumentException>(() => panel.Spacing = -1);
+        Should.Throw<ArgumentException>(() => panel.SideWidth = double.PositiveInfinity);
+        Should.Throw<ArgumentException>(() => panel.SideWidth = -1);
+        Should.Throw<ArgumentException>(() => panel.MainMinWidth = -1);
     });
 
     [Fact]
@@ -106,8 +106,8 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
 
         Lay(strip, 300);
 
-        Assert.Equal([0, 100, 200], tabs.Select(t => Slot(t).X));
-        Assert.All(tabs, t => Assert.Equal(100, Slot(t).Width));
+        tabs.Select(t => Slot(t).X).ShouldBe([0, 100, 200]);
+        tabs.ShouldAllBe(t => Slot(t).Width == 100);
     });
 
     [Fact]
@@ -118,8 +118,8 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
 
         Lay(strip, 300);
 
-        Assert.Equal([150, 75, 75], tabs.Select(t => Slot(t).Width));
-        Assert.Equal([0, 150, 225], tabs.Select(t => Slot(t).X));
+        tabs.Select(t => Slot(t).Width).ShouldBe([150, 75, 75]);
+        tabs.Select(t => Slot(t).X).ShouldBe([0, 150, 225]);
     });
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
 
         Lay(strip, 150);
 
-        Assert.Equal([100, 50], tabs.Select(t => Slot(t).Width));
+        tabs.Select(t => Slot(t).Width).ShouldBe([100, 50]);
     });
 
     [Fact]
@@ -142,12 +142,12 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
 
         Lay(strip, 300);
 
-        Assert.Equal([0, 150], new[] { tabs[0], tabs[2] }.Select(t => Slot(t).X));
-        Assert.Equal(150, Slot(tabs[2]).Width);
+        new[] { tabs[0], tabs[2] }.Select(t => Slot(t).X).ShouldBe([0, 150]);
+        Slot(tabs[2]).Width.ShouldBe(150);
 
         var empty = new TabStrip();
         empty.Measure(Size.Infinity);
-        Assert.Equal(default, empty.DesiredSize);
+        empty.DesiredSize.ShouldBe(default);
     });
 
     private static Border[] Cards(Panel panel, params double[] heights)

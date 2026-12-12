@@ -46,10 +46,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp);
         ShowFirmware(window);
 
-        Assert.True(Named<NoticeCard>(window, "NotConnected").IsEffectivelyVisible);
+        Named<NoticeCard>(window, "NotConnected").IsEffectivelyVisible.ShouldBeTrue();
         Click(window, Named<Button>(window, "GoToReader"));
 
-        Assert.Same(vm.ReaderNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.ReaderNav.Page);
     });
 
     [Fact]
@@ -59,43 +59,43 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         var flasher = new FakeFlasher { PauseAt = 118, Becomes = (sim, "10 00 00 01") };
         var (window, vm) = Chosen(temp, flasher, sim);
 
-        Assert.Equal("This file fits your reader", Said(window, "Verdict"));
-        Assert.Equal(["ok"], Marks(window, "Verdict"));
-        Assert.Equal("mii_mfi_0_0_16.rom", Named<TextBlock>(window, "FileName").Text);
-        Assert.Equal("Matrix-II MF-I", Named<TextBlock>(window, "MadeFor").Text);
-        Assert.Equal("1 Feb 2019", Named<TextBlock>(window, "Built").Text);
-        Assert.EndsWith("It takes about 2 min.", Named<TextBlock>(window, "Estimate").Text);
-        Assert.False(Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible);
+        Said(window, "Verdict").ShouldBe("This file fits your reader");
+        Marks(window, "Verdict").ShouldBe(["ok"]);
+        Named<TextBlock>(window, "FileName").Text.ShouldBe("mii_mfi_0_0_16.rom");
+        Named<TextBlock>(window, "MadeFor").Text.ShouldBe("Matrix-II MF-I");
+        Named<TextBlock>(window, "Built").Text.ShouldBe("1 Feb 2019");
+        Named<TextBlock>(window, "Estimate").Text.ShouldEndWith("It takes about 2 min.", Case.Sensitive);
+        Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible.ShouldBeFalse();
         Snapshot(window, "Light-English-firmware-file");
 
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        Assert.Equal("Sending the new firmware", Named<TextBlock>(window, "StageText").Text);
-        Assert.Equal("Part 118 of 224", Named<TextBlock>(window, "PartText").Text);
-        Assert.Equal("Elapsed 1:05", Named<TextBlock>(window, "ElapsedText").Text);
-        Assert.Equal("Time left about 1:00", Named<TextBlock>(window, "TimeLeft").Text);
-        Assert.Equal("52%", Named<TextBlock>(window, "PercentText").Text);
-        Assert.True(Named<Button>(window, "Stop").IsEffectivelyVisible);
-        Assert.True(vm.Reader.IsBusy);
+        Named<TextBlock>(window, "StageText").Text.ShouldBe("Sending the new firmware");
+        Named<TextBlock>(window, "PartText").Text.ShouldBe("Part 118 of 224");
+        Named<TextBlock>(window, "ElapsedText").Text.ShouldBe("Elapsed 1:05");
+        Named<TextBlock>(window, "TimeLeft").Text.ShouldBe("Time left about 1:00");
+        Named<TextBlock>(window, "PercentText").Text.ShouldBe("52%");
+        Named<Button>(window, "Stop").IsEffectivelyVisible.ShouldBeTrue();
+        vm.Reader.IsBusy.ShouldBeTrue();
         Snapshot(window, "Light-English-firmware-progress");
 
         flasher.Resume();
         Dispatch();
 
-        Assert.Equal("Firmware updated", Said(window, "ResultTitle"));
-        Assert.Equal(["ok"], Marks(window, "ResultTitle"));
-        Assert.Equal("Your reader now runs firmware 0.0.16.", Named<TextBlock>(window, "ResultText").Text);
-        Assert.Equal(MatrixFile.Bytes, Assert.Single(flasher.Sent).Stream.ToArray());
-        Assert.All(Page(vm).Stages, s => Assert.Equal(StepState.Done, s.State));
+        Said(window, "ResultTitle").ShouldBe("Firmware updated");
+        Marks(window, "ResultTitle").ShouldBe(["ok"]);
+        Named<TextBlock>(window, "ResultText").Text.ShouldBe("Your reader now runs firmware 0.0.16.");
+        flasher.Sent.ShouldHaveSingleItem().Stream.ToArray().ShouldBe(MatrixFile.Bytes);
+        Page(vm).Stages.ShouldAllBe(s => s.State == StepState.Done);
         Snapshot(window, "Light-English-firmware-done");
         vm.Reader.ReadAsync().GetAwaiter().GetResult();
         Dispatch();
-        Assert.Equal("Firmware updated", Said(window, "ResultTitle"));
+        Said(window, "ResultTitle").ShouldBe("Firmware updated");
 
         Click(window, Named<Button>(window, "BackToReader"));
-        Assert.Same(vm.ReaderNav.Page, vm.Current);
-        Assert.Equal("Firmware 0.0.16", Named<TextBlock>(window, "Firmware").Text);
+        vm.Current.ShouldBeSameAs(vm.ReaderNav.Page);
+        Named<TextBlock>(window, "Firmware").Text.ShouldBe("Firmware 0.0.16");
     });
 
     [Fact]
@@ -108,12 +108,11 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        Assert.Equal("Firmware updated", Said(window, "ResultTitle"));
-        Assert.Empty(Marks(window, "ResultTitle"));
-        Assert.Equal(
-            "Read the reader again to see the firmware it runs now.", Named<TextBlock>(window, "ResultText").Text);
-        Assert.Equal(StepState.Failed, Page(vm).Stages[^1].State);
-        Assert.NotNull(Named<TextBlock>(window, "Problem").Text);
+        Said(window, "ResultTitle").ShouldBe("Firmware updated");
+        Marks(window, "ResultTitle").ShouldBeEmpty();
+        Named<TextBlock>(window, "ResultText").Text.ShouldBe("Read the reader again to see the firmware it runs now.");
+        Page(vm).Stages[^1].State.ShouldBe(StepState.Failed);
+        Named<TextBlock>(window, "Problem").Text.ShouldNotBeNull();
     });
 
     [Fact]
@@ -128,9 +127,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Connect"));
 
         var plate = Named<Faceplate>(window, "Faceplate");
-        Assert.Equal("Waiting in update mode", plate.Status);
-        Assert.True(plate.IsWaiting);
-        Assert.True(Named<NoticeCard>(window, "Note").IsEffectivelyVisible);
+        plate.Status.ShouldBe("Waiting in update mode");
+        plate.IsWaiting.ShouldBeTrue();
+        Named<NoticeCard>(window, "Note").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -138,35 +137,36 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm, flasher) = Stopped(temp);
 
-        Assert.Equal("Update stopped", Said(window, "ResultTitle"));
-        Assert.Empty(Marks(window, "ResultTitle"));
-        Assert.StartsWith("The reader may wait in update mode", Named<TextBlock>(window, "ResultText").Text);
-        Assert.EndsWith("Start the update again.", Named<TextBlock>(window, "ResultText").Text);
-        Assert.True(vm.Reader.IsStale);
+        Said(window, "ResultTitle").ShouldBe("Update stopped");
+        Marks(window, "ResultTitle").ShouldBeEmpty();
+        Named<TextBlock>(window, "ResultText").Text.ShouldStartWith(
+            "The reader may wait in update mode", Case.Sensitive);
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith("Start the update again.", Case.Sensitive);
+        vm.Reader.IsStale.ShouldBeTrue();
         Snapshot(window, "Light-English-firmware-stopped");
         ShowReader(window);
-        Assert.StartsWith("An update did not finish", Named<NoticeCard>(window, "Note").Text);
+        Named<NoticeCard>(window, "Note").Text.ShouldStartWith("An update did not finish", Case.Sensitive);
 
         // The faceplate's light waits, and the note leads back to the update.
         var plate = Named<Faceplate>(window, "Faceplate");
-        Assert.Equal("Waiting in update mode", plate.Status);
-        Assert.True(plate.IsWaiting);
-        Assert.Contains("warn", Named<NoticeCard>(window, "Note").Classes);
-        Assert.False(Named<Button>(window, "NoteReadAgain").IsEffectivelyVisible);
+        plate.Status.ShouldBe("Waiting in update mode");
+        plate.IsWaiting.ShouldBeTrue();
+        Named<NoticeCard>(window, "Note").Classes.ShouldContain("warn");
+        Named<Button>(window, "NoteReadAgain").IsEffectivelyVisible.ShouldBeFalse();
         Click(window, Named<Button>(window, "FinishUpdate"));
-        Assert.Same(vm.FirmwareNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
 
         Click(window, Named<Button>(window, "Again"));
-        Assert.True(Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible);
-        Assert.False(Shows(window, "Stale"));
-        Assert.Equal("This file fits your reader", Said(window, "Verdict"));
+        Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible.ShouldBeTrue();
+        Shows(window, "Stale").ShouldBeFalse();
+        Said(window, "Verdict").ShouldBe("This file fits your reader");
         flasher.PauseAt = null;
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        Assert.Equal("Firmware updated", Said(window, "ResultTitle"));
-        Assert.Equal(2, flasher.Sent.Count);
-        Assert.Equal(ReaderState.Current, vm.Reader.State);
+        Said(window, "ResultTitle").ShouldBe("Firmware updated");
+        flasher.Sent.Count.ShouldBe(2);
+        vm.Reader.State.ShouldBe(ReaderState.Current);
     });
 
     [Fact]
@@ -179,8 +179,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        Assert.Equal("Update failed", Said(window, "ResultTitle"));
-        Assert.EndsWith("Start the update again.", Named<TextBlock>(window, "ResultText").Text);
+        Said(window, "ResultTitle").ShouldBe("Update failed");
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith("Start the update again.", Case.Sensitive);
     });
 
     [Theory]
@@ -195,11 +195,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         vm.Reader.ReadAsync().GetAwaiter().GetResult();
         Dispatch();
 
-        Assert.Null(Said(window, "ResultTitle"));
-        Assert.Equal(ReaderState.Current, vm.Reader.State);
-        Assert.Equal(
-            another ? "This file is for Matrix-II MF-I" : "This file fits your reader",
-            Said(window, "Verdict"));
+        Said(window, "ResultTitle").ShouldBeNull();
+        vm.Reader.State.ShouldBe(ReaderState.Current);
+        Said(window, "Verdict").ShouldBe(another ? "This file is for Matrix-II MF-I" : "This file fits your reader");
     });
 
     [Fact]
@@ -211,9 +209,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        Assert.Equal("Update failed", Said(window, "ResultTitle"));
-        Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
-        Assert.Null(vm.Reader.Port);
+        Said(window, "ResultTitle").ShouldBe("Update failed");
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith(StuckEnding, Case.Sensitive);
+        vm.Reader.Port.ShouldBeNull();
     });
 
     [Fact]
@@ -224,10 +222,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         vm.Reader.DisconnectAsync().GetAwaiter().GetResult();
         Dispatch();
 
-        Assert.Equal("Update stopped", Said(window, "ResultTitle"));
-        Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
-        Assert.False(Named<Button>(window, "Again").IsEffectivelyVisible);
-        Assert.True(Named<Button>(window, "BackToReader").IsEffectivelyVisible);
+        Said(window, "ResultTitle").ShouldBe("Update stopped");
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith(StuckEnding, Case.Sensitive);
+        Named<Button>(window, "Again").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Button>(window, "BackToReader").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -243,18 +241,18 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
             .GetAwaiter().GetResult();
         Dispatch();
 
-        Assert.NotNull(vm.Reader.RecordProblem);
-        Assert.Equal(ReaderState.UpdateModeStuck, vm.Reader.State);
-        Assert.EndsWith(StuckEnding, Named<TextBlock>(window, "ResultText").Text);
-        Assert.False(Named<Button>(window, "Again").IsEffectivelyVisible);
+        vm.Reader.RecordProblem.ShouldNotBeNull();
+        vm.Reader.State.ShouldBe(ReaderState.UpdateModeStuck);
+        Named<TextBlock>(window, "ResultText").Text.ShouldEndWith(StuckEnding, Case.Sensitive);
+        Named<Button>(window, "Again").IsEffectivelyVisible.ShouldBeFalse();
         Click(window, Named<Button>(window, "BackToReader"));
-        Assert.EndsWith(StuckEnding, Named<NoticeCard>(window, "Note").Text);
-        Assert.False(Named<Button>(window, "FinishUpdate").IsEffectivelyVisible);
+        Named<NoticeCard>(window, "Note").Text.ShouldEndWith(StuckEnding, Case.Sensitive);
+        Named<Button>(window, "FinishUpdate").IsEffectivelyVisible.ShouldBeFalse();
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
-        Assert.False(Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible);
-        Assert.NotNull(Named<TextBlock>(window, "RecordProblem").Text);
-        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Named<NoticeCard>(window, "InUpdateMode").IsEffectivelyVisible.ShouldBeFalse();
+        Named<TextBlock>(window, "RecordProblem").Text.ShouldNotBeNull();
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
     });
 
     [Fact]
@@ -265,12 +263,12 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        Assert.Equal("Waiting for the reader to restart", Named<TextBlock>(window, "StageText").Text);
-        Assert.False(Named<Button>(window, "Stop").IsEffectivelyVisible);
+        Named<TextBlock>(window, "StageText").Text.ShouldBe("Waiting for the reader to restart");
+        Named<Button>(window, "Stop").IsEffectivelyVisible.ShouldBeFalse();
 
         flasher.Resume();
         Dispatch();
-        Assert.Equal("Firmware updated", Said(window, "ResultTitle"));
+        Said(window, "ResultTitle").ShouldBe("Firmware updated");
     });
 
     [Fact]
@@ -283,9 +281,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
 
-        Assert.Equal("This file fits your reader", Said(window, "Verdict"));
-        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
-        Assert.StartsWith("Changes are off for this connection", Named<TextBlock>(window, "RecordProblem").Text);
+        Said(window, "Verdict").ShouldBe("This file fits your reader");
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
+        Named<TextBlock>(window, "RecordProblem").Text.ShouldStartWith(
+            "Changes are off for this connection", Case.Sensitive);
     });
 
     [Fact]
@@ -295,19 +294,17 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        Assert.Equal("Update failed", Said(window, "ResultTitle"));
-        Assert.Equal(["bad"], Marks(window, "ResultTitle"));
-        Assert.Equal(
-            "The reader stopped answering or refused a part", Named<TextBlock>(window, "ResultProblem").Text);
-        Assert.Equal(ReaderState.UpdateMode, vm.Reader.State);
-        Assert.True(vm.Reader.IsStale);
+        Said(window, "ResultTitle").ShouldBe("Update failed");
+        Marks(window, "ResultTitle").ShouldBe(["bad"]);
+        Named<TextBlock>(window, "ResultProblem").Text.ShouldBe("The reader stopped answering or refused a part");
+        vm.Reader.State.ShouldBe(ReaderState.UpdateMode);
+        vm.Reader.IsStale.ShouldBeTrue();
         ShowPreferences(window);
         Click(window, Technical(window));
         ShowFirmware(window);
 
-        Assert.Equal(
-            "The reader stopped answering or refused a part (no reply to record 112)",
-            Named<TextBlock>(window, "ResultProblem").Text);
+        Named<TextBlock>(window, "ResultProblem").Text.ShouldBe(
+            "The reader stopped answering or refused a part (no reply to record 112)");
     });
 
     [Fact]
@@ -315,9 +312,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     {
         var (window, _) = Chosen(temp, new FakeFlasher(), new SimReader(SimReader.Cpz2), Cpz2File);
 
-        Assert.Equal("This file fits your reader", Said(window, "Verdict"));
-        Assert.Equal("CP-Z-2 MF-I", Named<TextBlock>(window, "MadeFor").Text);
-        Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Said(window, "Verdict").ShouldBe("This file fits your reader");
+        Named<TextBlock>(window, "MadeFor").Text.ShouldBe("CP-Z-2 MF-I");
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeTrue();
     });
 
     [Fact]
@@ -326,16 +323,15 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         var flasher = new FakeFlasher();
         var (window, _) = Chosen(temp, flasher, new SimReader(SimReader.Cpz2), SmallCpz2File);
 
-        Assert.Equal("This file may be for another reader", Said(window, "Verdict"));
-        Assert.Empty(Marks(window, "Verdict"));
-        Assert.StartsWith(
-            "Files for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I carry",
-            Named<TextBlock>(window, "VerdictHelp").Text);
+        Said(window, "Verdict").ShouldBe("This file may be for another reader");
+        Marks(window, "Verdict").ShouldBeEmpty();
+        Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith(
+            "Files for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I carry", Case.Sensitive);
 
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
-        Assert.Equal("Firmware updated", Said(window, "ResultTitle"));
-        Assert.Single(flasher.Sent);
+        Said(window, "ResultTitle").ShouldBe("Firmware updated");
+        flasher.Sent.ShouldHaveSingleItem();
     });
 
     [Fact]
@@ -349,36 +345,37 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
 
-        Assert.StartsWith("This file is for Matrix-III NFC", Said(window, "Verdict"));
-        Assert.Equal(["bad"], Marks(window, "Verdict"));
-        Assert.StartsWith("Your reader is a CP-Z-2 MF-I", Named<TextBlock>(window, "VerdictHelp").Text);
-        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
-        Assert.Null(Named<TextBlock>(window, "Estimate").Text);
+        Said(window, "Verdict").ShouldStartWith("This file is for Matrix-III NFC", Case.Sensitive);
+        Marks(window, "Verdict").ShouldBe(["bad"]);
+        Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith("Your reader is a CP-Z-2 MF-I", Case.Sensitive);
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
+        Named<TextBlock>(window, "Estimate").Text.ShouldBeNull();
         Snapshot(window, "Light-English-firmware-other");
 
         platform.Firmware = new("notes.rom", [1, 2, 3]);
         Click(window, Named<Button>(window, "ChooseFile"));
-        Assert.Equal("This isn't a firmware file Gatesmith can read", Said(window, "Verdict"));
-        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Said(window, "Verdict").ShouldBe("This isn't a firmware file Gatesmith can read");
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
 
         platform.Firmware = new("cut.rom", FakeFlasher.File(MatrixBanner, 133));
         Click(window, Named<Button>(window, "ChooseFile"));
-        Assert.Equal("This file looks damaged or cut short", Said(window, "Verdict"));
-        Assert.StartsWith("Download the firmware again", Named<TextBlock>(window, "VerdictHelp").Text);
+        Said(window, "Verdict").ShouldBe("This file looks damaged or cut short");
+        Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith("Download the firmware again", Case.Sensitive);
 
         platform.Firmware = new("huge.rom", FakeFlasher.File(MatrixBanner, 40_000 * 132));
         Click(window, Named<Button>(window, "ChooseFile"));
         Dispatch();
-        Assert.Equal("This isn't a firmware file Gatesmith can read", Said(window, "Verdict"));
+        Said(window, "Verdict").ShouldBe("This isn't a firmware file Gatesmith can read");
 
         platform.FirmwareFails = new IOException("locked");
         Click(window, Named<Button>(window, "ChooseFile"));
         Dispatch();
-        Assert.Equal("The file could not be read", Said(window, "Verdict"));
-        Assert.StartsWith("Close the file in other programs", Named<TextBlock>(window, "VerdictHelp").Text);
+        Said(window, "Verdict").ShouldBe("The file could not be read");
+        Named<TextBlock>(window, "VerdictHelp").Text.ShouldStartWith(
+            "Close the file in other programs", Case.Sensitive);
 
         Click(window, Named<Button>(window, "Clear"));
-        Assert.False(Named<Border>(window, "FileCard").IsEffectivelyVisible);
+        Named<Border>(window, "FileCard").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -386,9 +383,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     {
         var (window, _) = Chosen(temp, null);
 
-        Assert.Equal("This file fits your reader", Said(window, "Verdict"));
-        Assert.True(Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible);
-        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Said(window, "Verdict").ShouldBe("This file fits your reader");
+        Named<TextBlock>(window, "NotAvailable").IsEffectivelyVisible.ShouldBeTrue();
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
     });
 
     [Fact]
@@ -398,30 +395,30 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         var (window, vm, _) = Connect(temp, null, platform, new FakeFlasher { PauseAt = 10 });
         ShowFirmware(window);
         Click(window, Named<Button>(window, "ChooseFile"));
-        Assert.Empty(platform.Awake);
+        platform.Awake.ShouldBeEmpty();
 
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        Assert.Equal([true], platform.Awake);
-        Assert.True(PressBack(window));
+        platform.Awake.ShouldBe([true]);
+        PressBack(window).ShouldBeTrue();
         Dispatch();
-        Assert.Same(vm.FirmwareNav.Page, vm.Current);
-        Assert.True(vm.Reader.IsFlashing);
+        vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
+        vm.Reader.IsFlashing.ShouldBeTrue();
 
         // Preferences opened during the update: back goes back to the update.
         ShowPreferences(window);
-        Assert.True(vm.ShowsPreferences);
-        Assert.True(PressBack(window));
+        vm.ShowsPreferences.ShouldBeTrue();
+        PressBack(window).ShouldBeTrue();
         Dispatch();
-        Assert.Same(vm.FirmwareNav.Page, vm.Current);
-        Assert.True(vm.Reader.IsFlashing);
+        vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
+        vm.Reader.IsFlashing.ShouldBeTrue();
 
         Click(window, Named<Button>(window, "Stop"));
         Dispatch();
 
-        Assert.Equal([true, false], platform.Awake);
-        Assert.False(PressBack(window));
+        platform.Awake.ShouldBe([true, false]);
+        PressBack(window).ShouldBeFalse();
     });
 
     /// <summary>The screen may sleep again however an update ends: done, failed, or with the link lost.</summary>
@@ -445,8 +442,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
 
-        Assert.False(vm.Reader.IsFlashing);
-        Assert.Equal([true, false], platform.Awake);
+        vm.Reader.IsFlashing.ShouldBeFalse();
+        platform.Awake.ShouldBe([true, false]);
     });
 
     [Fact]
@@ -459,13 +456,13 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
 
         window.Close();
         Dispatch();
-        Assert.False(closed);
-        Assert.True(question.IsEffectivelyVisible);
+        closed.ShouldBeFalse();
+        question.IsEffectivelyVisible.ShouldBeTrue();
         Snapshot(window, "Light-English-close-question");
 
         Click(window, Named<Button>(window, "KeepUpdating"));
-        Assert.False(question.IsEffectivelyVisible);
-        Assert.True(vm.Reader.IsFlashing);
+        question.IsEffectivelyVisible.ShouldBeFalse();
+        vm.Reader.IsFlashing.ShouldBeTrue();
 
         window.Close();
         Dispatch();
@@ -473,10 +470,10 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
         Dispatch();
 
-        Assert.True(closed);
-        Assert.False(busyAtClose);
-        Assert.Equal(ReaderState.UpdateMode, vm.Reader.State);
-        Assert.Equal("stopped", LastFirmwareStep(temp).Text);
+        closed.ShouldBeTrue();
+        busyAtClose.ShouldBeFalse();
+        vm.Reader.State.ShouldBe(ReaderState.UpdateMode);
+        LastFirmwareStep(temp).Text.ShouldBe("stopped");
     });
 
     [Fact]
@@ -500,12 +497,12 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         Dispatch();
         Dispatch();
 
-        Assert.True(waiting);
-        Assert.False(buttons);
-        Assert.True(openWhileFinishing);
-        Assert.True(closed);
-        Assert.Equal(ReaderState.Current, vm.Reader.State);
-        Assert.Equal(WriteOutcome.Applied, LastFirmwareStep(temp).Outcome);
+        waiting.ShouldBeTrue();
+        buttons.ShouldBeFalse();
+        openWhileFinishing.ShouldBeTrue();
+        closed.ShouldBeTrue();
+        vm.Reader.State.ShouldBe(ReaderState.Current);
+        LastFirmwareStep(temp).Outcome.ShouldBe(WriteOutcome.Applied);
     });
 
     [Fact]
@@ -525,9 +522,9 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         window.Close();
         Dispatch();
 
-        Assert.True(asked);
-        Assert.False(stillAsked);
-        Assert.True(closed);
+        asked.ShouldBeTrue();
+        stillAsked.ShouldBeFalse();
+        closed.ShouldBeTrue();
     });
 
     [Theory]
@@ -542,8 +539,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         window.Close();
         Dispatch();
 
-        Assert.True(closed);
-        Assert.False(Named<Border>(window, "CloseQuestion").IsEffectivelyVisible);
+        closed.ShouldBeTrue();
+        Named<Border>(window, "CloseQuestion").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     private static FirmwarePageViewModel Page(MainViewModel vm) => (FirmwarePageViewModel)vm.FirmwareNav.Page;
@@ -552,7 +549,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     private static SessionStep LastFirmwareStep(TempFolder temp)
     {
         var store = new SessionStore(temp.Path);
-        return store.Load(Assert.Single(store.List()).Id).Steps.Last(s => s.Write == WriteKind.Firmware);
+        return store.Load(store.List().ShouldHaveSingleItem().Id).Steps.Last(s => s.Write == WriteKind.Firmware);
     }
 
     /// <summary>

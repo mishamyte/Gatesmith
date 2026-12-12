@@ -12,7 +12,7 @@ public sealed class FtdiTests
     [InlineData(1_500_000, 0x0002, 0)]
     [InlineData(183, 0xFFFF, 1)]
     public void Divisor_matches_libftdi(int baud, int value, int index) =>
-        Assert.Equal(((ushort)value, (ushort)index), Ftdi.Divisor(baud));
+        Ftdi.Divisor(baud).ShouldBe(((ushort)value, (ushort)index));
 
     [Fact]
     public void Payload_drops_the_status_bytes_of_every_packet()
@@ -27,12 +27,12 @@ public sealed class FtdiTests
 
         var n = Ftdi.Payload(transfer, 64, target);
 
-        Assert.Equal(62 + 62 + 3, n);
+        n.ShouldBe(62 + 62 + 3);
         byte[] expected =
             [.. Enumerable.Repeat((byte)0xAA, 62), .. Enumerable.Repeat((byte)0xBB, 62), 0xCC, 0xCC, 0xCC];
-        Assert.Equal(expected, target[..n]);
+        target[..n].ShouldBe(expected);
     }
 
     [Fact]
-    public void Payload_of_status_alone_is_empty() => Assert.Equal(0, Ftdi.Payload([0x01, 0x60], 64, new byte[2]));
+    public void Payload_of_status_alone_is_empty() => Ftdi.Payload([0x01, 0x60], 64, new byte[2]).ShouldBe(0);
 }

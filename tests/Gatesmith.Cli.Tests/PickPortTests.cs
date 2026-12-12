@@ -13,7 +13,7 @@ public class PickPortTests
     [Fact]
     public void The_only_FTDI_converter_is_picked()
     {
-        Assert.Same(Z397, Run.PickPort([Proxmark, Z397, Bluetooth], null, anyPort: false));
+        Run.PickPort([Proxmark, Z397, Bluetooth], null, anyPort: false).ShouldBeSameAs(Z397);
     }
 
     [Theory]
@@ -23,8 +23,8 @@ public class PickPortTests
     {
         SerialPortInfo[] ports = two ? [Z397, OtherFtdi] : [Proxmark, Bluetooth];
 
-        var e = Assert.Throws<ArgumentException>(() => Run.PickPort(ports, null, anyPort: false));
-        Assert.Contains(message, e.Message, StringComparison.Ordinal);
+        var e = Should.Throw<ArgumentException>(() => Run.PickPort(ports, null, anyPort: false));
+        e.Message.ShouldContain(message, Case.Sensitive);
     }
 
     [Theory]
@@ -33,13 +33,14 @@ public class PickPortTests
     [InlineData("COM99")]
     public void A_named_port_that_is_not_FTDI_is_refused_without_any_port(string name)
     {
-        Assert.Throws<ArgumentException>(() => Run.PickPort([Proxmark, Z397, Bluetooth], name, anyPort: false));
-        Assert.Equal(name, Run.PickPort([Proxmark, Z397, Bluetooth], name, anyPort: true).Name, ignoreCase: true);
+        Should.Throw<ArgumentException>(() => Run.PickPort([Proxmark, Z397, Bluetooth], name, anyPort: false));
+        Run.PickPort([Proxmark, Z397, Bluetooth], name, anyPort: true).Name.ShouldBe(
+            name, StringCompareShould.IgnoreCase);
     }
 
     [Fact]
     public void A_named_FTDI_port_is_used_whatever_its_case()
     {
-        Assert.Same(OtherFtdi, Run.PickPort([Z397, OtherFtdi], "com14", anyPort: false));
+        Run.PickPort([Z397, OtherFtdi], "com14", anyPort: false).ShouldBeSameAs(OtherFtdi);
     }
 }

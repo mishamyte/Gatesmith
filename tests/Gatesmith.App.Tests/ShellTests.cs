@@ -39,9 +39,9 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm) = Open(temp);
 
-        Assert.Same(vm.ReaderNav.Page, vm.Current);
-        Assert.Equal(["ReaderButton"], Checked(window));
-        Assert.Equal("Reader", Title(window));
+        vm.Current.ShouldBeSameAs(vm.ReaderNav.Page);
+        Checked(window).ShouldBe(["ReaderButton"]);
+        Title(window).ShouldBe("Reader");
     });
 
     [Fact]
@@ -55,8 +55,8 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Resize(window, 400);
         Click(window, Named<Button>(window, "ClosePreferences"));
 
-        Assert.Same(vm.FiltersNav.Page, vm.Current);
-        Assert.True(Named<Button>(window, "PreferencesGear").IsEffectivelyVisible);
+        vm.Current.ShouldBeSameAs(vm.FiltersNav.Page);
+        Named<Button>(window, "PreferencesGear").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -67,45 +67,45 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         // A phone's size: the desktop window itself never gets this narrow.
         Resize(window, 400);
 
-        Assert.False(Named<Border>(window, "Sidebar").IsEffectivelyVisible);
-        Assert.True(Named<Border>(window, "TabBar").IsEffectivelyVisible);
-        Assert.True(Named<RadioButton>(window, "ReaderTab").IsChecked);
+        Named<Border>(window, "Sidebar").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Border>(window, "TabBar").IsEffectivelyVisible.ShouldBeTrue();
+        Named<RadioButton>(window, "ReaderTab").IsChecked.ShouldBe(true);
         Snapshot(window, "Light-English-compact-reader");
 
         Click(window, Named<RadioButton>(window, "SettingsTab"));
-        Assert.Same(vm.SettingsNav.Page, vm.Current);
-        Assert.Equal(["SettingsButton"], Checked(window));
+        vm.Current.ShouldBeSameAs(vm.SettingsNav.Page);
+        Checked(window).ShouldBe(["SettingsButton"]);
 
         Click(window, Named<RadioButton>(window, "FiltersTab"));
-        Assert.Same(vm.FiltersNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.FiltersNav.Page);
 
         // The top bar's gear opens Preferences; its cross goes back to the page it was opened from.
         Click(window, Named<Button>(window, "PreferencesGear"));
-        Assert.Same(vm.Preferences, vm.Current);
-        Assert.False(Named<RadioButton>(window, "FiltersTab").IsChecked);
-        Assert.False(Named<Button>(window, "PreferencesGear").IsEffectivelyVisible);
+        vm.Current.ShouldBeSameAs(vm.Preferences);
+        Named<RadioButton>(window, "FiltersTab").IsChecked.ShouldBe(false);
+        Named<Button>(window, "PreferencesGear").IsEffectivelyVisible.ShouldBeFalse();
         Click(window, Named<Button>(window, "ClosePreferences"));
-        Assert.Same(vm.FiltersNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.FiltersNav.Page);
         Click(window, Named<Button>(window, "PreferencesGear"));
-        Assert.Same(vm.Preferences, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.Preferences);
 
         // Stacked cards keep their own heights: the theme card is shorter than the language card.
         var pair = window.GetVisualDescendants().OfType<PairPanel>().Single(p => p.IsEffectivelyVisible);
         var (language, theme) = (pair.Children[0].Bounds, pair.Children[1].Bounds);
-        Assert.True(pair.Stacked);
-        Assert.True(theme.Height < language.Height);
-        Assert.True(theme.Top > language.Bottom);
+        pair.Stacked.ShouldBeTrue();
+        theme.Height.ShouldBeLessThan(language.Height);
+        theme.Top.ShouldBeGreaterThan(language.Bottom);
 
         window.Width = 1180;
         Dispatcher.UIThread.RunJobs();
-        Assert.True(Named<Border>(window, "Sidebar").IsEffectivelyVisible);
-        Assert.False(Named<Border>(window, "TabBar").IsEffectivelyVisible);
+        Named<Border>(window, "Sidebar").IsEffectivelyVisible.ShouldBeTrue();
+        Named<Border>(window, "TabBar").IsEffectivelyVisible.ShouldBeFalse();
 
         // Side by side, a pair is as tall as its taller card.
         (language, theme) = (pair.Children[0].Bounds, pair.Children[1].Bounds);
-        Assert.False(pair.Stacked);
-        Assert.Equal(language.Height, theme.Height);
-        Assert.Equal(language.Top, theme.Top);
+        pair.Stacked.ShouldBeFalse();
+        theme.Height.ShouldBe(language.Height);
+        theme.Top.ShouldBe(language.Top);
     });
 
     /// <summary>A small phone, 360 wide: each tab's label fits its tab in every language.</summary>
@@ -125,8 +125,8 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
                     FontWeight = label.FontWeight,
                 };
                 whole.Measure(Size.Infinity);
-                Assert.True(
-                    whole.DesiredSize.Width <= tab.Bounds.Width - tab.Padding.Left - tab.Padding.Right,
+                whole.DesiredSize.Width.ShouldBeLessThanOrEqualTo(
+                    tab.Bounds.Width - tab.Padding.Left - tab.Padding.Right,
                     $"{language} {label.Text}: {whole.DesiredSize.Width:0} wide in a tab {tab.Bounds.Width:0} wide");
             }
         }
@@ -146,12 +146,12 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         {
             vm.Show(vm.ReaderNav);
             Dispatch();
-            Assert.Equal(converter, Named<Border>(window, "ConnectCard").IsEffectivelyVisible);
+            Named<Border>(window, "ConnectCard").IsEffectivelyVisible.ShouldBe(converter);
             Snapshot(window, $"Light-{language}-360-ReaderBefore-{(converter ? "port" : "none")}");
             wrong.AddRange(Misfits(window).Select(t => $"{language}: {t}"));
         }
 
-        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+        wrong.ShouldBeEmpty(string.Join("\n", wrong));
     });
 
     /// <summary>
@@ -167,7 +167,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         var (window, vm, _) = Connect(temp);
         ChangeProtocol(window);
         Resize(window, width);
-        Assert.Equal(width < MainView.CompactWidth, Named<Border>(window, "TabBar").IsEffectivelyVisible);
+        Named<Border>(window, "TabBar").IsEffectivelyVisible.ShouldBe(width < MainView.CompactWidth);
 
         var wrong = new List<string>();
         foreach (var language in EachLanguage(window, vm))
@@ -182,7 +182,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             }
         }
 
-        Assert.True(wrong.Count == 0, $"{width} wide:\n" + string.Join("\n", wrong));
+        wrong.ShouldBeEmpty($"{width} wide:\n" + string.Join("\n", wrong));
     });
 
     [Fact]
@@ -192,12 +192,12 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         ShowFilters(window);
         ShowPreferences(window);
 
-        Assert.True(PressBack(window));
+        PressBack(window).ShouldBeTrue();
         Dispatch();
-        Assert.Same(vm.FiltersNav.Page, vm.Current);
-        Assert.False(PressBack(window));
+        vm.Current.ShouldBeSameAs(vm.FiltersNav.Page);
+        PressBack(window).ShouldBeFalse();
         Dispatch();
-        Assert.Same(vm.FiltersNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.FiltersNav.Page);
     });
 
     /// <summary>
@@ -226,7 +226,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             Click(window, Named<Button>(window, "CardDone"));
         }
 
-        Assert.True(wrong.Count == 0, $"{width} wide:\n" + string.Join("\n", wrong));
+        wrong.ShouldBeEmpty($"{width} wide:\n" + string.Join("\n", wrong));
     });
 
     /// <summary>
@@ -249,8 +249,8 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         watch.Return();
         Pump(TimeSpan.FromSeconds(1), () => vm.Reader.Port is not null);
 
-        Assert.Empty(whileAway);
-        Assert.Equal(["COM11"], ports.Opened);
+        whileAway.ShouldBeEmpty();
+        ports.Opened.ShouldBe(["COM11"]);
     });
 
     /// <summary>The control for the test above: in front, a converter plugged in is connected by a watch.</summary>
@@ -265,7 +265,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         ports.Ports.Add(FakeReaderPorts.Z397);
         Pump(TimeSpan.FromSeconds(3), () => vm.Reader.Port is not null);
 
-        Assert.Equal(["COM11"], ports.Opened);
+        ports.Opened.ShouldBe(["COM11"]);
     });
 
     [Fact]
@@ -278,9 +278,9 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             var button = Named<RadioButton>(window, name);
             Click(window, button);
 
-            Assert.Equal(Label(button), Title(window));
-            Assert.Equal([name], Checked(window));
-            Assert.Equal(vm.Current.Title, Title(window));
+            Title(window).ShouldBe(Label(button));
+            Checked(window).ShouldBe([name]);
+            Title(window).ShouldBe(vm.Current.Title);
         }
     });
 
@@ -291,13 +291,13 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         vm.Show(vm.HistoryNav);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(["HistoryButton"], Checked(window));
-        Assert.Equal("History", Title(window));
+        Checked(window).ShouldBe(["HistoryButton"]);
+        Title(window).ShouldBe("History");
 
         vm.Show(vm.ReaderNav);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(["ReaderButton"], Checked(window));
-        Assert.Equal([vm.ReaderNav], vm.Items.Where(i => i.IsSelected));
+        Checked(window).ShouldBe(["ReaderButton"]);
+        vm.Items.Where(i => i.IsSelected).ShouldBe([vm.ReaderNav]);
     });
 
     [Fact]
@@ -312,12 +312,12 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             Press(window, Key.Tab, PhysicalKey.Tab);
         }
 
-        Assert.Equal(PageButtons, order);
+        order.ShouldBe(PageButtons);
 
         Named<RadioButton>(window, "SettingsButton").Focus(NavigationMethod.Tab);
         Press(window, Key.Space, PhysicalKey.Space, " ");
-        Assert.Same(vm.SettingsNav.Page, vm.Current);
-        Assert.Equal(["SettingsButton"], Checked(window));
+        vm.Current.ShouldBeSameAs(vm.SettingsNav.Page);
+        Checked(window).ShouldBe(["SettingsButton"]);
     });
 
     [Theory]
@@ -332,11 +332,11 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         Click(window, refresh);
 
-        Assert.Equal(2, vm.Reader.Reads);
-        Assert.Equal("Read again", AutomationProperties.GetName(refresh));
+        vm.Reader.Reads.ShouldBe(2);
+        AutomationProperties.GetName(refresh).ShouldBe("Read again");
         vm.Reader.DisconnectAsync().GetAwaiter().GetResult();
         Dispatch();
-        Assert.False(refresh.IsEffectivelyVisible);
+        refresh.IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -354,17 +354,17 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         {
             Click(window, Radio(window, label));
 
-            Assert.Contains(reader, Texts(window));
-            Assert.Equal([label], CheckedRadios(window, "language"));
-            Assert.Equal(choice, Store(temp).Load().Preferences.Language);
+            Texts(window).ShouldContain(reader);
+            CheckedRadios(window, "language").ShouldBe([label]);
+            Store(temp).Load().Preferences.Language.ShouldBe(choice);
         }
 
         var system = Localizer.Instance.Format(
             "Prefs_LanguageSystem", Languages.NativeName(LanguageChoice.System));
         Click(window, Radio(window, system));
 
-        Assert.Equal(LanguageChoice.System, Store(temp).Load().Preferences.Language);
-        Assert.Equal(Languages.Resolve(LanguageChoice.System).Name, Localizer.Instance.Culture.Name);
+        Store(temp).Load().Preferences.Language.ShouldBe(LanguageChoice.System);
+        Localizer.Instance.Culture.Name.ShouldBe(Languages.Resolve(LanguageChoice.System).Name);
     });
 
     [Fact]
@@ -375,23 +375,23 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         Click(window, Radio(window, "Dark"));
 
-        Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
-        Assert.Equal(Color.Parse("#0F1418"), Token(window, "Gs.Bg", window.ActualThemeVariant));
-        Assert.Equal(ThemeChoice.Dark, Store(temp).Load().Preferences.Theme);
-        Assert.Equal(["Dark"], CheckedRadios(window, "theme"));
+        window.ActualThemeVariant.ShouldBe(ThemeVariant.Dark);
+        Token(window, "Gs.Bg", window.ActualThemeVariant).ShouldBe(Color.Parse("#0F1418"));
+        Store(temp).Load().Preferences.Theme.ShouldBe(ThemeChoice.Dark);
+        CheckedRadios(window, "theme").ShouldBe(["Dark"]);
 
         Click(window, Radio(window, "Light"));
 
-        Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
-        Assert.Equal(Color.Parse("#E9EDF0"), Token(window, "Gs.Bg", window.ActualThemeVariant));
-        Assert.Equal(ThemeChoice.Light, Store(temp).Load().Preferences.Theme);
-        Assert.Equal(["Light"], CheckedRadios(window, "theme"));
+        window.ActualThemeVariant.ShouldBe(ThemeVariant.Light);
+        Token(window, "Gs.Bg", window.ActualThemeVariant).ShouldBe(Color.Parse("#E9EDF0"));
+        Store(temp).Load().Preferences.Theme.ShouldBe(ThemeChoice.Light);
+        CheckedRadios(window, "theme").ShouldBe(["Light"]);
 
         Click(window, Radio(window, "Same as the system"));
 
-        Assert.Equal(ThemeVariant.Default, Application.Current!.RequestedThemeVariant);
-        Assert.Equal(ThemeChoice.System, Store(temp).Load().Preferences.Theme);
-        Assert.Equal(["Same as the system"], CheckedRadios(window, "theme"));
+        Application.Current!.RequestedThemeVariant.ShouldBe(ThemeVariant.Default);
+        Store(temp).Load().Preferences.Theme.ShouldBe(ThemeChoice.System);
+        CheckedRadios(window, "theme").ShouldBe(["Same as the system"]);
     });
 
     [Fact]
@@ -403,22 +403,22 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         vm.Preferences.ThemeChoices[2].Pick();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(["Dark"], CheckedRadios(window, "theme"));
+        CheckedRadios(window, "theme").ShouldBe(["Dark"]);
 
         vm.Preferences.LanguageChoices[3].Pick();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(["Русский"], CheckedRadios(window, "language"));
-        Assert.Equal(["Тёмная"], CheckedRadios(window, "theme"));
+        CheckedRadios(window, "language").ShouldBe(["Русский"]);
+        CheckedRadios(window, "theme").ShouldBe(["Тёмная"]);
 
         // Back to earlier options: the radio group unchecks the later one, and that must not pick it again.
         vm.Preferences.ThemeChoices[1].Pick();
         vm.Preferences.LanguageChoices[1].Pick();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false), vm.Preferences.Current);
-        Assert.Equal(["Light"], CheckedRadios(window, "theme"));
-        Assert.Equal(["English"], CheckedRadios(window, "language"));
+        vm.Preferences.Current.ShouldBe(new AppPreferences(LanguageChoice.English, ThemeChoice.Light, false));
+        CheckedRadios(window, "theme").ShouldBe(["Light"]);
+        CheckedRadios(window, "language").ShouldBe(["English"]);
     });
 
     [Fact]
@@ -430,14 +430,14 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         Click(window, toggle);
 
-        Assert.True(toggle.IsChecked);
-        Assert.True(vm.Preferences.ShowTechnical);
-        Assert.True(Store(temp).Load().Preferences.ShowTechnical);
+        toggle.IsChecked.ShouldBe(true);
+        vm.Preferences.ShowTechnical.ShouldBeTrue();
+        Store(temp).Load().Preferences.ShowTechnical.ShouldBeTrue();
 
         Click(window, toggle);
 
-        Assert.False(toggle.IsChecked);
-        Assert.False(Store(temp).Load().Preferences.ShowTechnical);
+        toggle.IsChecked.ShouldBe(false);
+        Store(temp).Load().Preferences.ShowTechnical.ShouldBeFalse();
     });
 
     [Fact]
@@ -458,9 +458,9 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         window.MouseUp(start + new Point(40, 0), MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(toggle.IsChecked);
-        Assert.True(vm.Preferences.ShowTechnical);
-        Assert.True(Store(temp).Load().Preferences.ShowTechnical);
+        toggle.IsChecked.ShouldBe(true);
+        vm.Preferences.ShowTechnical.ShouldBeTrue();
+        Store(temp).Load().Preferences.ShowTechnical.ShouldBeTrue();
     });
 
     [Fact]
@@ -472,19 +472,19 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         Provider<ISelectionItemProvider>(Radio(window, "Dark")).Select();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
-        Assert.Equal(ThemeChoice.Dark, Store(temp).Load().Preferences.Theme);
+        window.ActualThemeVariant.ShouldBe(ThemeVariant.Dark);
+        Store(temp).Load().Preferences.Theme.ShouldBe(ThemeChoice.Dark);
 
         Provider<IToggleProvider>(Technical(window)).Toggle();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(Store(temp).Load().Preferences.ShowTechnical);
+        Store(temp).Load().Preferences.ShowTechnical.ShouldBeTrue();
 
         Provider<ISelectionItemProvider>(Named<RadioButton>(window, "HistoryButton")).Select();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Same(vm.HistoryNav.Page, vm.Current);
-        Assert.Equal(["HistoryButton"], Checked(window));
+        vm.Current.ShouldBeSameAs(vm.HistoryNav.Page);
+        Checked(window).ShouldBe(["HistoryButton"]);
     });
 
     /// <summary>
@@ -502,14 +502,13 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         var window = Show(new MainViewModel(prefs, reader, new FakePlatform()));
         ShowPreferences(window);
 
-        Assert.Throws<ArgumentException>(() => Click(window, Radio(window, "Dark")));
-        Assert.Throws<ArgumentException>(() =>
+        Should.Throw<ArgumentException>(() => Click(window, Radio(window, "Dark")));
+        Should.Throw<ArgumentException>(() =>
         {
             Provider<ISelectionItemProvider>(Radio(window, "Same as the system")).Select();
             Dispatcher.UIThread.RunJobs();
         });
-        Assert.Throws<ArgumentException>(
-            () => Click(window, Technical(window)));
+        Should.Throw<ArgumentException>(() => Click(window, Technical(window)));
     });
 
     /// <summary>Only the disk's errors show as "could not be opened"; anything else is a bug and crashes.</summary>
@@ -540,8 +539,8 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             Dispatcher.UIThread.UnhandledException -= Catch;
         }
 
-        Assert.Contains(seen, e => e is InvalidOperationException { Message: "bug" });
-        Assert.False(Named<TextBlock>(window, "FolderProblem").IsVisible);
+        seen.ShouldContain(e => e is InvalidOperationException && e.Message == "bug");
+        Named<TextBlock>(window, "FolderProblem").IsVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -556,8 +555,8 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         vm.Preferences.SetTechnical(false);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Null(vm.Preferences.SaveProblem);
-        Assert.False(Named<TextBlock>(window, "SaveProblem").IsVisible);
+        vm.Preferences.SaveProblem.ShouldBeNull();
+        Named<TextBlock>(window, "SaveProblem").IsVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -565,23 +564,23 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm) = Open(temp);
         ShowPreferences(window);
-        Assert.False(Named<TextBlock>(window, "SaveProblem").IsVisible);
+        Named<TextBlock>(window, "SaveProblem").IsVisible.ShouldBeFalse();
         var blocker = Store(temp).TemporaryPath;
         Directory.CreateDirectory(blocker);
 
         Click(window, Radio(window, "Dark"));
 
-        Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
-        Assert.Equal("Your choice could not be saved. It applies until the app closes.", vm.Preferences.SaveProblem);
-        Assert.True(Named<TextBlock>(window, "SaveProblem").IsVisible);
-        Assert.Equal(ThemeChoice.Light, Store(temp).Load().Preferences.Theme);
+        window.ActualThemeVariant.ShouldBe(ThemeVariant.Dark);
+        vm.Preferences.SaveProblem.ShouldBe("Your choice could not be saved. It applies until the app closes.");
+        Named<TextBlock>(window, "SaveProblem").IsVisible.ShouldBeTrue();
+        Store(temp).Load().Preferences.Theme.ShouldBe(ThemeChoice.Light);
 
         Directory.Delete(blocker);
         Click(window, Radio(window, "Light"));
 
-        Assert.Null(vm.Preferences.SaveProblem);
-        Assert.False(Named<TextBlock>(window, "SaveProblem").IsVisible);
-        Assert.Equal(ThemeChoice.Light, Store(temp).Load().Preferences.Theme);
+        vm.Preferences.SaveProblem.ShouldBeNull();
+        Named<TextBlock>(window, "SaveProblem").IsVisible.ShouldBeFalse();
+        Store(temp).Load().Preferences.Theme.ShouldBe(ThemeChoice.Light);
     });
 
     [Fact]
@@ -592,16 +591,16 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         var (window, vm) = Open(temp, keepSaved: true);
 
-        Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
-        Assert.Equal("Считыватель", Title(window));
-        Assert.Null(vm.Preferences.ReadProblem);
+        window.ActualThemeVariant.ShouldBe(ThemeVariant.Dark);
+        Title(window).ShouldBe("Считыватель");
+        vm.Preferences.ReadProblem.ShouldBeNull();
 
         ShowPreferences(window);
 
-        Assert.Equal(["Русский"], CheckedRadios(window, "language"));
-        Assert.Equal(["Тёмная"], CheckedRadios(window, "theme"));
-        Assert.True(Technical(window).IsChecked);
-        Assert.Equal(saved, File.ReadAllText(Store(temp).Path));
+        CheckedRadios(window, "language").ShouldBe(["Русский"]);
+        CheckedRadios(window, "theme").ShouldBe(["Тёмная"]);
+        Technical(window).IsChecked.ShouldBe(true);
+        File.ReadAllText(Store(temp).Path).ShouldBe(saved);
     });
 
     [Fact]
@@ -614,15 +613,15 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         // The defaults follow the system's language, so the expected text comes from the tables.
         var notRead = Localizer.Instance["Prefs_NotRead"];
-        Assert.Equal(AppPreferences.Default, vm.Preferences.Current);
-        Assert.Equal(notRead, Named<TextBlock>(window, "ReadProblem").Text);
-        Assert.True(Named<TextBlock>(window, "ReadProblem").IsVisible);
+        vm.Preferences.Current.ShouldBe(AppPreferences.Default);
+        Named<TextBlock>(window, "ReadProblem").Text.ShouldBe(notRead);
+        Named<TextBlock>(window, "ReadProblem").IsVisible.ShouldBeTrue();
 
         Click(window, Technical(window));
 
         var shown = Named<TextBlock>(window, "ReadProblem").Text;
-        Assert.StartsWith(notRead + " (", shown);
-        Assert.True(shown!.Length > notRead.Length + 3);
+        shown.ShouldStartWith(notRead + " (", Case.Sensitive);
+        shown!.Length.ShouldBeGreaterThan(notRead.Length + 3);
     });
 
     /// <summary>The notice shows on every page but Preferences, which says so itself, until dismissed.</summary>
@@ -633,20 +632,20 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp, keepSaved: true);
         var notice = Named<NoticeCard>(window, "NoticeBar");
 
-        Assert.True(notice.IsVisible);
-        Assert.Equal(Localizer.Instance["Prefs_NotRead"], notice.Text);
+        notice.IsVisible.ShouldBeTrue();
+        notice.Text.ShouldBe(Localizer.Instance["Prefs_NotRead"]);
         Snapshot(window, "Light-English-notice");
         Click(window, Named<Button>(window, "OpenPreferences"));
-        Assert.Same(vm.PreferencesNav.Page, vm.Current);
-        Assert.False(notice.IsVisible);
+        vm.Current.ShouldBeSameAs(vm.PreferencesNav.Page);
+        notice.IsVisible.ShouldBeFalse();
 
         Click(window, Named<RadioButton>(window, "SettingsButton"));
-        Assert.True(notice.IsVisible);
+        notice.IsVisible.ShouldBeTrue();
         Click(window, Named<Button>(window, "DismissNotice"));
 
-        Assert.False(notice.IsVisible);
+        notice.IsVisible.ShouldBeFalse();
         ShowReader(window);
-        Assert.False(notice.IsVisible);
+        notice.IsVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -658,11 +657,13 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         var text = Named<TextBlock>(bar, "PART_Text");
         var action = Named<ContentPresenter>(bar, "PART_Action");
 
-        Assert.True(action.Bounds.Left >= text.Bounds.Right, $"action at {action.Bounds}, text at {text.Bounds}");
+        action.Bounds.Left.ShouldBeGreaterThanOrEqualTo(
+            text.Bounds.Right, $"action at {action.Bounds}, text at {text.Bounds}");
         Resize(window, 360);
 
-        Assert.True(action.Bounds.Top >= text.Bounds.Bottom, $"action at {action.Bounds}, text at {text.Bounds}");
-        Assert.Empty(Misfits(window));
+        action.Bounds.Top.ShouldBeGreaterThanOrEqualTo(
+            text.Bounds.Bottom, $"action at {action.Bounds}, text at {text.Bounds}");
+        Misfits(window).ShouldBeEmpty();
     });
 
     [Fact]
@@ -670,7 +671,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     {
         var (window, _) = Open(temp);
 
-        Assert.False(Named<NoticeCard>(window, "NoticeBar").IsVisible);
+        Named<NoticeCard>(window, "NoticeBar").IsVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -680,9 +681,9 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         var (window, _) = Open(temp, platform: platform);
         ShowPreferences(window);
 
-        Assert.False(Named<Button>(window, "OpenFolder").IsEffectivelyVisible);
-        Assert.False(Named<SelectableTextBlock>(window, "LogFolder").IsEffectivelyVisible);
-        Assert.StartsWith("To send it, disconnect the reader", Named<TextBlock>(window, "LogExport").Text);
+        Named<Button>(window, "OpenFolder").IsEffectivelyVisible.ShouldBeFalse();
+        Named<SelectableTextBlock>(window, "LogFolder").IsEffectivelyVisible.ShouldBeFalse();
+        Named<TextBlock>(window, "LogExport").Text.ShouldStartWith("To send it, disconnect the reader", Case.Sensitive);
     });
 
     [Fact]
@@ -702,25 +703,25 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "OpenFolder"));
 
-        Assert.Equal([sessions], platform.Opened);
-        Assert.Equal(sessions, Named<SelectableTextBlock>(window, "LogFolder").Text);
-        Assert.True(problem.IsVisible);
-        Assert.Equal("The folder could not be opened.", problem.Text);
+        platform.Opened.ShouldBe([sessions]);
+        Named<SelectableTextBlock>(window, "LogFolder").Text.ShouldBe(sessions);
+        problem.IsVisible.ShouldBeTrue();
+        problem.Text.ShouldBe("The folder could not be opened.");
 
         // The platform gave no cause, so technical details add none.
         Click(window, Technical(window));
-        Assert.Equal("The folder could not be opened.", problem.Text);
+        problem.Text.ShouldBe("The folder could not be opened.");
 
         Click(window, Named<Button>(window, "OpenFolder"));
-        Assert.False(problem.IsVisible);
+        problem.IsVisible.ShouldBeFalse();
 
         Click(window, Named<Button>(window, "OpenFolder"));
-        Assert.Equal("The folder could not be opened. (disk gone)", problem.Text);
-        Assert.False(Named<TextBlock>(window, "SaveProblem").IsVisible);
-        Assert.Equal(3, platform.Opened.Count);
+        problem.Text.ShouldBe("The folder could not be opened. (disk gone)");
+        Named<TextBlock>(window, "SaveProblem").IsVisible.ShouldBeFalse();
+        platform.Opened.Count.ShouldBe(3);
 
         Click(window, Technical(window));
-        Assert.Equal("The folder could not be opened.", problem.Text);
+        problem.Text.ShouldBe("The folder could not be opened.");
     });
 
     [Fact]
@@ -750,7 +751,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         foreach (var name in new[] { "ReadProblem", "SaveProblem", "FolderProblem" })
         {
-            Assert.True(Named<TextBlock>(window, name).IsVisible, name);
+            Named<TextBlock>(window, name).IsVisible.ShouldBeTrue(name);
         }
 
         AssertAllUkrainian(window, vm, "Preferences");
@@ -763,10 +764,10 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         var fluent = app.Styles.OfType<FluentTheme>().Single();
         foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
         {
-            var palette = Assert.IsType<ColorPaletteResources>(fluent.Palettes[variant]);
-            Assert.Equal(Token(app, "Gs.Accent", variant), palette.Accent);
-            Assert.Equal(Token(app, "Gs.Bg", variant), palette.RegionColor);
-            Assert.Equal(Token(app, "Gs.Text", variant), palette.BaseHigh);
+            var palette = fluent.Palettes[variant].ShouldBeOfType<ColorPaletteResources>();
+            palette.Accent.ShouldBe(Token(app, "Gs.Accent", variant));
+            palette.RegionColor.ShouldBe(Token(app, "Gs.Bg", variant));
+            palette.BaseHigh.ShouldBe(Token(app, "Gs.Text", variant));
         }
     });
 

@@ -19,8 +19,8 @@ public sealed class FileLogSinkTests : IDisposable
         sink.Log(LogEventLevel.Information, "Binding", null, "ignored");
         sink.Log(LogEventLevel.Warning, "Platform", this, "Could not open {Path}: {Reason}", "C:\\x", 5);
 
-        var line = Assert.Single(File.ReadAllLines(path));
-        Assert.EndsWith("Warning [Platform] Could not open C:\\x: 5 (FileLogSinkTests)", line);
+        var line = File.ReadAllLines(path).ShouldHaveSingleItem();
+        line.ShouldEndWith("Warning [Platform] Could not open C:\\x: 5 (FileLogSinkTests)", Case.Sensitive);
     }
 
     [Fact]
@@ -31,8 +31,8 @@ public sealed class FileLogSinkTests : IDisposable
 
         new FileLogSink(path).Log(LogEventLevel.Error, "Visual", null, "boom");
 
-        Assert.Single(File.ReadAllLines(path));
-        Assert.True(new FileInfo(path + ".old").Length > 1 << 20);
+        File.ReadAllLines(path).ShouldHaveSingleItem();
+        new FileInfo(path + ".old").Length.ShouldBeGreaterThan(1 << 20);
     }
 
     [Fact]
@@ -46,9 +46,9 @@ public sealed class FileLogSinkTests : IDisposable
             sink.Log(LogEventLevel.Warning, "Binding", null, "line {Number}", i);
         }
 
-        Assert.InRange(new FileInfo(path).Length, 1, 300);
-        Assert.InRange(new FileInfo(path + ".old").Length, 1, 300);
-        Assert.EndsWith("line 19", File.ReadAllLines(path)[^1]);
+        new FileInfo(path).Length.ShouldBeInRange(1, 300);
+        new FileInfo(path + ".old").Length.ShouldBeInRange(1, 300);
+        File.ReadAllLines(path)[^1].ShouldEndWith("line 19", Case.Sensitive);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class FileLogSinkTests : IDisposable
 
         new FileLogSink(path).Log(LogEventLevel.Error, "Visual", null, "bad {Value}", new Unprintable());
 
-        Assert.EndsWith("Error [Visual] bad {Value}", Assert.Single(File.ReadAllLines(path)));
+        File.ReadAllLines(path).ShouldHaveSingleItem().ShouldEndWith("Error [Visual] bad {Value}", Case.Sensitive);
     }
 
     [Fact]
@@ -70,14 +70,14 @@ public sealed class FileLogSinkTests : IDisposable
 
         sink.Log(LogEventLevel.Error, "Visual", null, "boom");
 
-        Assert.False(sink.IsEnabled(LogEventLevel.Error, "Visual"));
+        sink.IsEnabled(LogEventLevel.Error, "Visual").ShouldBeFalse();
     }
 
     [Fact]
     public void A_template_with_fewer_values_than_placeholders_still_formats()
     {
-        Assert.Equal("a 1 b ?", FileLogSink.Fill("a {X} b {Y}", [1]));
-        Assert.Equal("no braces", FileLogSink.Fill("no braces", []));
+        FileLogSink.Fill("a {X} b {Y}", [1]).ShouldBe("a 1 b ?");
+        FileLogSink.Fill("no braces", []).ShouldBe("no braces");
     }
 
     /// <summary>A log value whose text cannot be had.</summary>

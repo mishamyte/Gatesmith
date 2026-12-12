@@ -23,13 +23,13 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var (window, _) = Open(temp);
         ShowHistory(window);
 
-        Assert.Equal("No reader was connected yet.", Named<TextBlock>(window, "Started").Text);
-        Assert.True(Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible);
+        Named<TextBlock>(window, "Started").Text.ShouldBe("No reader was connected yet.");
+        Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible.ShouldBeTrue();
 
         Click(window, Radio(window, "Archive"));
 
-        Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
-        Assert.False(Named<StackPanel>(window, "ThisSession").IsEffectivelyVisible);
+        Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible.ShouldBeTrue();
+        Named<StackPanel>(window, "ThisSession").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -40,17 +40,17 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         ShowHistory(window);
 
         var changes = Texts(Named<ItemsControl>(window, "Changes"));
-        Assert.Contains("Settings changed", changes);
-        Assert.Contains("Verified", changes);
-        Assert.Contains(changes, t => t!.StartsWith("Matrix-II", StringComparison.Ordinal));
-        Assert.Contains(changes, t => t!.StartsWith("Protocol: ", StringComparison.Ordinal));
-        Assert.DoesNotContain(changes, t => t!.Contains("reply 55", StringComparison.Ordinal));
-        Assert.False(Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible);
-        Assert.StartsWith("Started at ", Named<TextBlock>(window, "Started").Text);
+        changes.ShouldContain("Settings changed");
+        changes.ShouldContain("Verified");
+        changes.ShouldContain(t => t!.StartsWith("Matrix-II", StringComparison.Ordinal));
+        changes.ShouldContain(t => t!.StartsWith("Protocol: ", StringComparison.Ordinal));
+        changes.ShouldNotContain(t => t!.Contains("reply 55", StringComparison.Ordinal));
+        Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible.ShouldBeFalse();
+        Named<TextBlock>(window, "Started").Text.ShouldStartWith("Started at ", Case.Sensitive);
         Snapshot(window, "Light-English-history-session");
 
         Click(window, Radio(window, "Archive"));
-        Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
+        Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     /// <summary>
@@ -64,16 +64,16 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         ChangeProtocol(window);
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
-        Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
+        Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible.ShouldBeTrue();
 
         ShowReader(window);
         Click(window, Named<Button>(window, "Disconnect"));
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
 
-        Assert.Contains("Changes: 1", Texts(Named<ItemsControl>(window, "Sessions")));
+        Texts(Named<ItemsControl>(window, "Sessions")).ShouldContain("Changes: 1");
         OpenOnlySession(window);
-        Assert.True(Named<Button>(window, "Export").IsEffectivelyVisible);
+        Named<Button>(window, "Export").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -86,9 +86,9 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         ShowHistory(window);
 
         var changes = Texts(Named<ItemsControl>(window, "Changes"));
-        Assert.Contains(Localizer.Instance["Write_Params"], changes);
+        changes.ShouldContain(Localizer.Instance["Write_Params"]);
         var protocol = Localizer.Instance["Field_Protocol"] + ": ";
-        Assert.Contains(changes, t => t!.StartsWith(protocol, StringComparison.Ordinal));
+        changes.ShouldContain(t => t!.StartsWith(protocol, StringComparison.Ordinal));
     });
 
     [Fact]
@@ -103,43 +103,42 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var platform = new FakePlatform { SaveTo = temp.File("session.zip") };
         var (window, vm) = Open(temp, keepSaved: true, platform: platform);
         ShowHistory(window);
-        Assert.True(Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible);
+        Named<TextBlock>(window, "NoChanges").IsEffectivelyVisible.ShouldBeTrue();
         Click(window, Radio(window, "Archive"));
 
         var sessions = Texts(Named<ItemsControl>(window, "Sessions"));
-        Assert.Contains("Changes: 1", sessions);
-        Assert.Contains("Verified", sessions);
-        Assert.Contains("Matrix-II MF-I", sessions);
+        sessions.ShouldContain("Changes: 1");
+        sessions.ShouldContain("Verified");
+        sessions.ShouldContain("Matrix-II MF-I");
         Snapshot(window, "Light-English-history-archive");
 
         OpenOnlySession(window);
 
         var history = (HistoryPageViewModel)vm.HistoryNav.Page;
-        Assert.Equal(
+        history.Timeline.Select(r => r.Title).ShouldBe(
             ["Session started", "Reader read", "Settings saved before a change", "Settings changed", "Reader read",
-                "Session ended"],
-            history.Timeline.Select(r => r.Title));
+                "Session ended"]);
         var timeline = Texts(Named<ItemsControl>(window, "Timeline"));
-        Assert.Contains("Verified", timeline);
-        Assert.DoesNotContain(timeline, t => t!.StartsWith("1C", StringComparison.Ordinal));
+        timeline.ShouldContain("Verified");
+        timeline.ShouldNotContain(t => t!.StartsWith("1C", StringComparison.Ordinal));
 
         vm.Preferences.SetTechnical(true);
         Dispatch();
-        Assert.Contains(
-            Texts(Named<ItemsControl>(window, "Timeline")), t => t!.Contains("reply 55", StringComparison.Ordinal));
+        Texts(Named<ItemsControl>(window, "Timeline")).ShouldContain(
+            t => t!.Contains("reply 55", StringComparison.Ordinal));
         Snapshot(window, "Light-English-history-opened");
 
         Click(window, Named<Button>(window, "Export"));
 
-        Assert.Equal($"Saved: {platform.SaveTo}", Named<TextBlock>(window, "Exported").Text);
+        Named<TextBlock>(window, "Exported").Text.ShouldBe($"Saved: {platform.SaveTo}");
         using (var zip = ZipFile.OpenRead(platform.SaveTo!))
         {
-            Assert.Contains(zip.Entries, e => e.Name == SessionFiles.Steps);
-            Assert.Contains(zip.Entries, e => e.Name == "traffic.jsonl");
+            zip.Entries.ShouldContain(e => e.Name == SessionFiles.Steps);
+            zip.Entries.ShouldContain(e => e.Name == "traffic.jsonl");
         }
 
         Click(window, Named<Button>(window, "Back"));
-        Assert.True(Named<StackPanel>(window, "Archive").IsEffectivelyVisible);
+        Named<StackPanel>(window, "Archive").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -152,15 +151,15 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Export"));
 
-        Assert.Single(platform.Suggested, n => n.StartsWith("gatesmith-", StringComparison.Ordinal));
-        Assert.False(Named<TextBlock>(window, "Exported").IsVisible);
+        platform.Suggested.Where(n => n.StartsWith("gatesmith-", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        Named<TextBlock>(window, "Exported").IsVisible.ShouldBeFalse();
 
         platform.SaveTo = target;
         Click(window, Named<Button>(window, "Export"));
 
         using var zip = ZipFile.OpenRead(target);
-        Assert.Contains(zip.Entries, e => e.Name == SessionFiles.Steps);
-        Assert.Single(Directory.GetFiles(temp.Path, "*.zip"));
+        zip.Entries.ShouldContain(e => e.Name == SessionFiles.Steps);
+        Directory.GetFiles(temp.Path, "*.zip").ShouldHaveSingleItem();
     });
 
     [Fact]
@@ -172,19 +171,19 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, RestoreButton(window, "Changes"));
 
-        Assert.Same(vm.SettingsNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.SettingsNav.Page);
         var review = Texts(Named<ReviewCard>(window, "ReviewCard"));
-        Assert.Contains("Review going back to the earlier settings", review);
-        Assert.Equal(["Protocol", "Wiegand 26", "Factory settings"], Texts(Named<ItemsControl>(window, "Asked")));
-        Assert.Single(ports.Reader!.Commands, c => c == 0x1C);
+        review.ShouldContain("Review going back to the earlier settings");
+        Texts(Named<ItemsControl>(window, "Asked")).ShouldBe(["Protocol", "Wiegand 26", "Factory settings"]);
+        ports.Reader!.Commands.Where(c => c == 0x1C).ShouldHaveSingleItem();
 
         Click(window, Named<Button>(window, "Apply"));
         ShowHistory(window);
 
         var history = (HistoryPageViewModel)vm.HistoryNav.Page;
-        Assert.Equal(["Settings restored", "Settings changed"], history.Changes.Select(r => r.Title));
-        Assert.Equal(2, ports.Reader.Commands.Count(c => c == 0x1C));
-        Assert.Equal("01 00 00 00 A6", Protocol.Hex.Format(vm.Reader.Last!.Params!.Raw));
+        history.Changes.Select(r => r.Title).ShouldBe(["Settings restored", "Settings changed"]);
+        ports.Reader.Commands.Count(c => c == 0x1C).ShouldBe(2);
+        Protocol.Hex.Format(vm.Reader.Last!.Params!.Raw).ShouldBe("01 00 00 00 A6");
     });
 
     [Fact]
@@ -199,16 +198,16 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, RestoreButton(window, "Changes"));
 
-        Assert.Same(vm.HistoryNav.Page, vm.Current);
-        Assert.True(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
+        vm.Current.ShouldBeSameAs(vm.HistoryNav.Page);
+        Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeTrue();
         Click(window, Named<Button>(window, "Cancel"));
-        Assert.False(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
+        Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeFalse();
 
         Click(window, RestoreButton(window, "Changes"));
         Click(window, Named<Button>(window, "GoOn"));
 
-        Assert.Same(vm.SettingsNav.Page, vm.Current);
-        Assert.True(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
+        vm.Current.ShouldBeSameAs(vm.SettingsNav.Page);
+        Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -227,16 +226,18 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         OpenOnlySession(window);
 
         Click(window, RestoreButton(window, "Timeline"));
-        Assert.StartsWith("Connect and read the reader first", Named<TextBlock>(window, "HistoryNotice").Text);
+        Named<TextBlock>(window, "HistoryNotice").Text.ShouldStartWith(
+            "Connect and read the reader first", Case.Sensitive);
 
         ShowReader(window);
         Click(window, Named<Button>(window, "Connect"));
         ShowHistory(window);
         Click(window, RestoreButton(window, "Timeline"));
 
-        Assert.StartsWith("The connected reader is not the model", Named<TextBlock>(window, "HistoryNotice").Text);
-        Assert.Same(vm.HistoryNav.Page, vm.Current);
-        Assert.DoesNotContain((byte)0x1C, ports.Reader!.Commands);
+        Named<TextBlock>(window, "HistoryNotice").Text.ShouldStartWith(
+            "The connected reader is not the model", Case.Sensitive);
+        vm.Current.ShouldBeSameAs(vm.HistoryNav.Page);
+        ports.Reader!.Commands.ShouldNotContain((byte)0x1C);
     });
 
     [Fact]
@@ -253,15 +254,14 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
 
-        Assert.StartsWith(
-            "Copied in from the folders an older Gatesmith kept: sessions 1, saved settings 1.",
-            Named<TextBlock>(window, "Imported").Text);
-        Assert.Contains("Copied in", Texts(Named<ItemsControl>(window, "Sessions")));
-        Assert.True(File.Exists(file));
+        Named<TextBlock>(window, "Imported").Text.ShouldStartWith(
+            "Copied in from the folders an older Gatesmith kept: sessions 1, saved settings 1.", Case.Sensitive);
+        Texts(Named<ItemsControl>(window, "Sessions")).ShouldContain("Copied in");
+        File.Exists(file).ShouldBeTrue();
 
         ShowReader(window);
         ShowHistory(window);
-        Assert.Single(Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>());
+        Named<ItemsControl>(window, "Sessions").GetVisualDescendants().OfType<Button>().ShouldHaveSingleItem();
     });
 
     [Fact]
@@ -278,10 +278,11 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
             Click(window, Radio(window, "Archive"));
         }
 
-        Assert.StartsWith("Some files an older Gatesmith kept", Named<TextBlock>(window, "ImportSkipped").Text);
-        Assert.StartsWith("backups/locked.json", Named<SelectableTextBlock>(window, "SkippedFiles").Text);
-        Assert.True(Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible);
-        Assert.True(File.Exists(file));
+        Named<TextBlock>(window, "ImportSkipped").Text.ShouldStartWith(
+            "Some files an older Gatesmith kept", Case.Sensitive);
+        Named<SelectableTextBlock>(window, "SkippedFiles").Text.ShouldStartWith("backups/locked.json", Case.Sensitive);
+        Named<TextBlock>(window, "NoSessions").IsEffectivelyVisible.ShouldBeTrue();
+        File.Exists(file).ShouldBeTrue();
     });
 
     [Fact]
@@ -294,7 +295,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowHistory(window);
         Click(window, RestoreButton(window, "Changes"));
-        Assert.True(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
+        Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeTrue();
 
         // Another firmware is read while the question is open: going on stages nothing.
         ports.Reader.Identity = "10 00 00 01";
@@ -302,9 +303,10 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Dispatch();
         Click(window, Named<Button>(window, "GoOn"));
 
-        Assert.Same(vm.HistoryNav.Page, vm.Current);
-        Assert.StartsWith("The connected reader is not the model", Named<TextBlock>(window, "HistoryNotice").Text);
-        Assert.False(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
+        vm.Current.ShouldBeSameAs(vm.HistoryNav.Page);
+        Named<TextBlock>(window, "HistoryNotice").Text.ShouldStartWith(
+            "The connected reader is not the model", Case.Sensitive);
+        Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeFalse();
 
         // A question left open is dropped when the page is shown again.
         ports.Reader.Identity = "0F 00 00 01";
@@ -315,9 +317,9 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         ShowReader(window);
         ShowHistory(window);
 
-        Assert.False(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
-        Assert.False(((SettingsPageViewModel)vm.SettingsNav.Page).IsReviewing);
-        Assert.Single(ports.Reader.Commands, c => c == 0x1C);
+        Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeFalse();
+        ((SettingsPageViewModel)vm.SettingsNav.Page).IsReviewing.ShouldBeFalse();
+        ports.Reader.Commands.Where(c => c == 0x1C).ShouldHaveSingleItem();
     });
 
     [Fact]
@@ -328,14 +330,14 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         ChangeProtocol(window);
         ShowHistory(window);
 
-        var row = Assert.Single(((HistoryPageViewModel)vm.HistoryNav.Page).Changes);
-        Assert.Equal("Not confirmed", row.Badge);
-        Assert.Equal(Tone.Warn, row.Tone);
+        var row = ((HistoryPageViewModel)vm.HistoryNav.Page).Changes.ShouldHaveSingleItem();
+        row.Badge.ShouldBe("Not confirmed");
+        row.Tone.ShouldBe(Tone.Warn);
         Click(window, RestoreButton(window, "Changes"));
 
         // The reader holds what was sent, but the record cannot say so: no read-back.
-        Assert.True(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
-        Assert.StartsWith("The record does not say", Named<NoticeCard>(window, "Confirm").Text);
+        Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeTrue();
+        Named<NoticeCard>(window, "Confirm").Text.ShouldStartWith("The record does not say", Case.Sensitive);
     });
 
     [Fact]
@@ -351,12 +353,12 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         ShowHistory(window);
 
         var history = (HistoryPageViewModel)vm.HistoryNav.Page;
-        Assert.Empty(history.Changes);
+        history.Changes.ShouldBeEmpty();
         gate.SetResult();
         Dispatch();
 
-        Assert.Equal("Settings changed", Assert.Single(history.Changes).Title);
-        Assert.Contains("Verified", Texts(Named<ItemsControl>(window, "Changes")));
+        history.Changes.ShouldHaveSingleItem().Title.ShouldBe("Settings changed");
+        Texts(Named<ItemsControl>(window, "Changes")).ShouldContain("Verified");
     });
 
     [Fact]
@@ -374,10 +376,9 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
 
-        Assert.DoesNotContain("Unfinished", Texts(Named<ItemsControl>(window, "Sessions")));
+        Texts(Named<ItemsControl>(window, "Sessions")).ShouldNotContain("Unfinished");
         OpenOnlySession(window);
-        Assert.DoesNotContain(
-            ((HistoryPageViewModel)vm.HistoryNav.Page).Timeline, r => r.IsWrite);
+        ((HistoryPageViewModel)vm.HistoryNav.Page).Timeline.ShouldNotContain(r => r.IsWrite);
     });
 
     [Fact]
@@ -394,15 +395,15 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         OpenOnlySession(window);
 
         const string Unreadable = "Some steps of the record could not be read, so they are left out here.";
-        Assert.Equal(Unreadable, Named<TextBlock>(window, "Problem").Text);
+        Named<TextBlock>(window, "Problem").Text.ShouldBe(Unreadable);
         ShowReader(window);
         ShowHistory(window);
-        Assert.Equal(Unreadable, Named<TextBlock>(window, "Problem").Text);
+        Named<TextBlock>(window, "Problem").Text.ShouldBe(Unreadable);
 
         Click(window, Named<Button>(window, "Back"));
-        Assert.Null(Named<TextBlock>(window, "Problem").Text);
+        Named<TextBlock>(window, "Problem").Text.ShouldBeNull();
         Click(window, Radio(window, "This session"));
-        Assert.Null(Named<TextBlock>(window, "Problem").Text);
+        Named<TextBlock>(window, "Problem").Text.ShouldBeNull();
     });
 
     [Fact]
@@ -416,13 +417,13 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
             ChangeProtocol(window);
             ShowHistory(window);
 
-            var row = Assert.Single(((HistoryPageViewModel)vm.HistoryNav.Page).Changes);
-            Assert.Equal("A change that may not have finished", row.Title);
-            Assert.Equal("Unfinished", row.Badge);
+            var row = ((HistoryPageViewModel)vm.HistoryNav.Page).Changes.ShouldHaveSingleItem();
+            row.Title.ShouldBe("A change that may not have finished");
+            row.Badge.ShouldBe("Unfinished");
             Click(window, RestoreButton(window, "Changes"));
-            Assert.True(Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible);
+            Named<NoticeCard>(window, "Confirm").IsEffectivelyVisible.ShouldBeTrue();
             Click(window, Named<Button>(window, "GoOn"));
-            Assert.Same(vm.SettingsNav.Page, vm.Current);
+            vm.Current.ShouldBeSameAs(vm.SettingsNav.Page);
         }
         finally
         {
@@ -439,13 +440,13 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Export"));
 
-        Assert.Equal($"Saved: {platform.Suggested.Single()}", Named<TextBlock>(window, "Exported").Text);
+        Named<TextBlock>(window, "Exported").Text.ShouldBe($"Saved: {platform.Suggested.Single()}");
         using (var zip = new ZipArchive(new MemoryStream(document.ToArray())))
         {
-            Assert.Contains(zip.Entries, e => e.Name == SessionFiles.Steps);
+            zip.Entries.ShouldContain(e => e.Name == SessionFiles.Steps);
         }
 
-        Assert.False(platform.Discarded);
+        platform.Discarded.ShouldBeFalse();
     });
 
     /// <summary>
@@ -472,15 +473,15 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Export"));
 
-        Assert.Equal("The session could not be exported.", Named<TextBlock>(window, "Problem").Text);
-        Assert.False(Named<TextBlock>(window, "Exported").IsVisible);
-        Assert.True(platform.Discarded);
-        Assert.Equal(opened ? 1 : 0, platform.Opens);
+        Named<TextBlock>(window, "Problem").Text.ShouldBe("The session could not be exported.");
+        Named<TextBlock>(window, "Exported").IsVisible.ShouldBeFalse();
+        platform.Discarded.ShouldBeTrue();
+        platform.Opens.ShouldBe(opened ? 1 : 0);
 
         platform.DiscardFails = true;
         Click(window, Named<Button>(window, "Export"));
-        Assert.StartsWith(
-            "The session could not be exported, and the unfinished file", Named<TextBlock>(window, "Problem").Text);
+        Named<TextBlock>(window, "Problem").Text.ShouldStartWith(
+            "The session could not be exported, and the unfinished file", Case.Sensitive);
     });
 
     [Fact]
@@ -492,7 +493,8 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var window = OpenArchivedSession(temp, platform);
 
         Click(window, Named<Button>(window, "Export"));
-        Assert.StartsWith("Gatesmith cannot save to that place.", Named<TextBlock>(window, "Problem").Text);
+        Named<TextBlock>(window, "Problem").Text.ShouldStartWith(
+            "Gatesmith cannot save to that place.", Case.Sensitive);
 
         (platform.NotLocal, platform.SaveTo) = (false, target);
         using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.None))
@@ -500,10 +502,10 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
             Click(window, Named<Button>(window, "Export"));
         }
 
-        Assert.Equal("The session could not be exported.", Named<TextBlock>(window, "Problem").Text);
-        Assert.False(Named<TextBlock>(window, "Exported").IsVisible);
-        Assert.Equal("not a zip", File.ReadAllText(target));
-        Assert.Equal([target], Directory.GetFiles(temp.Path, "*.zip"));
+        Named<TextBlock>(window, "Problem").Text.ShouldBe("The session could not be exported.");
+        Named<TextBlock>(window, "Exported").IsVisible.ShouldBeFalse();
+        File.ReadAllText(target).ShouldBe("not a zip");
+        Directory.GetFiles(temp.Path, "*.zip").ShouldBe([target]);
     });
 
     /// <summary>On a phone the lists are small cards: no table heads, and the words get the width.</summary>
@@ -513,12 +515,12 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         var (window, _, ports) = Connect(temp);
         ports.Reader.StoresInstead = "01 0A 00 00 9C";
         ChangeProtocol(window);
-        Assert.Equal(["bad"], Marks(window, "Headline"));
+        Marks(window, "Headline").ShouldBe(["bad"]);
 
         ShowHistory(window);
-        Assert.Equal(["bad"], Tones(Named<ItemsControl>(window, "Changes")));
+        Tones(Named<ItemsControl>(window, "Changes")).ShouldBe(["bad"]);
         ShowReader(window);
-        Assert.Equal(["bad"], Tones(Named<ItemsControl>(window, "RecentChanges")));
+        Tones(Named<ItemsControl>(window, "RecentChanges")).ShouldBe(["bad"]);
     });
 
     [Fact]
@@ -529,11 +531,11 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Resize(window, 400);
         Click(window, Named<RadioButton>(window, "HistoryTab"));
 
-        Assert.Contains("Protocol: Factory settings → Wiegand 26", Texts(Named<ItemsControl>(window, "Changes")));
+        Texts(Named<ItemsControl>(window, "Changes")).ShouldContain("Protocol: Factory settings → Wiegand 26");
         Click(window, RestoreButton(window, "Changes"));
 
-        Assert.Same(vm.SettingsNav.Page, vm.Current);
-        Assert.True(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
+        vm.Current.ShouldBeSameAs(vm.SettingsNav.Page);
+        Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -556,12 +558,12 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         AssertCard(window, "Sessions", "Changes: 1");
         Snapshot(window, "Light-English-compact-history-archive");
 
-        Assert.True(Named<TextBlock>(window, "Kept").Bounds.Height > 20, "the kept note wraps");
+        Named<TextBlock>(window, "Kept").Bounds.Height.ShouldBeGreaterThan(20, "the kept note wraps");
 
         OpenOnlySession(window);
         AssertCard(window, "Timeline", "Settings changed");
         var title = Named<TextBlock>(window, "OpenedTitle");
-        Assert.True(title.Bounds.Width > 300, $"the date is {title.Bounds.Width} wide");
+        title.Bounds.Width.ShouldBeGreaterThan(300, $"the date is {title.Bounds.Width} wide");
         Snapshot(window, "Light-English-compact-history-opened");
     });
 
@@ -580,9 +582,9 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     {
         var shown = Named<ItemsControl>(window, list).GetVisualDescendants().OfType<TextBlock>()
             .Single(t => t.IsEffectivelyVisible && t.Text == text);
-        Assert.True(shown.Bounds.Width > 150, $"{text} is {shown.Bounds.Width} wide");
-        Assert.DoesNotContain(
-            window.GetVisualDescendants().OfType<Grid>(), g => g.Classes.Contains("head") && g.IsEffectivelyVisible);
+        shown.Bounds.Width.ShouldBeGreaterThan(150, $"{text} is {shown.Bounds.Width} wide");
+        window.GetVisualDescendants().OfType<Grid>().ShouldNotContain(
+            g => g.Classes.Contains("head") && g.IsEffectivelyVisible);
     }
 
     /// <summary>Opens the one session the archive lists.</summary>

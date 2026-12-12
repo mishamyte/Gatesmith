@@ -24,10 +24,10 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, vm) = Open(temp);
         ShowFilters(window);
 
-        Assert.True(Named<NoticeCard>(window, "NotConnected").IsEffectivelyVisible);
+        Named<NoticeCard>(window, "NotConnected").IsEffectivelyVisible.ShouldBeTrue();
         Click(window, Named<Button>(window, "GoToReader"));
 
-        Assert.Same(vm.ReaderNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.ReaderNav.Page);
     });
 
     [Fact]
@@ -36,18 +36,17 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, _, _) = Connect(temp, new SimReader { Filters = SimReader.DefaultFilters });
         ShowFilters(window);
 
-        Assert.Contains(
-            "Gatesmith cannot change this reader's filters.", Texts(Named<NoticeCard>(window, "ReadNote")));
+        Texts(Named<NoticeCard>(window, "ReadNote")).ShouldContain("Gatesmith cannot change this reader's filters.");
         var on = Texts(Named<ItemsControl>(window, "On"));
-        Assert.Contains("Filter 1", on);
-        Assert.Contains("MF3", on);
-        Assert.DoesNotContain("Zero", on);
+        on.ShouldContain("Filter 1");
+        on.ShouldContain("MF3");
+        on.ShouldNotContain("Zero");
         var off = Texts(Named<ItemsControl>(window, "Off"));
-        Assert.Contains("Zero", off);
-        Assert.DoesNotContain("MF3", off);
-        Assert.Equal(FilterFields.All.Length, on.Count + off.Count);
-        Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
-        Assert.False(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
+        off.ShouldContain("Zero");
+        off.ShouldNotContain("MF3");
+        (on.Count + off.Count).ShouldBe(FilterFields.All.Length);
+        Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -57,40 +56,40 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ShowFilters(window);
         var rows = Named<ItemsControl>(window, "CardRows");
 
-        Assert.True(Named<StackPanel>(window, "CardEdit").IsEffectivelyVisible);
-        Assert.False(Shows(window, "ReadNote"));
-        Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
-        Assert.False(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
-        Assert.Equal(FilterFields.OnCard.Length, rows.GetVisualDescendants().OfType<ToggleSwitch>().Count());
-        Assert.True(Toggle(rows, "OTP 1").IsChecked);
-        Assert.False(CardBar(window, "Discard").IsEffectivelyEnabled);
-        Assert.Contains("Every filter at its factory setting.", Texts(Named<PendingBar>(window, "CardPending")));
+        Named<StackPanel>(window, "CardEdit").IsEffectivelyVisible.ShouldBeTrue();
+        Shows(window, "ReadNote").ShouldBeFalse();
+        Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
+        rows.GetVisualDescendants().OfType<ToggleSwitch>().Count().ShouldBe(FilterFields.OnCard.Length);
+        Toggle(rows, "OTP 1").IsChecked.ShouldBe(true);
+        CardBar(window, "Discard").IsEffectivelyEnabled.ShouldBeFalse();
+        Texts(Named<PendingBar>(window, "CardPending")).ShouldContain("Every filter at its factory setting.");
         Snapshot(window, "Light-English-filters-card");
 
         Toggle(rows, "OTP 1").IsChecked = false;
         Toggle(rows, "MF3").IsChecked = false;
         Dispatch();
-        Assert.Contains("factory: On", Texts(rows));
-        Assert.Contains("Not at the factory setting: OTP 1, MF3.", Texts(Named<PendingBar>(window, "CardPending")));
+        Texts(rows).ShouldContain("factory: On");
+        Texts(Named<PendingBar>(window, "CardPending")).ShouldContain("Not at the factory setting: OTP 1, MF3.");
         Click(window, CardBar(window, "Review"));
 
         var review = Named<ReviewCard>(window, "CardReviewCard");
-        Assert.True(review.IsEffectivelyVisible);
-        Assert.Equal(["OTP 1", "On", "Off", "MF3", "On", "Off"], Rows(window, "CardChanges"));
-        Assert.DoesNotContain(Command.Z2FilterCode, ports.Reader!.Commands);
+        review.IsEffectivelyVisible.ShouldBeTrue();
+        Rows(window, "CardChanges").ShouldBe(["OTP 1", "On", "Off", "MF3", "On", "Off"]);
+        ports.Reader!.Commands.ShouldNotContain(Command.Z2FilterCode);
         Snapshot(window, "Light-English-filters-card-review");
 
         Click(window, Named<Button>(review, "Apply"));
 
-        Assert.Equal("01 04 11 08 0D 13 19 17", ports.Reader.Codes);
-        Assert.Equal("The Z-2 is ready to write the card: its light turns yellow.", Said(window, "CardHeadline"));
-        Assert.True(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
+        ports.Reader.Codes.ShouldBe("01 04 11 08 0D 13 19 17");
+        Said(window, "CardHeadline").ShouldBe("The Z-2 is ready to write the card: its light turns yellow.");
+        Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible.ShouldBeTrue();
         Snapshot(window, "Light-English-filters-card-result");
 
         Click(window, Named<Button>(window, "CardDone"));
-        Assert.False(Toggle(rows, "OTP 1").IsChecked);
+        Toggle(rows, "OTP 1").IsChecked.ShouldBe(false);
         ShowHistory(window);
-        Assert.Contains("Parameters card", Texts(window));
+        Texts(window).ShouldContain("Parameters card");
     });
 
     [Fact]
@@ -103,21 +102,20 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Toggle(rows, "OTP 2").IsChecked = false;
         Dispatch();
 
-        Assert.False(Toggle(rows, "OTP 2 Plus").IsChecked);
-        Assert.False(Toggle(rows, "OTP 2 Plus").IsEffectivelyEnabled);
+        Toggle(rows, "OTP 2 Plus").IsChecked.ShouldBe(false);
+        Toggle(rows, "OTP 2 Plus").IsEffectivelyEnabled.ShouldBeFalse();
         Click(window, CardBar(window, "Review"));
-        Assert.Equal(
-            ["OTP 2", "On", "Off", "OTP 2 Plus", "On", "Off"], Rows(window, "CardChanges"));
+        Rows(window, "CardChanges").ShouldBe(["OTP 2", "On", "Off", "OTP 2 Plus", "On", "Off"]);
 
         SendCard(window);
 
         // OTP 2 Plus goes as the original sends it: a reader keeps it off without OTP 2 (hardware).
-        Assert.Equal("01 05 08 0D 13 19 17", ports.Reader!.Codes);
+        ports.Reader!.Codes.ShouldBe("01 05 08 0D 13 19 17");
         Click(window, Named<Button>(window, "CardDone"));
         Toggle(rows, "OTP 2").IsChecked = true;
         Dispatch();
-        Assert.True(Toggle(rows, "OTP 2 Plus").IsChecked);
-        Assert.True(Toggle(rows, "OTP 2 Plus").IsEffectivelyEnabled);
+        Toggle(rows, "OTP 2 Plus").IsChecked.ShouldBe(true);
+        Toggle(rows, "OTP 2 Plus").IsEffectivelyEnabled.ShouldBeTrue();
 
         // OTP 2 Plus off first, then OTP 2 off: the same review, so the same codes.
         Toggle(rows, "OTP 2 Plus").IsChecked = false;
@@ -126,7 +124,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ports.Reader.Written.Clear();
         Click(window, CardBar(window, "Review"));
         SendCard(window);
-        Assert.Equal("01 05 08 0D 13 19 17", ports.Reader.Codes);
+        ports.Reader.Codes.ShouldBe("01 05 08 0D 13 19 17");
     });
 
     [Fact]
@@ -143,10 +141,10 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, CardBar(window, "Review"));
         SendCard(window);
 
-        Assert.Equal("01 08 0D", sim.Codes);
-        Assert.StartsWith("The Z-2 accepted some codes, then refused one", Said(window, "CardHeadline"));
-        Assert.False(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
-        Assert.Empty(Marks(window, "CardHeadline"));
+        sim.Codes.ShouldBe("01 08 0D");
+        Said(window, "CardHeadline").ShouldStartWith("The Z-2 accepted some codes, then refused one", Case.Sensitive);
+        Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible.ShouldBeFalse();
+        Marks(window, "CardHeadline").ShouldBeEmpty();
     });
 
     [Fact]
@@ -158,9 +156,9 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, CardBar(window, "Review"));
         SendCard(window);
 
-        Assert.Equal("01", ports.Reader!.Codes);
-        Assert.Equal("The Z-2 refused the card's first code, so Gatesmith sent no more.", Said(window, "CardHeadline"));
-        Assert.False(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
+        ports.Reader!.Codes.ShouldBe("01");
+        Said(window, "CardHeadline").ShouldBe("The Z-2 refused the card's first code, so Gatesmith sent no more.");
+        Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -174,11 +172,11 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, CardBar(window, "Review"));
         SendCard(window);
 
-        Assert.Equal("01 08 0D", sim.Codes);
-        Assert.True(vm.Reader.IsStale);
-        Assert.True(Named<Border>(window, "CardResult").IsEffectivelyVisible);
-        Assert.StartsWith("The Z-2's answer was lost", Said(window, "CardHeadline"));
-        Assert.False(Named<TextBlock>(window, "CardProblem").IsEffectivelyVisible);
+        sim.Codes.ShouldBe("01 08 0D");
+        vm.Reader.IsStale.ShouldBeTrue();
+        Named<Border>(window, "CardResult").IsEffectivelyVisible.ShouldBeTrue();
+        Said(window, "CardHeadline").ShouldStartWith("The Z-2's answer was lost", Case.Sensitive);
+        Named<TextBlock>(window, "CardProblem").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -195,9 +193,9 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         sim.Identity = "05 06 00 0B";
         Click(window, Named<Button>(window, "PART_Refresh"));
 
-        Assert.False(Named<ReviewCard>(window, "CardReviewCard").IsEffectivelyVisible);
-        Assert.False(Toggle(rows, "MF3").IsChecked);
-        Assert.Equal(string.Empty, sim.Codes);
+        Named<ReviewCard>(window, "CardReviewCard").IsEffectivelyVisible.ShouldBeFalse();
+        Toggle(rows, "MF3").IsChecked.ShouldBe(false);
+        sim.Codes.ShouldBe(string.Empty);
 
         sim.Identity = SimReader.Z2;
         Click(window, Named<Button>(window, "PART_Refresh"));
@@ -205,8 +203,8 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         SendCard(window);
         Click(window, Named<Button>(window, "PART_Refresh"));
 
-        Assert.True(Named<Border>(window, "CardResult").IsEffectivelyVisible);
-        Assert.True(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
+        Named<Border>(window, "CardResult").IsEffectivelyVisible.ShouldBeTrue();
+        Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
@@ -216,14 +214,14 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ShowFilters(window);
 
         Click(window, CardBar(window, "Review"));
-        Assert.Contains("Every filter at its factory setting.", Texts(Named<ReviewCard>(window, "CardReviewCard")));
-        Assert.Empty(Named<ChangeList>(window, "CardChanges").Items);
+        Texts(Named<ReviewCard>(window, "CardReviewCard")).ShouldContain("Every filter at its factory setting.");
+        Named<ChangeList>(window, "CardChanges").Items.ShouldBeEmpty();
         SendCard(window);
 
-        Assert.Equal("01", ports.Reader!.Codes);
-        Assert.StartsWith("The Z-2 has not seen the Object card", Said(window, "CardHeadline"));
-        Assert.False(Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible);
-        Assert.Empty(Marks(window, "CardHeadline"));
+        ports.Reader!.Codes.ShouldBe("01");
+        Said(window, "CardHeadline").ShouldStartWith("The Z-2 has not seen the Object card", Case.Sensitive);
+        Named<ItemsControl>(window, "CardNext").IsEffectivelyVisible.ShouldBeFalse();
+        Marks(window, "CardHeadline").ShouldBeEmpty();
     });
 
     [Fact]
@@ -232,11 +230,10 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, _, _) = Connect(temp, new SimReader(SimReader.Nfc, SimReader.NfcParams));
         ShowFilters(window);
 
-        Assert.Contains(
+        Texts(Named<NoticeCard>(window, "ReadNote")).ShouldContain(
             "The filters were not read: the reader gives them only in protected mode. Read it again once it is in "
-            + "protected mode.",
-            Texts(Named<NoticeCard>(window, "ReadNote")));
-        Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
+            + "protected mode.");
+        Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -248,22 +245,22 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Toggle(window, "Counter").IsChecked = true;
         Dispatch();
-        Assert.Contains("was Off", Texts(Named<ItemsControl>(window, "Rows")));
+        Texts(Named<ItemsControl>(window, "Rows")).ShouldContain("was Off");
         Click(window, Named<Button>(window, "Review"));
 
-        Assert.True(Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible);
-        Assert.Equal(["Counter", "Off", "On"], Rows(window, "Changes"));
-        Assert.DoesNotContain((byte)0x2C, ports.Reader!.Commands);
+        Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible.ShouldBeTrue();
+        Rows(window, "Changes").ShouldBe(["Counter", "Off", "On"]);
+        ports.Reader!.Commands.ShouldNotContain((byte)0x2C);
         Snapshot(window, "Light-English-filters-review");
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader holds the new filters.", Said(window, "Headline"));
-        Assert.Single(ports.Reader.Commands, c => c == 0x2C);
-        Assert.Equal(0x31, Hex.Parse(ports.Reader.Filters!)[0x10]);
+        Said(window, "Headline").ShouldBe("The reader holds the new filters.");
+        ports.Reader.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
+        Hex.Parse(ports.Reader.Filters!)[0x10].ShouldBe((byte)0x31);
         Click(window, Named<Button>(window, "Done"));
-        Assert.True(Toggle(window, "Counter").IsChecked);
-        Assert.False(Named<Button>(window, "Discard").IsEnabled);
+        Toggle(window, "Counter").IsChecked.ShouldBe(true);
+        Named<Button>(window, "Discard").IsEnabled.ShouldBeFalse();
     });
 
     [Fact]
@@ -271,21 +268,21 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, _, _) = Connect(temp, SimReader.NfcWithFilters());
         ShowFilters(window);
-        Assert.False(Toggle(window, "Filter 2 exception").IsEffectivelyEnabled);
-        Assert.False(Toggle(window, "Counter: create").IsEffectivelyEnabled);
+        Toggle(window, "Filter 2 exception").IsEffectivelyEnabled.ShouldBeFalse();
+        Toggle(window, "Counter: create").IsEffectivelyEnabled.ShouldBeFalse();
 
         Click(window, Radio(window, "Filter 2"));
 
-        Assert.True(Toggle(window, "Filter 2 exception").IsEffectivelyEnabled);
-        Assert.False(Toggle(window, "Zero").IsEffectivelyEnabled);
-        Assert.False(Toggle(window, "OTP 2 Plus").IsEffectivelyEnabled);
-        Assert.True(Toggle(window, "SMK").IsEffectivelyEnabled);
-        Assert.True(Named<Button>(window, "Review").IsEnabled);
+        Toggle(window, "Filter 2 exception").IsEffectivelyEnabled.ShouldBeTrue();
+        Toggle(window, "Zero").IsEffectivelyEnabled.ShouldBeFalse();
+        Toggle(window, "OTP 2 Plus").IsEffectivelyEnabled.ShouldBeFalse();
+        Toggle(window, "SMK").IsEffectivelyEnabled.ShouldBeTrue();
+        Named<Button>(window, "Review").IsEnabled.ShouldBeTrue();
 
         Click(window, Radio(window, "Filter 1"));
 
-        Assert.True(Toggle(window, "Zero").IsEffectivelyEnabled);
-        Assert.False(Named<Button>(window, "Review").IsEnabled);
+        Toggle(window, "Zero").IsEffectivelyEnabled.ShouldBeTrue();
+        Named<Button>(window, "Review").IsEnabled.ShouldBeFalse();
     });
 
     [Fact]
@@ -301,8 +298,8 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "ReadAgain"));
         ShowFilters(window);
 
-        Assert.False(Toggle(window, "Counter").IsChecked);
-        Assert.False(Named<Button>(window, "Review").IsEnabled);
+        Toggle(window, "Counter").IsChecked.ShouldBe(false);
+        Named<Button>(window, "Review").IsEnabled.ShouldBeFalse();
     });
 
     /// <summary>
@@ -321,17 +318,16 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
             temp, new SimReader(SimReader.Cpz2) { Filters = filters }, flasher: canFlash ? new FakeFlasher() : null);
         ShowFilters(window);
 
-        Assert.True(Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible);
-        Assert.StartsWith(says, Named<TextBlock>(window, "FiltersMissing").Text);
-        Assert.Equal(offersFirmware, Named<Button>(window, "ToFirmware").IsEffectivelyVisible);
-        Assert.Equal(offersReadAgain, Named<Button>(window, "MissingReadAgain").IsEffectivelyVisible);
-        Assert.False(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
-        Assert.True(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
-        Assert.Contains("may not show", Named<TextBlock>(window, "AutoIntro").Text);
-        Assert.Equal(
-            "This cannot be undone on this reader. History records that it was sent.",
-            Named<TextBlock>(window, "AutoWarning").Text);
-        Assert.Single(ports.Reader!.Commands, c => c == 0x2B);
+        Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeTrue();
+        Named<TextBlock>(window, "FiltersMissing").Text.ShouldStartWith(says, Case.Sensitive);
+        Named<Button>(window, "ToFirmware").IsEffectivelyVisible.ShouldBe(offersFirmware);
+        Named<Button>(window, "MissingReadAgain").IsEffectivelyVisible.ShouldBe(offersReadAgain);
+        Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
+        Named<TextBlock>(window, "AutoIntro").Text.ShouldNotBeNull().ShouldContain("may not show", Case.Sensitive);
+        Named<TextBlock>(window, "AutoWarning").Text.ShouldBe(
+            "This cannot be undone on this reader. History records that it was sent.");
+        ports.Reader!.Commands.Where(c => c == 0x2B).ShouldHaveSingleItem();
     });
 
     [Fact]
@@ -343,7 +339,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "ToFirmware"));
 
-        Assert.Same(vm.FirmwareNav.Page, vm.Current);
+        vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
     });
 
     /// <summary>Reading again after a broken reply shows the filters once they come, and the card goes.</summary>
@@ -356,9 +352,9 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ports.Reader!.Filters = SimReader.DefaultFilters;
         Click(window, Named<Button>(window, "MissingReadAgain"));
 
-        Assert.Equal(2, ports.Reader.Commands.Count(c => c == 0x2B));
-        Assert.False(Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible);
-        Assert.True(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
+        ports.Reader.Commands.Count(c => c == 0x2B).ShouldBe(2);
+        Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     /// <summary>
@@ -377,8 +373,9 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
                 ShowFilters(window);
                 Snapshot(window, $"Filters-refused-{language}-{size}");
 
-                Assert.Contains("1.6.13", Named<TextBlock>(window, "FiltersMissing").Text);
-                Assert.True(Named<Border>(window, "AutoCard").IsEffectivelyVisible);
+                Named<TextBlock>(window, "FiltersMissing").Text.ShouldNotBeNull().ShouldContain(
+                    "1.6.13", Case.Sensitive);
+                Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
             }
         }
     });
@@ -389,14 +386,14 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, _, ports) = Connect(temp, SimReader.Cpz2AutoSetting(CounterOn));
         ShowFilters(window);
-        Assert.True(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
+        Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeTrue();
 
         ports.Reader!.Store("00 00 00 00 A7");
         Click(window, Named<Button>(window, "PART_Refresh"));
 
-        Assert.False(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
-        Assert.Null(Named<TextBlock>(window, "FiltersMissing").Text);
-        Assert.Single(ports.Reader.Commands, c => c == 0x2B);
+        Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
+        Named<TextBlock>(window, "FiltersMissing").Text.ShouldBeNull();
+        ports.Reader.Commands.Where(c => c == 0x2B).ShouldHaveSingleItem();
     });
 
     /// <summary>A parameters card changes the filters without the app: the header's icon reads them again.</summary>
@@ -405,14 +402,14 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm, ports) = Connect(temp, SimReader.Cpz2AutoSetting(CounterOn));
         ShowFilters(window);
-        Assert.DoesNotContain("Counter", Texts(Named<ItemsControl>(window, "On")));
+        Texts(Named<ItemsControl>(window, "On")).ShouldNotContain("Counter");
 
         ports.Reader!.Filters = CounterOn;
         Click(window, Named<Button>(window, "PART_Refresh"));
 
-        Assert.Contains("Counter", Texts(Named<ItemsControl>(window, "On")));
-        Assert.Equal(2, vm.Reader.Reads);
-        Assert.DoesNotContain(ports.Reader.Commands, c => c is 0x2C or 0x2D);
+        Texts(Named<ItemsControl>(window, "On")).ShouldContain("Counter");
+        vm.Reader.Reads.ShouldBe(2);
+        ports.Reader.Commands.ShouldNotContain(c => c == 0x2C || c == 0x2D);
     });
 
     [Fact]
@@ -420,30 +417,30 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, _, ports) = Connect(temp, SimReader.Cpz2AutoSetting(CounterOn));
         ShowFilters(window);
-        Assert.True(Named<Border>(window, "FiltersNow").IsEffectivelyVisible);
-        Assert.True(Named<TextBlock>(window, "FiltersUnsure").IsEffectivelyVisible);
-        Assert.StartsWith("To switch these filters one by one", Named<TextBlock>(window, "ParamsCard").Text);
-        Assert.False(Named<StackPanel>(window, "Edit").IsEffectivelyVisible);
-        Assert.False(Named<Border>(window, "ResultCard").IsEffectivelyVisible);
+        Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeTrue();
+        Named<TextBlock>(window, "FiltersUnsure").IsEffectivelyVisible.ShouldBeTrue();
+        Named<TextBlock>(window, "ParamsCard").Text.ShouldStartWith(
+            "To switch these filters one by one", Case.Sensitive);
+        Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Border>(window, "ResultCard").IsEffectivelyVisible.ShouldBeFalse();
         Snapshot(window, "Light-English-filters-auto");
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.Equal("Done: the reader accepted automatic setup.", Said(window, "Headline"));
-        Assert.Equal(["Counter", "Off", "On"], Rows(window, "AutoChanges"));
-        Assert.Contains(
-            "On this reader model, Gatesmith cannot yet confirm what every filter means.",
-            Texts(Named<Border>(window, "ResultCard")));
-        Assert.Single(ports.Reader!.Commands, c => c == 0x2C);
-        Assert.False(Named<Button>(window, "Start").IsEffectivelyVisible);
+        Said(window, "Headline").ShouldBe("Done: the reader accepted automatic setup.");
+        Rows(window, "AutoChanges").ShouldBe(["Counter", "Off", "On"]);
+        Texts(Named<Border>(window, "ResultCard")).ShouldContain(
+            "On this reader model, Gatesmith cannot yet confirm what every filter means.");
+        ports.Reader!.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
+        Named<Button>(window, "Start").IsEffectivelyVisible.ShouldBeFalse();
         Snapshot(window, "Light-English-filters-auto-done");
 
         // A second Enter, as a key held down, sends nothing: Done comes first.
         Press(window, Key.Enter, PhysicalKey.Enter);
-        Assert.Single(ports.Reader.Commands, c => c == 0x2C);
+        ports.Reader.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
         Click(window, Named<Button>(window, "Done"));
-        Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
-        Assert.False(Named<Border>(window, "ResultCard").IsEffectivelyVisible);
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeTrue();
+        Named<Border>(window, "ResultCard").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Fact]
@@ -456,11 +453,11 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.Equal("The reader did not confirm the change.", Said(window, "Headline"));
-        Assert.False(Named<ChangeList>(window, "AutoChanges").IsEffectivelyVisible);
-        Assert.Null(((FiltersPageViewModel)vm.FiltersNav.Page).AutoEffect);
+        Said(window, "Headline").ShouldBe("The reader did not confirm the change.");
+        Named<ChangeList>(window, "AutoChanges").IsEffectivelyVisible.ShouldBeFalse();
+        ((FiltersPageViewModel)vm.FiltersNav.Page).AutoEffect.ShouldBeNull();
         Press(window, Key.Enter, PhysicalKey.Enter);
-        Assert.Single(reader.Commands, c => c == 0x2C);
+        reader.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
     });
 
     [Fact]
@@ -476,12 +473,11 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Apply"));
 
-        Assert.Equal("The reader did not confirm the change.", Said(window, "Headline"));
-        Assert.Single(reader.Commands, c => c == 0x2C);
+        Said(window, "Headline").ShouldBe("The reader did not confirm the change.");
+        reader.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
         Click(window, Named<Button>(window, "Done"));
-        Assert.False(Named<Button>(window, "Review").IsEnabled);
-        Assert.Equal(
-            (Hex.Parse(reader.Filters!)[0x10] & 0x01) != 0, Toggle(window, "Counter").IsChecked);
+        Named<Button>(window, "Review").IsEnabled.ShouldBeFalse();
+        Toggle(window, "Counter").IsChecked.ShouldBe((Hex.Parse(reader.Filters!)[0x10] & 0x01) != 0);
     });
 
     [Fact]
@@ -495,14 +491,14 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
         Dispatch();
-        Assert.False(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
         Press(window, Key.Enter, PhysicalKey.Enter);
         Click(window, Named<Button>(window, "Start"));
         gate.SetResult();
         Dispatch();
 
-        Assert.Single(reader.Commands, c => c == 0x2C);
-        Assert.Equal("Done: the reader accepted automatic setup.", Said(window, "Headline"));
+        reader.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
+        Said(window, "Headline").ShouldBe("Done: the reader accepted automatic setup.");
     });
 
     [Fact]
@@ -513,13 +509,13 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Press(window, Key.Enter, PhysicalKey.Enter);
 
-        Assert.StartsWith("No filter shown here changed", Named<TextBlock>(window, "AutoEffect").Text);
-        Assert.False(Named<SelectableTextBlock>(window, "AutoBytes").IsVisible);
+        Named<TextBlock>(window, "AutoEffect").Text.ShouldStartWith("No filter shown here changed", Case.Sensitive);
+        Named<SelectableTextBlock>(window, "AutoBytes").IsVisible.ShouldBeFalse();
 
         vm.Preferences.SetTechnical(true);
         Dispatch();
 
-        Assert.Equal("Bytes changed: 0x11 35 → 75", Named<SelectableTextBlock>(window, "AutoBytes").Text);
+        Named<SelectableTextBlock>(window, "AutoBytes").Text.ShouldBe("Bytes changed: 0x11 35 → 75");
     });
 
     [Fact]
@@ -530,7 +526,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Press(window, Key.Enter, PhysicalKey.Enter);
 
-        Assert.Equal("Nothing in the reader's filters changed.", Named<TextBlock>(window, "AutoEffect").Text);
+        Named<TextBlock>(window, "AutoEffect").Text.ShouldBe("Nothing in the reader's filters changed.");
     });
 
     [Fact]
@@ -543,11 +539,11 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Assert.StartsWith("The reader did not accept it", Said(window, "Headline"));
-        Assert.Single(reader.Commands, c => c == 0x2C);
-        Assert.Equal(SimReader.DefaultFilters, reader.Filters);
+        Said(window, "Headline").ShouldStartWith("The reader did not accept it", Case.Sensitive);
+        reader.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
+        reader.Filters.ShouldBe(SimReader.DefaultFilters);
         Click(window, Named<Button>(window, "Done"));
-        Assert.True(Named<Button>(window, "Start").IsEffectivelyEnabled);
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeTrue();
     });
 
     /// <summary>A button of the parameters card's bar: Review, or Discard (factory settings).</summary>

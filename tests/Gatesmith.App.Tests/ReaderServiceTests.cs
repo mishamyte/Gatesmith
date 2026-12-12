@@ -47,13 +47,13 @@ public sealed class ReaderServiceTests : IDisposable
         await service.ConnectAsync(FakeReaderPorts.Z397);
         await service.DisconnectAsync();
 
-        var session = Assert.Single(new SessionStore(temp.Path).List());
-        Assert.Equal(string.Empty, session.Problem);
-        Assert.Equal(0, session.ExitCode);
-        Assert.Equal("app", session.Command);
-        Assert.Single(session.Readers);
-        Assert.True(File.Exists(Path.Combine(session.Folder, "traffic.jsonl")));
-        Assert.True(ports.Reader.Closed);
+        var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
+        session.Problem.ShouldBe(string.Empty);
+        session.ExitCode.ShouldBe(0);
+        session.Command.ShouldBe("app");
+        session.Readers.ShouldHaveSingleItem();
+        File.Exists(Path.Combine(session.Folder, "traffic.jsonl")).ShouldBeTrue();
+        ports.Reader.Closed.ShouldBeTrue();
     }
 
     [Fact]
@@ -64,23 +64,23 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.NotNull(applied);
-        Assert.Null(applied.StoppedAt);
-        Assert.Equal(WriteOutcome.Verified, applied.Outcome);
-        Assert.Equal(before, applied.Before);
-        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
-        Assert.Equal(1, service.Last!.Params!.Protocol);
-        Assert.False(service.IsStale);
+        applied.ShouldNotBeNull();
+        applied.StoppedAt.ShouldBeNull();
+        applied.Outcome.ShouldBe(WriteOutcome.Verified);
+        applied.Before.ShouldBe(before);
+        ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
+        service.Last!.Params!.Protocol.ShouldBe(1);
+        service.IsStale.ShouldBeFalse();
         var store = new SessionStore(temp.Path);
-        var session = Assert.Single(store.List());
-        Assert.Equal(1, session.Writes);
-        Assert.Equal(WriteOutcome.Verified, session.Outcome);
-        var file = Assert.Single(Directory.GetFiles(session.Folder, "*.json"));
+        var session = store.List().ShouldHaveSingleItem();
+        session.Writes.ShouldBe(1);
+        session.Outcome.ShouldBe(WriteOutcome.Verified);
+        var file = Directory.GetFiles(session.Folder, "*.json").ShouldHaveSingleItem();
         var backup = Backup.OfJson(await File.ReadAllTextAsync(file));
-        Assert.Equal(before.Raw, backup.Params);
-        Assert.Equal(service.Last.Device.Raw, backup.Version);
+        backup.Params.ShouldBe(before.Raw);
+        backup.Version.ShouldBe(service.Last.Device.Raw);
         var kinds = store.Load(session.Id).Steps.Select(s => s.Kind).ToList();
-        Assert.InRange(kinds.IndexOf(StepKind.BackupSaved), 0, kinds.IndexOf(StepKind.Sent) - 1);
+        kinds.IndexOf(StepKind.BackupSaved).ShouldBeInRange(0, kinds.IndexOf(StepKind.Sent) - 1);
     }
 
     /// <summary>How the reader answers 1C, and what it stores, decide where the change stopped.</summary>
@@ -113,15 +113,15 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.Equal(outcome, applied!.Outcome);
-        Assert.Equal(stoppedAt, applied.StoppedAt);
-        Assert.NotNull(applied.Write);
-        Assert.Single(reader.Commands, c => c == Command.WriteParams);
-        Assert.Equal(outcome, Assert.Single(new SessionStore(temp.Path).List()).Outcome);
+        applied!.Outcome.ShouldBe(outcome);
+        applied.StoppedAt.ShouldBe(stoppedAt);
+        applied.Write.ShouldNotBeNull();
+        reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
+        new SessionStore(temp.Path).List().ShouldHaveSingleItem().Outcome.ShouldBe(outcome);
         if (how == Refusal.StoredOtherwise)
         {
             // Interface goes out in the same byte as the protocol, so a different value there is a mismatch too.
-            Assert.Equal([ParamField.Protocol, ParamField.Interface], applied.Write.Mismatches.Select(c => c.Field));
+            applied.Write.Mismatches.Select(c => c.Field).ShouldBe([ParamField.Protocol, ParamField.Interface]);
         }
     }
 
@@ -133,16 +133,16 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.Equal(ApplyStep.Check, applied!.StoppedAt);
-        Assert.Null(applied.Outcome);
-        Assert.Equal("Error_ReaderChanged", applied.Problem!.Key);
-        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
-        Assert.Equal(2, service.Last!.Params!.Protocol);
+        applied!.StoppedAt.ShouldBe(ApplyStep.Check);
+        applied.Outcome.ShouldBeNull();
+        applied.Problem!.Key.ShouldBe("Error_ReaderChanged");
+        ports.Reader.Commands.ShouldNotContain(Command.WriteParams);
+        service.Last!.Params!.Protocol.ShouldBe(2);
         var store = new SessionStore(temp.Path);
-        var session = Assert.Single(store.List());
-        Assert.Equal(0, session.Writes);
-        Assert.False(session.WriteInFlight);
-        Assert.Contains(store.Load(session.Id).Steps, s => s.Kind == StepKind.Refused);
+        var session = store.List().ShouldHaveSingleItem();
+        session.Writes.ShouldBe(0);
+        session.WriteInFlight.ShouldBeFalse();
+        store.Load(session.Id).Steps.ShouldContain(s => s.Kind == StepKind.Refused);
     }
 
     [Fact]
@@ -153,11 +153,11 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.Equal(ApplyStep.Check, applied!.StoppedAt);
-        Assert.False(applied.WasSent);
-        Assert.Equal("Error_Garbled", service.Problem!.Key);
-        Assert.False(service.IsStale);
-        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
+        applied!.StoppedAt.ShouldBe(ApplyStep.Check);
+        applied.WasSent.ShouldBeFalse();
+        service.Problem!.Key.ShouldBe("Error_Garbled");
+        service.IsStale.ShouldBeFalse();
+        ports.Reader.Commands.ShouldNotContain(Command.WriteParams);
     }
 
     [Fact]
@@ -171,9 +171,9 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await service.ApplyParamsAsync(device, before, [new ParamEdit(ParamField.Protocol, 1)]);
 
-        Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
-        Assert.Equal("Error_ReaderChanged", applied.Problem!.Key);
-        Assert.Equal(sent, ports.Reader.Written.Count);
+        applied!.StoppedAt.ShouldBe(ApplyStep.Save);
+        applied.Problem!.Key.ShouldBe("Error_ReaderChanged");
+        ports.Reader.Written.Count.ShouldBe(sent);
     }
 
     /// <summary>The device layer would let it through: reader B holds the same settings as reader A.</summary>
@@ -188,10 +188,10 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await service.ApplyParamsAsync(device, before, [new ParamEdit(ParamField.Protocol, 1)]);
 
-        Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
-        Assert.Equal("Error_ReaderChanged", applied.Problem!.Key);
-        Assert.Equal(sent, ports.Reader.Written.Count);
-        Assert.Empty(Directory.GetFiles(Assert.Single(new SessionStore(temp.Path).List()).Folder, "*.json"));
+        applied!.StoppedAt.ShouldBe(ApplyStep.Save);
+        applied.Problem!.Key.ShouldBe("Error_ReaderChanged");
+        ports.Reader.Written.Count.ShouldBe(sent);
+        Directory.GetFiles(new SessionStore(temp.Path).List().ShouldHaveSingleItem().Folder, "*.json").ShouldBeEmpty();
     }
 
     [Fact]
@@ -202,11 +202,11 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.Equal(ApplyStep.Send, applied!.StoppedAt);
-        Assert.Equal(WriteOutcome.Unconfirmed, applied.Outcome);
-        Assert.Equal("Error_WriteUnconfirmed", applied.Problem!.Key);
-        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
-        Assert.Equal(1, service.Last!.Params!.Protocol);
+        applied!.StoppedAt.ShouldBe(ApplyStep.Send);
+        applied.Outcome.ShouldBe(WriteOutcome.Unconfirmed);
+        applied.Problem!.Key.ShouldBe("Error_WriteUnconfirmed");
+        ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
+        service.Last!.Params!.Protocol.ShouldBe(1);
     }
 
     [Fact]
@@ -217,14 +217,14 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.Equal(WriteOutcome.Unconfirmed, applied!.Outcome);
-        Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
-        Assert.Equal("Error_LinkLost", service.Problem!.Key);
-        Assert.Null(service.Port);
-        Assert.True(ports.Reader.Closed);
-        var session = Assert.Single(new SessionStore(temp.Path).List());
-        Assert.Equal(1, session.ExitCode);
-        Assert.Equal(WriteOutcome.Unconfirmed, session.Outcome);
+        applied!.Outcome.ShouldBe(WriteOutcome.Unconfirmed);
+        ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
+        service.Problem!.Key.ShouldBe("Error_LinkLost");
+        service.Port.ShouldBeNull();
+        ports.Reader.Closed.ShouldBeTrue();
+        var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
+        session.ExitCode.ShouldBe(1);
+        session.Outcome.ShouldBe(WriteOutcome.Unconfirmed);
     }
 
     [Fact]
@@ -235,17 +235,17 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.Equal(WriteOutcome.NotVerified, applied!.Outcome);
-        Assert.Null(applied.Write!.After);
-        Assert.True(service.IsStale);
-        Assert.Equal("Error_Garbled", service.Problem!.Key);
-        Assert.Equal(0, service.Last!.Params!.Protocol);
+        applied!.Outcome.ShouldBe(WriteOutcome.NotVerified);
+        applied.Write!.After.ShouldBeNull();
+        service.IsStale.ShouldBeTrue();
+        service.Problem!.Key.ShouldBe("Error_Garbled");
+        service.Last!.Params!.Protocol.ShouldBe(0);
 
         ports.Reader.GarbleReads = false;
         await service.ReadAsync();
 
-        Assert.False(service.IsStale);
-        Assert.Equal(1, service.Last!.Params!.Protocol);
+        service.IsStale.ShouldBeFalse();
+        service.Last!.Params!.Protocol.ShouldBe(1);
     }
 
     [Theory]
@@ -261,11 +261,11 @@ public sealed class ReaderServiceTests : IDisposable
 
         var run = await Flash(service, Image(banner, payload));
 
-        Assert.Null(run!.End);
-        Assert.Equal("Firmware_NotForReader", run.Problem!.Key);
-        Assert.Empty(flasher.Sent);
-        Assert.False(service.IsStale);
-        Assert.Equal(1, Refusals());
+        run!.End.ShouldBeNull();
+        run.Problem!.Key.ShouldBe("Firmware_NotForReader");
+        flasher.Sent.ShouldBeEmpty();
+        service.IsStale.ShouldBeFalse();
+        Refusals().ShouldBe(1);
     }
 
     [Fact]
@@ -282,11 +282,11 @@ public sealed class ReaderServiceTests : IDisposable
         await service.DisconnectAsync();
         var gone = await service.FlashAsync(nfc, image, NoReports, CancellationToken.None);
 
-        Assert.Equal("Firmware_ReaderChanged", other!.Problem!.Key);
-        Assert.False(plain.CanFlash);
-        Assert.Equal("Firmware_NotAvailable", none!.Problem!.Key);
-        Assert.Equal("Firmware_Connect", gone!.Problem!.Key);
-        Assert.Empty(flasher.Sent);
+        other!.Problem!.Key.ShouldBe("Firmware_ReaderChanged");
+        plain.CanFlash.ShouldBeFalse();
+        none!.Problem!.Key.ShouldBe("Firmware_NotAvailable");
+        gone!.Problem!.Key.ShouldBe("Firmware_Connect");
+        flasher.Sent.ShouldBeEmpty();
     }
 
     [Fact]
@@ -299,14 +299,16 @@ public sealed class ReaderServiceTests : IDisposable
         await Flash(service, Image(MatrixRom, 132));
         var run = await Flash(service, image);
 
-        Assert.Equal(RomFit.Unsure, Rom.Fit(run!.Device, image));
-        Assert.Equal(FlashEnd.Done, run!.End);
-        Assert.Same(image, flasher.Sent[1]);
-        Assert.Equal(run.Device, run.After);
+        Rom.Fit(run!.Device, image).ShouldBe(RomFit.Unsure);
+        run!.End.ShouldBe(FlashEnd.Done);
+        flasher.Sent[1].ShouldBeSameAs(image);
+        run.After.ShouldBe(run.Device);
         var store = new SessionStore(temp.Path);
-        var sent = store.Load(Assert.Single(store.List()).Id).Steps.Where(s => s.Kind == StepKind.Sent).ToList();
-        Assert.DoesNotContain("share", sent[0].Technical);
-        Assert.EndsWith("; images for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I share its banner", sent[1].Technical);
+        var sent = store.Load(store.List().ShouldHaveSingleItem().Id)
+            .Steps.Where(s => s.Kind == StepKind.Sent).ToList();
+        sent[0].Technical.ShouldNotContain("share", Case.Sensitive);
+        sent[1].Technical.ShouldEndWith(
+            "; images for CP-Z-2 MF, CP-Z-2 MF-I, Matrix-II MF-I share its banner", Case.Sensitive);
     }
 
     [Fact]
@@ -323,20 +325,17 @@ public sealed class ReaderServiceTests : IDisposable
         await Flash(service, Image(MatrixRom, 9 * 132));
 
         var store = new SessionStore(temp.Path);
-        var steps = store.Load(Assert.Single(store.List()).Id).Steps;
+        var steps = store.Load(store.List().ShouldHaveSingleItem().Id).Steps;
         var writes = steps.Where(s => s.Write == WriteKind.Firmware).Select(s => (s.Kind, s.Outcome)).ToList();
         var kinds = steps.Select(s => s.Kind).ToList();
-        Assert.Equal(
-            [
+        writes.ShouldBe([
                 (StepKind.Sent, null), (StepKind.Result, WriteOutcome.Applied),
                 (StepKind.Sent, null), (StepKind.Result, WriteOutcome.Unconfirmed),
-            ],
-            writes);
-        Assert.Equal(3, kinds.Count(k => k == StepKind.BackupSaved));
-        Assert.InRange(kinds.IndexOf(StepKind.BackupSaved), 0, kinds.IndexOf(StepKind.Sent) - 1);
-        Assert.Equal("no reply to record 3", steps.Last(s => s.Kind == StepKind.Result).Text);
-        Assert.Equal(
-            "firmware not installed: another reader answered", steps.Last(s => s.Kind == StepKind.Refused).Text);
+            ]);
+        kinds.Count(k => k == StepKind.BackupSaved).ShouldBe(3);
+        kinds.IndexOf(StepKind.BackupSaved).ShouldBeInRange(0, kinds.IndexOf(StepKind.Sent) - 1);
+        steps.Last(s => s.Kind == StepKind.Result).Text.ShouldBe("no reply to record 3");
+        steps.Last(s => s.Kind == StepKind.Refused).Text.ShouldBe("firmware not installed: another reader answered");
     }
 
     [Fact]
@@ -351,13 +350,13 @@ public sealed class ReaderServiceTests : IDisposable
         ports.Reader.GarbleReads = false;
         var next = await Flash(service, Image(MatrixRom, 132));
 
-        Assert.Equal(FlashEnd.Done, run!.End);
-        Assert.Null(run.After);
-        Assert.Null(run.Problem);
-        Assert.Equal("Error_Garbled", why);
-        Assert.Equal("Reader_NoteStale", next!.Problem!.Key);
-        Assert.Equal(ReaderState.Stale, service.State);
-        Assert.Single(flasher.Sent);
+        run!.End.ShouldBe(FlashEnd.Done);
+        run.After.ShouldBeNull();
+        run.Problem.ShouldBeNull();
+        why.ShouldBe("Error_Garbled");
+        next!.Problem!.Key.ShouldBe("Reader_NoteStale");
+        service.State.ShouldBe(ReaderState.Stale);
+        flasher.Sent.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -370,9 +369,9 @@ public sealed class ReaderServiceTests : IDisposable
 
         var run = await Flash(service, Image(MatrixRom, 132));
 
-        Assert.Equal("Apply_NoRecord", run!.Problem!.Key);
-        Assert.Empty(flasher.Sent);
-        Assert.False(service.IsStale);
+        run!.Problem!.Key.ShouldBe("Apply_NoRecord");
+        flasher.Sent.ShouldBeEmpty();
+        service.IsStale.ShouldBeFalse();
     }
 
     [Theory]
@@ -403,18 +402,18 @@ public sealed class ReaderServiceTests : IDisposable
         (flasher.Fails, flasher.Throws, flasher.PauseAt) = (false, null, null);
         var again = await Flash(service, Image(MatrixRom, 9 * 132));
 
-        Assert.Equal(6, stale.Count);
-        Assert.All(stale, Assert.True);
-        Assert.Equal(end, run!.End);
-        Assert.Equal(ReaderState.UpdateMode, state);
-        Assert.Equal(problem, run.Problem?.Key);
-        Assert.Equal("Reader_NoteStale", change!.Problem!.Key);
-        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
-        Assert.Equal(ReaderState.UpdateMode, stillWaits);
-        Assert.Equal(FlashEnd.Done, again!.End);
-        Assert.Equal(2, flasher.Sent.Count);
-        Assert.Equal([false, true], flasher.Resuming);
-        Assert.Equal(ReaderState.Current, service.State);
+        stale.Count.ShouldBe(6);
+        stale.ShouldAllBe(s => s);
+        run!.End.ShouldBe(end);
+        state.ShouldBe(ReaderState.UpdateMode);
+        (run.Problem?.Key).ShouldBe(problem);
+        change!.Problem!.Key.ShouldBe("Reader_NoteStale");
+        ports.Reader.Commands.ShouldNotContain(Command.WriteParams);
+        stillWaits.ShouldBe(ReaderState.UpdateMode);
+        again!.End.ShouldBe(FlashEnd.Done);
+        flasher.Sent.Count.ShouldBe(2);
+        flasher.Resuming.ShouldBe([false, true]);
+        service.State.ShouldBe(ReaderState.Current);
     }
 
     [Fact]
@@ -431,13 +430,13 @@ public sealed class ReaderServiceTests : IDisposable
         var stopping = service.StopFlashAsync(TimeSpan.FromSeconds(30));
         flasher.Resume();
 
-        Assert.True(flashing);
-        Assert.Null(refused);
-        Assert.False(cutShort);
-        Assert.True(await stopping);
-        Assert.Equal(FlashEnd.Done, (await running)!.End);
-        Assert.False(service.IsFlashing);
-        Assert.True(await service.StopFlashAsync(TimeSpan.Zero));
+        flashing.ShouldBeTrue();
+        refused.ShouldBeNull();
+        cutShort.ShouldBeFalse();
+        (await stopping).ShouldBeTrue();
+        (await running)!.End.ShouldBe(FlashEnd.Done);
+        service.IsFlashing.ShouldBeFalse();
+        (await service.StopFlashAsync(TimeSpan.Zero)).ShouldBeTrue();
     }
 
     [Fact]
@@ -452,8 +451,8 @@ public sealed class ReaderServiceTests : IDisposable
         var stopping = service.StopFlashAsync(TimeSpan.FromSeconds(30));
         flasher.Resume();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => stopping);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => running);
+        await Should.ThrowAsync<InvalidOperationException>(() => stopping);
+        await Should.ThrowAsync<InvalidOperationException>(() => running);
     }
 
     [Fact]
@@ -466,9 +465,9 @@ public sealed class ReaderServiceTests : IDisposable
 
         var run = await Flash(service, Image(MatrixRom, 132));
 
-        Assert.Equal("Apply_NoRecord", run!.Problem!.Key);
-        Assert.Empty(flasher.Sent);
-        Assert.Equal(ReaderState.Current, service.State);
+        run!.Problem!.Key.ShouldBe("Apply_NoRecord");
+        flasher.Sent.ShouldBeEmpty();
+        service.State.ShouldBe(ReaderState.Current);
     }
 
     [Fact]
@@ -481,9 +480,9 @@ public sealed class ReaderServiceTests : IDisposable
 
         var run = await Flash(service, Image(MatrixRom, 132));
 
-        Assert.Equal("Apply_NoBackup", run!.Problem!.Key);
-        Assert.Equal("Apply_NoBackup", service.WhyNotFlash(service.Last!.Device, Image(MatrixRom, 132))!.Key);
-        Assert.Empty(flasher.Sent);
+        run!.Problem!.Key.ShouldBe("Apply_NoBackup");
+        service.WhyNotFlash(service.Last!.Device, Image(MatrixRom, 132))!.Key.ShouldBe("Apply_NoBackup");
+        flasher.Sent.ShouldBeEmpty();
     }
 
     [Fact]
@@ -498,9 +497,9 @@ public sealed class ReaderServiceTests : IDisposable
 
         var run = await Flash(service, Image(MatrixRom, 132));
 
-        Assert.Equal("Error_ReaderChanged", run!.Problem!.Key);
-        Assert.Equal(ReaderState.Stale, service.State);
-        Assert.Equal(1, Refusals());
+        run!.Problem!.Key.ShouldBe("Error_ReaderChanged");
+        service.State.ShouldBe(ReaderState.Stale);
+        Refusals().ShouldBe(1);
     }
 
     [Fact]
@@ -511,8 +510,8 @@ public sealed class ReaderServiceTests : IDisposable
 
         var run = await Flash(service, Image(MatrixRom, 132));
 
-        Assert.Equal(FlashEnd.Failed, run!.End);
-        Assert.Equal(ReaderState.Current, service.State);
+        run!.End.ShouldBe(FlashEnd.Failed);
+        service.State.ShouldBe(ReaderState.Current);
     }
 
     [Fact]
@@ -529,10 +528,10 @@ public sealed class ReaderServiceTests : IDisposable
         flasher.Throws = null;
         var again = await Flash(service, image);
 
-        Assert.Equal(FlashEnd.Failed, retry!.End);
-        Assert.Equal((ReaderState.UpdateMode, true), waits);
-        Assert.Equal(FlashEnd.Done, again!.End);
-        Assert.Equal(3, flasher.Sent.Count);
+        retry!.End.ShouldBe(FlashEnd.Failed);
+        waits.ShouldBe((ReaderState.UpdateMode, true));
+        again!.End.ShouldBe(FlashEnd.Done);
+        flasher.Sent.Count.ShouldBe(3);
     }
 
     [Fact]
@@ -543,11 +542,11 @@ public sealed class ReaderServiceTests : IDisposable
 
         var run = await Flash(service, Image(MatrixRom, 9 * 132));
 
-        Assert.Equal(FlashEnd.Failed, run!.End);
-        Assert.Equal("Error_LinkLost", run.Problem!.Key);
-        Assert.Null(service.Port);
-        Assert.Null(service.Last);
-        Assert.Equal(ReaderState.UpdateModeStuck, service.State);
+        run!.End.ShouldBe(FlashEnd.Failed);
+        run.Problem!.Key.ShouldBe("Error_LinkLost");
+        service.Port.ShouldBeNull();
+        service.Last.ShouldBeNull();
+        service.State.ShouldBe(ReaderState.UpdateModeStuck);
     }
 
     [Fact]
@@ -560,46 +559,46 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.NotNull(service.Last);
-        Assert.NotNull(service.RecordProblem);
-        Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
-        Assert.Equal("Apply_NoRecord", applied.Problem!.Key);
-        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
+        service.Last.ShouldNotBeNull();
+        service.RecordProblem.ShouldNotBeNull();
+        applied!.StoppedAt.ShouldBe(ApplyStep.Save);
+        applied.Problem!.Key.ShouldBe("Apply_NoRecord");
+        ports.Reader.Commands.ShouldNotContain(Command.WriteParams);
     }
 
     [Fact]
     public async Task A_record_that_stops_after_connecting_stops_the_change_before_the_backup()
     {
         var service = await Connected();
-        var session = Assert.Single(new SessionStore(temp.Path).List());
+        var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
         using var steps = new ReadOnlyFile(temp.StepsFile());
         await service.ReadAsync();
-        Assert.NotNull(service.RecordProblem);
+        service.RecordProblem.ShouldNotBeNull();
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
-        Assert.Equal("Apply_NoRecord", applied.Problem!.Key);
-        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
-        Assert.Empty(Directory.GetFiles(session.Folder, "*.json"));
+        applied!.StoppedAt.ShouldBe(ApplyStep.Save);
+        applied.Problem!.Key.ShouldBe("Apply_NoRecord");
+        ports.Reader.Commands.ShouldNotContain(Command.WriteParams);
+        Directory.GetFiles(session.Folder, "*.json").ShouldBeEmpty();
     }
 
     [Fact]
     public async Task A_record_that_stops_during_the_write_marks_it_unrecorded_and_stops_the_next()
     {
         var service = await Connected();
-        var steps = Path.Combine(Assert.Single(new SessionStore(temp.Path).List()).Folder, SessionFiles.Steps);
+        var steps = Path.Combine(new SessionStore(temp.Path).List().ShouldHaveSingleItem().Folder, SessionFiles.Steps);
         ports.Reader.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
         try
         {
             var applied = await Apply(service, ParamField.Protocol, 1);
 
-            Assert.Equal(WriteOutcome.Verified, applied!.Outcome);
-            Assert.True(applied.Unrecorded);
+            applied!.Outcome.ShouldBe(WriteOutcome.Verified);
+            applied.Unrecorded.ShouldBeTrue();
             var next = await Apply(service, ParamField.Protocol, 2);
-            Assert.Equal(ApplyStep.Save, next!.StoppedAt);
-            Assert.Equal("Apply_NoRecord", next.Problem!.Key);
-            Assert.Single(ports.Reader.Commands, c => c == Command.WriteParams);
+            next!.StoppedAt.ShouldBe(ApplyStep.Save);
+            next.Problem!.Key.ShouldBe("Apply_NoRecord");
+            ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
         }
         finally
         {
@@ -617,11 +616,11 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
-        Assert.Null(applied);
-        Assert.True(service.IsBusy);
+        applied.ShouldBeNull();
+        service.IsBusy.ShouldBeTrue();
         gate.SetResult();
         await reading;
-        Assert.DoesNotContain(Command.WriteParams, ports.Reader.Commands);
+        ports.Reader.Commands.ShouldNotContain(Command.WriteParams);
     }
 
     [Fact]
@@ -634,10 +633,10 @@ public sealed class ReaderServiceTests : IDisposable
         await service.DisconnectAsync();
 
         var store = new SessionStore(temp.Path);
-        var session = Assert.Single(store.List());
-        Assert.Equal(0, session.ExitCode);
-        Assert.Single(store.Load(session.Id).Steps, s => s.Kind == StepKind.Closed);
-        Assert.True(ports.Reader.Closed);
+        var session = store.List().ShouldHaveSingleItem();
+        session.ExitCode.ShouldBe(0);
+        store.Load(session.Id).Steps.Where(s => s.Kind == StepKind.Closed).ShouldHaveSingleItem();
+        ports.Reader.Closed.ShouldBeTrue();
     }
 
     /// <summary>The frame may have gone out: the record must not say the session ended with nothing written.</summary>
@@ -651,13 +650,13 @@ public sealed class ReaderServiceTests : IDisposable
 
         service.EndOnExit();
 
-        var session = Assert.Single(new SessionStore(temp.Path).List());
-        Assert.Null(session.ExitCode);
-        Assert.True(session.WriteInFlight);
+        var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
+        session.ExitCode.ShouldBeNull();
+        session.WriteInFlight.ShouldBeTrue();
         gate.SetResult();
         await applying;
         await service.DisconnectAsync();
-        Assert.Null(Assert.Single(new SessionStore(temp.Path).List()).ExitCode);
+        new SessionStore(temp.Path).List().ShouldHaveSingleItem().ExitCode.ShouldBeNull();
     }
 
     [Fact]
@@ -668,14 +667,14 @@ public sealed class ReaderServiceTests : IDisposable
 
         service.ListPorts();
 
-        Assert.Empty(service.Ports);
-        Assert.Equal("Error_ListPorts", service.Problem!.Key);
+        service.Ports.ShouldBeEmpty();
+        service.Problem!.Key.ShouldBe("Error_ListPorts");
 
         ports.ListFailure = null;
         service.ListPorts();
 
-        Assert.Null(service.Problem);
-        Assert.Single(service.Ports);
+        service.Problem.ShouldBeNull();
+        service.Ports.ShouldHaveSingleItem();
     }
 
     [Theory]
@@ -683,7 +682,7 @@ public sealed class ReaderServiceTests : IDisposable
     [InlineData(ErrorCode.PortDenied, "Error_PortDenied")]
     [InlineData(ErrorCode.PortError, "Error_PortError")]
     public void A_port_failure_names_its_own_advice(ErrorCode code, string key) =>
-        Assert.Equal(key, ReaderService.Describe(new DeviceException(code, "COM11")).Key);
+        ReaderService.Describe(new DeviceException(code, "COM11")).Key.ShouldBe(key);
 
     [Fact]
     public async Task A_device_failure_becomes_a_problem_and_the_next_operation_clears_it()
@@ -693,11 +692,11 @@ public sealed class ReaderServiceTests : IDisposable
 
         await service.ConnectAsync(FakeReaderPorts.Z397);
 
-        Assert.Equal(new("Error_PortBusy", "COM11 is in use by another program"), service.Problem);
-        Assert.Equal(FakeReaderPorts.Z397, service.BusyPort);
-        Assert.False(await service.IsFreeAsync(FakeReaderPorts.Z397));
-        Assert.Null(service.Port);
-        Assert.Equal(1, Assert.Single(new SessionStore(temp.Path).List()).ExitCode);
+        service.Problem.ShouldBe(new("Error_PortBusy", "COM11 is in use by another program"));
+        service.BusyPort.ShouldBe(FakeReaderPorts.Z397);
+        (await service.IsFreeAsync(FakeReaderPorts.Z397)).ShouldBeFalse();
+        service.Port.ShouldBeNull();
+        new SessionStore(temp.Path).List().ShouldHaveSingleItem().ExitCode.ShouldBe(1);
 
         ports.OpenFailure = null;
         var free = await service.IsFreeAsync(FakeReaderPorts.Z397);
@@ -705,12 +704,12 @@ public sealed class ReaderServiceTests : IDisposable
         var sessionsAfterLook = new SessionStore(temp.Path).List().Length;
         await service.ConnectAsync(FakeReaderPorts.Z397);
 
-        Assert.True(free);
-        Assert.True(closedAfterLook);
-        Assert.Equal(1, sessionsAfterLook);
-        Assert.Null(service.Problem);
-        Assert.Null(service.BusyPort);
-        Assert.NotNull(service.Last);
+        free.ShouldBeTrue();
+        closedAfterLook.ShouldBeTrue();
+        sessionsAfterLook.ShouldBe(1);
+        service.Problem.ShouldBeNull();
+        service.BusyPort.ShouldBeNull();
+        service.Last.ShouldNotBeNull();
     }
 
     [Fact]
@@ -723,14 +722,14 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await service.ApplyFiltersAsync(r.Device, r.Params!, r.Filters, edited);
 
-        Assert.NotNull(applied);
-        Assert.Equal(WriteOutcome.Verified, applied.Outcome);
-        Assert.Null(applied.StoppedAt);
-        Assert.Single(ports.Reader.Commands, c => c == Command.WriteFilters);
-        Assert.True(service.Last!.Filters!.Decode(FilterLayout.Standard).MPlus);
-        var session = Assert.Single(new SessionStore(temp.Path).List());
-        Assert.Equal(WriteKind.Filters, session.LastWrite);
-        Assert.Single(Directory.GetFiles(session.Folder, "*.json"));
+        applied.ShouldNotBeNull();
+        applied.Outcome.ShouldBe(WriteOutcome.Verified);
+        applied.StoppedAt.ShouldBeNull();
+        ports.Reader.Commands.Where(c => c == Command.WriteFilters).ShouldHaveSingleItem();
+        service.Last!.Filters!.Decode(FilterLayout.Standard).MPlus.ShouldBeTrue();
+        var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
+        session.LastWrite.ShouldBe(WriteKind.Filters);
+        Directory.GetFiles(session.Folder, "*.json").ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -742,15 +741,15 @@ public sealed class ReaderServiceTests : IDisposable
         var edited = r.Filters!.Decode(FilterLayout.Standard).With(FilterField.MPlus, true);
         ports.Reader.AfterWrite = s => s.GarbleReads = true;
         await Apply(service, ParamField.Protocol, 1);
-        Assert.True(service.IsStale);
+        service.IsStale.ShouldBeTrue();
         ports.Reader.GarbleReads = false;
 
         // The read before the change still holds what the review was made against; the reader may not.
         var applied = await service.ApplyFiltersAsync(r.Device, r.Params!, r.Filters, edited);
 
-        Assert.Equal(ApplyStep.Save, applied!.StoppedAt);
-        Assert.Equal("Reader_NoteStale", applied.Problem!.Key);
-        Assert.DoesNotContain(Command.WriteFilters, ports.Reader.Commands);
+        applied!.StoppedAt.ShouldBe(ApplyStep.Save);
+        applied.Problem!.Key.ShouldBe("Reader_NoteStale");
+        ports.Reader.Commands.ShouldNotContain(Command.WriteFilters);
     }
 
     [Fact]
@@ -766,9 +765,9 @@ public sealed class ReaderServiceTests : IDisposable
         ports.Reader.Filters = SimReader.AutoSetFilters;
         var changed = await service.ApplyFiltersAsync(r.Device, r.Params!, r.Filters, edited);
 
-        Assert.Equal((ApplyStep.Save, "Error_ReaderChanged"), (stale!.StoppedAt, stale.Problem!.Key));
-        Assert.Equal((ApplyStep.Check, "Error_ReaderChanged"), (changed!.StoppedAt, changed.Problem!.Key));
-        Assert.DoesNotContain(Command.WriteFilters, ports.Reader.Commands);
+        (stale!.StoppedAt, stale.Problem!.Key).ShouldBe((ApplyStep.Save, "Error_ReaderChanged"));
+        (changed!.StoppedAt, changed.Problem!.Key).ShouldBe((ApplyStep.Check, "Error_ReaderChanged"));
+        ports.Reader.Commands.ShouldNotContain(Command.WriteFilters);
     }
 
     [Fact]
@@ -777,20 +776,20 @@ public sealed class ReaderServiceTests : IDisposable
         ports.Reader = SimReader.Cpz2AutoSetting(SimReader.AutoSetFilters);
         var service = await Connected();
         var r = service.Last!;
-        Assert.Equal(Hex.Parse(SimReader.DefaultFilters), r.Filters!.Raw);
+        r.Filters!.Raw.ShouldBe(Hex.Parse(SimReader.DefaultFilters));
 
         var applied = await service.AutoSetFiltersAsync(r.Device, r.Params!);
 
-        Assert.NotNull(applied);
-        Assert.Equal(WriteOutcome.Applied, applied.Outcome);
-        Assert.Null(applied.StoppedAt);
-        Assert.Equal(Hex.Parse(SimReader.DefaultFilters), applied.Write!.Before!.Raw);
-        Assert.Equal(Hex.Parse(SimReader.AutoSetFilters), applied.Write.After!.Raw);
-        Assert.Single(ports.Reader.Written, f => f == Hex.Format(FilterWrite.AutoSet()));
-        var session = Assert.Single(new SessionStore(temp.Path).List());
-        Assert.Equal(WriteKind.FilterAutoSet, session.LastWrite);
-        Assert.Single(Directory.GetFiles(session.Folder, "*.json"));
-        Assert.Equal(Hex.Parse(SimReader.AutoSetFilters), service.Last!.Filters!.Raw);
+        applied.ShouldNotBeNull();
+        applied.Outcome.ShouldBe(WriteOutcome.Applied);
+        applied.StoppedAt.ShouldBeNull();
+        applied.Write!.Before!.Raw.ShouldBe(Hex.Parse(SimReader.DefaultFilters));
+        applied.Write.After!.Raw.ShouldBe(Hex.Parse(SimReader.AutoSetFilters));
+        ports.Reader.Written.Where(f => f == Hex.Format(FilterWrite.AutoSet())).ShouldHaveSingleItem();
+        var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
+        session.LastWrite.ShouldBe(WriteKind.FilterAutoSet);
+        Directory.GetFiles(session.Folder, "*.json").ShouldHaveSingleItem();
+        service.Last!.Filters!.Raw.ShouldBe(Hex.Parse(SimReader.AutoSetFilters));
     }
 
     [Fact]
@@ -802,8 +801,8 @@ public sealed class ReaderServiceTests : IDisposable
 
         var applied = await service.AutoSetFiltersAsync(service.Last!.Device, service.Last.Params!);
 
-        Assert.Equal((WriteOutcome.Refused, ApplyStep.Send), (applied!.Outcome, applied.StoppedAt));
-        Assert.Equal(SimReader.DefaultFilters, ports.Reader.Filters);
+        (applied!.Outcome, applied.StoppedAt).ShouldBe((WriteOutcome.Refused, ApplyStep.Send));
+        ports.Reader.Filters.ShouldBe(SimReader.DefaultFilters);
     }
 
     [Fact]
@@ -813,10 +812,10 @@ public sealed class ReaderServiceTests : IDisposable
         var r = service.Last!;
         var block = new FilterBlock(Hex.Parse(SimReader.DefaultFilters));
 
-        await Assert.ThrowsAsync<ArgumentException>(
+        await Should.ThrowAsync<ArgumentException>(
             () => service.ApplyFiltersAsync(r.Device, r.Params!, block, FilterSet.Default));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.AutoSetFiltersAsync(r.Device, r.Params!));
-        Assert.DoesNotContain(Command.WriteFilters, ports.Reader.Commands);
+        await Should.ThrowAsync<ArgumentException>(() => service.AutoSetFiltersAsync(r.Device, r.Params!));
+        ports.Reader.Commands.ShouldNotContain(Command.WriteFilters);
     }
 
     [Fact]
@@ -828,15 +827,15 @@ public sealed class ReaderServiceTests : IDisposable
 
         var made = await service.MakeCardAsync(service.Last!.Device, card);
 
-        Assert.Equal(WriteOutcome.Applied, made!.Outcome);
-        Assert.True(made.Write!.Armed);
-        Assert.Equal(Hex.Format(FilterWrite.CardCodes(card)), ports.Reader.Codes);
+        made!.Outcome.ShouldBe(WriteOutcome.Applied);
+        made.Write!.Armed.ShouldBeTrue();
+        ports.Reader.Codes.ShouldBe(Hex.Format(FilterWrite.CardCodes(card)));
         var store = new SessionStore(temp.Path);
-        var session = Assert.Single(store.List());
-        Assert.Equal(WriteKind.ParametersCard, session.LastWrite);
-        Assert.Empty(Directory.GetFiles(session.Folder, "*.json"));
+        var session = store.List().ShouldHaveSingleItem();
+        session.LastWrite.ShouldBe(WriteKind.ParametersCard);
+        Directory.GetFiles(session.Folder, "*.json").ShouldBeEmpty();
         var sent = store.Load(session.Id).Steps.Single(x => x.Kind == StepKind.Sent);
-        Assert.Equal(["MF3"], sent.Changes.Select(c => c.Field));
+        sent.Changes.Select(c => c.Field).ShouldBe(["MF3"]);
     }
 
     [Fact]
@@ -848,10 +847,10 @@ public sealed class ReaderServiceTests : IDisposable
 
         var made = await service.MakeCardAsync(other, FilterSet.Default);
 
-        Assert.False(made!.WasSent);
-        Assert.Equal("Error_ReaderChanged", made.Problem!.Key);
-        Assert.DoesNotContain(Command.Z2FilterCode, ports.Reader.Commands);
-        Assert.Equal(1, Refusals());
+        made!.WasSent.ShouldBeFalse();
+        made.Problem!.Key.ShouldBe("Error_ReaderChanged");
+        ports.Reader.Commands.ShouldNotContain(Command.Z2FilterCode);
+        Refusals().ShouldBe(1);
     }
 
     [Fact]
@@ -863,12 +862,12 @@ public sealed class ReaderServiceTests : IDisposable
 
         var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
 
-        Assert.Equal(WriteOutcome.Unconfirmed, made!.Outcome);
-        Assert.Equal("01", ports.Reader.Codes);
-        Assert.Equal("Error_LinkLost", service.Problem!.Key);
-        Assert.Null(service.Port);
-        var session = Assert.Single(new SessionStore(temp.Path).List());
-        Assert.Equal((WriteKind.ParametersCard, WriteOutcome.Unconfirmed), (session.LastWrite, session.Outcome));
+        made!.Outcome.ShouldBe(WriteOutcome.Unconfirmed);
+        ports.Reader.Codes.ShouldBe("01");
+        service.Problem!.Key.ShouldBe("Error_LinkLost");
+        service.Port.ShouldBeNull();
+        var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
+        (session.LastWrite, session.Outcome).ShouldBe((WriteKind.ParametersCard, WriteOutcome.Unconfirmed));
     }
 
     [Fact]
@@ -879,12 +878,12 @@ public sealed class ReaderServiceTests : IDisposable
 
         var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
 
-        Assert.True(made!.WasSent);
-        Assert.Equal(WriteOutcome.Unconfirmed, made.Outcome);
-        Assert.Equal("01", ports.Reader.Codes);
-        Assert.Equal(0, Refusals());
-        var session = Assert.Single(new SessionStore(temp.Path).List());
-        Assert.Equal((WriteKind.ParametersCard, WriteOutcome.Unconfirmed), (session.LastWrite, session.Outcome));
+        made!.WasSent.ShouldBeTrue();
+        made.Outcome.ShouldBe(WriteOutcome.Unconfirmed);
+        ports.Reader.Codes.ShouldBe("01");
+        Refusals().ShouldBe(0);
+        var session = new SessionStore(temp.Path).List().ShouldHaveSingleItem();
+        (session.LastWrite, session.Outcome).ShouldBe((WriteKind.ParametersCard, WriteOutcome.Unconfirmed));
     }
 
     [Fact]
@@ -897,11 +896,11 @@ public sealed class ReaderServiceTests : IDisposable
 
         var made = await service.MakeCardAsync(device, FilterSet.Default);
 
-        Assert.False(made!.WasSent);
-        Assert.Equal("Error_ReaderChanged", made.Problem!.Key);
-        Assert.Equal(string.Empty, ports.Reader.Codes);
-        Assert.Equal(1, Refusals());
-        Assert.NotEqual(device, service.Last!.Device);
+        made!.WasSent.ShouldBeFalse();
+        made.Problem!.Key.ShouldBe("Error_ReaderChanged");
+        ports.Reader.Codes.ShouldBe(string.Empty);
+        Refusals().ShouldBe(1);
+        service.Last!.Device.ShouldNotBe(device);
     }
 
     [Fact]
@@ -916,15 +915,15 @@ public sealed class ReaderServiceTests : IDisposable
 
         var made = await service.MakeCardAsync(device, FilterSet.Default);
 
-        Assert.Equal(WriteOutcome.Applied, made!.Outcome);
-        Assert.True(service.IsStale);
+        made!.Outcome.ShouldBe(WriteOutcome.Applied);
+        service.IsStale.ShouldBeTrue();
         var next = await service.MakeCardAsync(device, FilterSet.Default);
-        Assert.Equal("Reader_NoteStale", next!.Problem!.Key);
-        Assert.Equal(codes, ports.Reader.Commands.Count(c => c == Command.Z2FilterCode));
+        next!.Problem!.Key.ShouldBe("Reader_NoteStale");
+        ports.Reader.Commands.Count(c => c == Command.Z2FilterCode).ShouldBe(codes);
 
         ports.Reader.Silent = false;
         await service.ReadAsync();
-        Assert.False(service.IsStale);
+        service.IsStale.ShouldBeFalse();
     }
 
     [Fact]
@@ -937,9 +936,9 @@ public sealed class ReaderServiceTests : IDisposable
 
         var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
 
-        Assert.False(made!.WasSent);
-        Assert.Equal("Apply_NoRecord", made.Problem!.Key);
-        Assert.Equal(string.Empty, ports.Reader.Codes);
+        made!.WasSent.ShouldBeFalse();
+        made.Problem!.Key.ShouldBe("Apply_NoRecord");
+        ports.Reader.Codes.ShouldBe(string.Empty);
     }
 
     [Fact]
@@ -947,18 +946,18 @@ public sealed class ReaderServiceTests : IDisposable
     {
         ports.Reader = new SimReader(SimReader.Z2);
         var service = await Connected();
-        var steps = Path.Combine(Assert.Single(new SessionStore(temp.Path).List()).Folder, SessionFiles.Steps);
+        var steps = Path.Combine(new SessionStore(temp.Path).List().ShouldHaveSingleItem().Folder, SessionFiles.Steps);
         ports.Reader.AfterWrite = _ => File.SetAttributes(steps, FileAttributes.ReadOnly);
         try
         {
             var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
 
-            Assert.Equal(WriteOutcome.Applied, made!.Outcome);
-            Assert.True(made.Unrecorded);
+            made!.Outcome.ShouldBe(WriteOutcome.Applied);
+            made.Unrecorded.ShouldBeTrue();
             var codes = ports.Reader.Codes;
             var next = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);
-            Assert.Equal("Apply_NoRecord", next!.Problem!.Key);
-            Assert.Equal(codes, ports.Reader.Codes);
+            next!.Problem!.Key.ShouldBe("Apply_NoRecord");
+            ports.Reader.Codes.ShouldBe(codes);
         }
         finally
         {
@@ -972,9 +971,9 @@ public sealed class ReaderServiceTests : IDisposable
         ports.Reader = new SimReader(SimReader.Z2);
         var service = await Connected();
 
-        await Assert.ThrowsAsync<ArgumentException>(
+        await Should.ThrowAsync<ArgumentException>(
             () => service.MakeCardAsync(service.Last!.Device, FilterSet.Default.With(FilterField.Counter, true)));
-        Assert.Equal(string.Empty, ports.Reader.Codes);
+        ports.Reader.Codes.ShouldBe(string.Empty);
     }
 
     [Fact]
@@ -982,9 +981,9 @@ public sealed class ReaderServiceTests : IDisposable
     {
         var service = await Connected();
 
-        await Assert.ThrowsAsync<ArgumentException>(
+        await Should.ThrowAsync<ArgumentException>(
             () => service.MakeCardAsync(service.Last!.Device, FilterSet.Default));
-        Assert.DoesNotContain(Command.Z2FilterCode, ports.Reader.Commands);
+        ports.Reader.Commands.ShouldNotContain(Command.Z2FilterCode);
     }
 
     private static Task<ChangeApply<ParamWriteResult>?> Apply(ReaderService service, ParamField field, int value) =>
@@ -1006,14 +1005,14 @@ public sealed class ReaderServiceTests : IDisposable
     private int Refusals()
     {
         var store = new SessionStore(temp.Path);
-        return store.Load(Assert.Single(store.List()).Id).Steps.Count(s => s.Kind == StepKind.Refused);
+        return store.Load(store.List().ShouldHaveSingleItem().Id).Steps.Count(s => s.Kind == StepKind.Refused);
     }
 
     private async Task<ReaderService> Connected(IFlasher? flasher = null)
     {
         var service = Service(flasher);
         await service.ConnectAsync(FakeReaderPorts.Z397);
-        Assert.Null(service.Problem);
+        service.Problem.ShouldBeNull();
         return service;
     }
 }
