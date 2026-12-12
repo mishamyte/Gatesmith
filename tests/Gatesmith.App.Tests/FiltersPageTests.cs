@@ -214,7 +214,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     {
         var sim = new SimReader(SimReader.Z2);
         var (window, _, _) = Connect(temp, sim);
-        using var traffic = new FileLock(temp.TrafficFile());
+        using var traffic = FileLock.Later(temp.TrafficFile());
         sim.AfterWrite = _ => traffic.Take();
         ShowFilters(window);
 

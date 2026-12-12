@@ -233,8 +233,8 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     };
 
     /// <summary>
-    /// The note warns while what is shown may be out of date or the reader may wait in update mode; otherwise it only
-    /// informs.
+    /// The note warns while an update runs, what is shown may be out of date, or the reader may wait in update mode;
+    /// otherwise it only informs.
     /// </summary>
     public Tone NoteTone => reader.State is not ReaderState.Current ? Tone.Warn : Tone.None;
 

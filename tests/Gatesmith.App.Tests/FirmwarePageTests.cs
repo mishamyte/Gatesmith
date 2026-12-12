@@ -530,7 +530,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
-    /// A first update starts from a stale read, one started again from update mode: both say it runs.
+    /// Under a first update the read is stale; under one started again the reader may wait in update mode. Either way
+    /// every page says the update runs.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -545,7 +546,7 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
                 Restart(window);
             }
 
-            vm.Reader.State.ShouldBe(ReaderState.Updating);
+            (vm.Reader.State, vm.Reader.IsStale).ShouldBe((ReaderState.Updating, true));
             foreach (var (show, _) in OtherPages)
             {
                 show(window);
@@ -554,6 +555,8 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
             }
 
             ShowReader(window);
+            var plate = Named<Faceplate>(window, "Faceplate");
+            (plate.Status, plate.IsWaiting).ShouldBe(("Updating firmware", true));
             Named<NoticeCard>(window, "Note").Text.ShouldStartWith("The reader's firmware is being updated");
             Named<Button>(window, "FinishUpdate").IsEffectivelyVisible.ShouldBeFalse();
             Named<Button>(window, "NoteReadAgain").IsEffectivelyVisible.ShouldBeFalse();

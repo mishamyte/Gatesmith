@@ -6,7 +6,10 @@ public enum ReaderState
     /// <summary>As read last, or nothing was read.</summary>
     Current,
 
-    /// <summary>Something was sent since the last read: the reader may hold or run something else.</summary>
+    /// <summary>
+    /// Something was sent since the last read, or the reader answered as another one: it may hold or run something
+    /// else.
+    /// </summary>
     Stale,
 
     /// <summary>
@@ -20,6 +23,10 @@ public enum ReaderState
     /// </summary>
     UpdateModeStuck,
 
-    /// <summary>A firmware update runs on it now: nothing else may start until it ends.</summary>
+    /// <summary>
+    /// A firmware update runs on it now (<see cref="ReaderService.IsFlashing"/>): nothing else may start until it ends.
+    /// It takes the place of <see cref="Stale"/> or <see cref="UpdateMode"/> meanwhile; <see
+    /// cref="ReaderService.IsStale"/> still says the read is out of date.
+    /// </summary>
     Updating,
 }

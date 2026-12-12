@@ -68,62 +68,60 @@ dotnet tool restore && dotnet fantomas src tests                                
    every harness run).
 5. `Gatesmith.App` (C#, Avalonia 12 + CommunityToolkit.Mvvm): the shell (navigation, Preferences, Reader, Settings,
    Filters, Firmware, History), shared by the heads; `Gatesmith.Desktop` is the desktop head (on a crash it writes
-   `crash-*.txt` next to `sessions`, or in a `Gatesmith` folder in the temp folder (`CrashFile`); Avalonia's warnings go
-   to `sessions/app.log`). A head gives the shell an `IReaderPorts` (the desktop lists FTDI ports only); the shell's
-   `IPlatform` is `TopLevelPlatform` on both heads, which tells Android apart itself. `Gatesmith.Android` is the Android
-   head (`AndroidReaderPorts` over `UsbConverters`; plugging in a converter in `Resources/xml/device_filter.xml` offers
-   to open the app). `MainView` turns `compact` below `MainView.CompactWidth` (1000 px: a phone either way up, or a
-   narrowed desktop window): a top bar (its gear opens Preferences; there a cross in its place goes back to the page
-   shown before) and five tabs (`TabStrip`) instead of the sidebar, the controls laid out for it stack (the inherited
-   `NarrowLayout.Stacked`: `PairPanel` cards, the faceplate, setting and hold rows, the pending bar, a `beside`
-   notice's action), and History's lists turn into cards;
+   `crash-*.txt` next to `sessions`, or in a `Gatesmith` folder in the temp folder (`CrashFile`); warnings and errors
+   logged through Avalonia's logger go to `sessions/app.log`). A head gives the shell an `IReaderPorts` (the desktop
+   lists FTDI ports only); the shell's `IPlatform` is `TopLevelPlatform` on both heads, which tells Android apart
+   itself. `Gatesmith.Android` is the Android head (`AndroidReaderPorts` over `UsbConverters`; plugging in a converter
+   in `Resources/xml/device_filter.xml` offers to open the app). `MainView` turns `compact` below
+   `MainView.CompactWidth` (1000 px: a phone either way up, or a narrowed desktop window): a top bar (its gear opens
+   Preferences; there a cross in its place goes back to the page shown before) and five tabs (`TabStrip`) instead of the
+   sidebar, the controls laid out for it stack (the inherited `NarrowLayout.Stacked`: `PairPanel` cards, the faceplate,
+   setting and hold rows, the pending bar, a `beside` notice's action), and History's lists turn into cards;
    `ShellTests` checks every page on both sides of it in every language for squeezed cards and cut-off text.
-   `GatesmithApp.CreateMain` loads and applies the preferences
-   (`preferences.json` next to `sessions`). `AutoConnect` connects to the only Z-397 plugged in, once per plug-in
-   (`PortWatch` looks every 2 s, the listing off the UI thread, and stops while the Android app is in the background; a
-   Preferences switch turns it off). A connect that finds its port in use by another program (`ReaderService.BusyPort`)
-   goes through by itself once the port is free (each watch opens and closes it, without a session): the user's whatever
-   the switch says, the automatic one while it is on. `ReaderService` holds the connection (one session per connection,
-   as a CLI run) and the last read, runs one operation at a time and turns `DeviceException` into a `Problem`. Its
-   writes (`ApplyParamsAsync`, `ApplyFiltersAsync`, `AutoSetFiltersAsync`) share one path: each takes the reviewed
-   reader and what it holds, refuses unless the last read still matches, then backup, one send, read-back and a fresh
-   read (a failed one after a send marks the last read stale, as a firmware update does until a read works);
-   `ChangeApply` is the result, `ChangeResult` shows it. The Settings page offers what `ParamEdits` allows, reviews
-   every field the write sets (`ReaderService.Plan`, the plan `ApplyParamsAsync` sends), drops its edits and result when
-   another reader is read (a refused change keeps its result), and its undo stages the reverse change for a new review.
-   The Filters page follows `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are),
-   automatic setup in master mode (Start, or Enter), a parameters card on a Z-2 (`ParametersCardViewModel`: from the
-   factory settings, reviewed, sent by `ReaderService.MakeCardAsync` down the same path with no backup or read-back), or
-   the filters as read (on and off badges); when none came, a card says why and the way forward (newer firmware, or
-   reading again). The Firmware page checks a file against the reader
-   read last and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up to date
-   and the file is for the reader or may be (`Unsure`); after an unfinished update the same reader may start again, as
-   it may wait in update mode (`ReaderService.State`, which the Reader, Settings, Filters and Firmware pages show); a
-   lost link closes the connection; `FlashRun` is the result). Closing the window during an update asks first
-   (`MainViewModel.MayClose`, on `ReaderService.IsFlashing`); its Stop and close stops the update
-   (`ReaderService.StopFlashAsync`), waits for its end, at most `MainViewModel.StopLimit`, then closes. While an update
-   runs the app tells the platform how far it is (`FirmwarePageViewModel` calls `IPlatform.ShowUpdate`, an
-   `UpdateNotice`): on Android the screen stays on and `UpdateService`, a foreground service of type `connectedDevice`
-   with a partial wake lock, shows it as a notification and keeps the app running and the phone awake off screen
-   (started with `StartService` from the tap; when it cannot start, or Android refuses the foreground or the wake lock,
-   that is logged and the Firmware page says to stay on screen); the back button goes back to the update
+   `GatesmithApp.CreateMain` loads and applies the preferences (`preferences.json` next to `sessions`). `AutoConnect`
+   connects to the only Z-397 plugged in, once per plug-in (`PortWatch` looks every 2 s, the listing off the UI thread,
+   and stops while the Android app is in the background; a Preferences switch turns it off). A connect that finds its
+   port in use by another program (`ReaderService.BusyPort`) goes through by itself once the port is free (each watch
+   opens and closes it, without a session): the user's whatever the switch says, the automatic one while it is on.
+   `ReaderService` holds the connection (one session per connection, as a CLI run) and the last read, runs one operation
+   at a time and turns `DeviceException` into a `Problem`. Its writes (`ApplyParamsAsync`, `ApplyFiltersAsync`,
+   `AutoSetFiltersAsync`) share one path: each takes the reviewed reader and what it holds, refuses unless the last read
+   still matches, then backup, one send, read-back and a fresh read (a failed one after a send marks the last read
+   stale, as a firmware update does until a read works); `ChangeApply` is the result, `ChangeResult` shows it. The
+   Settings page offers what `ParamEdits` allows, reviews every field the write sets (`ReaderService.Plan`, the plan
+   `ApplyParamsAsync` sends), drops its edits and result when another reader is read (a refused change keeps its
+   result), and its undo stages the reverse change for a new review. The Filters page follows
+   `Capabilities.FilterWrite`: switches one by one (models 15/16, reviewed as settings are), automatic setup in master
+   mode (Start, or Enter), a parameters card on a Z-2 (`ParametersCardViewModel`: from the factory settings, reviewed,
+   sent by `ReaderService.MakeCardAsync` down the same path with no backup or read-back), or the filters as read (on and
+   off badges); when none came, a card says why and the way forward (newer firmware, or reading again). The Firmware
+   page checks a file against the reader read last and installs it through `ReaderService.FlashAsync` (refused, and
+   recorded, unless the read is up to date and the file is for the reader or may be (`Unsure`); after an unfinished
+   update the same reader may start again, as it may wait in update mode (`ReaderService.State`, which the Reader,
+   Settings, Filters and Firmware pages show); a lost link closes the connection; `FlashRun` is the result). Closing the
+   window during an update asks first (`MainViewModel.MayClose`, on `ReaderService.IsFlashing`); its Stop and close
+   stops the update (`ReaderService.StopFlashAsync`), waits for its end, at most `MainViewModel.StopLimit`, then closes.
+   While an update runs the app tells the platform how far it is (`FirmwarePageViewModel` calls `IPlatform.ShowUpdate`,
+   an `UpdateNotice`): on Android the screen stays on and `UpdateService`, a foreground service of type
+   `connectedDevice` with a partial wake lock, shows it as a notification and keeps the app running and the phone awake
+   off screen (started with `StartService` from the tap; when it cannot start, or Android refuses the foreground or the
+   wake lock, that is logged and the Firmware page says to stay on screen); the back button goes back to the update
    (`MainViewModel.Back`, which on Preferences, at any time, goes back to the page shown before). History copies in the
    folders an older Gatesmith kept (`ImportLegacy`, as the CLI does) and reads the session store each time it is shown;
    the Reader page lists this run's last changes (`HistoryRow.ThisRun`). History shows: this run's writes
-   (`ReaderService.Sessions`), and the archive, a
-   session opened as a timeline and exported as a zip; the record keeps English text, which `RecordTexts` reads back
-   into the app's words. Its restore stages the change back to a backup on the Settings page (`StageRestore`), only for
-   a reader of the backup's model and firmware, checked again on Go on, and asks first unless the change's recorded
-   read-back matches what the reader holds now. A change refuses while the last read is stale. Colours are `Gs.*` tokens
-   in `Themes/Tokens.axaml` (light and dark, always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy
-   `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a
-   `PageViewModel` re-raises its properties when the language changes), from `Localization/Strings.resx` (+ `.uk`,
-   `.ru`): the language changes live, on the UI thread, so no string but the name "Gatesmith" goes into a view as a
-   literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their owner and tell it when picked.
-   Whatever a view calls synchronously only posts its work: a two-way binding's setter calls `FromView.Apply`, and a
-   command is async. Avalonia drops what a binding's setter or getter throws, and UI Automation what its call throws,
-   while an error in a dispatcher job or an async command reaches the crash handler (`ViewModelTests` checks setters and
-   commands). Getters must not throw.
+   (`ReaderService.Sessions`), and the archive, a session opened as a timeline and exported as a zip; the record keeps
+   English text, which `RecordTexts` reads back into the app's words. Its restore stages the change back to a backup on
+   the Settings page (`StageRestore`), only for a reader of the backup's model and firmware, checked again on Go on, and
+   asks first unless the change's recorded read-back matches what the reader holds now. A change refuses while the last
+   read is stale. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark, always `DynamicResource`); the
+   Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg` and `Gs.Text`. Text is `{l:Tr Key}` in views and
+   `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its properties when the language changes), from
+   `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live, on the UI thread, so no string but the name
+   "Gatesmith" goes into a view as a literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their
+   owner and tell it when picked. Whatever a view calls synchronously only posts its work: a two-way binding's setter
+   calls `FromView.Apply`, and a command is async. Avalonia drops what a binding's setter or getter throws, and UI
+   Automation what its call throws, while an error in a dispatcher job or an async command reaches the crash handler
+   (`ViewModelTests` checks setters and commands). Getters must not throw.
 6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.
@@ -157,13 +155,13 @@ dotnet tool restore && dotnet fantomas src tests                                
 
 - xUnit + **Unquote** (`test <@ … @>`, `raises<…>`), FsCheck for invariants. The C# test projects (App, Cli, Usb.Ftdi)
   assert with **Shouldly** (`x.ShouldBe(y)`, `Should.Throw<…>`, which also takes a derived exception). Its string
-  `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case, so `tests/Shared/CaseSensitiveStrings.cs` (with
-  Shouldly, compiled into each C# test project by `Directory.Build.props`) makes the calls given only the expected text
-  case-sensitive. It sits in the `Gatesmith` namespace, searched before the global using; a test file's own
-  `using Shouldly;` would be searched first, so none may add one (`TestSourceTests` checks); keep `?.` out of a receiver
-  (`(a?.B).ShouldBe(c)`, or the assertion is skipped when `a` is null); `ShouldBeAssignableTo` passes on null, so chain
-  `ShouldNotBeNull()` first. `Gatesmith.Cli.Tests` reaches `internal` helpers
-  (`Run.PickPort`, `SerialPorts.RealPath`) through `InternalsVisibleTo`.
+  `ShouldContain`, `ShouldStartWith` and `ShouldEndWith` ignore case, so `tests/Shared/CaseSensitiveStrings.cs`
+  (compiled into each C# test project by `Directory.Build.props`, which also adds Shouldly and its global using) makes
+  the calls given only the expected text case-sensitive. It sits in the `Gatesmith` namespace, searched before the
+  global using; a test file's own `using Shouldly;`, inside its namespace, would be searched first, so none may add one
+  (`TestSourceTests` checks); keep `?.` out of a receiver (`(a?.B).ShouldBe(c)`, or the assertion is skipped when `a` is
+  null); `ShouldBeAssignableTo` passes on null, so chain `ShouldNotBeNull()` first. `Gatesmith.Cli.Tests` reaches
+  `internal` helpers (`Run.PickPort`, `SerialPorts.RealPath`) through `InternalsVisibleTo`.
 - Unquote cannot evaluate `Nullable` members or struct locals (`JsonElement`) inside a quotation, and
   quotations lose F# `| null` annotations: bind such values outside the quotation first.
 - `tests/fixtures/captures/<reader>/` holds raw bytes only. `tests/fixtures/expected/<reader>.json` holds

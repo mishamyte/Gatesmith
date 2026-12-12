@@ -1,6 +1,7 @@
 namespace Gatesmith.App;
 
 using Avalonia.Controls;
+using Avalonia.Logging;
 using Avalonia.Platform.Storage;
 using Gatesmith.App.Localization;
 
@@ -13,7 +14,25 @@ internal sealed class TopLevelPlatform(
 {
     public bool CanOpenFolders => !OperatingSystem.IsAndroid();
 
-    public void ShowUpdate(UpdateNotice? notice, Action unguarded) => showUpdate?.Invoke(notice, unguarded);
+    /// <summary>
+    /// Hands the notice to the head. Nothing may throw into the update's run (<see cref="IPlatform.ShowUpdate"/>), so
+    /// an error the head let through is logged, and while an update runs the head may not keep it going off screen.
+    /// </summary>
+    public void ShowUpdate(UpdateNotice? notice, Action unguarded)
+    {
+        try
+        {
+            showUpdate?.Invoke(notice, unguarded);
+        }
+        catch (Exception e)
+        {
+            Logger.TryGet(LogEventLevel.Error, LogArea.Platform)?.Log(this, "Could not show the update: {Error}", e);
+            if (notice is not null)
+            {
+                unguarded();
+            }
+        }
+    }
 
     public async Task<bool> OpenFolderAsync(string folder)
     {

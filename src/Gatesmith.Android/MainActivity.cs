@@ -44,7 +44,7 @@ public sealed class MainActivity : AvaloniaMainActivity
             return;
         }
 
-        // On the UI thread this runs at once, inside the update's start or end: nothing here may throw into it.
+        // Called on the UI thread, inside the update's start or end: nothing here may throw into it.
         try
         {
             MainActivity? activity;
@@ -53,14 +53,11 @@ public sealed class MainActivity : AvaloniaMainActivity
                 activity = shown;
             }
 
-            activity?.RunOnUiThread(() =>
+            activity?.ApplyAwake();
+            if (notice is not null)
             {
-                activity.ApplyAwake();
-                if (notice is not null)
-                {
-                    activity.AskToNotify();
-                }
-            });
+                activity?.AskToNotify();
+            }
         }
         catch (Exception e)
         {

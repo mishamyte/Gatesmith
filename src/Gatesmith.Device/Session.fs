@@ -137,8 +137,10 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
     let fail code (message: string) = DeviceException(code, message)
 
-    /// A failure of the link that is not a DeviceException, after a write frame went out.
+    /// A failure of the link that is not a DeviceException, after a write frame went out: a bug, which the traffic
+    /// log keeps whole (its stack trace too), as the error that reports it keeps only its message.
     let lost (e: exn) =
+        entry TrafficDirection.Note lastCommand "" $"not a link failure: {e}"
         DeviceException(ErrorCode.LinkLost, $"{link.Name}: {e.GetType().Name}: {e.Message}", e)
 
     /// Any failure after a write frame went out: the reader may have stored it.

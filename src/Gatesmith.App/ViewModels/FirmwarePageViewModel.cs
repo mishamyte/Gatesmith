@@ -1,7 +1,6 @@
 namespace Gatesmith.App.ViewModels;
 
 using System.Globalization;
-using Avalonia.Logging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Gatesmith.App.Localization;
@@ -75,8 +74,8 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     public bool ShowsStages => IsUpdating || IsFinished;
 
     /// <summary>
-    /// Gets a value indicating whether the app must stay on screen until the running update ends, as the phone did not
-    /// let it go on in the background (<see cref="IPlatform.ShowUpdate"/>).
+    /// Gets a value indicating whether the app must stay on screen until the running update ends, as it may not go on
+    /// in the background: the phone refused, or the platform failed (<see cref="IPlatform.ShowUpdate"/>).
     /// </summary>
     public bool StayOnScreen => unguarded && IsUpdating;
 
@@ -302,29 +301,16 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
             ? new UpdateNotice(
                 L["Firmware_NoticeChannel"], L["Firmware_NoticeTitle"], L["Firmware_NoticeText"], (int)Percent)
             : null;
-        if (notice == updateShown)
+        if (notice != updateShown)
         {
-            return;
-        }
-
-        updateShown = notice;
-        try
-        {
+            updateShown = notice;
             platform.ShowUpdate(notice, unguardedOffScreen);
-        }
-        catch (Exception e)
-        {
-            // Called inside the update's start and end, and as it goes: an error here would stop the update halfway.
-            // A platform that failed may not keep the update going off screen.
-            Logger.TryGet(LogEventLevel.Error, LogArea.Platform)?.Log(this, "Could not show the update: {Error}", e);
-            if (notice is not null)
-            {
-                unguardedOffScreen();
-            }
         }
     }
 
-    /// <summary>The phone did not let the running update go on in the background: say to stay on screen.</summary>
+    /// <summary>
+    /// The running update may not go on off screen (the phone refused, or the platform failed): say to stay on screen.
+    /// </summary>
     private void Unguarded()
     {
         if (!unguarded)

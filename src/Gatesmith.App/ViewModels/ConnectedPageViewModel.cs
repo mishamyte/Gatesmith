@@ -7,9 +7,8 @@ using Gatesmith.App.Readers;
 /// <summary>
 /// A page that works on the reader read last (Settings, Filters, Firmware): its header (the reader, a read-again
 /// button), the notices <c>Views/ReaderNoticesView</c> shows (connect a reader, read it again, an update running or
-/// unfinished, what the read lacks), its
-/// problem lines and its notice, all from the shared connection. <paramref name="showFirmware"/> leads to the update
-/// page; null on that page.
+/// unfinished, what the read lacks), its problem lines and its notice, all from the shared connection.
+/// <paramref name="showFirmware"/> leads to the update page; null on that page.
 /// </summary>
 public abstract partial class ConnectedPageViewModel(
     string titleKey,

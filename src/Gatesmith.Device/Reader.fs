@@ -597,7 +597,10 @@ type Reader(session: Session) =
                                 match e with
                                 | :? DeviceException
                                 | :? WriteNotRecordedException -> e.Message
-                                | _ -> $"{e.GetType().Name}: {e.Message}"
+                                | _ ->
+                                    // A bug: the traffic log keeps it whole, as the error keeps only its message.
+                                    session.Note $"not a device failure: {e}"
+                                    $"{e.GetType().Name}: {e.Message}"
 
                             return raise (partly $"nothing more was sent: {why}" e accepted)
                     }

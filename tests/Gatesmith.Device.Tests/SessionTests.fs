@@ -327,6 +327,28 @@ let ``a bug on the read path keeps its type instead of becoming LinkLost`` () =
     }
 
 [<Fact>]
+let ``a bug on the write path is WriteUnconfirmed, and the traffic log keeps it whole`` () =
+    task {
+        let s, link, log, _ = session (fun _ -> [])
+        link.FailWrites(IndexOutOfRangeException "bug")
+
+        let! code = failure s (Requests.restart ())
+
+        let notes =
+            log.Entries
+            |> Array.filter (fun e -> e.Direction = TrafficDirection.Note)
+            |> Array.map (fun e -> e.Note)
+
+        test <@ code = Some ErrorCode.WriteUnconfirmed @>
+
+        test
+            <@
+                notes
+                |> Array.exists (fun n -> n.StartsWith "not a link failure: System.IndexOutOfRangeException: bug")
+            @>
+    }
+
+[<Fact>]
 let ``a write is not sent once the JSONL log stopped working`` () =
     task {
         use log =

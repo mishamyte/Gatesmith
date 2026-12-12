@@ -48,12 +48,17 @@ type private HookLog(hook: HookLog -> unit) =
 
         member this.Failure = this.Failure
 
-/// A traffic log that throws `e` as the n-th 1F frame (from 1) is logged, before it goes out: a bug.
+/// A traffic log that throws `e` as the n-th 1F frame (from 1) is logged, before it goes out: a bug. It keeps the
+/// notes.
 type private TxThrowingLog(n: int, e: exn) =
     let mutable seen = 0
+    member val Notes = ResizeArray<string>()
 
     interface ITrafficLog with
-        member _.Write entry =
+        member this.Write entry =
+            if entry.Direction = TrafficDirection.Note then
+                this.Notes.Add entry.Note
+
             if entry.Direction = TrafficDirection.Tx && entry.Command = Command.Z2FilterCode then
                 seen <- seen + 1
 
@@ -169,7 +174,7 @@ let ``the link lost between two codes: WriteUnconfirmed, as the first went out``
                 Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
 
         test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf l = [ "01" ] @>
-        test <@ e.Message.StartsWith "1 of 8 codes accepted" @>
+        test <@ e.Message.StartsWith "1 of 8 codes accepted, then nothing more was sent: " @>
         test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
     }
 
@@ -186,8 +191,17 @@ let ``a bug before the second code went out: WriteUnconfirmed, and only the firs
                 Reader(s).ArmParametersCardAsync(Z2.info, card, ct) :> _)
 
         test <@ e.Code = ErrorCode.WriteUnconfirmed && codesOf link = [ "01" ] @>
-        test <@ e.Message.EndsWith "InvalidOperationException: a bug" @>
+        test <@ e.Message = "1 of 8 codes accepted, then nothing more was sent: InvalidOperationException: a bug" @>
         test <@ e.InnerException :? InvalidOperationException @>
+        // The traffic log keeps the bug whole, its stack trace too.
+        let notes = List.ofSeq log.Notes
+
+        test
+            <@
+                notes
+                |> List.exists (fun n -> n.StartsWith "not a device failure: System.InvalidOperationException")
+            @>
+
         test <@ e.Sent = (FilterWrite.cardFrames card)[..0] @>
     }
 

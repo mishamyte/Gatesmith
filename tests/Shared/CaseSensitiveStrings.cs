@@ -1,7 +1,5 @@
 namespace Gatesmith;
 
-using Shouldly;
-
 /// <summary>
 /// Shouldly's ShouldContain, ShouldStartWith and ShouldEndWith given only the expected text, case-sensitive: Shouldly's
 /// own ignore case unless given <see cref="Case.Sensitive"/>. In <c>Gatesmith</c>, which encloses every test namespace,

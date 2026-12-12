@@ -348,8 +348,12 @@ public sealed class ReaderServiceTests : IDisposable
         var run = await Flash(service, Image(MatrixRom, 132));
         var why = service.Problem?.Key;
         ports.Reader.GarbleReads = false;
+        var raised = new List<string?>();
+        service.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
         var next = await Flash(service, Image(MatrixRom, 132));
 
+        // Refused before it ran: it never counted as running, so no platform was told of it.
+        raised.ShouldNotContain(nameof(ReaderService.IsFlashing));
         run!.End.ShouldBe(FlashEnd.Done);
         run.After.ShouldBeNull();
         run.Problem.ShouldBeNull();
@@ -956,7 +960,7 @@ public sealed class ReaderServiceTests : IDisposable
     {
         ports.Reader = new SimReader(SimReader.Z2);
         var service = await Connected();
-        using var traffic = new FileLock(temp.TrafficFile());
+        using var traffic = FileLock.Later(temp.TrafficFile());
         ports.Reader.AfterWrite = _ => traffic.Take();
 
         var made = await service.MakeCardAsync(service.Last!.Device, FilterSet.Default);

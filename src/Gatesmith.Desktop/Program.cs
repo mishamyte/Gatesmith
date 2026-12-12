@@ -11,7 +11,8 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // A crash would otherwise leave no trace: there is no console, and app.log keeps only Avalonia's warnings.
+        // A crash would otherwise leave no trace: there is no console, and app.log keeps logged warnings and errors
+        // only.
         AppDomain.CurrentDomain.UnhandledException += CrashFile.OnUnhandled;
 
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
