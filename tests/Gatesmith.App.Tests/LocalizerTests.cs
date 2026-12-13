@@ -95,8 +95,8 @@ public sealed class LocalizerTests(UiSession ui)
     {
         try
         {
-            // They followed the language, so they listen; only the localizer and the shared binding outlive this
-            // call, and neither may keep them alive.
+            // They followed the language, so they listen; only the localizer and the shared binding outlive
+            // FollowTheLanguage, and neither may keep them alive.
             var texts = FollowTheLanguage();
             GC.Collect();
             GC.WaitForPendingFinalizers();
@@ -118,10 +118,10 @@ public sealed class LocalizerTests(UiSession ui)
         TextBlock[] texts = [new(), new()];
         var bindings = texts.Select(_ => (BindingBase)new TrExtension("Nav_Reader").ProvideValue(null!)).ToArray();
         bindings[1].ShouldBeSameAs(bindings[0]);
-        for (var i = 0; i < texts.Length; i++)
+        foreach (var (text, binding) in texts.Zip(bindings))
         {
-            texts[i].Bind(TextBlock.TextProperty, bindings[i]);
-            texts[i].Text.ShouldBe("Reader");
+            text.Bind(TextBlock.TextProperty, binding);
+            text.Text.ShouldBe("Reader");
         }
 
         Localizer.Instance.Use(LanguageChoice.Ukrainian);
