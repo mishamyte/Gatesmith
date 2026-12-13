@@ -27,6 +27,7 @@ let private withRoot (f: string -> unit) =
     finally
         Directory.Delete(root, true)
 
+/// A Matrix-II read in protected mode that refused its filters (2B), as one can be.
 let private matrix2Read: ReadResult =
     {
         Device = Matrix2.info
@@ -34,8 +35,8 @@ let private matrix2Read: ReadResult =
         ParamsRead = BlockRead.Read
         ParamsStatus = Nullable 0x55uy
         Params = Matrix2.block
-        FiltersRead = BlockRead.NotSent
-        FiltersStatus = Nullable()
+        FiltersRead = BlockRead.Refused
+        FiltersStatus = Nullable 0x02uy
         Filters = null
     }
 

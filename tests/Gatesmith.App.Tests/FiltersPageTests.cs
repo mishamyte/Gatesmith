@@ -298,15 +298,15 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
-    /// Switches not read cannot be edited, and the note says why and offers to read again: out of protected mode they
-    /// are not asked for; in it, a refusal asks for master mode, as the original does (B §1), and a reply too short
-    /// to hold them, or without their header, asks to read again.
+    /// Switches not read cannot be edited, and the note says why: out of protected mode they are not asked for; in
+    /// it, a refusal asks for master mode, as the original does (B §1), and a reply too short to hold them, or
+    /// without their header, asks to read again.
     /// </summary>
     [Theory]
     [InlineData(SimReader.NfcParamsUnprotected, null, "The filters were not read: the reader gives them only in")]
     [InlineData(SimReader.NfcParams, null, "The reader refused to give its filters. Put the reader into master mode")]
-    [InlineData(SimReader.NfcParams, "AA 55 01", "The reader answered, but Gatesmith could not find its filters")]
-    [InlineData(SimReader.NfcParams, Headerless, "The reader answered, but Gatesmith could not find its filters")]
+    [InlineData(SimReader.NfcParams, "AA 55 01", "The reader answered, but Gatesmith could not find the filters")]
+    [InlineData(SimReader.NfcParams, Headerless, "The reader answered, but Gatesmith could not find the filters")]
     public Task Switches_not_read_cannot_be_edited(string parameters, string? filters, string says) => Run(temp =>
     {
         var (window, _, _) = Connect(temp, new SimReader(SimReader.Nfc, parameters) { Filters = filters });
@@ -338,8 +338,8 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     /// said missing, automatic setup offered blind.
     /// </summary>
     [Theory]
-    [InlineData("01 00 01 0D")]
-    [InlineData("01 00 01 0E")]
+    [InlineData(SimReader.Cpz2Nfc)]
+    [InlineData(SimReader.Matrix2Mfk)]
     public Task A_reader_whose_filters_are_never_read_is_offered_automatic_setup(string identity) => Run(temp =>
     {
         var (window, _, ports) = Connect(temp, new SimReader(identity, SimReader.NfcParams));
@@ -437,7 +437,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ((FiltersPageViewModel)vm.FiltersNav.Page).StartCommand.Execute(null);
         Dispatch();
 
-        ports.Reader!.Commands.Where(c => c == 0x2B).ShouldHaveSingleItem();
+        ports.Reader!.Commands.Where(c => c == Command.ReadFilters).ShouldHaveSingleItem();
         ports.Reader.Commands.ShouldNotContain((byte)0x2C);
     });
 
@@ -502,7 +502,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         ports.Reader!.Filters = SimReader.DefaultFilters;
         Click(window, Named<Button>(window, "MissingReadAgain"));
 
-        ports.Reader.Commands.Count(c => c == 0x2B).ShouldBe(2);
+        ports.Reader.Commands.Count(c => c == Command.ReadFilters).ShouldBe(2);
         Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
         Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeTrue();
     });

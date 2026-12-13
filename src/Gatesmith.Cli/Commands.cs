@@ -491,8 +491,8 @@ public static class Commands
 
     /// <summary>
     /// Why the filters are missing. A refusal is the firmware's where <see cref="ReadResult.FirmwareRefusesFilters"/>
-    /// says so, asks for master mode where <see cref="ReadResult.FiltersNeedMasterMode"/> does, and is a probe's
-    /// otherwise, which proves nothing.
+    /// says so and calls for master mode where <see cref="ReadResult.FiltersNeedMasterMode"/> does; any other refusal
+    /// answered a probe, which proves nothing.
     /// </summary>
     internal static string MissingFilters(ReadResult r) => r.FiltersRead switch
     {

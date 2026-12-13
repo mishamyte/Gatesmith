@@ -62,7 +62,8 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     /// <summary>
     /// Why this page cannot change the reader's filters; null when it can, when no reader was read, or while the read
-    /// may be out of date (a notice says so then).
+    /// may be out of date (a notice says so then). The master-mode note quotes Filters_AutoStep1, which says only how
+    /// to enter master mode.
     /// </summary>
     public override string? ReadNote => Fresh is not { } r ? null : r switch
     {
@@ -234,9 +235,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     private FilterSet? NowSet => FilterTexts.AsRead(Last);
 
     /// <summary>
-    /// The filters were asked for and did not come, and no note shows. Models 1, 2, 15 and 16 always get one (on 1
-    /// and 2 it says only that Gatesmith cannot change them), so this is a CP-Z-2 MF-I in protected mode (nothing
-    /// probes), where a refusal is the firmware's (<see cref="FirmwareRefuses"/>).
+    /// The filters were asked for and did not come, and no note shows. Only models 1, 2, 4, 15 and 16 are asked, in
+    /// protected mode (nothing probes), and 1, 2, 15 and 16 then always get a note (on 1 and 2 only that Gatesmith
+    /// cannot change them): this is a CP-Z-2 MF-I, where a refusal is the firmware's (<see cref="FirmwareRefuses"/>).
     /// </summary>
     private bool FiltersAbsent =>
         Fresh is { FiltersRead: not BlockRead.NotSent } && NowSet is null && ReadNote is null;

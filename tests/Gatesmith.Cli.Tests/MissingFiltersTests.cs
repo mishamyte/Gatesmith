@@ -19,7 +19,8 @@ public class MissingFiltersTests
         Commands.MissingFilters(r).ShouldStartWith("refused by this firmware");
     }
 
-    /// <summary>In models 1, 2, 15 and 16 a refusal asks for master mode, as the original does (B §1, §2).</summary>
+    /// <summary>In models 1, 2, 15 and 16 in protected mode a refusal asks for master mode, as the original does
+    /// (B §1, §2).</summary>
     [Fact]
     public void A_model_the_original_sends_to_master_mode_is_told_to_enter_it()
     {
@@ -30,20 +31,21 @@ public class MissingFiltersTests
         Commands.MissingFilters(r).ShouldBe("refused: enter master mode and read again");
     }
 
-    /// <summary>A probe outside protected mode proves nothing, nor sends to master mode a model whose own read would
-    /// not ask for the filters.</summary>
+    /// <summary>A probe refused outside protected mode, where no read asks for the filters (B §2), proves nothing: it
+    /// blames neither the firmware nor the lack of master mode.</summary>
     [Theory]
-    [InlineData(false, "00 00 00 00 A7")]
-    [InlineData(false, "02 00 00 00 A5")]
-    [InlineData(true, "00 00 00 00 A7")]
-    [InlineData(true, "02 00 00 00 A5")]
-    public void A_refused_probe_blames_neither_the_firmware_nor_master_mode(bool matrix2, string parameters)
+    [InlineData("00 00 00 00 A7")]
+    [InlineData("02 00 00 00 A5")]
+    public void A_refused_probe_blames_neither_the_firmware_nor_master_mode(string parameters)
     {
-        var r = Refused(matrix2 ? Devices.Matrix2 : Devices.Cpz2Old, parameters);
+        foreach (var device in new[] { Devices.Cpz2Old, Devices.Matrix2 })
+        {
+            var r = Refused(device, parameters);
 
-        r.FirmwareRefusesFilters.ShouldBeFalse();
-        r.FiltersNeedMasterMode.ShouldBeFalse();
-        Commands.MissingFilters(r).ShouldBe("refused: this reader may not give them, or not in this mode");
+            r.FirmwareRefusesFilters.ShouldBeFalse();
+            r.FiltersNeedMasterMode.ShouldBeFalse();
+            Commands.MissingFilters(r).ShouldBe("refused: this reader may not give them, or not in this mode");
+        }
     }
 
     [Theory]

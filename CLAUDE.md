@@ -98,8 +98,8 @@ dotnet tool restore && dotnet fantomas src tests                                
    mode (Start, or Enter), a parameters card on a Z-2 (`ParametersCardViewModel`: from the factory settings, reviewed,
    sent by `ReaderService.MakeCardAsync` down the same path with no backup or read-back), or the filters as read (on and
    off badges); when none came, a note says why on models 15/16 (protected mode, master mode, or reading again), and
-   a card on the CP-Z-2 MF-I: reading again, beside automatic setup, or newer firmware where the firmware refused them
-   (`ReadResult.FirmwareRefusesFilters`), with no automatic setup offered. The Firmware page
+   a card on a CP-Z-2 MF-I asked in protected mode: read again, with automatic setup still offered, or, where the
+   firmware refused them (`ReadResult.FirmwareRefusesFilters`), newer firmware and no automatic setup. The Firmware page
    checks a file against the reader read last and installs it through `ReaderService.FlashAsync` (refused, and
    recorded, unless the read is up to date and the file is for the reader or may be (`Unsure`); after an unfinished
    update the same reader may start again, as it may wait in update mode (`ReaderService.State`, which the Reader,

@@ -20,6 +20,18 @@ type BlockRead =
     /// CP-Z-2 MF-I, or a probe), which must not fail the whole read.
     | Unanswered = 4
 
+/// When a read asks for the filters (B §2): `ReadAllAsync` and `ReadResult`'s members share these.
+module internal FilterReads =
+    /// The 2A read shows protected mode (mode 1).
+    let inProtectedMode (block: ParamBlock | null) =
+        match block with
+        | null -> false
+        | b -> b.IsProtected
+
+    /// 2B is part of the original's read: models 1/2/15/16 in protected mode (B §2).
+    let byDefault (caps: Capabilities) block =
+        caps.ReadsFilters && inProtectedMode block
+
 /// Everything one Read param pass learned. Params and Filters are set exactly when their read is BlockRead.Read.
 type ReadResult =
     {
@@ -35,15 +47,12 @@ type ReadResult =
         Filters: FilterBlock | null
     }
 
-    /// The settings read put the reader in protected mode, where the filters are asked for.
-    member r.InProtectedMode =
-        match r.Params with
-        | null -> false
-        | p -> p.IsProtected
+    /// The 2A read shows protected mode (mode 1): the only mode in which a read asks for the filters, a probe aside.
+    member r.InProtectedMode = FilterReads.inProtectedMode r.Params
 
-    /// 2B is part of the original's read here (models 1/2/15/16 in protected mode); false for a probe, and for the
-    /// CP-Z-2 MF-I's read (`Capabilities.AlsoReadsFilters`).
-    member r.FiltersReadByDefault = r.Capabilities.ReadsFilters && r.InProtectedMode
+    /// 2B is part of the original's read here (models 1/2/15/16 in protected mode, B §2), probe or not. False for the
+    /// CP-Z-2 MF-I, whose read asks beyond the original's (`Capabilities.AlsoReadsFilters`), and for a probe elsewhere.
+    member r.FiltersReadByDefault = FilterReads.byDefault r.Capabilities r.Params
 
     /// A CP-Z-2 MF-I refused 2B in its read, in protected mode: its firmware does not give its filters. 1.6.5 refuses
     /// them in master mode too, and refuses automatic setup there as well (SPEC §8 row 23, TESTPLAN L5/L6); 1.6.13
@@ -53,8 +62,8 @@ type ReadResult =
         && r.InProtectedMode
         && r.FiltersRead = BlockRead.Refused
 
-    /// The original's own read (`FiltersReadByDefault`) asked for the filters and was refused: the original asks for
-    /// master mode then (B §1).
+    /// The read asked for the filters as the original's does (`FiltersReadByDefault`) and was refused: the original
+    /// then asks for master mode (B §1).
     member r.FiltersNeedMasterMode =
         r.FiltersReadByDefault && r.FiltersRead = BlockRead.Refused
 
@@ -350,13 +359,8 @@ type Reader(session: Session) =
                 block <- paramsOf r
                 paramsRead <- readOf r block
 
-            let inProtectedMode =
-                match block with
-                | null -> false
-                | b -> b.IsProtected
-
-            let filtersByDefault = caps.ReadsFilters && inProtectedMode
-            let filtersToo = caps.AlsoReadsFilters && inProtectedMode
+            let filtersByDefault = FilterReads.byDefault caps block
+            let filtersToo = caps.AlsoReadsFilters && FilterReads.inProtectedMode block
 
             let notRead (why: BlockRead) : Nullable<byte> * (FilterBlock | null) * BlockRead = Nullable(), null, why
 
@@ -491,10 +495,7 @@ type Reader(session: Session) =
             let caps = Capabilities.ofDevice device
             let! p = session.TransactAsync(Requests.readParams (), ct)
 
-            let protectedMode =
-                match paramsOf p with
-                | NonNull b -> b.IsProtected
-                | Null -> false
+            let protectedMode = FilterReads.inProtectedMode (paramsOf p)
 
             let! f = session.TransactAsync(Requests.readFilters (), ct)
 

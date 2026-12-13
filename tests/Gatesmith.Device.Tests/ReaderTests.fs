@@ -23,6 +23,9 @@ let private filtersOf (r: ReadResult) =
     | :? FilterBlock as f -> f
     | _ -> failwith "2B data missing"
 
+/// A Matrix-II's version reply: model 1, firmware 1.0.11.
+let private matrix2 = replyFrame Command.Version 0x55uy (hex "0B 00 01 01")
+
 let private cpz2 =
     byCommand
         [
@@ -98,8 +101,6 @@ let ``a CP-Z-2's silence to 2B costs one timeout: the read retries only the orig
 [<Fact>]
 let ``a probe of 2B that gets no reply keeps the rest of the read`` () =
     task {
-        let matrix2 = replyFrame Command.Version 0x55uy (hex "0B 00 01 01") // model 1, outside protected mode
-
         let s, _, _, _ =
             session (
                 byCommand
@@ -172,8 +173,6 @@ let ``CP-Z-2 with probeFilters also reads 2B (hardware)`` () =
 [<Fact>]
 let ``Matrix-II in protected mode: a read includes 2B`` () =
     task {
-        let matrix2 = replyFrame Command.Version 0x55uy (hex "0B 00 01 01") // model 1, fw 1.0.11
-
         let s, link, _, _ =
             session (
                 byCommand
@@ -189,11 +188,12 @@ let ``Matrix-II in protected mode: a read includes 2B`` () =
         test <@ r.Capabilities.FilterLayout = FilterLayout.ZeroInverted @>
     }
 
-[<Fact>]
-let ``Matrix-II in protected mode that refuses 2B needs master mode, as the original says`` () =
+/// A probe changes nothing here: 2B is the original's request either way.
+[<Theory>]
+[<InlineData(false)>]
+[<InlineData(true)>]
+let ``Matrix-II in protected mode that refuses 2B needs master mode, as the original says`` (probe: bool) =
     task {
-        let matrix2 = replyFrame Command.Version 0x55uy (hex "0B 00 01 01") // model 1, fw 1.0.11
-
         let s, _, _, _ =
             session (
                 byCommand
@@ -204,7 +204,7 @@ let ``Matrix-II in protected mode that refuses 2B needs master mode, as the orig
                     ]
             )
 
-        let! r = Reader(s).ReadAllAsync(false, ct)
+        let! r = Reader(s).ReadAllAsync(probe, ct)
 
         test
             <@
@@ -212,6 +212,26 @@ let ``Matrix-II in protected mode that refuses 2B needs master mode, as the orig
                 && r.FiltersNeedMasterMode
                 && not r.FirmwareRefusesFilters
             @>
+    }
+
+/// 2B on a Matrix-II in protected mode is the original's request, probe or not: retried once, and silence fails the
+/// whole read. It never ends as Unanswered, so a note can say the reader answered when the filters cannot be read.
+[<Theory>]
+[<InlineData(false)>]
+[<InlineData(true)>]
+let ``Matrix-II in protected mode: silence to 2B fails the read, probe or not`` (probe: bool) =
+    task {
+        let s, link =
+            sessionWith
+                SessionOptions.Default
+                (NullTrafficLog())
+                (byCommand [ Command.Version, [ matrix2 ]; Command.ReadParams, [ Cpz2.parameters ] ])
+
+        let! e =
+            Assert.ThrowsAsync<DeviceException>(fun () -> Reader(s).ReadAllAsync(probe, ct) :> _)
+
+        let sent2B = link.Written |> List.filter ((=) "02 07 07 2B 00 3B 00") |> List.length
+        test <@ e.Code = ErrorCode.NoReply && sent2B = 2 @>
     }
 
 [<Fact>]
@@ -230,6 +250,13 @@ let ``a refused 2A leaves Params empty and keeps the status`` () =
         let status = Option.ofNullable r.ParamsStatus
         let hasParams = present r.Params
         test <@ not hasParams && status = Some 0x02uy && r.ParamsRead = BlockRead.Refused @>
+
+        test
+            <@
+                r.FiltersRead = BlockRead.NotSent
+                && not r.InProtectedMode
+                && not r.FirmwareRefusesFilters
+            @>
     }
 
 [<Fact>]
