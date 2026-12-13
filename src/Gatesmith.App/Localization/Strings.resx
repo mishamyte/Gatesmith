@@ -469,7 +469,7 @@
     <value>Gatesmith cannot change this reader's filters.</value>
   </data>
   <data name="Filters_NotRead" xml:space="preserve">
-    <value>The filters were not read: the reader gives them only in protected mode. Read it again once it is in protected mode.</value>
+    <value>The filters were not read: Gatesmith asks for them only in protected mode. Read it again once the reader is in protected mode.</value>
   </data>
   <data name="Filters_MasterMode" xml:space="preserve">
     <value>The reader refused to give its filters. {0} Then read it again straight away. If it still refuses, this reader may not give its filters.</value>

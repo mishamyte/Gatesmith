@@ -39,7 +39,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, _, _) = Connect(temp, new SimReader { Filters = SimReader.DefaultFilters });
         ShowFilters(window);
 
-        Texts(Named<NoticeCard>(window, "ReadNote")).ShouldContain("Gatesmith cannot change this reader's filters.");
+        Named<NoticeCard>(window, "ReadNote").Text.ShouldBe("Gatesmith cannot change this reader's filters.");
         var on = Texts(Named<ItemsControl>(window, "On"));
         on.ShouldContain("Filter 1");
         on.ShouldContain("MF3");
@@ -51,6 +51,29 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
         Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
     });
+
+    /// <summary>
+    /// A Matrix-II whose filters do not show says why under the note that Gatesmith cannot change them: out of
+    /// protected mode they are not asked for, a refusal asks for master mode, as the original does (B §1), and a reply
+    /// too short to hold them asks to read again.
+    /// </summary>
+    [Theory]
+    [InlineData("00 00 00 00 A7", null, "The filters were not read: Gatesmith asks for them only in")]
+    [InlineData("01 00 00 00 A6", null, "The reader refused to give its filters. Put the reader into master mode")]
+    [InlineData("01 00 00 00 A6", "AA 55 01", "The reader answered, but Gatesmith could not find the filters")]
+    public Task A_matrix_ii_without_its_filters_says_why(string parameters, string? filters, string says) =>
+        Run(temp =>
+        {
+            var (window, _, _) = Connect(temp, new SimReader(parameters: parameters) { Filters = filters });
+            ShowFilters(window);
+
+            var note = Named<NoticeCard>(window, "ReadNote").Text.ShouldNotBeNull().Split('\n');
+            note.Length.ShouldBe(2);
+            note[0].ShouldBe("Gatesmith cannot change this reader's filters.");
+            note[1].ShouldStartWith(says);
+            Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
+            Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
+        });
 
     [Fact]
     public Task A_desktop_reader_makes_a_parameters_card_reviewed_then_sent_once() => Run(temp =>
@@ -303,7 +326,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     /// without their header, asks to read again.
     /// </summary>
     [Theory]
-    [InlineData(SimReader.NfcParamsUnprotected, null, "The filters were not read: the reader gives them only in")]
+    [InlineData(SimReader.NfcParamsUnprotected, null, "The filters were not read: Gatesmith asks for them only in")]
     [InlineData(SimReader.NfcParams, null, "The reader refused to give its filters. Put the reader into master mode")]
     [InlineData(SimReader.NfcParams, "AA 55 01", "The reader answered, but Gatesmith could not find the filters")]
     [InlineData(SimReader.NfcParams, Headerless, "The reader answered, but Gatesmith could not find the filters")]
