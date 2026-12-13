@@ -1,6 +1,7 @@
 # A tag v<Version> (the version in Directory.Build.props) builds every release file, checks each against that version,
 # and makes a draft GitHub release with them and their SHA-256 sums, to be published by hand. Run by hand on a branch,
-# it builds and checks the files without a release.
+# it builds and checks the files without a release. On the new repository GitHub listed this workflow, and so let it be
+# run by hand, only once a push had changed it.
 #
 # The APKs are signed with the release key when the secrets ANDROID_KEYSTORE_BASE64 (the keystore, base64),
 # ANDROID_KEY_ALIAS and ANDROID_KEYSTORE_PASSWORD are set, else with a new debug key each run
