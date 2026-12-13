@@ -1,0 +1,17 @@
+# Java, the Android workload and the SDK platform the app targets, for ci.yml and release.yml alike.
+name: Set up the Android build
+description: Installs JDK 21, the .NET Android workload and the Android SDK packages Gatesmith.Android needs.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '21'
+    - name: Install the Android workload and the platform the app targets
+      shell: bash
+      run: |
+        dotnet workload install android
+        dotnet build src/Gatesmith.Android -t:InstallAndroidDependencies \
+          -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True

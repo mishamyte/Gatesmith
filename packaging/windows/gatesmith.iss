@@ -4,7 +4,7 @@
 ; %LOCALAPPDATA%\Gatesmith are the user's: uninstalling keeps them.
 
 [Setup]
-; Never changes: Windows tells an update from a second app by it.
+; Never change it: Setup tells an update from a second install by it.
 AppId={{4576C031-A443-4C8C-8BD7-640CDD1AAA99}
 AppName=Gatesmith
 AppVersion={#AppVersion}
@@ -27,7 +27,6 @@ SetupIconFile={#Root}\src\Gatesmith.App\Assets\gatesmith.ico
 UninstallDisplayIcon={app}\Gatesmith.exe
 UninstallDisplayName=Gatesmith
 WizardStyle=modern
-Compression=lzma2/max
 SolidCompression=yes
 ; Closes a running Gatesmith before replacing it.
 CloseApplications=yes
@@ -65,69 +64,95 @@ Filename: "{app}\Gatesmith.exe"; Description: "{cm:LaunchProgram,Gatesmith}"; Fl
 
 [Code]
 const
-  EnvironmentKey = 'Environment';
+    EnvironmentKey = 'Environment';
 
-{ The user's PATH without the CLI's folder, compared case-insensitively and ignoring a trailing backslash. }
-function PathWithout(const Path, Folder: String): String;
-var
-  Rest, Entry: String;
-  Split: Integer;
+{ The same folder, ignoring case and a trailing backslash. }
+function SameFolder(const A, B: String): Boolean;
 begin
-  Result := '';
-  Rest := Path;
-  while Rest <> '' do
-  begin
-    Split := Pos(';', Rest);
-    if Split = 0 then
-    begin
-      Entry := Rest;
-      Rest := '';
-    end
-    else
-    begin
-      Entry := Copy(Rest, 1, Split - 1);
-      Delete(Rest, 1, Split);
-    end;
-    if (Entry <> '') and (CompareText(RemoveBackslashUnlessRoot(Entry), RemoveBackslashUnlessRoot(Folder)) <> 0) then
-    begin
-      if Result <> '' then
-        Result := Result + ';';
-      Result := Result + Entry;
-    end;
-  end;
+    Result := CompareText(RemoveBackslashUnlessRoot(Trim(A)), RemoveBackslashUnlessRoot(B)) = 0;
 end;
 
-{ Puts the CLI's folder on the user's PATH, or takes it off. Leaves every other entry as it was. }
+{ PATH with the folder on it or off it. Changes nothing else: the other entries, empty ones and a trailing ; stay as
+  they were, and a PATH that already is as asked comes back the same. }
+function ChangedPath(const Path, Folder: String; const OnPath: Boolean): String;
+var
+    Entries, Kept: TArrayOfString;
+    I, Count: Integer;
+    Found: Boolean;
+begin
+    Result := Path;
+    Entries := StringSplit(Path, [';'], stAll);
+    Found := False;
+    for I := 0 to GetArrayLength(Entries) - 1 do
+        if SameFolder(Entries[I], Folder) then
+            Found := True;
+    if Found = OnPath then
+        Exit;
+    if OnPath then
+    begin
+        if (Path <> '') and (Copy(Path, Length(Path), 1) <> ';') then
+            Result := Path + ';' + Folder
+        else
+            Result := Path + Folder;
+        Exit;
+    end;
+    SetArrayLength(Kept, GetArrayLength(Entries));
+    Count := 0;
+    for I := 0 to GetArrayLength(Entries) - 1 do
+        if not SameFolder(Entries[I], Folder) then
+        begin
+            Kept[Count] := Entries[I];
+            Count := Count + 1;
+        end;
+    SetArrayLength(Kept, Count);
+    Result := StringJoin(';', Kept);
+end;
+
+procedure Fail(const Text: String);
+begin
+    Log(Text);
+    SuppressibleMsgBox(Text, mbError, MB_OK, IDOK);
+end;
+
+{ Puts the CLI's folder on the user's PATH, or takes it off. Touches PATH only when that changes it; says so when it
+  cannot read or write it, and then leaves it as it was. }
 procedure SetCliOnPath(const OnPath: Boolean);
 var
-  Path, Folder, Changed: String;
+    Path, Changed, Folder: String;
 begin
-  Folder := ExpandConstant('{app}\cli');
-  if not RegQueryStringValue(HKCU, EnvironmentKey, 'Path', Path) then
-    Path := '';
-  Changed := PathWithout(Path, Folder);
-  if OnPath then
-  begin
-    if Changed <> '' then
-      Changed := Changed + ';';
-    Changed := Changed + Folder;
-  end;
-  if Changed = Path then
-    Exit;
-  if Changed = '' then
-    RegDeleteValue(HKCU, EnvironmentKey, 'Path')
-  else if not RegWriteExpandStringValue(HKCU, EnvironmentKey, 'Path', Changed) then
-    Log('Could not change the user''s PATH');
+    Folder := ExpandConstant('{app}\cli');
+    if not RegQueryStringValue(HKCU, EnvironmentKey, 'Path', Path) then
+    begin
+        if RegValueExists(HKCU, EnvironmentKey, 'Path') then
+        begin
+            Fail('Could not read the user''s PATH, so it was left as it was. Add or remove ' + Folder + ' by hand.');
+            Exit;
+        end;
+        Path := '';
+    end;
+    Changed := ChangedPath(Path, Folder, OnPath);
+    if Changed = Path then
+        Exit;
+    if Changed = '' then
+    begin
+        if not RegDeleteValue(HKCU, EnvironmentKey, 'Path') then
+            Fail('Could not remove ' + Folder + ' from the user''s PATH. Remove it by hand.');
+    end
+    else if not RegWriteExpandStringValue(HKCU, EnvironmentKey, 'Path', Changed) then
+        if OnPath then
+            Fail('Could not add ' + Folder + ' to the user''s PATH. Add it by hand.')
+        else
+            Fail('Could not remove ' + Folder + ' from the user''s PATH. Remove it by hand.');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then
-    SetCliOnPath(WizardIsTaskSelected('addtopath'));
+    if CurStep = ssPostInstall then
+        SetCliOnPath(WizardIsTaskSelected('addtopath'));
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usUninstall then
-    SetCliOnPath(False);
+    if CurUninstallStep = usUninstall then
+        SetCliOnPath(False);
 end;

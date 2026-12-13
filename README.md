@@ -30,8 +30,8 @@ file's checksum.
 - On Windows, install the converter's USB driver if Windows has not (Iron Logic supplies it). On Linux, the udev rule
   makes the kernel's FTDI driver take Iron Logic's converters and gives you their port; it has not yet been tried
   with a converter.
-- The APKs are signed with a build key until the project has a release key: an APK signed with the release key
-  installs only after the earlier one is removed.
+- Until the project has a release key, each release's APKs are signed with a new debug key: remove the earlier APK
+  before installing a new one.
 - Uninstalling keeps the sessions, backups and preferences (`%LOCALAPPDATA%\Gatesmith`, `~/.local/share/Gatesmith`).
 
 ## Use
@@ -106,7 +106,7 @@ A Husky pre-commit hook formats staged F# files. It installs itself on restore; 
 
 To release, set `<Version>` in `Directory.Build.props`, commit, and push the tag `v<Version>`: the Release workflow
 builds and checks every file and drafts a GitHub release, published by hand. `packaging/<os>/package.*` builds the
-files locally, and `verify.*` installs and checks them.
+files locally, and `verify.*` checks them (on Windows and Linux by installing them).
 
 Design and protocol notes live in the reverse-engineering workspace for now
 (`ARCHITECTURE.md`, `SPEC.md`, `spec/`, `TESTPLAN.md`).

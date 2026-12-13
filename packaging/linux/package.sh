@@ -22,8 +22,8 @@ description='Reads, changes and backs up the settings and filters of Matrix-II, 
 Z-397 USB converter, keeps a history of every session and installs firmware. With the gatesmith command-line tool.'
 
 version=$(dotnet msbuild "$root/src/Gatesmith.Cli/Gatesmith.Cli.csproj" -getProperty:Version)
-# deb and rpm sort 1.0.0~beta.1 before 1.0.0; a hyphen means something else to both.
-pkgversion=${version/-/\~}
+# deb and rpm sort 1.0.0~beta.1 before 1.0.0; a hyphen means something else to both (and rpm refuses one).
+pkgversion=${version//-/\~}
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -34,14 +34,14 @@ dotnet publish "$root/src/Gatesmith.Cli" -c Release -r linux-x64 -o "$stage/cli"
 # The files a publish ships, by name. Anything else new (a native library, a data file) stops the build, to be added
 # here once it is known to belong.
 shipped() {
-  local folder=$1 found expected
-  shift
-  found=$(cd "$folder" && find . -type f ! -name '*.dbg' ! -name '*.pdb' ! -name '*.xml' | sed 's|^\./||' | sort)
-  expected=$(printf '%s\n' "$@" | sort)
-  if [[ $found != "$expected" ]]; then
-    echo "Publish of $folder changed. Found: ${found//$'\n'/ }. Expected: $*." >&2
-    exit 1
-  fi
+    local folder=$1 found expected
+    shift
+    found=$(cd "$folder" && find . -type f ! -name '*.dbg' ! -name '*.pdb' ! -name '*.xml' | sed 's|^\./||' | sort)
+    expected=$(printf '%s\n' "$@" | sort)
+    if [[ $found != "$expected" ]]; then
+        echo "Publish of $folder changed. Found: ${found//$'\n'/ }. Expected: $*." >&2
+        exit 1
+    fi
 }
 ports=libSystem.IO.Ports.Native.so
 shipped "$stage/desktop" Gatesmith libHarfBuzzSharp.so libSkiaSharp.so $ports
@@ -67,43 +67,46 @@ mkdir "$stage/portable"
 cp -a "$app" "$portable"
 cp -a "$app/cli" "$cli_only"
 for folder in "$portable" "$cli_only"; do
-  install -m 644 "$here/70-gatesmith.rules" "$root/LICENSE" "$folder/"
+    install -m 644 "$here/70-gatesmith.rules" "$root/LICENSE" "$folder/"
 done
 tar -C "$stage/portable" --owner=0 --group=0 -czf "$out/gatesmith-linux-x64.tar.gz" gatesmith
 tar -C "$stage/portable" --owner=0 --group=0 -czf "$out/gatesmith-cli-linux-x64.tar.gz" gatesmith-cli
 
 # Reloads the udev rules after an install or a removal, and applies them to a converter already plugged in.
 reload_rules='if command -v udevadm >/dev/null 2>&1; then
-  udevadm control --reload-rules || true
-  udevadm trigger --subsystem-match=usb --attr-match=idVendor=0403 || true
-  udevadm trigger --subsystem-match=tty || true
+    udevadm control --reload-rules || true
+    udevadm trigger --subsystem-match=usb --attr-match=idVendor=0403 || true
+    udevadm trigger --subsystem-match=tty || true
 fi'
 
 # The newest glibc symbol the binaries use: the oldest glibc they run on.
 glibc=$(objdump -T "$app/Gatesmith" "$app"/*.so "$app/cli/gatesmith" "$app/cli/$ports" | grep -o 'GLIBC_[0-9.]*' |
-  cut -d_ -f2 | sort -V | tail -1)
+    cut -d_ -f2 | sort -V | tail -1)
 
 deb=$stage/deb
 cp -a "$tree" "$deb"
 install -D -m 644 "$root/LICENSE" "$deb/usr/share/doc/gatesmith/copyright"
+size=$(du -sk "$deb" | cut -f1)
+# A deb description's lines after the first start with a space. Outside the heredoc: bash 5.1 keeps $'\n' in one.
+deb_description=${description//$'\n'/$'\n' }
 install -d "$deb/DEBIAN"
 cat > "$deb/DEBIAN/control" <<EOF
 Package: gatesmith
 Version: $pkgversion
 Architecture: amd64
 Maintainer: Gatesmith contributors <gatesmith@users.noreply.github.com>
-Installed-Size: $(du -sk "$deb" | cut -f1)
+Installed-Size: $size
 Section: utils
 Priority: optional
 Homepage: https://github.com/mishamyte/Gatesmith
 Depends: libc6 (>= $glibc), libgcc-s1, libstdc++6, libicu78 | libicu77 | libicu76 | libicu74 | libicu72 | libicu70,
  libfontconfig1, libx11-6, libice6, libsm6, libxext6, libxrandr2, libxi6, libxcursor1
 Description: $summary
- ${description//$'\n'/$'\n' }
+ $deb_description
 EOF
 for script in postinst postrm; do
-  printf '#!/bin/sh\nset -e\n%s\n' "$reload_rules" > "$deb/DEBIAN/$script"
-  chmod 755 "$deb/DEBIAN/$script"
+    printf '#!/bin/sh\nset -e\n%s\n' "$reload_rules" > "$deb/DEBIAN/$script"
+    chmod 755 "$deb/DEBIAN/$script"
 done
 dpkg-deb --build --root-owner-group "$deb" "$out/gatesmith-linux-x64.deb"
 dpkg-deb --info "$out/gatesmith-linux-x64.deb"
@@ -145,6 +148,7 @@ $reload_rules
 /usr/share/applications/$id.desktop
 /usr/share/icons/hicolor/scalable/apps/$id.svg
 /usr/lib/udev/rules.d/70-gatesmith.rules
+%dir /usr/share/licenses/gatesmith
 %license /usr/share/licenses/gatesmith/LICENSE
 EOF
 rpmbuild -bb --quiet --define "_topdir $rpm" "$rpm/SPECS/gatesmith.spec"

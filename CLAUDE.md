@@ -27,7 +27,8 @@ dotnet publish src/Gatesmith.Android -c Release                                 
 dotnet publish src/Gatesmith.Android -c Release -r android-arm64                   # phones only, half the size
 dotnet tool restore && dotnet fantomas src tests                                    # format F#
 powershell -File packaging/windows/package.ps1                                     # release files into artifacts/
-bash packaging/linux/package.sh                                                    # (on Linux; android/ likewise)
+bash packaging/linux/package.sh                                                    # the same, on Linux
+bash packaging/android/package.sh                                                  # the two APKs (Windows or Linux)
 ```
 
 ## Architecture
@@ -201,16 +202,18 @@ USB; a converter is tried on a phone.
 ## Packaging and releases
 
 `packaging/<windows|linux|android>/package.*` build the release files into `artifacts/`, named without a version so
-`releases/latest/download/<file>` links last; `verify.*` installs and checks them: Windows in a temporary folder (it
-refuses where Gatesmith is installed), Linux in a clean container (`docker run --rm -v "$PWD:/src" -w /src debian:12
-bash packaging/linux/verify.sh`), Android with the SDK's aapt2 and apksigner. A package script lists the files a
-publish ships and stops on any other, so a new native library is noticed. The CLI sits in `cli/` beside the app
-(Windows cannot hold `Gatesmith.exe` and `gatesmith.exe` in one folder); on Linux each binary needs
-`libSystem.IO.Ports.Native.so` beside it (no static form). Linux builds on Ubuntu 22.04, a container in CI: the
-binaries then need glibc 2.34, and a newer host raises that. The udev rule hands Iron Logic's converters (0403:1237,
-0403:1234) to `ftdi_sio`, whose table lacks them. `.github/workflows/release.yml` runs on a tag `v<Version>` and
-drafts a GitHub release, published by hand; the APKs get the release key only from the `ANDROID_KEYSTORE_*`
-secrets, else the debug key. `ci.yml` tests each test project on its own (the solution holds the Android projects).
+a `releases/latest/download/<file>` link keeps working; `verify.*` checks them: Windows by installing in a temporary
+folder (it refuses where Gatesmith is installed; `-StartApp` starts the app too, which connects to a Z-397 plugged
+in), Linux in a clean container (`docker run --rm -v "$PWD:/src" -w /src debian:12 bash packaging/linux/verify.sh`),
+Android with the SDK's aapt2 and apksigner; given the version (`-Version`, `VERSION`), each checks the files have it.
+The Windows and Linux package scripts list the files a publish ships and stop on any other, so a new native library is
+noticed. The CLI sits in `cli/` beside the app (Windows cannot hold `Gatesmith.exe` and `gatesmith.exe` in one folder);
+on Linux each binary needs `libSystem.IO.Ports.Native.so` beside it (no static form). Linux builds on Ubuntu 22.04, a
+container in CI: the binaries then need glibc 2.34, and a newer host raises that. The udev rule hands Iron Logic's
+converters (0403:1237, 0403:1234) to `ftdi_sio`, whose table lacks them. `.github/workflows/release.yml` runs on a tag
+`v<Version>` and drafts a GitHub release, published by hand; the APKs get the release key only from the `ANDROID_KEY*`
+secrets, else a new debug key each run (the variable `ANDROID_SIGNER_SHA256` pins the release key). `ci.yml` tests each
+test project on its own (the solution holds the Android projects).
 
 ## Build telemetry
 

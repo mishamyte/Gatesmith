@@ -56,11 +56,9 @@ function New-Zip([string] $Folder, [string] $Zip, [string] $Prefix) {
 }
 
 if (-not $Iscc) {
-    $found = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-    $Iscc = if ($found) { $found.Source } else {
-        @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
-            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    }
+    $Iscc = @((Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source,
+        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
+        Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
     if (-not $Iscc) { throw 'Inno Setup 6 not found: install it, or pass -Iscc.' }
 }
 

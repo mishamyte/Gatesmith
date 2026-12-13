@@ -1,9 +1,11 @@
-# A tag vMAJOR.MINOR.PATCH (the version in Directory.Build.props) builds every release file, checks each, and makes a
-# draft GitHub release with them and their SHA-256 sums, to be published by hand. Run by hand, it builds and checks the
-# files without a release.
+# A tag v<Version> (the version in Directory.Build.props) builds every release file, checks each against that version,
+# and makes a draft GitHub release with them and their SHA-256 sums, to be published by hand. Run by hand on a branch,
+# it builds and checks the files without a release.
 #
 # The APKs are signed with the release key when the secrets ANDROID_KEYSTORE_BASE64 (the keystore, base64),
-# ANDROID_KEY_ALIAS and ANDROID_KEYSTORE_PASSWORD are set, else with a debug key (packaging/android/package.sh).
+# ANDROID_KEY_ALIAS and ANDROID_KEYSTORE_PASSWORD are set, else with a new debug key each run
+# (packaging/android/package.sh). The repository variable ANDROID_SIGNER_SHA256, the release certificate's SHA-256
+# digest, makes the check refuse APKs signed by any other key.
 name: Release
 
 on:
@@ -61,18 +63,15 @@ jobs:
         with:
           global-json-file: global.json
       - name: Set up Inno Setup
-        shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
             choco install innosetup --yes --no-progress
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
       - name: Package
-        shell: pwsh
         run: ./packaging/windows/package.ps1
       - name: Check the setup
-        shell: pwsh
-        run: ./packaging/windows/verify.ps1
+        run: ./packaging/windows/verify.ps1 -Version '${{ needs.version.outputs.version }}' -StartApp
       - uses: actions/upload-artifact@v7
         with:
           name: release-windows
@@ -88,6 +87,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Install the build tools
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends ca-certificates curl git clang zlib1g-dev rpm binutils \
@@ -108,7 +109,7 @@ jobs:
 
   linux-check:
     name: Check on ${{ matrix.image }}
-    needs: linux
+    needs: [version, linux]
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     timeout-minutes: 20
@@ -125,6 +126,8 @@ jobs:
           name: release-linux
           path: artifacts
       - name: Install, check and remove the package
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: bash packaging/linux/verify.sh artifacts
 
   android:
@@ -139,15 +142,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Install the Android workload and the platform the app targets
-        run: |
-          dotnet workload install android
-          dotnet build src/Gatesmith.Android -t:InstallAndroidDependencies \
-            -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+      - uses: ./.github/actions/android-sdk
       - name: Prepare the signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -164,10 +159,10 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: bash packaging/android/package.sh
       - name: Check the APKs
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
         run: bash packaging/android/verify.sh
-      - name: Remove the signing key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.keystore"
       - uses: actions/upload-artifact@v7
         with:
           name: release-android
@@ -188,9 +183,19 @@ jobs:
           pattern: release-*
           merge-multiple: true
           path: artifacts
-      - name: Write the checksums
+      # Every file the README links to, and nothing else: a missing one would break its releases/latest link.
+      - name: Check the files and write their checksums
         working-directory: artifacts
-        run: sha256sum gatesmith-* > SHA256SUMS
+        run: |
+          expected=$(printf '%s\n' gatesmith-android-arm.apk gatesmith-android-arm64.apk \
+            gatesmith-cli-linux-x64.tar.gz gatesmith-cli-win-x64.zip gatesmith-linux-x64.deb gatesmith-linux-x64.rpm \
+            gatesmith-linux-x64.tar.gz gatesmith-win-x64-setup.exe gatesmith-win-x64.zip | LC_ALL=C sort)
+          found=$(LC_ALL=C ls)
+          if [[ $found != "$expected" ]]; then
+            echo "::error::The release files are ${found//$'\n'/ }"
+            exit 1
+          fi
+          sha256sum gatesmith-* > SHA256SUMS
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -54,14 +54,6 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Install the Android workload and the platform the app targets
-        run: |
-          dotnet workload install android
-          dotnet build src/Gatesmith.Android -t:InstallAndroidDependencies \
-            -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+      - uses: ./.github/actions/android-sdk
       - name: Build
         run: dotnet build src/Gatesmith.Android -c Release -p:AndroidSdkDirectory="$ANDROID_HOME"
