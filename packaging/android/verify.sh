@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks the APKs package.sh made: the app ID, the version name and code the build gives (Directory.Build.props and
 # Gatesmith.Android.csproj), and VERSION's (required when CI is set); one CPU type each; and a valid signature, by the
-# certificate whose SHA-256 digest ANDROID_SIGNER_SHA256 gives (required with ANDROID_KEYSTORE). It prints each APK's
-# signer, so a debug key shows as one.
+# certificate whose SHA-256 digest ANDROID_SIGNER_SHA256 gives, when set (required with ANDROID_KEYSTORE). It prints
+# each APK's signer, so a debug key shows as one.
 #
 # Needs the Android SDK's build-tools (aapt2, apksigner) under ANDROID_HOME (or ANDROID_SDK_ROOT, or where the
 # workload puts the SDK on Windows) and Java for apksigner.
@@ -15,8 +15,11 @@ fail() {
     exit 1
 }
 [[ -n ${VERSION:-} || -z ${CI:-} ]] || fail 'In CI, set VERSION to the version to check against.'
-[[ -n ${ANDROID_SIGNER_SHA256:-} || -z ${ANDROID_KEYSTORE:-} ]] ||
+signer=${ANDROID_SIGNER_SHA256:-}
+signer=${signer//:/}
+[[ -n $signer || -z ${ANDROID_KEYSTORE:-} ]] ||
     fail "ANDROID_KEYSTORE is set: set ANDROID_SIGNER_SHA256 to its certificate's SHA-256 digest too."
+[[ -z $signer || $signer =~ ^[0-9A-Fa-f]{64}$ ]] || fail "ANDROID_SIGNER_SHA256 is not a SHA-256 digest: $signer"
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 artifacts=$(cd "${1:-$root/artifacts}" && pwd)
@@ -41,9 +44,6 @@ id=$(property ApplicationId)
 name=$(property ApplicationDisplayVersion)
 code=$(property ApplicationVersion)
 [[ -z ${VERSION:-} || $name == "$VERSION" ]] || fail "The build is version $name, not $VERSION"
-signer=${ANDROID_SIGNER_SHA256:-}
-signer=${signer//:/}
-[[ -z $signer || $signer =~ ^[0-9A-Fa-f]{64}$ ]] || fail "ANDROID_SIGNER_SHA256 is not a SHA-256 digest: $signer"
 
 for abi in arm64:arm64-v8a arm:armeabi-v7a; do
     apk=$artifacts/gatesmith-android-${abi%%:*}.apk

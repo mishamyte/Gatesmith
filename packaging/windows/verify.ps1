@@ -13,8 +13,8 @@ data folder (on a machine without one, a marker put there) alone.
 
 Each setup and uninstall run writes a log; when the check fails, the latest is shown and all are kept. Afterwards,
 pass or fail, it uninstalls Gatesmith (if it cannot, it warns and leaves it installed), puts the user's PATH back as
-it was and removes the folders it made. Until PATH is back it stays saved in gatesmith-check-path.xml in the
-temporary folder: a check that was killed leaves that file, and the next one refuses to start until it is dealt with.
+it was and removes the folders it made. Until PATH is back it stays saved in %TEMP%\gatesmith-check-path.xml: a
+check that was killed leaves that file, and the next one refuses to start until it is dealt with.
 
 .PARAMETER Artifacts
 The folder package.ps1 wrote to. Default: artifacts\ in the repository.
@@ -81,9 +81,11 @@ function New-Log([string] $Name) {
     return $script:lastLog
 }
 
-function Install-Gatesmith([string] $Tasks, [int] $Expect = 0) {
-    $process = Start-Process $setup -Wait -PassThru -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES',
-        '/NORESTART', "/DIR=`"$folder`"", "/TASKS=`"$Tasks`"", "/LOG=`"$(New-Log setup)`"")
+# Without Tasks, setup chooses the tasks the last install chose, as an update through the wizard does.
+function Install-Gatesmith($Tasks = $null, [int] $Expect = 0) {
+    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$folder`"", "/LOG=`"$(New-Log setup)`"")
+    if ($null -ne $Tasks) { $arguments += "/TASKS=`"$Tasks`"" }
+    $process = Start-Process $setup -Wait -PassThru -ArgumentList $arguments
     if ($process.ExitCode -ne $Expect) { throw "Setup exited with $($process.ExitCode), not $Expect" }
 }
 
@@ -98,7 +100,8 @@ function Uninstall-Gatesmith {
 }
 
 # Starts the installed app, waits up to a minute for its window, and checks it still runs, shows it and responds 3 s
-# later, and wrote no crash report (one it wrote is quoted in the failure).
+# later, and wrote no crash report (one it wrote is quoted in the failure); then stops it, which must take at most
+# 10 s.
 function Test-App {
     $started = Get-Date
     $app = Start-Process (Join-Path $folder 'Gatesmith.exe') -PassThru
@@ -141,14 +144,18 @@ function Get-ZipEntries([string] $Zip) {
 
 if (Test-Path $key) { throw 'Gatesmith is installed on this machine: uninstall it before checking the setup.' }
 if (Test-Path $savedPath) {
-    throw ("An earlier check was cut short, so the user's PATH may not be as it was. It is saved in $savedPath " +
-        '(Import-Clixml gives its Value and Kind): put it back, then delete the file.')
+    throw ("Another check is running, or one was cut short, so the user's PATH may not be as it was. It is saved in " +
+        "$savedPath (Import-Clixml gives its Value and Kind): once no check runs, put it back, then delete the file.")
 }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
 $cliFolder = Join-Path $folder 'cli'
 $userPath = Get-UserPath
-$userPath | Export-Clixml -LiteralPath $savedPath
+# Written whole under another name, then moved, which fails if another check saved a PATH meanwhile.
+$saving = "$savedPath.$([guid]::NewGuid().ToString('N'))"
+$userPath | Export-Clixml -LiteralPath $saving
+try { [IO.File]::Move($saving, $savedPath) }
+catch { Remove-Item -LiteralPath $saving; throw "Could not save PATH as $savedPath (does another check run?): $_" }
 $hadData = Test-Path $data
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
 $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
@@ -197,11 +204,13 @@ try {
     Assert ($LASTEXITCODE -eq 0) "The installed CLI exited with $LASTEXITCODE"
     if ($StartApp) { Test-App }
 
-    # The usual update: the task still chosen and the folder on PATH, here written in other case with a trailing \.
-    $withCli = (Get-UserPath).Value.Replace($cliFolder, $cliFolder.ToUpperInvariant() + '\')
+    # The usual update: no tasks given, so setup keeps the last choice, and the folder on PATH, here written in other
+    # case with a trailing \.
+    $withCli = (Get-UserPath).Value -ireplace [regex]::Escape($cliFolder), ($cliFolder.ToUpperInvariant() + '\')
+    Assert ($withCli -cne (Get-UserPath).Value) "PATH does not hold $cliFolder as the check wrote it"
     Set-UserPath @{ Value = $withCli; Kind = 'ExpandString' }
-    Install-Gatesmith 'addtopath'
-    Assert ((Get-UserPath).Value -ceq $withCli) 'An update with the task changed PATH'
+    Install-Gatesmith
+    Assert ((Get-UserPath).Value -ceq $withCli) 'An update keeping the task changed PATH'
 
     Install-Gatesmith ''
     Assert (Test-PathAsBefore) 'An update without the task did not put PATH back as it was'
@@ -234,7 +243,7 @@ catch {
 }
 finally {
     $made = @($unpacked)
-    if ($passed) { $made += $logs } else { Write-Warning "The setup logs are kept in $logs." }
+    if ($passed -or -not $runs) { $made += $logs } else { Write-Warning "The setup logs are kept in $logs." }
     if (-not $hadData) { $made += $data }
     try {
         if (Test-Path $key) { Uninstall-Gatesmith }
