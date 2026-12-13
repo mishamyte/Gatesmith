@@ -137,6 +137,12 @@ function Test-App {
 
 function Assert([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message } }
 
+# Removes a file or folder the check made, if it is there, and warns if it cannot.
+function Remove-Made([string] $Path) {
+    try { if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force } }
+    catch { Write-Warning "Could not remove $Path, which the check made: $_" }
+}
+
 function Get-ZipEntries([string] $Zip) {
     $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
     try { return @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }
@@ -152,19 +158,16 @@ $userPath = Get-UserPath
 $saving = "$savedPath.$([guid]::NewGuid().ToString('N'))"
 try {
     $userPath | Export-Clixml -LiteralPath $saving
-    Move-Item -LiteralPath $saving -Destination $savedPath
+    [IO.File]::Move($saving, $savedPath) # unlike Move-Item, fails where a folder is too
 }
 catch {
-    if (-not (Test-Path -LiteralPath $savedPath)) { throw "Could not save the user's PATH as $savedPath`: $_" }
-    throw ("$savedPath is there: another check runs, or one ended without putting PATH back, so the user's PATH " +
-        'may not be as it was. Import-Clixml gives its Value and Kind: if the file stays once no check runs, put ' +
-        'PATH back and delete the file.')
+    $cause = $_.Exception.GetBaseException().Message.Trim()
+    if (-not (Test-Path -LiteralPath $savedPath)) { throw "Could not save the user's PATH as $savedPath`: $cause" }
+    throw ("$savedPath is there ($cause): another check runs, or one ended without putting PATH back, so the " +
+        "user's PATH may not be as it was. Import-Clixml gives its Value and Kind: if the file stays once no check " +
+        'runs, put PATH back and delete the file.')
 }
-finally {
-    if (Test-Path -LiteralPath $saving) {
-        try { Remove-Item -LiteralPath $saving } catch { Write-Warning "Could not remove $saving`: $_" }
-    }
-}
+finally { Remove-Made $saving }
 $hadData = Test-Path $data
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
 $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
@@ -272,8 +275,5 @@ finally {
         $made += $savedPath
     }
     catch { Write-Warning "Could not put the user's PATH back ($_): it is saved in $savedPath (Import-Clixml)." }
-    foreach ($path in $made) {
-        try { if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
-        catch { Write-Warning "Could not remove $path, which the check made: $_" }
-    }
+    foreach ($path in $made) { Remove-Made $path }
 }
