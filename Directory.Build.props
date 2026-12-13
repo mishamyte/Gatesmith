@@ -3,6 +3,10 @@
         <TargetFramework>net11.0</TargetFramework>
         <Authors>Gatesmith contributors</Authors>
         <Product>Gatesmith</Product>
+        <!-- Semantic Versioning 2.0.0 for the app, the CLI and the APK alike, tagged vMAJOR.MINOR.PATCH: MAJOR for a
+             change that breaks a CLI command, option or exit code, or what an earlier version saved (backups,
+             sessions, preferences); MINOR for a feature; PATCH for a fix; a pre-release as 1.0.0-beta.1. MINOR and
+             PATCH stay under 100: the APK's version code is made from them. -->
         <Version>0.1.0</Version>
 
         <!-- Compiler strictness, applied to every project in the repo -->

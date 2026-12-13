@@ -219,4 +219,5 @@ it in the shell or the user environment before `dotnet build` or `dotnet test`.
 - C#: StyleCop.Analyzers.Unstable, rules in `.editorconfig`; one type per file.
 - F#: Fantomas (aligned brackets, 120 columns), formatted by the Husky pre-commit hook.
 - LF line endings (`.gitattributes`), 4-space indent, BOM-less UTF-8.
-- No MinVer and no FAKE: the version is `<Version>` in `Directory.Build.props`.
+- Semantic Versioning 2.0.0 for the app, the CLI and the APK, tagged `vMAJOR.MINOR.PATCH`: the version is `<Version>` in
+  `Directory.Build.props` (no MinVer, no FAKE), which says what bumps what; the APK's version code is made from it.
