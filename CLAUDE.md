@@ -118,7 +118,8 @@ dotnet tool restore && dotnet fantomas src tests                                
    checked again on Go on, and asks first unless the change's recorded read-back matches what the reader holds now. A
    change refuses while the last read is stale. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark,
    always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg`, `Gs.Text` and
-   `Gs.OnAccent` (`ChromeWhite`: what Fluent draws on the accent), and selected text takes `Gs.OnAccent`. Text
+   `Gs.OnAccent` (`ChromeWhite`: what Fluent draws on the accent); `Styles.axaml` gives selected text and a
+   drop-down's picked option `Gs.OnAccent` too (the faceplate's selection takes the plate's colours). Text
    is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its properties
    when the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live, on the UI
    thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection holds its state:

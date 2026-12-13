@@ -251,6 +251,29 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         }
     });
 
+    /// <summary>A drop-down's picked option is drawn as an accent button: Fluent's tint hid its text.</summary>
+    [Fact]
+    public Task A_drop_downs_picked_option_takes_the_accent_and_its_text_colour() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp);
+        ShowSettings(window);
+        var box = Box(window, "Protocol");
+        foreach (var (choice, variant) in new[] { (1, ThemeVariant.Light), (2, ThemeVariant.Dark) })
+        {
+            vm.Preferences.ThemeChoices[choice].Pick();
+            box.IsDropDownOpen = true;
+            Dispatch();
+            var item = box.ContainerFromIndex(box.SelectedIndex).ShouldBeOfType<ComboBoxItem>();
+            item.IsSelected.ShouldBeTrue();
+            var face = Named<ContentPresenter>(item, "PART_ContentPresenter");
+            ColorOf(face.Background).ShouldBe(Token(window, "Gs.Accent", variant));
+            ColorOf(face.Foreground).ShouldBe(Token(window, "Gs.OnAccent", variant));
+            Snapshot(window, $"{variant}-English-settings-drop-down");
+            box.IsDropDownOpen = false;
+            Dispatch();
+        }
+    });
+
     /// <summary>A Matrix-III NFC with HID analysis on, which it does not show: every write turns it off.</summary>
     [Fact]
     public Task The_open_time_takes_steps_of_100_ms_and_the_review_shows_what_every_write_sets() => Run(temp =>

@@ -46,6 +46,22 @@
     <Style Selector="TextBox, SelectableTextBlock">
         <Setter Property="TextBox.SelectionForegroundBrush" Value="{DynamicResource Gs.OnAccent}"/>
     </Style>
+    <!-- The faceplate is dark in either theme, where the light theme's accent is the plate's colour: a selection
+         there is the plate's text colour, with the plate's colour on it. -->
+    <Style Selector="c|Faceplate SelectableTextBlock">
+        <Setter Property="SelectionBrush" Value="{DynamicResource Gs.PlateText}"/>
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Gs.Plate}"/>
+    </Style>
+    <!-- A drop-down's picked option: Fluent tints it with the accent under the text's colour, which is the accent
+         here, so it is drawn as an accent button. -->
+    <Style Selector="ComboBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Gs.Accent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.OnAccent}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     ComboBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Gs.AccentHover}"/>
+    </Style>
     <!-- A list of badges that wraps. -->
     <Style Selector="ItemsControl.badges">
         <Setter Property="ItemsPanel">
