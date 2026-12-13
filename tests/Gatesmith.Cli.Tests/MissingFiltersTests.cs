@@ -14,7 +14,7 @@ public class MissingFiltersTests
     {
         var r = Refused(Devices.Cpz2Old, Protected);
 
-        r.FirmwareRefusesFilters.ShouldBeTrue();
+        (r.FirmwareRefusesFilters, r.FiltersNeedMasterMode).ShouldBe((true, false));
         Commands.MissingFilters(r).ShouldStartWith("refused by this firmware");
     }
 
@@ -24,7 +24,7 @@ public class MissingFiltersTests
     {
         var r = Refused(Devices.Matrix2, Protected);
 
-        r.FirmwareRefusesFilters.ShouldBeFalse();
+        (r.FirmwareRefusesFilters, r.FiltersNeedMasterMode).ShouldBe((false, true));
         Commands.MissingFilters(r).ShouldBe("refused: enter master mode and read again");
     }
 
@@ -36,7 +36,7 @@ public class MissingFiltersTests
     {
         var r = Refused(Devices.Cpz2Old, parameters);
 
-        r.FirmwareRefusesFilters.ShouldBeFalse();
+        (r.FirmwareRefusesFilters, r.FiltersNeedMasterMode).ShouldBe((false, false));
         Commands.MissingFilters(r).ShouldBe("refused: this reader may not give them, or not in this mode");
     }
 

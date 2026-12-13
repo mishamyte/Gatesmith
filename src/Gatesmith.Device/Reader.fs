@@ -48,6 +48,11 @@ type ReadResult =
             | null -> false
             | p -> p.IsProtected)
 
+    /// The original's own read asked for the filters (models 1, 2, 15 and 16 in protected mode) and was refused: the
+    /// original asks for master mode then (B §1, §2).
+    member r.FiltersNeedMasterMode =
+        r.FiltersReadByDefault && r.FiltersRead = BlockRead.Refused
+
 /// One key-table slot. `Key` is empty when the reader refused; it stays in memory and is never logged.
 type KeySlotResult =
     {

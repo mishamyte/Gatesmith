@@ -472,10 +472,10 @@
     <value>The filters were not read: the reader gives them only in protected mode. Read it again once it is in protected mode.</value>
   </data>
   <data name="Filters_MasterMode" xml:space="preserve">
-    <value>The reader refused to give its filters. Put it into master mode and read it again within 15 seconds; if it still refuses, its firmware may not give them.</value>
+    <value>The reader refused to give its filters. Put it into master mode by showing it its Object card, then read it again straight away: master mode lasts about 15 seconds. If it still refuses, this reader may not give its filters.</value>
   </data>
   <data name="Filters_Unreadable" xml:space="preserve">
-    <value>The reader's reply did not hold its filters. Read it again; if this stays, check the wiring.</value>
+    <value>The reader answered, but not with its filters. Read it again; if this stays, this reader may give them in a form Gatesmith does not read.</value>
   </data>
   <data name="Filters_Now" xml:space="preserve">
     <value>Filters now</value>

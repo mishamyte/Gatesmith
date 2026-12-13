@@ -19,6 +19,9 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// <summary>Its parameters in protected mode, so its filters are read.</summary>
     public const string NfcParams = "01 00 00 00 00 05 00 00 00";
 
+    /// <summary><see cref="NfcParams"/> out of protected mode (d0 = 0), so its filters are not asked for.</summary>
+    public const string NfcParamsUnprotected = "00 00 00 00 00 05 00 00 00";
+
     /// <summary>A CP-Z-2 MF-I 1.7.28, as captured: it sets its filters only automatically.</summary>
     public const string Cpz2 = "1C 07 01 04";
 

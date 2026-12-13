@@ -70,10 +70,10 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         { Capabilities.MakesCards: true } => null,
         { Capabilities.FilterWrite: FilterWriteKind.NotSupported } => L["Filters_ReadOnly"],
         { Params: null } => ReaderPageViewModel.ParamsNote(r),
-        { Capabilities.FilterWrite: FilterWriteKind.Tlv, FiltersReadByDefault: false } => L["Filters_NotRead"],
-        { Capabilities.FilterWrite: FilterWriteKind.Tlv, FiltersRead: BlockRead.Refused } => L["Filters_MasterMode"],
-        { Capabilities.FilterWrite: FilterWriteKind.Tlv } when ReadBlock is null => L["Filters_Unreadable"],
-        _ => null,
+        { Capabilities.FilterWrite: not FilterWriteKind.Tlv } => null,
+        { FiltersReadByDefault: false } => L["Filters_NotRead"],
+        { FiltersNeedMasterMode: true } => L["Filters_MasterMode"],
+        _ => ReadBlock is null ? L["Filters_Unreadable"] : null,
     };
 
     /// <summary>
@@ -233,8 +233,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     private FilterSet? NowSet => FilterTexts.AsRead(Last);
 
     /// <summary>
-    /// The filters were asked for and did not come, and no note already says why. In this app a refusal is always the
-    /// firmware's (<see cref="FirmwareRefuses"/>): only a CP-Z-2 MF-I in protected mode is asked, and nothing probes.
+    /// The filters were asked for and did not come, and no note already says why: one does on models 1, 2, 15 and 16,
+    /// so this is a CP-Z-2 MF-I in protected mode (nothing probes), whose refusal is the firmware's
+    /// (<see cref="FirmwareRefuses"/>).
     /// </summary>
     private bool FiltersAbsent =>
         Fresh is { FiltersRead: not BlockRead.NotSent } && NowSet is null && ReadNote is null;

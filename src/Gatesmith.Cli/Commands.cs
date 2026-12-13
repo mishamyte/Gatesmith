@@ -500,7 +500,7 @@ public static class Commands
         BlockRead.TooShort => "the reply was too short to decode",
         BlockRead.Unanswered => "no usable reply: read again to see them",
         _ when r.FirmwareRefusesFilters => "refused by this firmware, in master mode too: 1.6.13 and newer give them",
-        _ when r.FiltersReadByDefault => "refused: enter master mode and read again",
+        _ when r.FiltersNeedMasterMode => "refused: enter master mode and read again",
         _ => "refused: this reader may not give them, or not in this mode",
     };
 

@@ -18,6 +18,10 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     private const string CounterOn =
         "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 31 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
 
+    /// <summary>The default block without its AA 55 header: whole, but not filters Gatesmith reads (B §2.1).</summary>
+    private const string Headerless =
+        "00 00 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
+
     [Fact]
     public Task Without_a_reader_it_leads_to_the_reader_page() => Run(temp =>
     {
@@ -295,21 +299,39 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
-    /// Switches not read cannot be edited, and the note says why: out of protected mode they are not asked for; in it,
-    /// a refusal asks for master mode, as the original does (B §1), and a broken reply asks to read again.
+    /// Switches not read cannot be edited, and the note says why and offers to read again: out of protected mode they
+    /// are not asked for; in it, a refusal asks for master mode, as the original does (B §1), and a reply too short
+    /// to hold them, or without their header, asks to read again.
     /// </summary>
     [Theory]
-    [InlineData("00 00 00 00 00 05 00 00 00", null, "The filters were not read: the reader gives them only in")]
+    [InlineData(SimReader.NfcParamsUnprotected, null, "The filters were not read: the reader gives them only in")]
     [InlineData(SimReader.NfcParams, null, "The reader refused to give its filters. Put it into master mode")]
-    [InlineData(SimReader.NfcParams, "AA 55 01", "The reader's reply did not hold its filters.")]
+    [InlineData(SimReader.NfcParams, "AA 55 01", "The reader answered, but not with its filters.")]
+    [InlineData(SimReader.NfcParams, Headerless, "The reader answered, but not with its filters.")]
     public Task Switches_not_read_cannot_be_edited(string parameters, string? filters, string says) => Run(temp =>
     {
         var (window, _, _) = Connect(temp, new SimReader(SimReader.Nfc, parameters) { Filters = filters });
         ShowFilters(window);
 
-        Texts(Named<NoticeCard>(window, "ReadNote"))
-            .ShouldContain(t => t != null && t.StartsWith(says, StringComparison.Ordinal));
+        Named<NoticeCard>(window, "ReadNote").Text.ShouldStartWith(says);
+        Named<Button>(window, "ReadNoteAgain").IsEffectivelyVisible.ShouldBeTrue();
         Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
+    });
+
+    /// <summary>After a refusal, reading again in master mode shows the switches.</summary>
+    [Fact]
+    public Task After_a_refusal_reading_again_in_master_mode_shows_the_switches() => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Nfc, SimReader.NfcParams));
+        ShowFilters(window);
+
+        ports.Reader!.Filters = SimReader.DefaultFilters;
+        Click(window, Named<Button>(window, "ReadNoteAgain"));
+
+        ports.Reader.Commands.Count(c => c == 0x2B).ShouldBe(2);
+        Named<NoticeCard>(window, "ReadNote").IsEffectivelyVisible.ShouldBeFalse();
+        Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
