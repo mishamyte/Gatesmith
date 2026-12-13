@@ -1,7 +1,6 @@
 namespace Gatesmith.App.Tests;
 
 using Avalonia.Controls;
-using Avalonia.Styling;
 using Gatesmith.App.Controls;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Preferences;
@@ -160,13 +159,20 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         technical.ShouldNotBeNull().ShouldContain("28 0F 00 00 01");
         technical.ShouldNotBeNull().ShouldContain("2A status 55 01 00 00 00 A6");
         technical.ShouldNotBeNull().ShouldContain("USB 0403:1237");
+    });
 
-        // On the plate, dark in either theme, a selection stands out from the plate and its text stays readable.
-        foreach (var (choice, variant) in new[] { (1, ThemeVariant.Light), (2, ThemeVariant.Dark) })
+    /// <summary>
+    /// The faceplate is dark in either theme, and in the light one the accent, which marks a selection, is the plate's
+    /// own colour: a selection there takes the plate's colours instead.
+    /// </summary>
+    [Fact]
+    public Task A_selection_on_the_faceplate_stands_out_from_the_plate() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp);
+        vm.Preferences.SetTechnical(true);
+        var text = Named<SelectableTextBlock>(window, "Technical");
+        foreach (var variant in EachTheme(window, vm))
         {
-            vm.Preferences.ThemeChoices[choice].Pick();
-            Dispatch();
-            var text = Named<SelectableTextBlock>(window, "Technical");
             ColorOf(text.SelectionBrush).ShouldBe(Token(window, "Gs.PlateText", variant));
             ColorOf(text.SelectionForegroundBrush).ShouldBe(Token(window, "Gs.Plate", variant));
         }

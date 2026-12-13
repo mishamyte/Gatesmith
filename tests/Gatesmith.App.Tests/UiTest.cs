@@ -101,6 +101,20 @@ public abstract class UiTest(UiSession ui)
         }
     }
 
+    /// <summary>
+    /// Switches the app to the light theme, then the dark, from code (the page shown stays), and gives the theme.
+    /// </summary>
+    protected static IEnumerable<ThemeVariant> EachTheme(Window window, MainViewModel vm)
+    {
+        foreach (var (choice, variant) in new[] { (1, ThemeVariant.Light), (2, ThemeVariant.Dark) })
+        {
+            vm.Preferences.ThemeChoices[choice].Pick();
+            Dispatch();
+            window.ActualThemeVariant.ShouldBe(variant);
+            yield return variant;
+        }
+    }
+
     /// <summary>One port watch, as the app's timer runs it: its listing finishes off the UI thread.</summary>
     protected static void Watch(MainViewModel vm)
     {
@@ -267,9 +281,16 @@ public abstract class UiTest(UiSession ui)
         ControlAutomationPeer.CreatePeerForElement(control).GetProvider<T>()
             ?? throw new InvalidOperationException($"{control} has no {typeof(T).Name}");
 
-    /// <summary>The colour of a solid brush; fails the test on null or any other brush.</summary>
-    protected static Color ColorOf(IBrush? brush) =>
-        brush.ShouldNotBeNull().ShouldBeAssignableTo<ISolidColorBrush>()!.Color;
+    /// <summary>
+    /// The colour of a solid, opaque brush; fails the test on null, any other brush, or a see-through one (Fluent
+    /// tints with the accent's colour at part opacity, which its colour alone does not tell).
+    /// </summary>
+    protected static Color ColorOf(IBrush? brush)
+    {
+        var solid = brush.ShouldNotBeNull().ShouldBeAssignableTo<ISolidColorBrush>()!;
+        solid.Opacity.ShouldBe(1.0);
+        return solid.Color;
+    }
 
     protected static Color Token(IResourceHost host, string key, ThemeVariant variant) =>
         host.TryFindResource(key, variant, out var value) && value is ISolidColorBrush b

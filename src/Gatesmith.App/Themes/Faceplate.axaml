@@ -1,4 +1,5 @@
-<!-- The reader's faceplate (Controls/Faceplate.cs): a dark plate in either theme, with a status light. -->
+<!-- The reader's faceplate (Controls/Faceplate.cs): a dark plate in either theme, with a status light.
+     Styles.axaml gives a selection in its content the plate's colours, which a ControlTheme cannot reach. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:Gatesmith.App.Controls">

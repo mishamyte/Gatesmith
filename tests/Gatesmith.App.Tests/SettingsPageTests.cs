@@ -1,7 +1,11 @@
 namespace Gatesmith.App.Tests;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -241,36 +245,48 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm, _) = Connect(temp, new SimReader("01 00 01 0F", "01 00 02 00 00 0A 00 00 00"));
         ShowSettings(window);
-        foreach (var (choice, variant) in new[] { (1, ThemeVariant.Light), (2, ThemeVariant.Dark) })
+        foreach (var variant in EachTheme(window, vm))
         {
-            vm.Preferences.ThemeChoices[choice].Pick();
-            Dispatcher.UIThread.RunJobs();
-            window.ActualThemeVariant.ShouldBe(variant);
             var text = Named<TextPresenter>(Number(window, "Open time"), "PART_TextPresenter");
             ColorOf(text.SelectionForegroundBrush).ShouldBe(Token(window, "Gs.OnAccent", variant));
         }
     });
 
-    /// <summary>A drop-down's picked option is drawn as an accent button: Fluent's tint hid its text.</summary>
+    /// <summary>A drop-down's picked option is drawn as an accent button: Fluent's tint would fade its text.</summary>
     [Fact]
     public Task A_drop_downs_picked_option_takes_the_accent_and_its_text_colour() => Run(temp =>
     {
         var (window, vm, _) = Connect(temp);
         ShowSettings(window);
+
+        // With keyboard focus, the box keeps its text on its own background.
         var box = Box(window, "Protocol");
-        foreach (var (choice, variant) in new[] { (1, ThemeVariant.Light), (2, ThemeVariant.Dark) })
+        box.Focus(NavigationMethod.Tab);
+        Dispatch();
+        ColorOf(Named<Border>(box, "HighlightBackground").Background).ShouldBe(Colors.Transparent);
+
+        // The pointer stays off the list, which an option under it would draw as pointed at.
+        window.MouseMove(new Point(1, 1));
+        box.IsDropDownOpen = true;
+        foreach (var variant in EachTheme(window, vm))
         {
-            vm.Preferences.ThemeChoices[choice].Pick();
-            box.IsDropDownOpen = true;
-            Dispatch();
             var item = box.ContainerFromIndex(box.SelectedIndex).ShouldBeOfType<ComboBoxItem>();
             item.IsSelected.ShouldBeTrue();
             var face = Named<ContentPresenter>(item, "PART_ContentPresenter");
             ColorOf(face.Background).ShouldBe(Token(window, "Gs.Accent", variant));
             ColorOf(face.Foreground).ShouldBe(Token(window, "Gs.OnAccent", variant));
-            Snapshot(window, $"{variant}-English-settings-drop-down");
-            box.IsDropDownOpen = false;
+
+            // Come back to with the arrow keys, which move focus without picking, it shows a focus ring on its fill:
+            // the fill's colour outside, the fill's text colour inside.
+            Press(window, Key.Down, PhysicalKey.ArrowDown);
+            Press(window, Key.Up, PhysicalKey.ArrowUp);
             Dispatch();
+            item.IsFocused.ShouldBeTrue();
+            var ring = AdornerLayer.GetAdornerLayer(item).ShouldNotBeNull().Children.OfType<Border>()
+                .Single(b => AdornerLayer.GetAdornedElement(b) == item);
+            ColorOf(ring.BorderBrush).ShouldBe(Token(window, "Gs.Accent", variant));
+            ColorOf(ring.Child.ShouldBeOfType<Border>().BorderBrush).ShouldBe(Token(window, "Gs.OnAccent", variant));
+            Snapshot(window, $"{variant}-English-settings-drop-down");
         }
     });
 
