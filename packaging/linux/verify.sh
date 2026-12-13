@@ -67,19 +67,23 @@ fi
 # Each tar.gz: the installed files it copies, byte for byte and with their modes, plus the udev rule and the licence.
 unpacked=$(mktemp -d)
 contents() {
-    (cd "$1" && find . -type f -printf '%m %p ' -exec sha256sum {} \; | LC_ALL=C sort)
+    (cd "$1" && find . -type f -printf '%m ' -exec sha256sum {} \; | LC_ALL=C sort)
 }
 same() {
     [[ $(sha256sum < "$1") == "$(sha256sum < "$2")" ]]
 }
 tarball() {
-    local file=$1 folder=$unpacked/$2 installed=$3
+    local file=$1 folder=$unpacked/$2 installed=$3 stray got want
+    stray=$(tar -tzf "$artifacts/$file" | grep -v "^$2/" || true)
+    [[ -z $stray ]] || fail "$file holds files outside $2/: $stray"
     tar -xzf "$artifacts/$file" -C "$unpacked"
     same "$folder/70-gatesmith.rules" /usr/lib/udev/rules.d/70-gatesmith.rules || fail "$file: another udev rule"
     same "$folder/LICENSE" "$root/LICENSE" || fail "$file: another licence"
     rm "$folder/70-gatesmith.rules" "$folder/LICENSE"
-    [[ $(contents "$folder") == "$(contents "$installed")" ]] || fail "$file differs from $installed:" \
-        "$(contents "$folder")"
+    got=$(contents "$folder")
+    want=$(contents "$installed")
+    [[ -n $want && $got == "$want" ]] || fail "$file differs from $installed (only in $file, then, indented, only" \
+        "installed):"$'\n'"$(LC_ALL=C comm -3 <(echo "$got") <(echo "$want"))"
 }
 tarball gatesmith-linux-x64.tar.gz gatesmith /opt/gatesmith
 tarball gatesmith-cli-linux-x64.tar.gz gatesmith-cli /opt/gatesmith/cli

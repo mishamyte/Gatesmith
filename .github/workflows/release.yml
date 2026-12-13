@@ -44,7 +44,6 @@ jobs:
         id: version
         run: |
           version=$(dotnet msbuild src/Gatesmith.Cli/Gatesmith.Cli.csproj -getProperty:Version)
-          [[ -n $version ]] || { echo "::error::No version in Directory.Build.props."; exit 1; }
           if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "v$version" ]]; then
             echo "::error::The tag $GITHUB_REF_NAME is not v$version, the version in Directory.Build.props."
             exit 1
@@ -63,12 +62,11 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
+      # The newest, over whatever the image has: gatesmith.iss needs 6.7 or newer.
       - name: Set up Inno Setup
         run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
-            choco install innosetup --yes --no-progress
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package
         run: ./packaging/windows/package.ps1
       - name: Check the setup
@@ -160,6 +158,7 @@ jobs:
         env:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
         run: bash packaging/android/package.sh
       - name: Check the APKs
         env:
@@ -172,7 +171,7 @@ jobs:
           path: artifacts/gatesmith-*
           if-no-files-found: error
 
-  # On a tag, the draft release; run by hand, only the check that every file the README links to is there.
+  # On a tag, the draft release; on a branch, only the check that every file the README lists is there.
   release:
     name: Draft the release
     needs: [version, windows, linux, linux-check, android]
@@ -201,7 +200,6 @@ jobs:
         run: |
           prerelease=()
           if [[ $VERSION == *-* ]]; then prerelease=(--prerelease); fi
-          files=()
-          while read -r _ file; do files+=("$file"); done < SHA256SUMS
+          mapfile -t files < <(cut -d' ' -f3- SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" --draft \
             --title "Gatesmith $VERSION" --generate-notes "${prerelease[@]}"

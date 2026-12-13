@@ -3,6 +3,10 @@
 ; Installs for the current user only, without administrator rights. The sessions, backups and preferences in
 ; %LOCALAPPDATA%\Gatesmith are the user's: uninstalling keeps them.
 
+#if Ver < EncodeVer(6, 7, 0)
+  #error Inno Setup 6.7 or newer is needed (PathSame).
+#endif
+
 [Setup]
 ; Never change it: Setup tells an update from a second install by it.
 AppId={{4576C031-A443-4C8C-8BD7-640CDD1AAA99}
@@ -33,7 +37,8 @@ CloseApplications=yes
 RestartApplications=no
 ; The PATH task changes the user's environment.
 ChangesEnvironment=yes
-; A log in the temporary folder: a silent install's only account of a PATH it could not change.
+; Logs in the temporary folder keep what a silent run cannot show: why PATH was not changed. The uninstaller writes
+; one by itself only when run from Windows' list of apps; run directly, it needs /LOG.
 SetupLogging=yes
 UninstallLogging=yes
 ShowLanguageDialog=auto
@@ -97,10 +102,10 @@ begin
             Count := Count + 1;
         end;
     SetArrayLength(Kept, Count);
-    if (Count < GetArrayLength(Entries)) = OnPath then
-        Result := Path
-    else if not OnPath then
+    if not OnPath then
         Result := StringJoin(';', Kept)
+    else if Count < GetArrayLength(Entries) then
+        Result := Path
     else if Path = '' then
         Result := Folder
     else if Copy(Path, Length(Path), 1) = ';' then
@@ -109,7 +114,7 @@ begin
         Result := Path + ';' + Folder;
 end;
 
-{ Tells the user (Setup logs it too) and makes a silent install end with PathNotChanged. }
+{ Tells the user (and the log) and makes Setup exit with PathNotChanged; the uninstaller still exits with 0. }
 procedure Fail(const Text: String);
 begin
     PathFailed := True;
@@ -117,7 +122,8 @@ begin
 end;
 
 { Puts the CLI's folder on the user's PATH, or takes it off. Touches PATH only when that changes it, and writes it
-  as REG_EXPAND_SZ; says so when it cannot read or write it, and then leaves it as it was. }
+  as REG_EXPAND_SZ (deletes the value when nothing is left); says so when it cannot read or write it, and then leaves
+  it as it was. }
 procedure SetCliOnPath(const OnPath: Boolean);
 var
     Path, Changed, Folder: String;

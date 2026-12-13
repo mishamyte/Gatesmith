@@ -9,8 +9,9 @@ and its uninstall entry have one version (Version, when given); with StartApp, t
 running; the "add to PATH" task puts the CLI's folder on the user's PATH and an update without it takes it off, the
 rest of PATH as it was (setup writes it back as REG_EXPAND_SZ); the installed CLI runs; uninstalling removes the app,
 the shortcut, the entry and the PATH change, and leaves the user's data folder (on a machine without one, a marker
-put there) alone. Whatever happens, Gatesmith is uninstalled, the user's PATH put back as it was and a data folder
-the check made removed.
+put there) alone. Each setup run writes a log, shown when the check fails. Afterwards, pass or fail, it uninstalls
+Gatesmith (if it cannot, it warns and leaves it installed), puts the user's PATH back as it was (saved in a file in
+the temporary folder until then) and removes the folders it made.
 
 .PARAMETER Artifacts
 The folder package.ps1 wrote to. Default: artifacts\ in the repository.
@@ -24,7 +25,9 @@ reader behind it and keeps that session in the user's history, so CI passes this
 asked.
 
 .PARAMETER SamplePath
-A user PATH to check the setup with instead of the user's own, which is put back afterwards: CI passes an odd one.
+A user PATH to check the setup with instead of the user's own, which is put back afterwards: CI passes one with an
+empty entry and a trailing \ and ;. With it, the check also gives setup a PATH it cannot read (a binary value), which
+it must leave alone, exiting with 20.
 #>
 param(
     [string] $Artifacts = (Join-Path $PSScriptRoot '..\..\artifacts'),
@@ -51,23 +54,13 @@ function Get-UserPath {
 }
 
 function Set-UserPath($Path) {
-    if ($null -eq $Path.Value) { Remove-ItemProperty 'HKCU:\Environment' -Name Path -ErrorAction SilentlyContinue }
+    if ($null -eq $Path.Value) { Remove-ItemProperty 'HKCU:\Environment' -Name Path }
     else { Set-ItemProperty 'HKCU:\Environment' -Name Path -Value $Path.Value -Type $Path.Kind }
 }
 
 # Tells running programs, Explorer above all, that the environment changed, as setup does, so none keeps a PATH the
-# check put there.
-function Send-EnvironmentChange {
-    Add-Type -Namespace Gatesmith -Name Native -MemberDefinition @'
-[DllImport("user32.dll", CharSet = CharSet.Unicode)]
-public static extern IntPtr SendMessageTimeout(IntPtr window, uint message, UIntPtr wParam, string lParam, uint flags,
-    uint timeout, out UIntPtr result);
-'@
-    $result = [UIntPtr]::Zero
-    # HWND_BROADCAST, WM_SETTINGCHANGE, SMTO_ABORTIFHUNG, 5 s.
-    $null = [Gatesmith.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000,
-        [ref] $result)
-}
+# check put there: .NET broadcasts it after any change to a user variable, here one that does not exist.
+function Send-EnvironmentChange { [Environment]::SetEnvironmentVariable('GatesmithCheckNothing', $null, 'User') }
 
 # The user's PATH has the text it had before the check; setup writes it as REG_EXPAND_SZ.
 function Test-PathAsBefore {
@@ -75,44 +68,61 @@ function Test-PathAsBefore {
     return $now.Value -ceq $pathBefore.Value -and ($now.Kind -eq $pathBefore.Kind -or $now.Kind -eq 'ExpandString')
 }
 
-function Install-Gatesmith([string] $Tasks) {
+# A new log file for a setup or uninstall run, the one shown if the check fails.
+function New-Log([string] $Name) {
+    $script:lastLog = Join-Path $logs ("{0:D2}-$Name.log" -f (@(Get-ChildItem -LiteralPath $logs).Count + 1))
+    return $script:lastLog
+}
+
+function Install-Gatesmith([string] $Tasks, [int] $Expect = 0) {
     $process = Start-Process $setup -Wait -PassThru -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES',
-        '/NORESTART', "/DIR=`"$folder`"", "/TASKS=`"$Tasks`"")
-    if ($process.ExitCode -ne 0) { throw "Setup exited with $($process.ExitCode)" }
+        '/NORESTART', "/DIR=`"$folder`"", "/TASKS=`"$Tasks`"", "/LOG=`"$(New-Log setup)`"")
+    if ($process.ExitCode -ne $Expect) { throw "Setup exited with $($process.ExitCode), not $Expect" }
 }
 
 # Runs the uninstaller and waits for it: it finishes from a copy of itself in the temporary folder.
 function Uninstall-Gatesmith {
     $process = Start-Process (Join-Path $folder 'unins000.exe') -Wait -PassThru -ArgumentList @('/VERYSILENT',
-        '/SUPPRESSMSGBOXES', '/NORESTART')
+        '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$(New-Log uninstall)`"")
     if ($process.ExitCode -ne 0) { throw "Uninstall exited with $($process.ExitCode)" }
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
     while ((Test-Path $key) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
     if (Test-Path $key) { throw 'Uninstall left its entry' }
 }
 
-# Starts the installed app, waits up to a minute for its window, and checks it still runs and responds 3 s later
-# and wrote no crash report.
+# Starts the installed app, waits up to a minute for its window, and checks it still runs, shows it and responds 3 s
+# later. A crash report it wrote meanwhile goes into the failure.
 function Test-App {
     $started = Get-Date
     $app = Start-Process (Join-Path $folder 'Gatesmith.exe') -PassThru
     $null = $app.Handle # Windows PowerShell gives the exit code only to a process whose handle was read
+    $problem = @()
     try {
         $deadline = $started.AddSeconds(60)
         do { Start-Sleep -Milliseconds 250; $app.Refresh() }
         until ($app.HasExited -or $app.MainWindowHandle -ne 0 -or (Get-Date) -gt $deadline)
-        Assert (-not $app.HasExited) "The app exited with $($app.ExitCode) before it showed a window"
-        Assert ($app.MainWindowHandle -ne 0) 'The app showed no window within a minute'
-        Start-Sleep -Seconds 3
-        $app.Refresh()
-        Assert (-not $app.HasExited -and $app.Responding) 'The app stopped or hung after it showed its window'
+        if ($app.HasExited) { $problem += "The app exited with $($app.ExitCode) before it showed a window." }
+        elseif ($app.MainWindowHandle -eq 0) { $problem += 'The app showed no window within a minute.' }
+        else {
+            Start-Sleep -Seconds 3
+            $app.Refresh()
+            if ($app.HasExited -or $app.MainWindowHandle -eq 0 -or -not $app.Responding) {
+                $problem += 'The app stopped, closed its window or hung once it showed it.'
+            }
+        }
     }
     finally {
-        if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force; $app.WaitForExit() }
+        if (-not $app.HasExited) {
+            Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+            $null = $app.WaitForExit(10000)
+        }
     }
-    $crashes = @(Get-ChildItem -Path $data, (Join-Path ([IO.Path]::GetTempPath()) 'Gatesmith') -Filter 'crash-*.txt' `
-        -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $started })
-    Assert (-not $crashes.Count) "The app wrote $($crashes.FullName -join ', ')"
+    $folders = @($data, (Join-Path ([IO.Path]::GetTempPath()) 'Gatesmith')) | Where-Object { Test-Path $_ }
+    foreach ($crash in @($folders | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'crash-*.txt' } |
+            Where-Object { $_.LastWriteTime -ge $started })) {
+        $problem += "It wrote $($crash.FullName):`n$(Get-Content -Raw -LiteralPath $crash.FullName)"
+    }
+    Assert (-not $problem.Count) ($problem -join "`n")
 }
 
 function Assert([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message } }
@@ -127,10 +137,16 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
 $cliFolder = Join-Path $folder 'cli'
 $userPath = Get-UserPath
+# Kept until the PATH is back, so that even a check that was killed leaves it: Import-Clixml reads it.
+$savedPath = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-check-path-' + [guid]::NewGuid().ToString('N') + '.xml')
+$userPath | Export-Clixml -LiteralPath $savedPath
 $hadData = Test-Path $data
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
 $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
+$logs = Join-Path $unpacked 'logs'
+$lastLog = $null
 try {
+    New-Item -ItemType Directory -Path $logs | Out-Null
     if ($SamplePath) { Set-UserPath @{ Value = $SamplePath; Kind = 'ExpandString' } }
     $pathBefore = Get-UserPath
     $portableZip = Join-Path $Artifacts 'gatesmith-win-x64.zip'
@@ -173,31 +189,53 @@ try {
     Install-Gatesmith ''
     Assert (Test-PathAsBefore) 'An update without the task did not put PATH back as it was'
 
+    if ($SamplePath) {
+        Set-UserPath @{ Value = [byte[]](1, 2); Kind = 'Binary' }
+        Install-Gatesmith 'addtopath' 20
+        Assert ((Get-UserPath).Kind -eq 'Binary') 'Setup changed a PATH it could not read'
+        Set-UserPath $pathBefore
+    }
+
     Install-Gatesmith 'addtopath'
+    Assert (((Get-UserPath).Value -split ';') -contains $cliFolder) 'An update with the task did not add the CLI folder'
     Uninstall-Gatesmith
     Assert (-not (Test-Path (Join-Path $folder 'Gatesmith.exe'))) 'Uninstall left the app'
     Assert (-not (Test-Path $shortcut)) 'Uninstall left the shortcut'
     Assert (Test-PathAsBefore) 'Uninstall did not put PATH back'
     Assert (Test-Path $(if ($hadData) { $data } else { $marker })) 'Uninstall touched the user data folder'
     "Setup checked ($appVersion): zips, install, files, version, shortcut, PATH, CLI, update, uninstall" +
-        $(if ($StartApp) { ', app.' } else { '; the app not started.' })
+        $(if ($SamplePath) { ', unreadable PATH' }) + $(if ($StartApp) { ', app.' } else { '; the app not started.' })
+}
+catch {
+    if ($lastLog -and (Test-Path -LiteralPath $lastLog)) {
+        Write-Host "The last setup log, $(Split-Path -Leaf $lastLog), ends:"
+        Get-Content -LiteralPath $lastLog -Tail 25 | Write-Host
+    }
+    throw
 }
 finally {
-    $uninstalled = $true
-    try { if (Test-Path $key) { Uninstall-Gatesmith } }
-    catch {
-        $uninstalled = $false
-        Write-Warning "Could not uninstall the checked Gatesmith from $folder (left there): $_"
-    }
-    $now = Get-UserPath
-    if ($now.Value -cne $userPath.Value -or $now.Kind -ne $userPath.Kind) {
-        Set-UserPath $userPath
-        Send-EnvironmentChange
-        if (-not $SamplePath) { Write-Warning 'PATH was put back as it was before the check.' }
-    }
     $made = @($unpacked)
-    if ($uninstalled) { $made += $folder }
     if (-not $hadData) { $made += $data }
+    try {
+        if (Test-Path $key) { Uninstall-Gatesmith }
+        $made += $folder
+    }
+    catch {
+        Write-Warning ("Could not uninstall the checked Gatesmith: its uninstall entry stays, so the next check " +
+            "refuses; uninstall it from $folder first. $_")
+    }
+    try {
+        $now = Get-UserPath
+        if ($now.Value -cne $userPath.Value -or $now.Kind -ne $userPath.Kind) {
+            Set-UserPath $userPath
+            Send-EnvironmentChange
+            if (-not $SamplePath) { Write-Warning 'PATH was put back as it was before the check.' }
+            $now = Get-UserPath
+            Assert ($now.Value -ceq $userPath.Value -and $now.Kind -eq $userPath.Kind) 'it reads back otherwise'
+        }
+        Remove-Item -LiteralPath $savedPath
+    }
+    catch { Write-Warning "Could not put the user's PATH back ($_): it is saved in $savedPath (Import-Clixml)." }
     foreach ($path in $made) {
         try { if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
         catch { Write-Warning "Could not remove $path, which the check made: $_" }

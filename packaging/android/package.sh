@@ -19,6 +19,8 @@ signing=()
 if [[ -n ${ANDROID_KEYSTORE:-} ]]; then
     : "${ANDROID_KEY_ALIAS:?ANDROID_KEY_ALIAS must name the key in $ANDROID_KEYSTORE}"
     : "${ANDROID_KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD must be set}"
+    # verify.sh checks the APKs against it: asked here, before the build, not after.
+    : "${ANDROID_SIGNER_SHA256:?ANDROID_SIGNER_SHA256 must give the SHA-256 digest of the key certificate}"
     signing=(-p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$ANDROID_KEYSTORE"
         "-p:AndroidSigningKeyAlias=$ANDROID_KEY_ALIAS" -p:AndroidSigningKeyPass=env:ANDROID_KEYSTORE_PASSWORD
         -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD)

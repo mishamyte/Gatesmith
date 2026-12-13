@@ -206,8 +206,9 @@ a `releases/latest/download/<file>` link keeps working; `verify.*` checks them: 
 folder (it refuses where Gatesmith is installed; `-StartApp` starts the app too, which, with Auto-connect on, connects
 to the only Z-397 plugged in and records that session in the user's history), Linux in a clean container (`docker run
 --rm -v "$PWD:/src" -w /src debian:12 bash packaging/linux/verify.sh`), Android with the SDK's aapt2 and apksigner;
-given the version (`-Version`, `VERSION`; required in CI), each checks the files have it. The setup keeps the user's
-PATH text as it was, written back as REG_EXPAND_SZ, and exits with 20 when it could not change it.
+given the version (`-Version`, `VERSION`; required in CI), each checks the files have it. The PATH task adds or
+removes only `cli\`, keeping the rest of the user's PATH text (written back as REG_EXPAND_SZ); Setup, not the
+uninstaller, exits with 20 when it could not change PATH. `gatesmith.iss` needs Inno Setup 6.7 or newer.
 The Windows and Linux package scripts list the files a publish ships and stop on any other, so a new native library is
 noticed. The CLI sits in `cli/` beside the app (Windows cannot hold `Gatesmith.exe` and `gatesmith.exe` in one folder);
 on Linux each binary needs `libSystem.IO.Ports.Native.so` beside it (no static form). Linux builds on Ubuntu 22.04, a
