@@ -3,7 +3,6 @@ namespace Gatesmith.App.Tests;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -252,21 +251,38 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         }
     });
 
-    /// <summary>A drop-down's picked option is drawn as an accent button: Fluent's tint would fade its text.</summary>
+    /// <summary>
+    /// A drop-down with keyboard focus shows the focus ring, which Fluent does not give it, and keeps its text on its
+    /// own background instead of Fluent's tint, which would fade it.
+    /// </summary>
+    [Fact]
+    public Task A_drop_down_with_keyboard_focus_shows_the_ring_and_keeps_its_text_clear() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp);
+        ShowSettings(window);
+        var box = Box(window, "Protocol");
+        box.Focus(NavigationMethod.Tab);
+        foreach (var variant in EachTheme(window, vm))
+        {
+            box.Classes.Contains(":focus-visible").ShouldBeTrue();
+            ColorOf(Named<Border>(box, "HighlightBackground").Background).ShouldBe(Colors.Transparent);
+            ShowsFocusRing(window, box, variant);
+        }
+    });
+
+    /// <summary>
+    /// A drop-down's picked option is drawn as an accent button, its text in the accent's text colour: Fluent's tint
+    /// would fade it. Its focus ring shows on that fill.
+    /// </summary>
     [Fact]
     public Task A_drop_downs_picked_option_takes_the_accent_and_its_text_colour() => Run(temp =>
     {
         var (window, vm, _) = Connect(temp);
         ShowSettings(window);
 
-        // With keyboard focus, the box keeps its text on its own background.
-        var box = Box(window, "Protocol");
-        box.Focus(NavigationMethod.Tab);
-        Dispatch();
-        ColorOf(Named<Border>(box, "HighlightBackground").Background).ShouldBe(Colors.Transparent);
-
-        // The pointer stays off the list, which an option under it would draw as pointed at.
+        // The pointer goes off the list: an option under it would take its pointed-at colours.
         window.MouseMove(new Point(1, 1));
+        var box = Box(window, "Protocol");
         box.IsDropDownOpen = true;
         foreach (var variant in EachTheme(window, vm))
         {
@@ -276,16 +292,13 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
             ColorOf(face.Background).ShouldBe(Token(window, "Gs.Accent", variant));
             ColorOf(face.Foreground).ShouldBe(Token(window, "Gs.OnAccent", variant));
 
-            // Come back to with the arrow keys, which move focus without picking, it shows a focus ring on its fill:
-            // the fill's colour outside, the fill's text colour inside.
+            // Opening the list focuses the option without a ring. Down, then Up, comes back to it by arrow key, which
+            // moves focus without picking and draws the ring.
             Press(window, Key.Down, PhysicalKey.ArrowDown);
             Press(window, Key.Up, PhysicalKey.ArrowUp);
-            Dispatch();
             item.IsFocused.ShouldBeTrue();
-            var ring = AdornerLayer.GetAdornerLayer(item).ShouldNotBeNull().Children.OfType<Border>()
-                .Single(b => AdornerLayer.GetAdornedElement(b) == item);
-            ColorOf(ring.BorderBrush).ShouldBe(Token(window, "Gs.Accent", variant));
-            ColorOf(ring.Child.ShouldBeOfType<Border>().BorderBrush).ShouldBe(Token(window, "Gs.OnAccent", variant));
+            box.SelectedItem.ShouldBeSameAs(item.DataContext);
+            ShowsFocusRing(window, item, variant);
             Snapshot(window, $"{variant}-English-settings-drop-down");
         }
     });

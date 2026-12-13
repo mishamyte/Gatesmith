@@ -120,10 +120,11 @@ dotnet tool restore && dotnet fantomas src tests                                
    always `DynamicResource`); the Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg`, `Gs.Text` and
    `Gs.OnAccent` (`ChromeWhite`: what Fluent draws on the accent); `Styles.axaml` gives selected text `Gs.OnAccent`
    too, and a drop-down's picked option an accent button's colours (`Gs.Accent`, `Gs.OnAccent`); on the faceplate a
-   selection is `Gs.PlateText` with `Gs.Plate` text. Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view
-   models (a `PageViewModel` re-raises its properties when the language changes), from `Localization/Strings.resx` (+
-   `.uk`, `.ru`): the language changes live, on the UI thread, so no string but the name "Gatesmith" goes into a view as
-   a literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their owner and tell it when picked.
+   selection is `Gs.PlateText` with `Gs.Plate` text. Every keyboard focus ring is `Gs.FocusRing` (`Templates.axaml`,
+   `Gs.Accent` outside `Gs.OnAccent`), a drop-down's too. Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in
+   view models (a `PageViewModel` re-raises its properties when the language changes), from `Localization/Strings.resx`
+   (+ `.uk`, `.ru`): the language changes live, on the UI thread, so no string but the name "Gatesmith" goes into a view
+   as a literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their owner and tell it when picked.
    Whatever a view calls synchronously only posts its work: a two-way binding's setter calls `FromView.Apply`, and a
    command is async. Avalonia drops what a binding's setter or getter throws, and UI Automation what its call throws,
    while an error in a dispatcher job or an async command reaches the crash handler (`ViewModelTests` checks setters and

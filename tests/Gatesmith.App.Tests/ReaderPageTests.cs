@@ -1,6 +1,7 @@
 namespace Gatesmith.App.Tests;
 
 using Avalonia.Controls;
+using Avalonia.Input;
 using Gatesmith.App.Controls;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Preferences;
@@ -162,8 +163,31 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
+    /// The keyboard focus ring shows on an accent button, whose fill is the colour of Fluent's ring, and on the
+    /// faceplate, which is that colour too in the light theme.
+    /// </summary>
+    [Fact]
+    public Task Keyboard_focus_shows_on_an_accent_button_and_on_the_faceplate() => Run(temp =>
+    {
+        var (window, vm) = Open(temp, ports: new FakeReaderPorts(FakeReaderPorts.Z397));
+        FocusedShowsRing(Named<Button>(window, "Connect"));
+        Click(window, Named<Button>(window, "Connect"));
+        FocusedShowsRing(Named<Button>(window, "Disconnect"));
+
+        void FocusedShowsRing(Button button)
+        {
+            button.Focus(NavigationMethod.Tab);
+            foreach (var variant in EachTheme(window, vm))
+            {
+                ShowsFocusRing(window, button, variant);
+                Snapshot(window, $"{variant}-English-focus-{button.Name}");
+            }
+        }
+    });
+
+    /// <summary>
     /// The faceplate is dark in either theme, and in the light one the accent, which marks a selection, is the plate's
-    /// own colour: a selection there takes the plate's colours instead.
+    /// own colour. So on the plate, in both themes, a selection is the plate's text colour, with text in the plate's.
     /// </summary>
     [Fact]
     public Task A_selection_on_the_faceplate_stands_out_from_the_plate() => Run(temp =>

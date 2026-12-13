@@ -807,16 +807,15 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
 
         Snapshot(window, "Light-English-connect");
         Click(window, Named<Button>(window, "Connect"));
-        foreach (var (theme, themeName) in new[] { (1, "Light"), (2, "Dark") })
+        foreach (var theme in EachTheme(window, vm))
         {
             foreach (var (language, languageName) in new[] { (1, "English"), (2, "Ukrainian") })
             {
-                prefs.ThemeChoices[theme].Pick();
                 prefs.LanguageChoices[language].Pick();
                 for (var index = 0; index < vm.Items.Count; index++)
                 {
                     vm.Show(vm.Items[index]);
-                    Snapshot(window, $"{themeName}-{languageName}-{index}");
+                    Snapshot(window, $"{theme}-{languageName}-{index}");
                 }
             }
         }

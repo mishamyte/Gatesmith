@@ -47,7 +47,8 @@
         <Setter Property="TextBox.SelectionForegroundBrush" Value="{DynamicResource Gs.OnAccent}"/>
     </Style>
     <!-- The faceplate is dark in either theme. In the light one the accent is the plate's own colour, so Fluent's
-         selection would not show on it: there a selection is Gs.PlateText, with its text in Gs.Plate. -->
+         selection would not show on it. On the plate a selection is Gs.PlateText, with its text in Gs.Plate, in both
+         themes. -->
     <Style Selector="c|Faceplate SelectableTextBlock">
         <Setter Property="SelectionBrush" Value="{DynamicResource Gs.PlateText}"/>
         <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Gs.Plate}"/>
@@ -62,20 +63,14 @@
                      ComboBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Gs.AccentHover}"/>
     </Style>
-    <!-- An option's keyboard focus ring: Fluent's is the text colour, the picked option's fill here, so it is the
-         accent outside the accent's text colour, which shows on any option. Set on every option, as an option keeps
-         the ring it first took. -->
-    <Style Selector="ComboBoxItem">
-        <Setter Property="FocusAdorner">
-            <FocusAdornerTemplate>
-                <Border BorderThickness="2" BorderBrush="{DynamicResource Gs.Accent}">
-                    <Border BorderThickness="2" BorderBrush="{DynamicResource Gs.OnAccent}"/>
-                </Border>
-            </FocusAdornerTemplate>
-        </Setter>
+    <!-- Every control's keyboard focus ring is the app's (Templates.axaml). Fluent gives a drop-down none, and marks
+         its focus with the tint it puts under a picked option, which fades its text: it takes the ring instead. -->
+    <Style Selector="AdornerLayer">
+        <Setter Property="DefaultFocusAdorner" Value="{StaticResource Gs.FocusRing}"/>
     </Style>
-    <!-- A drop-down with keyboard focus: Fluent tints it as it tinted a picked option, fading its text; its focus
-         ring marks it. -->
+    <Style Selector="ComboBox">
+        <Setter Property="FocusAdorner" Value="{StaticResource Gs.FocusRing}"/>
+    </Style>
     <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
         <Setter Property="Background" Value="Transparent"/>
     </Style>

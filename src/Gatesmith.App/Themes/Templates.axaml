@@ -3,6 +3,14 @@
                     xmlns:c="using:Gatesmith.App.Controls"
                     xmlns:l="using:Gatesmith.App.Localization"
                     xmlns:vm="using:Gatesmith.App.ViewModels">
+    <!-- The keyboard focus ring: Gs.Accent outside Gs.OnAccent, so one of the two shows on any fill. Fluent's is the
+         text colour outside a faint line, and the text colour is the accent (an accent button's fill, a picked
+         option's) and in the light theme the faceplate's colour: there only the faint line was left. -->
+    <FocusAdornerTemplate x:Key="Gs.FocusRing">
+        <Border BorderThickness="2" BorderBrush="{DynamicResource Gs.Accent}">
+            <Border BorderThickness="2" BorderBrush="{DynamicResource Gs.OnAccent}"/>
+        </Border>
+    </FocusAdornerTemplate>
     <!-- The app's mark: the logo and the name, in the sidebar and in the phone's top bar. -->
     <ControlTemplate x:Key="BrandTemplate">
         <StackPanel Orientation="Horizontal" Spacing="10">

@@ -8,6 +8,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -113,6 +114,19 @@ public abstract class UiTest(UiSession ui)
             window.ActualThemeVariant.ShouldBe(variant);
             yield return variant;
         }
+    }
+
+    /// <summary>The keyboard focus ring around <paramref name="control"/>, which must have keyboard focus.</summary>
+    protected static Border FocusRing(Control control) =>
+        AdornerLayer.GetAdornerLayer(control).ShouldNotBeNull().Children.OfType<Border>()
+            .Single(b => AdornerLayer.GetAdornedElement(b) == control);
+
+    /// <summary>Checks the app's focus ring around <paramref name="control"/>: Gs.Accent outside Gs.OnAccent.</summary>
+    protected static void ShowsFocusRing(Window window, Control control, ThemeVariant variant)
+    {
+        var ring = FocusRing(control);
+        ColorOf(ring.BorderBrush).ShouldBe(Token(window, "Gs.Accent", variant));
+        ColorOf(ring.Child.ShouldBeOfType<Border>().BorderBrush).ShouldBe(Token(window, "Gs.OnAccent", variant));
     }
 
     /// <summary>One port watch, as the app's timer runs it: its listing finishes off the UI thread.</summary>
@@ -282,8 +296,9 @@ public abstract class UiTest(UiSession ui)
             ?? throw new InvalidOperationException($"{control} has no {typeof(T).Name}");
 
     /// <summary>
-    /// The colour of a solid, opaque brush; fails the test on null, any other brush, or a see-through one (Fluent
-    /// tints with the accent's colour at part opacity, which its colour alone does not tell).
+    /// The colour of a solid brush drawn at full opacity; fails the test on null, any other brush, or an Opacity
+    /// below 1 (Fluent tints with the accent's colour at part opacity, which the colour alone does not tell). The
+    /// colour's own alpha is not checked: Transparent passes.
     /// </summary>
     protected static Color ColorOf(IBrush? brush)
     {
@@ -293,8 +308,8 @@ public abstract class UiTest(UiSession ui)
     }
 
     protected static Color Token(IResourceHost host, string key, ThemeVariant variant) =>
-        host.TryFindResource(key, variant, out var value) && value is ISolidColorBrush b
-            ? b.Color
+        host.TryFindResource(key, variant, out var value)
+            ? ColorOf(value as IBrush)
             : throw new InvalidOperationException(key + " not found");
 
     /// <summary>
