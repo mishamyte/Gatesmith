@@ -489,18 +489,23 @@ public static class Commands
         }
     }
 
+    /// <summary>
+    /// Why the filters are missing. A refusal is the firmware's: CP-Z-2 MF-I 1.6.5 refuses them in master mode too
+    /// (SPEC §8 row 23), and 1.6.13 and newer gives them without it.
+    /// </summary>
+    internal static string MissingFilters(BlockRead read) => read switch
+    {
+        BlockRead.NotSent => "not read for this model and mode (--probe-filters asks anyway)",
+        BlockRead.TooShort => "the reply was too short to decode",
+        BlockRead.Unanswered => "no usable reply: read again to see them",
+        _ => "refused: this firmware does not give them, in master mode either",
+    };
+
     internal static void PrintFilters(ReadResult r)
     {
         if (r.Filters is not { } f)
         {
-            var why = r.FiltersRead switch
-            {
-                BlockRead.NotSent => "not read for this model and mode (--probe-filters asks anyway)",
-                BlockRead.TooShort => "the reply was too short to decode",
-                BlockRead.Unanswered => "no usable reply: read again to see them",
-                _ => "refused: enter master mode and read again",
-            };
-            Row("Filters", why);
+            Row("Filters", MissingFilters(r.FiltersRead));
             Optional(Technical && r.FiltersStatus.HasValue, "Status", $"{r.FiltersStatus:X2}");
             return;
         }

@@ -373,15 +373,16 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
-    /// A CP-Z-2 whose firmware refuses its filters (1.6.5 does, to every read in protected mode) is pointed at newer
-    /// firmware when this app can install it, never told to read again; one whose reply cannot be used is told to read
-    /// again. Automatic setup is offered either way, and says that what it changes may not show.
+    /// A CP-Z-2 whose firmware refuses its filters (1.6.5 does, in master mode too) is pointed at newer firmware when
+    /// this app can install it, never told to read again, and offered no automatic setup, which that firmware refuses
+    /// as well (TESTPLAN L6). One whose reply cannot be used is told to read again and offered automatic setup, which
+    /// says that what it changes may not show.
     /// </summary>
     [Theory]
     [InlineData(null, true, "This reader's firmware does not give its filters", true, false)]
     [InlineData(null, false, "This reader's firmware does not give its filters", false, false)]
     [InlineData("AA 55 01", true, "The reader did not give its filters this time", false, true)]
-    public Task A_CP_Z_2_that_gives_no_filters_says_why_and_still_offers_automatic_setup(
+    public Task A_CP_Z_2_that_gives_no_filters_says_why_and_what_it_can_do(
         string? filters, bool canFlash, string says, bool offersFirmware, bool offersReadAgain) => Run(temp =>
     {
         var (window, _, ports) = Connect(
@@ -393,10 +394,15 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Named<Button>(window, "ToFirmware").IsEffectivelyVisible.ShouldBe(offersFirmware);
         Named<Button>(window, "MissingReadAgain").IsEffectivelyVisible.ShouldBe(offersReadAgain);
         Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
-        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
-        Named<TextBlock>(window, "AutoIntro").Text.ShouldNotBeNull().ShouldContain("may not show");
-        Named<TextBlock>(window, "AutoWarning").Text.ShouldBe(
-            "This cannot be undone on this reader. History records that it was sent.");
+        var refused = filters is null;
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBe(!refused);
+        if (!refused)
+        {
+            Named<TextBlock>(window, "AutoIntro").Text.ShouldNotBeNull().ShouldContain("may not show");
+            Named<TextBlock>(window, "AutoWarning").Text.ShouldBe(
+                "This cannot be undone on this reader. History records that it was sent.");
+        }
+
         ports.Reader!.Commands.Where(c => c == 0x2B).ShouldHaveSingleItem();
     });
 
@@ -445,7 +451,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
                 Named<TextBlock>(window, "FiltersMissing").Text.ShouldNotBeNull().ShouldContain(
                     "1.6.13");
-                Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
+                Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
             }
         }
     });

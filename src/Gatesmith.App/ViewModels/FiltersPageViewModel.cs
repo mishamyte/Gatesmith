@@ -250,8 +250,13 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     private bool CanSwitch => ReadNote is null && Fresh is { Capabilities.FilterWrite: FilterWriteKind.Tlv };
 
+    /// <summary>
+    /// Automatic setup is offered to a reader that sets its filters only so, unless its firmware refuses to give them:
+    /// CP-Z-2 MF-I 1.6.5 refuses automatic setup too, in master mode (TESTPLAN L6), so the page offers the update.
+    /// </summary>
     private bool CanAutoSet =>
-        ReadNote is null && Fresh is { Capabilities.FilterWrite: FilterWriteKind.AutoOnly, Params: not null };
+        ReadNote is null && Missing != BlockRead.Refused
+        && Fresh is { Capabilities.FilterWrite: FilterWriteKind.AutoOnly, Params: not null };
 
     /// <summary>Gets a value indicating whether the last read is not the reader the edits were made for.</summary>
     private bool OtherReader => Last is not { } r || (editsFor is { } d && !d.Equals(r.Device));

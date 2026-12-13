@@ -79,7 +79,8 @@ public static class FilterCommands
     internal static int PrintAutoSetResult(AutoSetResult a, FilterLayout layout)
     {
         TechRow("Sent", Hex.Format(a.Frame));
-        Row("Reply", a.Accepted ? "accepted" : "refused: it may need master mode");
+        const string Refused = "refused: it needs master mode; firmware that gives no filters refuses it there too";
+        Row("Reply", a.Accepted ? "accepted" : Refused);
         TechField("Status", $"{a.ReplyStatus:X2}");
         if (a.Before is { } b && a.After is { } f)
         {
