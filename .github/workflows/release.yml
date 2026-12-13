@@ -62,10 +62,10 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      # The newest, over whatever the image has: gatesmith.iss needs 6.7 or newer.
+      # Installs Inno Setup, or upgrades the image's: gatesmith.iss needs 6.7 or newer.
       - name: Set up Inno Setup
         run: |
-          choco install innosetup --yes --no-progress
+          choco upgrade innosetup --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package
         run: ./packaging/windows/package.ps1
@@ -144,11 +144,17 @@ jobs:
         with:
           global-json-file: global.json
       - uses: ./.github/actions/android-sdk
+      # The pin is checked before the build, not only by verify.sh after it.
       - name: Prepare the signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SIGNER: ${{ vars.ANDROID_SIGNER_SHA256 }}
         run: |
           if [[ -n $KEYSTORE ]]; then
+            if [[ ! ${SIGNER//:/} =~ ^[0-9A-Fa-f]{64}$ ]]; then
+              echo "::error::With the keystore, set the variable ANDROID_SIGNER_SHA256 to its certificate's SHA-256."
+              exit 1
+            fi
             base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/release.keystore"
             echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           else
@@ -158,7 +164,6 @@ jobs:
         env:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
         run: bash packaging/android/package.sh
       - name: Check the APKs
         env:

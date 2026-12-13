@@ -4,7 +4,7 @@
 ; %LOCALAPPDATA%\Gatesmith are the user's: uninstalling keeps them.
 
 #if Ver < EncodeVer(6, 7, 0)
-  #error Inno Setup 6.7 or newer is needed (PathSame).
+    #error Inno Setup 6.7 or newer is needed (PathSame).
 #endif
 
 [Setup]

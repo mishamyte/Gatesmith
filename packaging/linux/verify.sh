@@ -82,8 +82,8 @@ tarball() {
     rm "$folder/70-gatesmith.rules" "$folder/LICENSE"
     got=$(contents "$folder")
     want=$(contents "$installed")
-    [[ -n $want && $got == "$want" ]] || fail "$file differs from $installed (only in $file, then, indented, only" \
-        "installed):"$'\n'"$(LC_ALL=C comm -3 <(echo "$got") <(echo "$want"))"
+    [[ -n $want && $got == "$want" ]] || fail "$file differs from $installed (not indented: only in $file;" \
+        "indented: only installed):"$'\n'"$(LC_ALL=C comm -3 <(echo "$got") <(echo "$want"))"
 }
 tarball gatesmith-linux-x64.tar.gz gatesmith /opt/gatesmith
 tarball gatesmith-cli-linux-x64.tar.gz gatesmith-cli /opt/gatesmith/cli
