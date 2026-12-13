@@ -1,0 +1,24 @@
+# Gatesmith: the USB converters a reader is behind, for the user at the computer.
+#
+# The deb and rpm packages install this file. With the tar.gz, copy it and reload the rules:
+#
+#   sudo cp 70-gatesmith.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+#
+# Iron Logic's converters carry FTDI's vendor ID with product IDs the kernel's ftdi_sio driver does not list, so the
+# first rule hands them to it: without it no serial port appears. The logged-in user gets the port through uaccess,
+# which works only when this file sorts before 73-seat-late.rules (keep the 70- prefix). ModemManager is told to leave
+# the ports alone, so it sends no modem probes to a reader.
+
+ACTION!="add|change", GOTO="gatesmith_end"
+
+# Z-397 Guard (1237) and Z-2 USB desktop readers (1234).
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0403", ATTR{idProduct}=="1237|1234", \
+  RUN+="/sbin/modprobe ftdi_sio", \
+  RUN+="/bin/sh -c 'echo 0403 $attr{idProduct} > /sys/bus/usb-serial/drivers/ftdi_sio/new_id || true'"
+
+# Their serial ports, and a plain FT232R's (6001).
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="1237|1234|6001", \
+  ENV{ID_MM_DEVICE_IGNORE}="1", MODE="0660", TAG+="uaccess"
+
+LABEL="gatesmith_end"

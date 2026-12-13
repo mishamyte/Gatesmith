@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Gatesmith
+GenericName=Reader configurator
+GenericName[uk]=Налаштування зчитувачів
+GenericName[ru]=Настройка считывателей
+Comment=Configure Iron Logic Matrix-II and CP-Z-2 readers
+Comment[uk]=Налаштування зчитувачів Iron Logic Matrix-II і CP-Z-2
+Comment[ru]=Настройка считывателей Iron Logic Matrix-II и CP-Z-2
+Exec=/opt/gatesmith/Gatesmith
+TryExec=/opt/gatesmith/Gatesmith
+Icon=io.github.mishamyte.gatesmith
+Terminal=false
+Categories=Utility;
+Keywords=RFID;reader;access control;Matrix-II;CP-Z-2;Z-397;
+Keywords[uk]=RFID;зчитувач;контроль доступу;Matrix-II;CP-Z-2;Z-397;
+Keywords[ru]=RFID;считыватель;контроль доступа;Matrix-II;CP-Z-2;Z-397;
+StartupWMClass=Gatesmith
