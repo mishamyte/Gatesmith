@@ -203,8 +203,8 @@ USB; a converter is tried on a phone.
 
 `packaging/<windows|linux|android>/package.*` build the release files into `artifacts/`, named without a version so
 a `releases/latest/download/<file>` link keeps working; `verify.*` checks them: Windows by installing in a temporary
-folder (it refuses where Gatesmith is installed, or while `%TMP%\gatesmith-check-path.xml` (the PATH a check saved
-and has not removed) is there; `-StartApp` starts the app too, which, with Auto-connect on, connects
+folder (it refuses where Gatesmith is installed, or while `%TMP%\gatesmith-check-path.xml`, the PATH a check saved
+and has not removed, is there; `-StartApp` starts the app too, which, with Auto-connect on, connects
 to the only Z-397 plugged in and records that session in the user's history), Linux in a clean container (`docker run
 --rm -v "$PWD:/src" -w /src debian:12 bash packaging/linux/verify.sh`), Android with the SDK's aapt2 and apksigner;
 given the version (`-Version`, `VERSION`; required in CI), each checks the files have it. The PATH task adds or

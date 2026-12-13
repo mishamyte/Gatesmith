@@ -127,7 +127,7 @@ function Test-App {
             if (-not $app.WaitForExit(10000)) { $problem += "Could not stop the app (process $($app.Id))." }
         }
     }
-    $folders = @($data, (Join-Path ([IO.Path]::GetTempPath()) 'Gatesmith')) | Where-Object { Test-Path $_ }
+    $folders = @($data, (Join-Path ([IO.Path]::GetTempPath()) 'Gatesmith')) | Where-Object { Test-Path -LiteralPath $_ }
     foreach ($crash in @(Get-ChildItem -LiteralPath $folders -Filter 'crash-*.txt' |
             Where-Object { $_.LastWriteTime -ge $started })) {
         $problem += "It wrote $($crash.FullName):`n$(Get-Content -Raw -LiteralPath $crash.FullName)"
@@ -142,6 +142,8 @@ function Remove-Made([string] $Path) {
     try { if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force } }
     catch { Write-Warning "Could not remove $Path, which the check made: $_" }
 }
+
+function Get-Hash([string] $Path) { return (Get-FileHash -LiteralPath $Path).Hash }
 
 function Get-ZipEntries([string] $Zip) {
     $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
@@ -164,11 +166,11 @@ catch {
     $cause = $_.Exception.GetBaseException().Message.Trim()
     if (-not (Test-Path -LiteralPath $savedPath)) { throw "Could not save the user's PATH as $savedPath`: $cause" }
     throw ("$savedPath is there ($cause): another check runs, or one ended without putting PATH back, so the " +
-        "user's PATH may not be as it was. Import-Clixml gives its Value and Kind: if the file stays once no check " +
-        'runs, put PATH back and delete the file.')
+        "user's PATH may not be as it was. If it is a file, Import-Clixml gives its Value and Kind: if it stays " +
+        'once no check runs, put PATH back and delete it.')
 }
 finally { Remove-Made $saving }
-$hadData = Test-Path $data
+$hadData = Test-Path -LiteralPath $data
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
 $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
 $logs = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-check-logs-' + [guid]::NewGuid().ToString('N'))
@@ -200,17 +202,18 @@ try {
         Where-Object { $_ -notlike 'unins000.*' } | Sort-Object)
     Assert (-not (Compare-Object $expected $installed)) "Installed files differ: $($installed -join ', ')"
     foreach ($file in $expected) {
-        $same = (Get-FileHash (Join-Path $folder $file)).Hash -eq (Get-FileHash (Join-Path $portableApp $file)).Hash
+        $same = (Get-Hash (Join-Path $folder $file)) -eq (Get-Hash (Join-Path $portableApp $file))
         Assert $same "Installed $file differs from the portable zip's"
     }
-    $same = (Get-FileHash "$cliFolder\gatesmith.exe").Hash -eq (Get-FileHash "$unpacked\cli\gatesmith.exe").Hash
+    $same = (Get-Hash "$cliFolder\gatesmith.exe") -eq (Get-Hash "$unpacked\cli\gatesmith.exe")
     Assert $same "The CLI zip's gatesmith.exe differs from the installed one"
     $entry = Get-ItemProperty $key
-    $appVersion = ((Get-Item (Join-Path $folder 'Gatesmith.exe')).VersionInfo.ProductVersion -split '\+')[0]
+    $appFile = Get-Item -LiteralPath (Join-Path $folder 'Gatesmith.exe')
+    $appVersion = ($appFile.VersionInfo.ProductVersion -split '\+')[0]
     Assert ($entry.DisplayName -eq 'Gatesmith') "Uninstall entry named $($entry.DisplayName)"
     Assert ($entry.DisplayVersion -eq $appVersion) "Entry has $($entry.DisplayVersion), the app $appVersion"
     Assert (-not $Version -or $appVersion -eq $Version) "The app is $appVersion, not $Version"
-    Assert (Test-Path $shortcut) 'No Start menu shortcut'
+    Assert (Test-Path -LiteralPath $shortcut) 'No Start menu shortcut'
     Assert (Test-CliOnPath) 'The CLI folder is not on PATH'
     & (Join-Path $cliFolder 'gatesmith.exe') --help | Out-Null
     Assert ($LASTEXITCODE -eq 0) "The installed CLI exited with $LASTEXITCODE"
@@ -237,10 +240,10 @@ try {
     Install-Gatesmith 'addtopath'
     Assert (Test-CliOnPath) 'An update with the task did not add the CLI folder'
     Uninstall-Gatesmith
-    Assert (-not (Test-Path (Join-Path $folder 'Gatesmith.exe'))) 'Uninstall left the app'
-    Assert (-not (Test-Path $shortcut)) 'Uninstall left the shortcut'
+    Assert (-not (Test-Path -LiteralPath (Join-Path $folder 'Gatesmith.exe'))) 'Uninstall left the app'
+    Assert (-not (Test-Path -LiteralPath $shortcut)) 'Uninstall left the shortcut'
     Assert (Test-PathAsBefore) 'Uninstall did not put PATH back'
-    Assert (Test-Path $(if ($hadData) { $data } else { $marker })) 'Uninstall touched the user data folder'
+    Assert (Test-Path -LiteralPath $(if ($hadData) { $data } else { $marker })) 'Uninstall touched the user data folder'
     $passed = $true
     "Setup checked ($appVersion): zips, install, files, version, shortcut, PATH, CLI, update, uninstall" +
         $(if ($SamplePath) { ', unreadable PATH' }) + $(if ($StartApp) { ', app.' } else { '; the app not started.' })
