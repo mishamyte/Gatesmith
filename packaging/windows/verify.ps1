@@ -13,7 +13,7 @@ data folder (on a machine without one, a marker put there) alone.
 
 Each setup and uninstall run writes a log; when the check fails, the latest is shown and all are kept. Afterwards,
 pass or fail, it uninstalls Gatesmith (if it cannot, it warns and leaves it installed), puts the user's PATH back as
-it was and removes the folders it made. Until PATH is back it stays saved in %TEMP%\gatesmith-check-path.xml: a
+it was and removes the folders it made. Until PATH is back it stays saved in %TMP%\gatesmith-check-path.xml: a
 check that was killed leaves that file, and the next one refuses to start until it is dealt with.
 
 .PARAMETER Artifacts
@@ -82,7 +82,7 @@ function New-Log([string] $Name) {
 }
 
 # Without Tasks, setup chooses the tasks the last install chose, as an update through the wizard does.
-function Install-Gatesmith($Tasks = $null, [int] $Expect = 0) {
+function Install-Gatesmith($Tasks, [int] $Expect = 0) {
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$folder`"", "/LOG=`"$(New-Log setup)`"")
     if ($null -ne $Tasks) { $arguments += "/TASKS=`"$Tasks`"" }
     $process = Start-Process $setup -Wait -PassThru -ArgumentList $arguments
@@ -100,8 +100,8 @@ function Uninstall-Gatesmith {
 }
 
 # Starts the installed app, waits up to a minute for its window, and checks it still runs, shows it and responds 3 s
-# later, and wrote no crash report (one it wrote is quoted in the failure); then stops it, which must take at most
-# 10 s.
+# later; then stops it, which must take at most 10 s, and checks it wrote no crash report (one it wrote is quoted in
+# the failure).
 function Test-App {
     $started = Get-Date
     $app = Start-Process (Join-Path $folder 'Gatesmith.exe') -PassThru
@@ -145,17 +145,15 @@ function Get-ZipEntries([string] $Zip) {
 if (Test-Path $key) { throw 'Gatesmith is installed on this machine: uninstall it before checking the setup.' }
 if (Test-Path $savedPath) {
     throw ("Another check is running, or one was cut short, so the user's PATH may not be as it was. It is saved in " +
-        "$savedPath (Import-Clixml gives its Value and Kind): once no check runs, put it back, then delete the file.")
+        "$savedPath (Import-Clixml gives its Value and Kind). If the file stays once no check runs, put PATH back " +
+        'and delete the file.')
 }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
 $cliFolder = Join-Path $folder 'cli'
 $userPath = Get-UserPath
-# Written whole under another name, then moved, which fails if another check saved a PATH meanwhile.
-$saving = "$savedPath.$([guid]::NewGuid().ToString('N'))"
-$userPath | Export-Clixml -LiteralPath $saving
-try { [IO.File]::Move($saving, $savedPath) }
-catch { Remove-Item -LiteralPath $saving; throw "Could not save PATH as $savedPath (does another check run?): $_" }
+# NoClobber: fails if another check saved its PATH since the test above.
+$userPath | Export-Clixml -LiteralPath $savedPath -NoClobber
 $hadData = Test-Path $data
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
 $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
@@ -204,10 +202,10 @@ try {
     Assert ($LASTEXITCODE -eq 0) "The installed CLI exited with $LASTEXITCODE"
     if ($StartApp) { Test-App }
 
-    # The usual update: no tasks given, so setup keeps the last choice, and the folder on PATH, here written in other
-    # case with a trailing \.
-    $withCli = (Get-UserPath).Value -ireplace [regex]::Escape($cliFolder), ($cliFolder.ToUpperInvariant() + '\')
-    Assert ($withCli -cne (Get-UserPath).Value) "PATH does not hold $cliFolder as the check wrote it"
+    # The usual update: no tasks given, so setup keeps the last choice (the task is off by default, so a lost choice
+    # would take the folder off), and the folder on PATH, here written in other case with a trailing \.
+    $withCli = ((Get-UserPath).Value -split ';' |
+        ForEach-Object { if ($_ -eq $cliFolder) { $cliFolder.ToUpperInvariant() + '\' } else { $_ } }) -join ';'
     Set-UserPath @{ Value = $withCli; Kind = 'ExpandString' }
     Install-Gatesmith
     Assert ((Get-UserPath).Value -ceq $withCli) 'An update keeping the task changed PATH'

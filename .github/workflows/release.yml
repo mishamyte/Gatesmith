@@ -144,7 +144,7 @@ jobs:
         with:
           global-json-file: global.json
       - uses: ./.github/actions/android-sdk
-      # Only that the pin is set and well formed is checked before the build; verify.sh matches it to the APKs after.
+      # With the keystore, only its pin's form is checked before the build; verify.sh matches it to the APKs after.
       - name: Prepare the signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
