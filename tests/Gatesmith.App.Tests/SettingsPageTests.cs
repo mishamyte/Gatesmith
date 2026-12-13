@@ -3,6 +3,7 @@ namespace Gatesmith.App.Tests;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -261,12 +262,28 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         var (window, vm, _) = Connect(temp);
         ShowSettings(window);
         var box = Box(window, "Protocol");
-        box.Focus(NavigationMethod.Tab);
+        foreach (var variant in EachThemeFocused(window, vm, box))
+        {
+            ColorOf(Named<Border>(box, "HighlightBackground").Background).ShouldBe(Colors.Transparent);
+        }
+    });
+
+    /// <summary>A number field with keyboard focus has no ring: Fluent's 2 px accent border marks its focus.</summary>
+    [Fact]
+    public Task A_number_field_with_keyboard_focus_shows_the_accent_border() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp, new SimReader("01 00 01 0F", "01 00 02 00 00 0A 00 00 00"));
+        ShowSettings(window);
+        var text = Number(window, "Open time").GetVisualDescendants().OfType<TextBox>().Single();
+        text.Focus(NavigationMethod.Tab).ShouldBeTrue();
         foreach (var variant in EachTheme(window, vm))
         {
-            box.Classes.Contains(":focus-visible").ShouldBeTrue();
-            ColorOf(Named<Border>(box, "HighlightBackground").Background).ShouldBe(Colors.Transparent);
-            ShowsFocusRing(window, box, variant);
+            text.Classes.Contains(":focus-visible").ShouldBeTrue();
+            AdornerLayer.GetAdornerLayer(text).ShouldNotBeNull().Children
+                .ShouldNotContain(c => AdornerLayer.GetAdornedElement(c) == text);
+            var border = Named<Border>(text, "PART_BorderElement");
+            border.BorderThickness.ShouldBe(new Thickness(2));
+            ColorOf(border.BorderBrush).ShouldBe(Token(window, "Gs.Accent", variant));
         }
     });
 
@@ -284,6 +301,12 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         window.MouseMove(new Point(1, 1));
         var box = Box(window, "Protocol");
         box.IsDropDownOpen = true;
+        Dispatch();
+
+        // The list opens with the picked option focused but no ring. Down, then Up, comes back to it by arrow key:
+        // that moves focus without picking, and draws the ring.
+        Press(window, Key.Down, PhysicalKey.ArrowDown);
+        Press(window, Key.Up, PhysicalKey.ArrowUp);
         foreach (var variant in EachTheme(window, vm))
         {
             var item = box.ContainerFromIndex(box.SelectedIndex).ShouldBeOfType<ComboBoxItem>();
@@ -291,14 +314,7 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
             var face = Named<ContentPresenter>(item, "PART_ContentPresenter");
             ColorOf(face.Background).ShouldBe(Token(window, "Gs.Accent", variant));
             ColorOf(face.Foreground).ShouldBe(Token(window, "Gs.OnAccent", variant));
-
-            // Opening the list focuses the option without a ring. Down, then Up, comes back to it by arrow key, which
-            // moves focus without picking and draws the ring.
-            Press(window, Key.Down, PhysicalKey.ArrowDown);
-            Press(window, Key.Up, PhysicalKey.ArrowUp);
-            item.IsFocused.ShouldBeTrue();
-            box.SelectedItem.ShouldBeSameAs(item.DataContext);
-            ShowsFocusRing(window, item, variant);
+            AssertFocusRing(item, variant);
             Snapshot(window, $"{variant}-English-settings-drop-down");
         }
     });

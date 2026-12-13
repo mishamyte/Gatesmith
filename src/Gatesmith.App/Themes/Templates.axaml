@@ -3,10 +3,11 @@
                     xmlns:c="using:Gatesmith.App.Controls"
                     xmlns:l="using:Gatesmith.App.Localization"
                     xmlns:vm="using:Gatesmith.App.ViewModels">
-    <!-- The keyboard focus ring: Gs.Accent outside Gs.OnAccent, so one of the two shows on any fill. Fluent's is the
-         text colour outside a faint line, and the text colour is the accent (an accent button's fill, a picked
-         option's) and in the light theme the faceplate's colour: there only the faint line was left. -->
-    <FocusAdornerTemplate x:Key="Gs.FocusRing">
+    <!-- The keyboard focus ring: Gs.Accent outside Gs.OnAccent, so one of the two shows on any of the app's fills.
+         Fluent's is 2 px of the text colour outside a thin see-through line. The text colour is the accent, and in
+         the light theme the faceplate's colour too: on an accent button, a picked option or the light faceplate,
+         Fluent's ring shows only that thin line. -->
+    <FocusAdornerTemplate x:Key="FocusRingTemplate">
         <Border BorderThickness="2" BorderBrush="{DynamicResource Gs.Accent}">
             <Border BorderThickness="2" BorderBrush="{DynamicResource Gs.OnAccent}"/>
         </Border>

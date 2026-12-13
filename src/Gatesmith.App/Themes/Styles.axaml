@@ -63,13 +63,14 @@
                      ComboBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Gs.AccentHover}"/>
     </Style>
-    <!-- Every control's keyboard focus ring is the app's (Templates.axaml). Fluent gives a drop-down none, and marks
-         its focus with the tint it puts under a picked option, which fades its text: it takes the ring instead. -->
+    <!-- The app's focus ring (Templates.axaml) is every control's default. Fluent gives a drop-down none and marks
+         its focus with the tint it puts under a picked option, which fades its text: here a drop-down takes the ring
+         and keeps its own background. A text box has no ring: Fluent's accent border marks its focus. -->
     <Style Selector="AdornerLayer">
-        <Setter Property="DefaultFocusAdorner" Value="{StaticResource Gs.FocusRing}"/>
+        <Setter Property="DefaultFocusAdorner" Value="{StaticResource FocusRingTemplate}"/>
     </Style>
     <Style Selector="ComboBox">
-        <Setter Property="FocusAdorner" Value="{StaticResource Gs.FocusRing}"/>
+        <Setter Property="FocusAdorner" Value="{StaticResource FocusRingTemplate}"/>
     </Style>
     <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
         <Setter Property="Background" Value="Transparent"/>

@@ -793,6 +793,12 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         ColorOf(Named<Avalonia.Controls.Shapes.Ellipse>(toggle, "SwitchKnobOn").Fill).ShouldBe(onAccent);
         ColorOf(Named<Avalonia.Controls.Shapes.Ellipse>(dark, "CheckGlyph").Fill).ShouldBe(onAccent);
         ColorOf(Named<SelectableTextBlock>(window, "LogFolder").SelectionForegroundBrush).ShouldBe(onAccent);
+
+        // A switch with keyboard focus shows the app's ring too, around its track, which is the accent here. The click
+        // focused it without a ring, so focus goes away first and comes back as Tab brings it.
+        dark.Focus().ShouldBeTrue();
+        toggle.Focus(NavigationMethod.Tab).ShouldBeTrue();
+        AssertFocusRing(toggle, ThemeVariant.Dark);
     });
 
     /// <summary>

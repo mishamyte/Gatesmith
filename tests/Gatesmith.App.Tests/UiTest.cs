@@ -116,17 +116,36 @@ public abstract class UiTest(UiSession ui)
         }
     }
 
-    /// <summary>The keyboard focus ring around <paramref name="control"/>, which must have keyboard focus.</summary>
-    protected static Border FocusRing(Control control) =>
-        AdornerLayer.GetAdornerLayer(control).ShouldNotBeNull().Children.OfType<Border>()
-            .Single(b => AdornerLayer.GetAdornedElement(b) == control);
-
-    /// <summary>Checks the app's focus ring around <paramref name="control"/>: Gs.Accent outside Gs.OnAccent.</summary>
-    protected static void ShowsFocusRing(Window window, Control control, ThemeVariant variant)
+    /// <summary>
+    /// Gives <paramref name="control"/> keyboard focus, as Tab does, then shows each theme as
+    /// <see cref="EachTheme"/> does, checking the app's focus ring around the control in each.
+    /// </summary>
+    protected static IEnumerable<ThemeVariant> EachThemeFocused(Window window, MainViewModel vm, Control control)
     {
-        var ring = FocusRing(control);
-        ColorOf(ring.BorderBrush).ShouldBe(Token(window, "Gs.Accent", variant));
-        ColorOf(ring.Child.ShouldBeOfType<Border>().BorderBrush).ShouldBe(Token(window, "Gs.OnAccent", variant));
+        control.Focus(NavigationMethod.Tab).ShouldBeTrue();
+        foreach (var variant in EachTheme(window, vm))
+        {
+            AssertFocusRing(control, variant);
+            yield return variant;
+        }
+    }
+
+    /// <summary>
+    /// Checks the app's focus ring around <paramref name="control"/>, which Tab or an arrow key focused (other focus
+    /// draws none): 2 px of Gs.Accent outside 2 px of Gs.OnAccent. A theme may draw it around a part of the
+    /// control's template, as Fluent's switch does around its track.
+    /// </summary>
+    protected static void AssertFocusRing(Control control, ThemeVariant variant)
+    {
+        control.Classes.Contains(":focus-visible").ShouldBeTrue($"{control} has no keyboard focus");
+        var ring = AdornerLayer.GetAdornerLayer(control).ShouldNotBeNull().Children.OfType<Border>()
+            .Single(b => AdornerLayer.GetAdornedElement(b) is { } on
+                && (on == control || on.TemplatedParent == control));
+        var inner = ring.Child.ShouldBeOfType<Border>();
+        ring.BorderThickness.ShouldBe(new Thickness(2));
+        inner.BorderThickness.ShouldBe(new Thickness(2));
+        ColorOf(ring.BorderBrush).ShouldBe(Token(control, "Gs.Accent", variant));
+        ColorOf(inner.BorderBrush).ShouldBe(Token(control, "Gs.OnAccent", variant));
     }
 
     /// <summary>One port watch, as the app's timer runs it: its listing finishes off the UI thread.</summary>
@@ -297,7 +316,7 @@ public abstract class UiTest(UiSession ui)
 
     /// <summary>
     /// The colour of a solid brush drawn at full opacity; fails the test on null, any other brush, or an Opacity
-    /// below 1 (Fluent tints with the accent's colour at part opacity, which the colour alone does not tell). The
+    /// other than 1 (Fluent tints with the accent's colour at part opacity, which the colour alone does not tell). The
     /// colour's own alpha is not checked: Transparent passes.
     /// </summary>
     protected static Color ColorOf(IBrush? brush)
@@ -309,7 +328,7 @@ public abstract class UiTest(UiSession ui)
 
     protected static Color Token(IResourceHost host, string key, ThemeVariant variant) =>
         host.TryFindResource(key, variant, out var value)
-            ? ColorOf(value as IBrush)
+            ? ColorOf(value as IBrush ?? throw new InvalidOperationException(key + " is not a brush"))
             : throw new InvalidOperationException(key + " not found");
 
     /// <summary>
