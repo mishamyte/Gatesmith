@@ -2,6 +2,7 @@
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <Authors>Gatesmith contributors</Authors>
+        <Copyright>Copyright (C) 2026 Gatesmith contributors. GPL-3.0-or-later.</Copyright>
         <Product>Gatesmith</Product>
         <!-- Semantic Versioning 2.0.0 for the app, the CLI and the APK alike, tagged vMAJOR.MINOR.PATCH: MAJOR for a
              change that breaks a CLI command, option or exit code, or what an earlier version saved (backups,

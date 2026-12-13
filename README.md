@@ -79,7 +79,13 @@ dotnet tool restore && dotnet fantomas src tests    # format F#
 
 A Husky pre-commit hook formats staged F# files. It installs itself on restore; `HUSKY=0` turns it off.
 
-The app carries IBM Plex Sans, under the SIL Open Font License 1.1 (`src/Gatesmith.App/Assets/Fonts/OFL.txt`).
-
 Design and protocol notes live in the reverse-engineering workspace for now
 (`ARCHITECTURE.md`, `SPEC.md`, `spec/`, `TESTPLAN.md`).
+
+## License
+
+Gatesmith is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+It comes with no warranty. See [`LICENSE`](LICENSE).
+
+The app carries IBM Plex Sans, under the SIL Open Font License 1.1 (`src/Gatesmith.App/Assets/Fonts/OFL.txt`).
