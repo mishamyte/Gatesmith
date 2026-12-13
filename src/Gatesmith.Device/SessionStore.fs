@@ -187,9 +187,9 @@ module SessionFiles =
     [<Literal>]
     let Staging = ".importing"
 
-    /// The first of `named ""`, `named "-2"`, `named "-3"` and so on that names nothing yet: a second session or
-    /// backup in the same millisecond gets -2. A loop, not Seq.initInfinite, whose Lazy raises trim warning IL2091,
-    /// which fails the native publish.
+    /// The first of `named ""`, `named "-2"`, `named "-3"` and so on that is not yet a file or folder: a second
+    /// session or backup in the same millisecond gets -2. A loop, not Seq.initInfinite, whose Lazy causes a trim
+    /// warning in FSharp.Core, which fails the native publish.
     let internal firstFree (named: string -> string) =
         let rec from n =
             let candidate = named (if n = 1 then "" else $"-{n}")

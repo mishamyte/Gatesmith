@@ -29,14 +29,15 @@
         </ItemGroup>
     </Target>
 
-    <!-- A translation this publish copies beside the exe was never given to the native compiler (the target above did
-         not run, or the compiler's names changed). Checked in this publish's files, not the folder, which keeps those
-         of earlier publishes. -->
-    <Target Name="CheckTranslationsEmbedded" BeforeTargets="CopyFilesToPublishDirectory"
+    <!-- A translation still in the publish list once the native compiler is done was never given to it (the target
+         above did not run, or the compiler's names changed). Checked in the list, before anything is copied, not in
+         the folder, which can hold other publishes' files. -->
+    <Target Name="CheckTranslationsEmbedded" AfterTargets="ComputeFilesToPublish"
             Condition="'$(PublishAot)' == 'true'">
         <ItemGroup>
             <_LeftBeside Include="@(ResolvedFileToPublish)"
-                         Condition="$([System.String]::Copy('%(Filename)').EndsWith('.resources'))"/>
+                         Condition="'%(Extension)' == '.dll' and
+                                    $([System.String]::Copy('%(Filename)').EndsWith('.resources'))"/>
         </ItemGroup>
         <Error Condition="'@(_LeftBeside)' != ''"
                Text="Translations were not compiled into the native app: @(_LeftBeside)"/>

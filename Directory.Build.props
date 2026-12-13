@@ -10,6 +10,7 @@
              Before 1.0.0, a breaking change bumps MINOR and a feature or a fix PATCH. MINOR and PATCH stay under 100:
              the APK's version code is made from them (Directory.Build.targets checks). -->
         <Version>0.1.0</Version>
+        <_VersionShape>^\d+\.\d\d?\.\d\d?(-[0-9A-Za-z.-]+)?$</_VersionShape>
 
         <!-- Compiler strictness, applied to every project in the repo -->
         <LangVersion>latest</LangVersion>

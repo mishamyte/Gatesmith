@@ -10,9 +10,18 @@
         <ApplicationId>org.gatesmith.app</ApplicationId>
         <ApplicationTitle>Gatesmith</ApplicationTitle>
         <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
-        <!-- The version code Android compares, which must never fall (Android refuses a downgrade): MAJOR * 10000 +
-             MINOR * 100 + PATCH of the version; a pre-release shares its release's code, so the release installs
-             over it. -->
+        <AndroidPackageFormat>apk</AndroidPackageFormat>
+
+        <!-- F# assemblies carry trimming hints that remove resources the F# compiler no longer embeds; the trimmer
+             warns that it found nothing to remove. -->
+        <NoWarn>$(NoWarn);IL2040</NoWarn>
+    </PropertyGroup>
+
+    <!-- The version code Android compares, which must never fall (Android refuses a downgrade): MAJOR * 10000 +
+         MINOR * 100 + PATCH of the version; a pre-release shares its release's code, so the release installs over
+         it. Made only from a version of the shape Directory.Build.targets checks (MINOR and PATCH under 100), so
+         that a wrong one gets its message. -->
+    <PropertyGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '$(_VersionShape)'))">
         <_VerCore>$([System.Text.RegularExpressions.Regex]::Match($(Version), '^\d+\.\d+\.\d+').Value)</_VerCore>
         <_VerMajor>$([System.Version]::Parse($(_VerCore)).Major)</_VerMajor>
         <_VerMinor>$([System.Version]::Parse($(_VerCore)).Minor)</_VerMinor>
@@ -20,11 +29,6 @@
         <_VerLow>$([MSBuild]::Add($([MSBuild]::Multiply($(_VerMinor), 100)), $(_VerPatch)))</_VerLow>
         <_VerHigh>$([MSBuild]::Multiply($(_VerMajor), 10000))</_VerHigh>
         <ApplicationVersion>$([MSBuild]::Add($(_VerHigh), $(_VerLow)))</ApplicationVersion>
-        <AndroidPackageFormat>apk</AndroidPackageFormat>
-
-        <!-- F# assemblies carry trimming hints that remove resources the F# compiler no longer embeds; the trimmer
-             warns that it found nothing to remove. -->
-        <NoWarn>$(NoWarn);IL2040</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

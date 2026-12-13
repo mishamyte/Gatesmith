@@ -1,9 +1,5 @@
 <Project>
-    <!-- The version, as Directory.Build.props describes it: the APK's version code is made from it. -->
     <Target Name="CheckVersion" BeforeTargets="BeforeBuild">
-        <PropertyGroup>
-            <_VersionShape>^\d+\.\d\d?\.\d\d?(-.+)?$</_VersionShape>
-        </PropertyGroup>
         <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '$(_VersionShape)'))"
                Text="Version must be MAJOR.MINOR.PATCH, MINOR and PATCH under 100, no +build part, not $(Version)."/>
     </Target>
