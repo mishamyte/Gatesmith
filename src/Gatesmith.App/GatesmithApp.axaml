@@ -18,10 +18,14 @@
     </Application.Resources>
     <Application.Styles>
         <FluentTheme>
-            <!-- Fluent's own controls take these: keep them equal to Gs.Accent, Gs.Bg and Gs.Text in Tokens.axaml. -->
+            <!-- Fluent's own controls take these: keep them equal to Gs.Accent, Gs.Bg, Gs.Text and Gs.OnAccent in
+                 Tokens.axaml. ChromeWhite is what Fluent draws on the accent (a switch's knob when on, a picked radio
+                 button's dot, a check box's tick): white by default, lost on the dark theme's near-white accent. -->
             <FluentTheme.Palettes>
-                <ColorPaletteResources x:Key="Light" Accent="#1C242C" RegionColor="#E9EDF0" BaseHigh="#1C242C"/>
-                <ColorPaletteResources x:Key="Dark" Accent="#E6EBEF" RegionColor="#0F1418" BaseHigh="#E6EBEF"/>
+                <ColorPaletteResources x:Key="Light" Accent="#1C242C" RegionColor="#E9EDF0" BaseHigh="#1C242C"
+                                       ChromeWhite="#FFFFFF"/>
+                <ColorPaletteResources x:Key="Dark" Accent="#E6EBEF" RegionColor="#0F1418" BaseHigh="#E6EBEF"
+                                       ChromeWhite="#1A2128"/>
             </FluentTheme.Palettes>
         </FluentTheme>
         <StyleInclude Source="avares://Gatesmith.App/Themes/Styles.axaml"/>

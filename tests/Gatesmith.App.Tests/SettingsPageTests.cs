@@ -356,13 +356,13 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         var review = Named<Button>(window, "Review");
 
         review.IsEffectivelyEnabled.ShouldBeFalse();
-        Color(review.Background).ShouldBe(Token(window, "Gs.Border", ThemeVariant.Light));
-        Color(review.Foreground).ShouldBe(Token(window, "Gs.Muted", ThemeVariant.Light));
+        ColorOf(review.Background).ShouldBe(Token(window, "Gs.Border", ThemeVariant.Light));
+        ColorOf(review.Foreground).ShouldBe(Token(window, "Gs.Muted", ThemeVariant.Light));
         Pick(window, "Protocol", "Wiegand 26");
 
         review.IsEffectivelyEnabled.ShouldBeTrue();
-        Color(review.Background).ShouldBe(Token(window, "Gs.Signal", ThemeVariant.Light));
-        Color(review.Foreground).ShouldBe(Token(window, "Gs.OnSignal", ThemeVariant.Light));
+        ColorOf(review.Background).ShouldBe(Token(window, "Gs.Signal", ThemeVariant.Light));
+        ColorOf(review.Foreground).ShouldBe(Token(window, "Gs.OnSignal", ThemeVariant.Light));
     });
 
     [Fact]
@@ -569,9 +569,6 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible.ShouldBeFalse();
         ports.Reader.Commands.Where(c => c == Command.WriteParams).ShouldHaveSingleItem();
     });
-
-    private static Color Color(IBrush? brush) =>
-        brush.ShouldNotBeNull().ShouldBeAssignableTo<ISolidColorBrush>()!.Color;
 
     /// <summary>The option a list setting shows.</summary>
     private static string? Selected(Window window, string caption) =>

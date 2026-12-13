@@ -267,6 +267,15 @@ public abstract class UiTest(UiSession ui)
         ControlAutomationPeer.CreatePeerForElement(control).GetProvider<T>()
             ?? throw new InvalidOperationException($"{control} has no {typeof(T).Name}");
 
+    /// <summary>A named part of a control's template.</summary>
+    protected static T Part<T>(Visual control, string name)
+        where T : Control =>
+        control.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    /// <summary>The colour of a solid brush.</summary>
+    protected static Color ColorOf(IBrush? brush) =>
+        brush.ShouldNotBeNull().ShouldBeAssignableTo<ISolidColorBrush>()!.Color;
+
     protected static Color Token(IResourceHost host, string key, ThemeVariant variant) =>
         host.TryFindResource(key, variant, out var value) && value is ISolidColorBrush b
             ? b.Color

@@ -40,6 +40,14 @@
         <Setter Property="OffContent" Value=""/>
         <Setter Property="MinWidth" Value="0"/>
     </Style>
+    <!-- Selected text: Fluent marks it with the accent, which is also the text's colour, so the text takes the
+         accent's text colour, as on an accent button. -->
+    <Style Selector="TextBox">
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Gs.OnAccent}"/>
+    </Style>
+    <Style Selector="SelectableTextBlock">
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Gs.OnAccent}"/>
+    </Style>
     <!-- A list of badges that wraps. -->
     <Style Selector="ItemsControl.badges">
         <Setter Property="ItemsPanel">
