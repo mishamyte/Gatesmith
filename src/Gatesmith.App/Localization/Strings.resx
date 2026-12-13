@@ -513,6 +513,9 @@
   <data name="Filters_AutoRefused" xml:space="preserve">
     <value>The reader did not accept it, and nothing changed. It was probably not in master mode, or the 15 seconds ran out: press Done, put it into master mode again and press Start.</value>
   </data>
+  <data name="Filters_AutoRefusedFirmware" xml:space="preserve">
+    <value>The reader did not accept it, and nothing changed: its firmware refuses automatic setup.</value>
+  </data>
   <data name="Filters_AutoNotReadBack" xml:space="preserve">
     <value>The reader accepted it, but its filters could not be read afterwards, so what changed is not known.</value>
   </data>
@@ -541,7 +544,7 @@
     <value>The reader did not give its filters this time, so they are not shown. Read it again to see them; automatic setup works without them.</value>
   </data>
   <data name="Filters_Refused" xml:space="preserve">
-    <value>This reader's firmware does not give its filters, and it refuses their automatic setup too; firmware 1.6.13 and newer gives them.</value>
+    <value>This reader's firmware does not give its filters, and it refuses automatic setup too. Firmware 1.6.13 and newer gives the filters.</value>
   </data>
   <data name="Filters_NotShown" xml:space="preserve">
     <value>Filters not shown</value>

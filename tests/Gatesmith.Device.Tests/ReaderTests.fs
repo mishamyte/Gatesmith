@@ -130,7 +130,7 @@ let ``a CP-Z-2 that refuses 2B is read without its filters`` () =
         let filtersStatus = Option.ofNullable r.FiltersStatus
         let hasFilters = present r.Filters
         test <@ filtersStatus = Some 2uy && not hasFilters && r.FiltersRead = BlockRead.Refused @>
-        test <@ r.ParamsRead = BlockRead.Read @>
+        test <@ r.ParamsRead = BlockRead.Read && r.FirmwareRefusesFilters @>
     }
 
 /// Reader mode and own-key mode: the CP-Z-2 is read as the original reads it.
@@ -278,4 +278,5 @@ let ``Z2USB-MF: a read sends 28 only; probeParams and probeFilters add 2A and 2B
         test <@ Option.ofNullable probed.ParamsStatus = Some 0x02uy && not hasParams @>
         test <@ Option.ofNullable probed.FiltersStatus = Some 0x02uy && not hasFilters @>
         test <@ probed.ParamsRead = BlockRead.Refused && probed.FiltersRead = BlockRead.Refused @>
+        test <@ not probed.FirmwareRefusesFilters @>
     }

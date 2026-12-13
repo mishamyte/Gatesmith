@@ -80,25 +80,21 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     public bool ShowsFiltersNow => Fresh is not null && NowSet is not null && !CanSwitch;
 
     /// <summary>
-    /// Why no filters show though the read asked for them, where no note already says why: a refusal, which a CP-Z-2
-    /// on older firmware (1.6.5) gives to every read in protected mode, or no usable reply (none, a broken one, or a
-    /// block that cannot be decoded), which reading again may mend. Null otherwise.
+    /// Why no filters show though the read asked for them, where no note already says why: the firmware refuses them
+    /// (<see cref="ReadResult.FirmwareRefusesFilters"/>), or no usable reply came, which reading again may mend.
     /// </summary>
     public string? FiltersMissing => Missing switch
     {
         null => null,
-        BlockRead.Refused => L["Filters_Refused"],
+        _ when FirmwareRefuses => L["Filters_Refused"],
         _ => L["Filters_NoAnswer"],
     };
 
-    /// <summary>
-    /// The reader's firmware refuses to give its filters, and this app can install another: the page offers the
-    /// Firmware page, as reading again in protected mode is refused too (master mode: TESTPLAN L5).
-    /// </summary>
-    public bool OffersFirmware => Missing == BlockRead.Refused && reader.CanFlash;
+    /// <summary>The firmware refuses the filters, and this app installs firmware: the page offers it.</summary>
+    public bool OffersFirmware => FirmwareRefuses && reader.CanFlash;
 
     /// <summary>The filters did not come this time but may next time: the page offers to read again.</summary>
-    public bool OffersReadAgain => Missing is { } m && m != BlockRead.Refused;
+    public bool OffersReadAgain => Missing is not null && !FirmwareRefuses;
 
     /// <summary>The filters that are on, as read.</summary>
     public IReadOnlyList<string> On => Captions(on: true);
@@ -248,15 +244,15 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
             ? read
             : null;
 
+    /// <summary>The filters are missing because the firmware refuses them, and automatic setup with them.</summary>
+    private bool FirmwareRefuses => Missing is not null && Fresh is { FirmwareRefusesFilters: true };
+
     private bool CanSwitch => ReadNote is null && Fresh is { Capabilities.FilterWrite: FilterWriteKind.Tlv };
 
-    /// <summary>
-    /// Automatic setup is offered to a reader that sets its filters only so, unless its firmware refuses to give them:
-    /// CP-Z-2 MF-I 1.6.5 refuses automatic setup too, in master mode (TESTPLAN L6), so the page offers the update.
-    /// </summary>
+    /// <summary>Automatic setup is offered where it is the only way, unless the firmware refuses it.</summary>
     private bool CanAutoSet =>
-        ReadNote is null && Missing != BlockRead.Refused
-        && Fresh is { Capabilities.FilterWrite: FilterWriteKind.AutoOnly, Params: not null };
+        Fresh is { Capabilities.FilterWrite: FilterWriteKind.AutoOnly, Params: not null } && ReadNote is null
+        && !FirmwareRefuses;
 
     /// <summary>Gets a value indicating whether the last read is not the reader the edits were made for.</summary>
     private bool OtherReader => Last is not { } r || (editsFor is { } d && !d.Equals(r.Device));
@@ -497,6 +493,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         var headline = result.Outcome switch
         {
             WriteOutcome.Applied => "Filters_AutoDone",
+            WriteOutcome.Refused when FirmwareRefuses => "Filters_AutoRefusedFirmware",
             WriteOutcome.Refused => "Filters_AutoRefused",
             WriteOutcome.NotVerified => "Filters_AutoNotReadBack",
             _ => null,

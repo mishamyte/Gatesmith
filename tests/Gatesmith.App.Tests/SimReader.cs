@@ -22,6 +22,9 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// <summary>A CP-Z-2 MF-I 1.7.28, as captured: it sets its filters only automatically.</summary>
     public const string Cpz2 = "1C 07 01 04";
 
+    /// <summary>A CP-Z-2 MF-I 1.6.5, which refuses its filters and automatic setup (SPEC §8 row 23).</summary>
+    public const string Cpz2Old = "05 06 01 04";
+
     /// <summary>A Z-2 USB MF desktop reader, firmware 0.6.5: it reads no settings and makes parameters cards.</summary>
     public const string Z2 = "05 06 00 0A";
 

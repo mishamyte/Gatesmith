@@ -373,37 +373,71 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
-    /// A CP-Z-2 whose firmware refuses its filters (1.6.5 does, in master mode too) is pointed at newer firmware when
-    /// this app can install it, never told to read again, and offered no automatic setup, which that firmware refuses
-    /// as well (TESTPLAN L6). One whose reply cannot be used is told to read again and offered automatic setup, which
-    /// says that what it changes may not show.
+    /// A CP-Z-2 whose firmware refuses its filters is offered newer firmware where this app installs it, never told to
+    /// read again, and offered no automatic setup, which that firmware refuses too (TESTPLAN L6), nor sends it.
     /// </summary>
     [Theory]
-    [InlineData(null, true, "This reader's firmware does not give its filters", true, false)]
-    [InlineData(null, false, "This reader's firmware does not give its filters", false, false)]
-    [InlineData("AA 55 01", true, "The reader did not give its filters this time", false, true)]
-    public Task A_CP_Z_2_that_gives_no_filters_says_why_and_what_it_can_do(
-        string? filters, bool canFlash, string says, bool offersFirmware, bool offersReadAgain) => Run(temp =>
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_CP_Z_2_whose_firmware_refuses_its_filters_is_offered_no_automatic_setup(bool canFlash) => Run(temp =>
     {
-        var (window, _, ports) = Connect(
-            temp, new SimReader(SimReader.Cpz2) { Filters = filters }, flasher: canFlash ? new FakeFlasher() : null);
+        var (window, vm, ports) =
+            Connect(temp, new SimReader(SimReader.Cpz2Old), flasher: canFlash ? new FakeFlasher() : null);
         ShowFilters(window);
 
-        Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeTrue();
-        Named<TextBlock>(window, "FiltersMissing").Text.ShouldStartWith(says);
-        Named<Button>(window, "ToFirmware").IsEffectivelyVisible.ShouldBe(offersFirmware);
-        Named<Button>(window, "MissingReadAgain").IsEffectivelyVisible.ShouldBe(offersReadAgain);
+        Named<TextBlock>(window, "FiltersMissing").Text.ShouldStartWith(
+            "This reader's firmware does not give its filters");
+        Named<Button>(window, "ToFirmware").IsEffectivelyVisible.ShouldBe(canFlash);
+        Named<Button>(window, "MissingReadAgain").IsEffectivelyVisible.ShouldBeFalse();
         Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
-        var refused = filters is null;
-        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBe(!refused);
-        if (!refused)
-        {
-            Named<TextBlock>(window, "AutoIntro").Text.ShouldNotBeNull().ShouldContain("may not show");
-            Named<TextBlock>(window, "AutoWarning").Text.ShouldBe(
-                "This cannot be undone on this reader. History records that it was sent.");
-        }
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
+        ((FiltersPageViewModel)vm.FiltersNav.Page).StartCommand.Execute(null);
+        Dispatch();
 
         ports.Reader!.Commands.Where(c => c == 0x2B).ShouldHaveSingleItem();
+        ports.Reader.Commands.ShouldNotContain((byte)0x2C);
+    });
+
+    /// <summary>
+    /// A CP-Z-2 whose reply cannot be used is told to read again, not offered firmware, and offered automatic setup,
+    /// which says that what it changes may not show.
+    /// </summary>
+    [Fact]
+    public Task A_CP_Z_2_whose_reply_cannot_be_used_is_told_to_read_again() => Run(temp =>
+    {
+        var (window, _, _) =
+            Connect(temp, new SimReader(SimReader.Cpz2) { Filters = "AA 55 01" }, flasher: new FakeFlasher());
+        ShowFilters(window);
+
+        Named<TextBlock>(window, "FiltersMissing").Text.ShouldStartWith(
+            "The reader did not give its filters this time");
+        Named<Button>(window, "ToFirmware").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Button>(window, "MissingReadAgain").IsEffectivelyVisible.ShouldBeTrue();
+        Named<TextBlock>(window, "AutoIntro").Text.ShouldNotBeNull().ShouldContain("may not show");
+        Named<TextBlock>(window, "AutoWarning").Text.ShouldBe(
+            "This cannot be undone on this reader. History records that it was sent.");
+        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeTrue();
+    });
+
+    /// <summary>Each read decides: refusing firmware hides automatic setup, and newer firmware shows it.</summary>
+    [Fact]
+    public Task Automatic_setup_follows_each_read() => Run(temp =>
+    {
+        var sim = SimReader.Cpz2AutoSetting(SimReader.AutoSetFilters);
+        var (window, _, _) = Connect(temp, sim);
+        ShowFilters(window);
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
+
+        (sim.Identity, sim.Filters) = (SimReader.Cpz2Old, null);
+        Click(window, Named<Button>(window, "PART_Refresh"));
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
+
+        (sim.Identity, sim.Filters) = (SimReader.Cpz2, SimReader.DefaultFilters);
+        Click(window, Named<Button>(window, "PART_Refresh"));
+        Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
+        Click(window, Named<Button>(window, "Start"));
+        sim.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
     });
 
     [Fact]
@@ -440,7 +474,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_CP_Z_2_on_firmware_1_6_5_shows_why_its_filters_are_missing_everywhere() => Run(temp =>
     {
-        var (window, vm, _) = Connect(temp, new SimReader("05 06 01 04"));
+        var (window, vm, _) = Connect(temp, new SimReader(SimReader.Cpz2Old));
         foreach (var language in EachLanguage(window, vm))
         {
             foreach (var (size, width) in new[] { ("desktop", 1180.0), ("phone", 400.0) })
@@ -620,5 +654,26 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         reader.Filters.ShouldBe(SimReader.DefaultFilters);
         Click(window, Named<Button>(window, "Done"));
         Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeTrue();
+    });
+
+    /// <summary>
+    /// Automatic setup refused where the read after it finds firmware that refuses its filters blames that firmware,
+    /// not master mode, and Done offers no Start.
+    /// </summary>
+    [Fact]
+    public Task Automatic_setup_refused_by_firmware_that_gives_no_filters_says_so() => Run(temp =>
+    {
+        var sim = new SimReader(SimReader.Cpz2Old) { Filters = "AA 55 01", FilterWriteStatus = 0x02 };
+        var (window, _, _) = Connect(temp, sim);
+        ShowFilters(window);
+
+        sim.Filters = null;
+        Click(window, Named<Button>(window, "Start"));
+
+        Said(window, "Headline").ShouldBe(
+            "The reader did not accept it, and nothing changed: its firmware refuses automatic setup.");
+        sim.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
+        Click(window, Named<Button>(window, "Done"));
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
     });
 }

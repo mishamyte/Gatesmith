@@ -26,6 +26,9 @@ public static class FilterCommands
         var plan = FilterPlan.Decide(new FilterPlanInput(r.Device, options.Auto, filtersRead));
         switch (plan.Path)
         {
+            case FilterWritePath.AutoSet when !options.Auto && r.FirmwareRefusesFilters:
+                Refuse("Set filter", "this firmware gives no filters and refuses automatic setup. Pass --auto to try");
+                return 1;
             case FilterWritePath.AutoSet when !options.Auto:
                 Refuse("Set filter", $"{plan.Reason}, and what automatic setup changes is not fully known. Pass --auto to run it");
                 return 1;
@@ -75,12 +78,14 @@ public static class FilterCommands
         return ExitCode(w.Outcome);
     }
 
-    /// <summary>Prints what automatic setup did and returns the exit code.</summary>
-    internal static int PrintAutoSetResult(AutoSetResult a, FilterLayout layout)
+    /// <summary>
+    /// Prints what automatic setup did and returns the exit code; <paramref name="firmwareRefuses"/> is
+    /// <see cref="ReadResult.FirmwareRefusesFilters"/> of the read before it.
+    /// </summary>
+    internal static int PrintAutoSetResult(AutoSetResult a, FilterLayout layout, bool firmwareRefuses)
     {
         TechRow("Sent", Hex.Format(a.Frame));
-        const string Refused = "refused: it needs master mode; firmware that gives no filters refuses it there too";
-        Row("Reply", a.Accepted ? "accepted" : Refused);
+        Row("Reply", AutoSetReply(a.Accepted, firmwareRefuses));
         TechField("Status", $"{a.ReplyStatus:X2}");
         if (a.Before is { } b && a.After is { } f)
         {
@@ -137,6 +142,14 @@ public static class FilterCommands
 
         return ExitCode(a.Outcome);
     }
+
+    /// <summary>The reply to automatic setup: a refusal names the firmware only where it gives no filters.</summary>
+    internal static string AutoSetReply(bool accepted, bool firmwareRefuses) => (accepted, firmwareRefuses) switch
+    {
+        (true, _) => "accepted",
+        (false, true) => "refused: this firmware gives no filters and refuses automatic setup too",
+        _ => "refused: it may need master mode",
+    };
 
     /// <summary>Why the options make no parameters card on a Z-2, or null when they do.</summary>
     internal static string? CardRefusal(CliOptions options) => options switch
@@ -277,6 +290,11 @@ public static class FilterCommands
             Row("Note", "no backup can undo automatic setup on this reader: its filters cannot be written back");
         }
 
+        if (r.FirmwareRefusesFilters)
+        {
+            Row("Note", "this firmware gives no filters, and firmware that gives none refused automatic setup too");
+        }
+
         var question = $"Run automatic filter setup on {ModelName.Of(r.Device)} on {run.Session.Name}?";
         if (Arm(run, r, options, question, "2C 00 confirmed") is { } stop)
         {
@@ -285,7 +303,7 @@ public static class FilterCommands
 
         var frame = Requests.FilterAutoSet();
         var a = await run.Steps.RecordWriteAsync(frame, reader.AutoSetFiltersAsync(r.Device, ct));
-        return PrintAutoSetResult(a, r.Capabilities.FilterLayout);
+        return PrintAutoSetResult(a, r.Capabilities.FilterLayout, r.FirmwareRefusesFilters);
     }
 
     /// <summary>
