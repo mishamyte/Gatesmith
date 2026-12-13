@@ -20,7 +20,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 
 function Invoke-Tool([string] $File, [string[]] $Arguments) {
     & $File @Arguments
@@ -68,7 +68,7 @@ if ($LASTEXITCODE -ne 0 -or -not $version) { throw 'Could not read the version.'
 $numeric = ($version -split '-')[0]
 
 New-Item -ItemType Directory -Force -Path $Output | Out-Null
-$Output = (Resolve-Path $Output).Path
+$Output = (Resolve-Path -LiteralPath $Output).Path
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-package-' + [guid]::NewGuid().ToString('N'))
 try {
     Invoke-Tool dotnet @('publish', (Join-Path $root 'src\Gatesmith.Desktop'), '-c', 'Release', '-r', 'win-x64',

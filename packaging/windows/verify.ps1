@@ -41,7 +41,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($env:CI -and -not $Version) { throw 'In CI, give the version to check against: -Version.' }
-$Artifacts = (Resolve-Path $Artifacts).Path
+$Artifacts = (Resolve-Path -LiteralPath $Artifacts).Path
 $setup = Join-Path $Artifacts 'gatesmith-win-x64-setup.exe'
 # The AppId in gatesmith.iss.
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{4576C031-A443-4C8C-8BD7-640CDD1AAA99}_is1'
@@ -104,7 +104,7 @@ function Uninstall-Gatesmith {
 # the failure).
 function Test-App {
     $started = Get-Date
-    $app = Start-Process (Join-Path $folder 'Gatesmith.exe') -PassThru
+    $app = Start-Process $appExe -PassThru
     $null = $app.Handle # Windows PowerShell gives the exit code only to a process whose handle was read
     try {
         $deadline = $started.AddSeconds(60)
@@ -143,7 +143,8 @@ function Remove-Made([string] $Path) {
     catch { Write-Warning "Could not remove $Path, which the check made: $_" }
 }
 
-function Get-Hash([string] $Path) { return (Get-FileHash -LiteralPath $Path).Hash }
+# ErrorAction: Windows PowerShell's Get-FileHash, a module function, ignores the script's ErrorActionPreference.
+function Get-Hash([string] $Path) { return (Get-FileHash -LiteralPath $Path -ErrorAction Stop).Hash }
 
 function Get-ZipEntries([string] $Zip) {
     $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
@@ -151,9 +152,14 @@ function Get-ZipEntries([string] $Zip) {
 }
 
 if (Test-Path $key) { throw 'Gatesmith is installed on this machine: uninstall it before checking the setup.' }
+# Start-Process and & take a path as a wildcard pattern, so with a [ or ] in it they would run another file, or none.
+Assert ("$Artifacts$([IO.Path]::GetTempPath())" -notmatch '[\[\]]') ("The check cannot run from a path with [ or ]: " +
+    "$Artifacts, or the temporary folder (set TMP to another).")
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
+$appExe = Join-Path $folder 'Gatesmith.exe'
 $cliFolder = Join-Path $folder 'cli'
+$cliExe = Join-Path $cliFolder 'gatesmith.exe'
 $userPath = Get-UserPath
 # Written whole under another name, then moved, which fails where a file is: the saved PATH is never half written,
 # and another check's is never replaced.
@@ -166,11 +172,11 @@ catch {
     $cause = $_.Exception.GetBaseException().Message.Trim()
     if (-not (Test-Path -LiteralPath $savedPath)) { throw "Could not save the user's PATH as $savedPath`: $cause" }
     throw ("$savedPath is there ($cause): another check runs, or one ended without putting PATH back, so the " +
-        "user's PATH may not be as it was. If it is a file, Import-Clixml gives its Value and Kind: if it stays " +
-        'once no check runs, put PATH back and delete it.')
+        "user's PATH may not be as it was. Once no check runs, put PATH back (if it is a file, Import-Clixml gives " +
+        'its Value and Kind) and delete it.')
 }
 finally { Remove-Made $saving }
-$hadData = Test-Path -LiteralPath $data
+$madeData = $false
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
 $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
 $logs = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-check-logs-' + [guid]::NewGuid().ToString('N'))
@@ -192,8 +198,10 @@ try {
     $portableApp = Join-Path $unpacked 'portable\Gatesmith'
     $expected = @(Get-ChildItem -LiteralPath $portableApp -File -Recurse -Name | Sort-Object)
 
-    if (-not $hadData) {
+    # Removed afterwards only if this check made it: New-Item fails where the folder came meanwhile.
+    if (-not (Test-Path -LiteralPath $data)) {
         New-Item -ItemType Directory -Path $data | Out-Null
+        $madeData = $true
         Set-Content -LiteralPath $marker -Value 'The user''s data: uninstalling must keep it.'
     }
 
@@ -205,17 +213,16 @@ try {
         $same = (Get-Hash (Join-Path $folder $file)) -eq (Get-Hash (Join-Path $portableApp $file))
         Assert $same "Installed $file differs from the portable zip's"
     }
-    $same = (Get-Hash "$cliFolder\gatesmith.exe") -eq (Get-Hash "$unpacked\cli\gatesmith.exe")
+    $same = (Get-Hash $cliExe) -eq (Get-Hash "$unpacked\cli\gatesmith.exe")
     Assert $same "The CLI zip's gatesmith.exe differs from the installed one"
     $entry = Get-ItemProperty $key
-    $appFile = Get-Item -LiteralPath (Join-Path $folder 'Gatesmith.exe')
-    $appVersion = ($appFile.VersionInfo.ProductVersion -split '\+')[0]
+    $appVersion = ((Get-Item -LiteralPath $appExe).VersionInfo.ProductVersion -split '\+')[0]
     Assert ($entry.DisplayName -eq 'Gatesmith') "Uninstall entry named $($entry.DisplayName)"
     Assert ($entry.DisplayVersion -eq $appVersion) "Entry has $($entry.DisplayVersion), the app $appVersion"
     Assert (-not $Version -or $appVersion -eq $Version) "The app is $appVersion, not $Version"
     Assert (Test-Path -LiteralPath $shortcut) 'No Start menu shortcut'
     Assert (Test-CliOnPath) 'The CLI folder is not on PATH'
-    & (Join-Path $cliFolder 'gatesmith.exe') --help | Out-Null
+    & $cliExe --help | Out-Null
     Assert ($LASTEXITCODE -eq 0) "The installed CLI exited with $LASTEXITCODE"
     if ($StartApp) { Test-App }
 
@@ -240,10 +247,10 @@ try {
     Install-Gatesmith 'addtopath'
     Assert (Test-CliOnPath) 'An update with the task did not add the CLI folder'
     Uninstall-Gatesmith
-    Assert (-not (Test-Path -LiteralPath (Join-Path $folder 'Gatesmith.exe'))) 'Uninstall left the app'
+    Assert (-not (Test-Path -LiteralPath $appExe)) 'Uninstall left the app'
     Assert (-not (Test-Path -LiteralPath $shortcut)) 'Uninstall left the shortcut'
     Assert (Test-PathAsBefore) 'Uninstall did not put PATH back'
-    Assert (Test-Path -LiteralPath $(if ($hadData) { $data } else { $marker })) 'Uninstall touched the user data folder'
+    Assert (Test-Path -LiteralPath $(if ($madeData) { $marker } else { $data })) 'Uninstall touched the user data'
     $passed = $true
     "Setup checked ($appVersion): zips, install, files, version, shortcut, PATH, CLI, update, uninstall" +
         $(if ($SamplePath) { ', unreadable PATH' }) + $(if ($StartApp) { ', app.' } else { '; the app not started.' })
@@ -259,7 +266,7 @@ catch {
 finally {
     $made = @($unpacked)
     if ($passed -or -not $runs) { $made += $logs } else { Write-Warning "The setup logs are kept in $logs." }
-    if (-not $hadData) { $made += $data }
+    if ($madeData) { $made += $data }
     try {
         if (Test-Path $key) { Uninstall-Gatesmith }
         $made += $folder
