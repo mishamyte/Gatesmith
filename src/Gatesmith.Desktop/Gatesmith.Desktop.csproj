@@ -29,11 +29,14 @@
         </ItemGroup>
     </Target>
 
-    <!-- A translation left beside the exe means the one above did not run or the compiler did not take it: the app
-         would show English whatever the language, with nothing to say so. -->
-    <Target Name="CheckTranslationsEmbedded" AfterTargets="Publish" Condition="'$(PublishAot)' == 'true'">
+    <!-- A translation this publish copies beside the exe was never given to the native compiler (the target above did
+         not run, or the compiler's names changed). Checked in this publish's files, not the folder, which keeps those
+         of earlier publishes. -->
+    <Target Name="CheckTranslationsEmbedded" BeforeTargets="CopyFilesToPublishDirectory"
+            Condition="'$(PublishAot)' == 'true'">
         <ItemGroup>
-            <_LeftBeside Include="$(PublishDir)*\*.resources.dll"/>
+            <_LeftBeside Include="@(ResolvedFileToPublish)"
+                         Condition="$([System.String]::Copy('%(Filename)').EndsWith('.resources'))"/>
         </ItemGroup>
         <Error Condition="'@(_LeftBeside)' != ''"
                Text="Translations were not compiled into the native app: @(_LeftBeside)"/>

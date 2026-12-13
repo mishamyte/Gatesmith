@@ -187,12 +187,13 @@ module SessionFiles =
     [<Literal>]
     let Staging = ".importing"
 
-    /// The first of `named ""`, `named "-2"`, `named "-3"` and so on that `isFree` takes: a second session or backup
-    /// in the same millisecond gets -2. A loop, not Seq.initInfinite, whose Lazy fails the native build's trim check.
-    let internal firstFree (isFree: string -> bool) (named: string -> string) =
+    /// The first of `named ""`, `named "-2"`, `named "-3"` and so on that names nothing yet: a second session or
+    /// backup in the same millisecond gets -2. A loop, not Seq.initInfinite, whose Lazy raises trim warning IL2091,
+    /// which fails the native publish.
+    let internal firstFree (named: string -> string) =
         let rec from n =
             let candidate = named (if n = 1 then "" else $"-{n}")
-            if isFree candidate then candidate else from (n + 1)
+            if Path.Exists candidate then from (n + 1) else candidate
 
         from 1
 
@@ -591,8 +592,7 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
             b.Created.ToLocalTime().ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)
 
         let path =
-            SessionFiles.firstFree (File.Exists >> not) (fun more ->
-                Path.Combine(folder, $"{stamp}-model{b.Device.ModelByte}{more}.json"))
+            SessionFiles.firstFree (fun more -> Path.Combine(folder, $"{stamp}-model{b.Device.ModelByte}{more}.json"))
 
         let notSaved (e: exn) =
             IOException($"the backup could not be saved ({e.Message})", e)
@@ -1213,7 +1213,7 @@ type SessionStore(root: string, time: TimeProvider) =
             $"""{time.GetLocalNow().ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)}-{command}"""
 
         let folder =
-            SessionFiles.firstFree (Directory.Exists >> not) (fun more -> Path.Combine(sessions, name + more))
+            SessionFiles.firstFree (fun more -> Path.Combine(sessions, name + more))
 
         let recorder =
             try

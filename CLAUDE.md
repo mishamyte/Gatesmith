@@ -223,6 +223,7 @@ it in the shell or the user environment before `dotnet build` or `dotnet test`.
 - LF line endings (`.gitattributes`), 4-space indent, BOM-less UTF-8.
 - The desktop app and the CLI are published with Native AOT, so every Gatesmith library they ship is
   `IsAotCompatible` and every trim warning fails the publish: no reflection, bindings compiled (`{l:Tr}` too), no
-  `Seq.init`. A change that might use reflection is checked in a published build too: tests run on the JIT.
+  `Seq.init` or `Seq.initInfinite`. A change that might use reflection is checked in a published build too: tests run
+  on the JIT.
 - The version is `<Version>` in `Directory.Build.props` (Semantic Versioning, no MinVer, no FAKE), whose comment says
   what bumps what.

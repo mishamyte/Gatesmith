@@ -1,6 +1,9 @@
 namespace Gatesmith.App.Tests;
 
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Threading;
 using Gatesmith.App.Localization;
 using Gatesmith.App.Preferences;
@@ -86,6 +89,44 @@ public sealed class LocalizerTests(UiSession ui)
             Localizer.Instance.Use(LanguageChoice.English);
         }
     });
+
+    [Fact]
+    public Task Views_bound_with_Tr_follow_the_language_and_are_not_kept_alive() => OnUiThread(() =>
+    {
+        try
+        {
+            // They followed the language, so they listen; only the localizer's event and the shared binding still
+            // reach them.
+            var texts = FollowTheLanguage();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            texts.ShouldAllBe(t => !t.IsAlive);
+        }
+        finally
+        {
+            Localizer.Instance.Use(LanguageChoice.English);
+        }
+    });
+
+    /// <summary>Two views bound to one key, so to one binding (<see cref="TrExtension"/> makes one per key).</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference[] FollowTheLanguage()
+    {
+        Localizer.Instance.Use(LanguageChoice.English);
+        TextBlock[] texts = [new(), new()];
+        foreach (var text in texts)
+        {
+            text.Bind(TextBlock.TextProperty, (BindingBase)new TrExtension("Nav_Reader").ProvideValue(null!));
+            text.Text.ShouldBe("Reader");
+        }
+
+        Localizer.Instance.Use(LanguageChoice.Ukrainian);
+
+        texts.ShouldAllBe(t => t.Text == "Зчитувач");
+        return [.. texts.Select(t => new WeakReference(t))];
+    }
 
     private Task OnUiThread(Action test) => ui.Session.Dispatch(test, CancellationToken.None);
 
