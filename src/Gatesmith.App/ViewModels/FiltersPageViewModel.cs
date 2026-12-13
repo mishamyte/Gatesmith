@@ -70,7 +70,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         { Capabilities.MakesCards: true } => null,
         { Capabilities.FilterWrite: FilterWriteKind.NotSupported } => L["Filters_ReadOnly"],
         { Params: null } => ReaderPageViewModel.ParamsNote(r),
-        { Capabilities.FilterWrite: FilterWriteKind.Tlv } when ReadBlock is null => L["Filters_NotRead"],
+        { Capabilities.FilterWrite: FilterWriteKind.Tlv, FiltersReadByDefault: false } => L["Filters_NotRead"],
+        { Capabilities.FilterWrite: FilterWriteKind.Tlv, FiltersRead: BlockRead.Refused } => L["Filters_MasterMode"],
+        { Capabilities.FilterWrite: FilterWriteKind.Tlv } when ReadBlock is null => L["Filters_Unreadable"],
         _ => null,
     };
 

@@ -294,15 +294,21 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Marks(window, "CardHeadline").ShouldBeEmpty();
     });
 
-    [Fact]
-    public Task Switches_not_read_cannot_be_edited() => Run(temp =>
+    /// <summary>
+    /// Switches not read cannot be edited, and the note says why: out of protected mode they are not asked for; in it,
+    /// a refusal asks for master mode, as the original does (B §1), and a broken reply asks to read again.
+    /// </summary>
+    [Theory]
+    [InlineData("00 00 00 00 00 05 00 00 00", null, "The filters were not read: the reader gives them only in")]
+    [InlineData(SimReader.NfcParams, null, "The reader refused to give its filters. Put it into master mode")]
+    [InlineData(SimReader.NfcParams, "AA 55 01", "The reader's reply did not hold its filters.")]
+    public Task Switches_not_read_cannot_be_edited(string parameters, string? filters, string says) => Run(temp =>
     {
-        var (window, _, _) = Connect(temp, new SimReader(SimReader.Nfc, SimReader.NfcParams));
+        var (window, _, _) = Connect(temp, new SimReader(SimReader.Nfc, parameters) { Filters = filters });
         ShowFilters(window);
 
-        Texts(Named<NoticeCard>(window, "ReadNote")).ShouldContain(
-            "The filters were not read: the reader gives them only in protected mode. Read it again once it is in "
-            + "protected mode.");
+        Texts(Named<NoticeCard>(window, "ReadNote"))
+            .ShouldContain(t => t != null && t.StartsWith(says, StringComparison.Ordinal));
         Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
     });
 

@@ -471,6 +471,12 @@
   <data name="Filters_NotRead" xml:space="preserve">
     <value>Фільтри не прочитано: зчитувач віддає їх лише в захищеному режимі. Прочитайте його знову, коли він буде в захищеному режимі.</value>
   </data>
+  <data name="Filters_MasterMode" xml:space="preserve">
+    <value>Зчитувач відмовився віддати свої фільтри. Переведіть його в майстер-режим і прочитайте знову протягом 15 секунд; якщо відмовить знову, його прошивка може їх не віддавати.</value>
+  </data>
+  <data name="Filters_Unreadable" xml:space="preserve">
+    <value>Відповідь зчитувача не містила його фільтрів. Прочитайте його знову; якщо так і лишиться, перевірте з'єднання.</value>
+  </data>
   <data name="Filters_Now" xml:space="preserve">
     <value>Фільтри зараз</value>
   </data>
