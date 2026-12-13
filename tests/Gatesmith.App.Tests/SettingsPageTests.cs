@@ -3,7 +3,6 @@ namespace Gatesmith.App.Tests;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -262,9 +261,11 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         var (window, vm, _) = Connect(temp);
         ShowSettings(window);
         var box = Box(window, "Protocol");
-        foreach (var variant in EachThemeFocused(window, vm, box))
+        TabFocus(box);
+        foreach (var variant in EachTheme(window, vm))
         {
             ColorOf(Named<Border>(box, "HighlightBackground").Background).ShouldBe(Colors.Transparent);
+            AssertFocusRing(box, variant);
         }
     });
 
@@ -272,17 +273,16 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_number_field_with_keyboard_focus_shows_the_accent_border() => Run(temp =>
     {
-        var (window, vm, _) = Connect(temp, new SimReader("01 00 01 0F", "01 00 02 00 00 0A 00 00 00"));
+        var (window, vm, _) = Connect(temp, new SimReader(SimReader.Nfc, "01 00 02 00 00 0A 00 00 00"));
         ShowSettings(window);
-        var text = Number(window, "Open time").GetVisualDescendants().OfType<TextBox>().Single();
-        text.Focus(NavigationMethod.Tab).ShouldBeTrue();
+        var text = Named<TextBox>(Number(window, "Open time"), "PART_TextBox");
+        TabFocus(text);
+        text.Classes.Contains(":focus-visible").ShouldBeTrue();
+        FocusRings(text).ShouldBeEmpty();
+        var border = Named<Border>(text, "PART_BorderElement");
+        border.BorderThickness.ShouldBe(new Thickness(2));
         foreach (var variant in EachTheme(window, vm))
         {
-            text.Classes.Contains(":focus-visible").ShouldBeTrue();
-            AdornerLayer.GetAdornerLayer(text).ShouldNotBeNull().Children
-                .ShouldNotContain(c => AdornerLayer.GetAdornedElement(c) == text);
-            var border = Named<Border>(text, "PART_BorderElement");
-            border.BorderThickness.ShouldBe(new Thickness(2));
             ColorOf(border.BorderBrush).ShouldBe(Token(window, "Gs.Accent", variant));
         }
     });
@@ -307,10 +307,10 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         // that moves focus without picking, and draws the ring.
         Press(window, Key.Down, PhysicalKey.ArrowDown);
         Press(window, Key.Up, PhysicalKey.ArrowUp);
+        var item = box.ContainerFromIndex(box.SelectedIndex).ShouldBeOfType<ComboBoxItem>();
+        item.IsSelected.ShouldBeTrue();
         foreach (var variant in EachTheme(window, vm))
         {
-            var item = box.ContainerFromIndex(box.SelectedIndex).ShouldBeOfType<ComboBoxItem>();
-            item.IsSelected.ShouldBeTrue();
             var face = Named<ContentPresenter>(item, "PART_ContentPresenter");
             ColorOf(face.Background).ShouldBe(Token(window, "Gs.Accent", variant));
             ColorOf(face.Foreground).ShouldBe(Token(window, "Gs.OnAccent", variant));

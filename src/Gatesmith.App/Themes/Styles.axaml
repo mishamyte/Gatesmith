@@ -65,7 +65,8 @@
     </Style>
     <!-- The app's focus ring (Templates.axaml) is every control's default. Fluent gives a drop-down none and marks
          its focus with the tint it puts under a picked option, which fades its text: here a drop-down takes the ring
-         and keeps its own background. A text box has no ring: Fluent's accent border marks its focus. -->
+         and keeps its own background. Fluent sets a text box's ring to none too, and a ring set to none beats the
+         default: its accent border marks its focus. -->
     <Style Selector="AdornerLayer">
         <Setter Property="DefaultFocusAdorner" Value="{StaticResource FocusRingTemplate}"/>
     </Style>

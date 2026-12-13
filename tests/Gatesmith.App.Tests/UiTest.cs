@@ -117,32 +117,37 @@ public abstract class UiTest(UiSession ui)
     }
 
     /// <summary>
-    /// Gives <paramref name="control"/> keyboard focus, as Tab does, then shows each theme as
-    /// <see cref="EachTheme"/> does, checking the app's focus ring around the control in each.
+    /// Focuses <paramref name="control"/> as Tab does, which draws its focus ring. The control must not have focus
+    /// already: focusing it again does nothing, so draws no ring.
     /// </summary>
-    protected static IEnumerable<ThemeVariant> EachThemeFocused(Window window, MainViewModel vm, Control control)
+    protected static void TabFocus(Control control)
     {
+        control.IsFocused.ShouldBeFalse($"{control} has focus already, so Tab would draw no ring");
         control.Focus(NavigationMethod.Tab).ShouldBeTrue();
-        foreach (var variant in EachTheme(window, vm))
-        {
-            AssertFocusRing(control, variant);
-            yield return variant;
-        }
     }
 
     /// <summary>
-    /// Checks the app's focus ring around <paramref name="control"/>, which Tab or an arrow key focused (other focus
-    /// draws none): 2 px of Gs.Accent outside 2 px of Gs.OnAccent. A theme may draw it around a part of the
-    /// control's template, as Fluent's switch does around its track.
+    /// The focus rings drawn around <paramref name="control"/>, or around a part of its template: a template may
+    /// mark one (<c>TemplatedControl.IsTemplateFocusTarget</c>), as Fluent's switch does its track and the gap after.
+    /// </summary>
+    protected static IEnumerable<Control> FocusRings(Control control) =>
+        AdornerLayer.GetAdornerLayer(control).ShouldNotBeNull().Children
+            .Where(c => AdornerLayer.GetAdornedElement(c) is { } on
+                && (on == control || on.TemplatedParent == control));
+
+    /// <summary>
+    /// Checks the app's focus ring around <paramref name="control"/>: 2 px of Gs.Accent outside 2 px of Gs.OnAccent.
+    /// Only Tab or an arrow key draws one.
     /// </summary>
     protected static void AssertFocusRing(Control control, ThemeVariant variant)
     {
-        control.Classes.Contains(":focus-visible").ShouldBeTrue($"{control} has no keyboard focus");
-        var ring = AdornerLayer.GetAdornerLayer(control).ShouldNotBeNull().Children.OfType<Border>()
-            .Single(b => AdornerLayer.GetAdornedElement(b) is { } on
-                && (on == control || on.TemplatedParent == control));
+        control.Classes.Contains(":focus-visible").ShouldBeTrue($"{control} was not focused by Tab or an arrow key");
+        var ring = FocusRings(control).ShouldHaveSingleItem($"{control}, {variant}").ShouldBeOfType<Border>();
         var inner = ring.Child.ShouldBeOfType<Border>();
         ring.BorderThickness.ShouldBe(new Thickness(2));
+
+        // The inner band tells the app's ring from Fluent's, whose outer band is the same: its inner one is 1 px of a
+        // translucent colour.
         inner.BorderThickness.ShouldBe(new Thickness(2));
         ColorOf(ring.BorderBrush).ShouldBe(Token(control, "Gs.Accent", variant));
         ColorOf(inner.BorderBrush).ShouldBe(Token(control, "Gs.OnAccent", variant));
@@ -328,8 +333,8 @@ public abstract class UiTest(UiSession ui)
 
     protected static Color Token(IResourceHost host, string key, ThemeVariant variant) =>
         host.TryFindResource(key, variant, out var value)
-            ? ColorOf(value as IBrush ?? throw new InvalidOperationException(key + " is not a brush"))
-            : throw new InvalidOperationException(key + " not found");
+            ? ColorOf(value as IBrush ?? throw new InvalidOperationException($"{key} ({variant}) is not a brush"))
+            : throw new InvalidOperationException($"{key} ({variant}) not found");
 
     /// <summary>
     /// A shown main window through the app's startup path, with its data in the temp folder. English and light are

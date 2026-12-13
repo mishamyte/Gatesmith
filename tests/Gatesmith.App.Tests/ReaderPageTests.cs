@@ -170,15 +170,18 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
     {
         var (window, vm) = Open(temp, ports: new FakeReaderPorts(FakeReaderPorts.Z397));
         var connect = Named<Button>(window, "Connect");
-        foreach (var variant in EachThemeFocused(window, vm, connect))
-        {
-            Snapshot(window, $"{variant}-English-focus-connect");
-        }
-
+        ShowsRing(connect);
         Click(window, connect);
-        foreach (var variant in EachThemeFocused(window, vm, Named<Button>(window, "Disconnect")))
+        ShowsRing(Named<Button>(window, "Disconnect"));
+
+        void ShowsRing(Button button)
         {
-            Snapshot(window, $"{variant}-English-focus-disconnect");
+            TabFocus(button);
+            foreach (var variant in EachTheme(window, vm))
+            {
+                AssertFocusRing(button, variant);
+                Snapshot(window, $"{variant}-English-focus-{button.Name}");
+            }
         }
     });
 

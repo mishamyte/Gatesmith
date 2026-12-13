@@ -304,11 +304,13 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     public Task Tab_goes_through_the_navigation_from_top_to_bottom() => Run(temp =>
     {
         var (window, vm) = Open(temp);
-        Named<RadioButton>(window, "ReaderButton").Focus(NavigationMethod.Tab);
+        TabFocus(Named<RadioButton>(window, "ReaderButton"));
         var order = new List<string?>();
         for (var i = 0; i < PageButtons.Length; i++)
         {
-            order.Add((window.FocusManager?.GetFocusedElement() as Control)?.Name);
+            var focused = window.FocusManager.ShouldNotBeNull().GetFocusedElement().ShouldNotBeNull();
+            order.Add(focused.ShouldBeAssignableTo<Control>()!.Name);
+            AssertFocusRing((Control)focused, ThemeVariant.Light);
             Press(window, Key.Tab, PhysicalKey.Tab);
         }
 
@@ -793,12 +795,47 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         ColorOf(Named<Avalonia.Controls.Shapes.Ellipse>(toggle, "SwitchKnobOn").Fill).ShouldBe(onAccent);
         ColorOf(Named<Avalonia.Controls.Shapes.Ellipse>(dark, "CheckGlyph").Fill).ShouldBe(onAccent);
         ColorOf(Named<SelectableTextBlock>(window, "LogFolder").SelectionForegroundBrush).ShouldBe(onAccent);
+    });
 
-        // A switch with keyboard focus shows the app's ring too, around its track, which is the accent here. The click
-        // focused it without a ring, so focus goes away first and comes back as Tab brings it.
-        dark.Focus().ShouldBeTrue();
-        toggle.Focus(NavigationMethod.Tab).ShouldBeTrue();
-        AssertFocusRing(toggle, ThemeVariant.Dark);
+    /// <summary>A switch with keyboard focus shows the app's ring, which Fluent draws around a part of it.</summary>
+    [Fact]
+    public Task A_switch_with_keyboard_focus_shows_the_ring() => Run(temp =>
+    {
+        var (window, vm) = Open(temp);
+        ShowPreferences(window);
+        var toggle = Technical(window);
+        TabFocus(toggle);
+        foreach (var variant in EachTheme(window, vm))
+        {
+            AssertFocusRing(toggle, variant);
+        }
+    });
+
+    /// <summary>
+    /// One of the focus ring's two bands stands out from every fill a focused control may sit on, by WCAG's 3:1 for
+    /// what a control shows: Fluent's ring was the accent alone, the colour of an accent button and of the light
+    /// faceplate.
+    /// </summary>
+    [Fact]
+    public Task The_focus_ring_stands_out_on_every_fill() => Run(_ =>
+    {
+        string[] fills =
+        [
+            "Gs.Bg", "Gs.Side", "Gs.Hover", "Gs.Border", "Gs.Surface", "Gs.Surface2", "Gs.Surface3", "Gs.Accent",
+            "Gs.AccentHover", "Gs.Signal", "Gs.SignalHover", "Gs.OkSoft", "Gs.WarnSoft", "Gs.DangerSoft", "Gs.Changed",
+            "Gs.Plate", "Gs.PlateTile", "Gs.PlateLine",
+        ];
+        var app = Application.Current.ShouldNotBeNull();
+        foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            var (outer, inner) = (Token(app, "Gs.Accent", variant), Token(app, "Gs.OnAccent", variant));
+            foreach (var fill in fills)
+            {
+                var under = Token(app, fill, variant);
+                Math.Max(Contrast(outer, under), Contrast(inner, under))
+                    .ShouldBeGreaterThanOrEqualTo(3, $"{variant} {fill}");
+            }
+        }
     });
 
     /// <summary>
@@ -828,6 +865,18 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>Runs the UI thread's loop, timers too, for up to <paramref name="span"/>, or until done.</summary>
+    /// <summary>WCAG's contrast ratio of two opaque colours, from 1 to 21.</summary>
+    private static double Contrast(Color a, Color b)
+    {
+        var (la, lb) = (Luminance(a), Luminance(b));
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+
+        static double Luminance(Color c) => (0.2126 * Linear(c.R)) + (0.7152 * Linear(c.G)) + (0.0722 * Linear(c.B));
+
+        static double Linear(byte channel) =>
+            channel / 255.0 is var v && v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+    }
+
     private static void Pump(TimeSpan span, Func<bool>? done = null)
     {
         using var stop = new CancellationTokenSource(span);
