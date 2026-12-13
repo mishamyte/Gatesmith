@@ -84,7 +84,7 @@ public class WriteResultTests
             after ? later : null,
             after ? null : "no reply");
 
-        FilterCommands.PrintAutoSetResult(a, FilterLayout.Standard, false).ShouldBe(code);
+        FilterCommands.PrintAutoSetResult(a, FilterLayout.Standard, firmwareRefuses: false).ShouldBe(code);
     }
 
     [Theory]

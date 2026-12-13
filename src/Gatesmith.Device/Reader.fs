@@ -40,13 +40,13 @@ type ReadResult =
 
     /// A CP-Z-2 MF-I refused 2B in its read, in protected mode: its firmware does not give its filters. 1.6.5 refuses
     /// them in master mode too, and refuses automatic setup there as well (SPEC §8 row 23, TESTPLAN L5/L6); 1.6.13
-    /// and newer give them. A probe outside protected mode proves nothing.
+    /// and newer give them (row 24). A probe outside protected mode proves nothing.
     member r.FirmwareRefusesFilters =
         r.Capabilities.AlsoReadsFilters
         && r.FiltersRead = BlockRead.Refused
         && (match r.Params with
             | null -> false
-            | p -> p.Mode = 1)
+            | p -> p.IsProtected)
 
 /// One key-table slot. `Key` is empty when the reader refused; it stays in memory and is never logged.
 type KeySlotResult =
@@ -343,7 +343,7 @@ type Reader(session: Session) =
             let inProtectedMode =
                 match block with
                 | null -> false
-                | b -> b.Mode = 1
+                | b -> b.IsProtected
 
             let filtersByDefault = caps.ReadsFilters && inProtectedMode
             let filtersToo = caps.AlsoReadsFilters && inProtectedMode
@@ -484,7 +484,7 @@ type Reader(session: Session) =
 
             let protectedMode =
                 match paramsOf p with
-                | NonNull b -> b.Mode = 1
+                | NonNull b -> b.IsProtected
                 | Null -> false
 
             let! f = session.TransactAsync(Requests.readFilters (), ct)

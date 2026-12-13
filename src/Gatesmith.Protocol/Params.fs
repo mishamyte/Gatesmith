@@ -65,6 +65,8 @@ type ParamBlock(data: byte[]) =
 
     /// 0 reader, 1 protected, 2 "your key" (d0 & 0x7F). Not writable through 1C.
     member _.Mode = int (raw[0] &&& 0x7Fuy)
+    /// Mode 1, protected mode: where a CP-Z-2 MF-I's read asks for its filters too (`Capabilities.AlsoReadsFilters`).
+    member b.IsProtected = b.Mode = 1
     /// d0 bit 7. Reported as "Master KEY." on models 15/16 (A §2.1); its effect on the reader is unknown.
     member _.MasterKey = bit 0 0x80uy
 

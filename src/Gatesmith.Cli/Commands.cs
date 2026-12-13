@@ -491,8 +491,8 @@ public static class Commands
 
     /// <summary>
     /// Why the filters are missing. A refusal is the firmware's only where
-    /// <see cref="ReadResult.FirmwareRefusesFilters"/> says so; models 1, 2, 15 and 16 give them in master mode, as the
-    /// original says.
+    /// <see cref="ReadResult.FirmwareRefusesFilters"/> says so; in the read of models 1, 2, 15 and 16 the original
+    /// asks for master mode (B §1, §2), and a refused probe proves nothing.
     /// </summary>
     internal static string MissingFilters(ReadResult r) => r.FiltersRead switch
     {
@@ -501,7 +501,7 @@ public static class Commands
         BlockRead.Unanswered => "no usable reply: read again to see them",
         _ when r.FirmwareRefusesFilters => "refused by this firmware, in master mode too: 1.6.13 and newer give them",
         _ when r.FiltersReadByDefault => "refused: enter master mode and read again",
-        _ => "refused: this reader may not give them in this mode",
+        _ => "refused: this reader may not give them, or not in this mode",
     };
 
     internal static void PrintFilters(ReadResult r)

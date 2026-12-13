@@ -10,6 +10,11 @@ using static Gatesmith.Cli.Commands;
 /// </summary>
 public static class FilterCommands
 {
+    /// <summary>
+    /// Follows the filters' row, which names the firmware (<see cref="ReadResult.FirmwareRefusesFilters"/>).
+    /// </summary>
+    private const string FirmwareRefusesAuto = "this firmware refuses automatic setup too";
+
     public static async Task<int> FiltersAsync(CliOptions options, CancellationToken ct)
     {
         var source = options.BackupFile is { } file ? Backup.OfJson(await File.ReadAllTextAsync(file, ct)) : null;
@@ -26,11 +31,11 @@ public static class FilterCommands
         var plan = FilterPlan.Decide(new FilterPlanInput(r.Device, options.Auto, filtersRead));
         switch (plan.Path)
         {
-            case FilterWritePath.AutoSet when !options.Auto && r.FirmwareRefusesFilters:
-                Refuse("Set filter", "this firmware gives no filters and refuses automatic setup. Pass --auto to try");
-                return 1;
             case FilterWritePath.AutoSet when !options.Auto:
-                Refuse("Set filter", $"{plan.Reason}, and what automatic setup changes is not fully known. Pass --auto to run it");
+                var refusal = r.FirmwareRefusesFilters
+                    ? $"{FirmwareRefusesAuto}; --auto tries anyway"
+                    : $"{plan.Reason}, and what automatic setup changes is not fully known. Pass --auto to run it";
+                Refuse("Set filter", refusal);
                 return 1;
             case FilterWritePath.AutoSet:
                 return await AutoSetAsync(run, reader, r, plan, options, ct);
@@ -147,7 +152,7 @@ public static class FilterCommands
     internal static string AutoSetReply(bool accepted, bool firmwareRefuses) => (accepted, firmwareRefuses) switch
     {
         (true, _) => "accepted",
-        (false, true) => "refused: this firmware gives no filters and refuses automatic setup too",
+        (false, true) => $"refused: {FirmwareRefusesAuto}",
         _ => "refused: it may need master mode",
     };
 
@@ -278,6 +283,11 @@ public static class FilterCommands
     {
         Row("Set filter", $"automatic setup: {plan.Reason}");
         Row("Warning", "what automatic setup changes is not fully known; filters are read before and after");
+        if (r.FirmwareRefusesFilters)
+        {
+            Row("Note", FirmwareRefusesAuto);
+        }
+
         TechRow("Frame", Hex.Format(Requests.FilterAutoSet()));
         if (options.DryRun)
         {
@@ -288,11 +298,6 @@ public static class FilterCommands
         if (r.Capabilities.FilterWrite != FilterWriteKind.Tlv)
         {
             Row("Note", "no backup can undo automatic setup on this reader: its filters cannot be written back");
-        }
-
-        if (r.FirmwareRefusesFilters)
-        {
-            Row("Note", "this firmware gives no filters, and firmware that gives none refused automatic setup too");
         }
 
         var question = $"Run automatic filter setup on {ModelName.Of(r.Device)} on {run.Session.Name}?";

@@ -83,18 +83,13 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     /// Why no filters show though the read asked for them, where no note already says why: the firmware refuses them
     /// (<see cref="ReadResult.FirmwareRefusesFilters"/>), or no usable reply came, which reading again may mend.
     /// </summary>
-    public string? FiltersMissing => Missing switch
-    {
-        null => null,
-        _ when FirmwareRefuses => L["Filters_Refused"],
-        _ => L["Filters_NoAnswer"],
-    };
+    public string? FiltersMissing => FiltersAbsent ? L[FirmwareRefuses ? "Filters_Refused" : "Filters_NoAnswer"] : null;
 
-    /// <summary>The firmware refuses the filters, and this app installs firmware: the page offers it.</summary>
+    /// <summary>The firmware refuses the filters and this app installs firmware: it offers the Firmware page.</summary>
     public bool OffersFirmware => FirmwareRefuses && reader.CanFlash;
 
     /// <summary>The filters did not come this time but may next time: the page offers to read again.</summary>
-    public bool OffersReadAgain => Missing is not null && !FirmwareRefuses;
+    public bool OffersReadAgain => FiltersAbsent && !FirmwareRefuses;
 
     /// <summary>The filters that are on, as read.</summary>
     public IReadOnlyList<string> On => Captions(on: true);
@@ -236,23 +231,25 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     private FilterSet? NowSet => FilterTexts.AsRead(Last);
 
     /// <summary>
-    /// How the filter read went when it was asked for and gave no filters, where no note already says why; null
-    /// otherwise.
+    /// The filters were asked for and did not come, and no note already says why. In this app a refusal is always the
+    /// firmware's (<see cref="FirmwareRefuses"/>): only a CP-Z-2 MF-I in protected mode is asked, and nothing probes.
     /// </summary>
-    private BlockRead? Missing =>
-        Fresh is { FiltersRead: not BlockRead.NotSent and var read } && NowSet is null && ReadNote is null
-            ? read
-            : null;
+    private bool FiltersAbsent =>
+        Fresh is { FiltersRead: not BlockRead.NotSent } && NowSet is null && ReadNote is null;
 
-    /// <summary>The filters are missing because the firmware refuses them, and automatic setup with them.</summary>
-    private bool FirmwareRefuses => Missing is not null && Fresh is { FirmwareRefusesFilters: true };
+    /// <summary>
+    /// The firmware refuses the filters, so they are missing; it refuses automatic setup too (TESTPLAN L6).
+    /// </summary>
+    private bool FirmwareRefuses => Fresh is { FirmwareRefusesFilters: true };
 
     private bool CanSwitch => ReadNote is null && Fresh is { Capabilities.FilterWrite: FilterWriteKind.Tlv };
 
-    /// <summary>Automatic setup is offered where it is the only way, unless the firmware refuses it.</summary>
+    /// <summary>
+    /// Automatic setup is offered where it is the only way to set the filters, unless the firmware refuses them.
+    /// </summary>
     private bool CanAutoSet =>
-        Fresh is { Capabilities.FilterWrite: FilterWriteKind.AutoOnly, Params: not null } && ReadNote is null
-        && !FirmwareRefuses;
+        Fresh is { Capabilities.FilterWrite: FilterWriteKind.AutoOnly, Params: not null, FirmwareRefusesFilters: false }
+        && ReadNote is null;
 
     /// <summary>Gets a value indicating whether the last read is not the reader the edits were made for.</summary>
     private bool OtherReader => Last is not { } r || (editsFor is { } d && !d.Equals(r.Device));

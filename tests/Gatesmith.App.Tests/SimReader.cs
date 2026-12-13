@@ -22,7 +22,10 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// <summary>A CP-Z-2 MF-I 1.7.28, as captured: it sets its filters only automatically.</summary>
     public const string Cpz2 = "1C 07 01 04";
 
-    /// <summary>A CP-Z-2 MF-I 1.6.5, which refuses its filters and automatic setup (SPEC §8 row 23).</summary>
+    /// <summary>
+    /// A CP-Z-2 MF-I 1.6.5, which refuses 2B and 2C 00 (SPEC §8 row 23). Only the identity: the sim refuses 2B while
+    /// <see cref="Filters"/> is null and 2C 00 only when <see cref="FilterWriteStatus"/> says so.
+    /// </summary>
     public const string Cpz2Old = "05 06 01 04";
 
     /// <summary>A Z-2 USB MF desktop reader, firmware 0.6.5: it reads no settings and makes parameters cards.</summary>

@@ -14,6 +14,9 @@ internal static class Devices
     /// <summary>Gets a Matrix-VI EH: short write path, no interface choice.</summary>
     public static DeviceInfo Matrix6Eh { get; } = Decode("05 00 01 07");
 
+    /// <summary>Gets a CP-Z-2 MF-I 1.6.5: it refuses its filters and automatic setup (SPEC §8 row 23).</summary>
+    public static DeviceInfo Cpz2Old { get; } = Decode("05 06 01 04");
+
     public static ParamBlock Block(string hex) => new(Hex.Parse(hex));
 
     private static DeviceInfo Decode(string hex) =>

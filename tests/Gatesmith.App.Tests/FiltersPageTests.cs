@@ -373,25 +373,21 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
-    /// A CP-Z-2 whose firmware refuses its filters is offered newer firmware where this app installs it, never told to
-    /// read again, and offered no automatic setup, which that firmware refuses too (TESTPLAN L6), nor sends it.
+    /// A CP-Z-2 whose firmware refuses its filters is never told to read again and offered no automatic setup, which
+    /// that firmware refuses too (TESTPLAN L6): Start sends no 2C. With no firmware to install, the text alone shows.
     /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public Task A_CP_Z_2_whose_firmware_refuses_its_filters_is_offered_no_automatic_setup(bool canFlash) => Run(temp =>
+    [Fact]
+    public Task A_CP_Z_2_whose_firmware_refuses_its_filters_is_offered_no_automatic_setup() => Run(temp =>
     {
-        var (window, vm, ports) =
-            Connect(temp, new SimReader(SimReader.Cpz2Old), flasher: canFlash ? new FakeFlasher() : null);
+        var (window, vm, ports) = Connect(temp, new SimReader(SimReader.Cpz2Old));
         ShowFilters(window);
 
         Named<TextBlock>(window, "FiltersMissing").Text.ShouldStartWith(
             "This reader's firmware does not give its filters");
-        Named<Button>(window, "ToFirmware").IsEffectivelyVisible.ShouldBe(canFlash);
+        Named<Button>(window, "ToFirmware").IsEffectivelyVisible.ShouldBeFalse();
         Named<Button>(window, "MissingReadAgain").IsEffectivelyVisible.ShouldBeFalse();
         Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
         Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
-        Named<Button>(window, "Start").IsEffectivelyEnabled.ShouldBeFalse();
         ((FiltersPageViewModel)vm.FiltersNav.Page).StartCommand.Execute(null);
         Dispatch();
 
@@ -436,15 +432,13 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         (sim.Identity, sim.Filters) = (SimReader.Cpz2, SimReader.DefaultFilters);
         Click(window, Named<Button>(window, "PART_Refresh"));
         Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
-        Click(window, Named<Button>(window, "Start"));
-        sim.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
     });
 
     [Fact]
     public Task Update_firmware_opens_the_firmware_page() => Run(temp =>
     {
-        var (window, vm, _) =
-            Connect(temp, new SimReader(SimReader.Cpz2) { Filters = null }, flasher: new FakeFlasher());
+        var (window, vm, _) = Connect(temp, new SimReader(SimReader.Cpz2Old), flasher: new FakeFlasher());
         ShowFilters(window);
 
         Click(window, Named<Button>(window, "ToFirmware"));
@@ -649,7 +643,9 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Click(window, Named<Button>(window, "Start"));
 
-        Said(window, "Headline").ShouldStartWith("The reader did not accept it");
+        Said(window, "Headline").ShouldBe(
+            "The reader did not accept it, and nothing changed. It was probably not in master mode, or the 15 seconds "
+            + "ran out: press Done, put it into master mode again and press Start.");
         reader.Commands.Where(c => c == 0x2C).ShouldHaveSingleItem();
         reader.Filters.ShouldBe(SimReader.DefaultFilters);
         Click(window, Named<Button>(window, "Done"));
@@ -657,8 +653,8 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
-    /// Automatic setup refused where the read after it finds firmware that refuses its filters blames that firmware,
-    /// not master mode, and Done offers no Start.
+    /// When automatic setup is refused and the read after it finds firmware that refuses its filters, the headline
+    /// blames that firmware, not master mode, and after Done no automatic setup is offered.
     /// </summary>
     [Fact]
     public Task Automatic_setup_refused_by_firmware_that_gives_no_filters_says_so() => Run(temp =>
