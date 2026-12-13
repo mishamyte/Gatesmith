@@ -5,6 +5,8 @@
         <RootNamespace>Gatesmith.Cli</RootNamespace>
         <AssemblyName>gatesmith</AssemblyName>
         <InvariantGlobalization>true</InvariantGlobalization>
+        <!-- English only, so no package's translations (FSharp.Core's ru) are compiled in. -->
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
         <!-- Published as native code: one file, no .NET to install. -->
         <PublishAot>true</PublishAot>
     </PropertyGroup>

@@ -7,7 +7,7 @@
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <!-- The logo, as the window shows it (Views/MainWindow.axaml). -->
         <ApplicationIcon>..\Gatesmith.App\Assets\gatesmith.ico</ApplicationIcon>
-        <!-- Published as native code: no .NET to install, and it starts at once. -->
+        <!-- Published as native code: no .NET to install, and it starts faster. -->
         <PublishAot>true</PublishAot>
     </PropertyGroup>
 
@@ -23,14 +23,20 @@
     <!-- The native compiler embeds the translations of NuGet packages and of this project, not those of a referenced
          project: Gatesmith.App's uk and ru would stay files beside the app, which a native app cannot load, so it would
          show English whatever the language. -->
-    <Target Name="EmbedReferencedTranslations" BeforeTargets="ComputeIlcCompileInputs"
-            Condition="'$(PublishAot)' == 'true'">
+    <Target Name="EmbedReferencedTranslations" BeforeTargets="ComputeIlcCompileInputs">
         <ItemGroup>
-            <_NotFromPackages Include="@(ResolvedFileToPublish)"
-                              Condition="'%(ResolvedFileToPublish.AssetType)' != 'resources'"/>
-            <IlcSatelliteAssembly Include="@(_NotFromPackages)"
-                                  Condition="$([System.String]::Copy('%(Filename)').EndsWith('.resources'))"/>
+            <IlcSatelliteAssembly Include="@(ReferenceSatellitePaths)"/>
         </ItemGroup>
+    </Target>
+
+    <!-- A translation left beside the exe means the one above did not run or the compiler did not take it: the app
+         would show English whatever the language, with nothing to say so. -->
+    <Target Name="CheckTranslationsEmbedded" AfterTargets="Publish" Condition="'$(PublishAot)' == 'true'">
+        <ItemGroup>
+            <_LeftBeside Include="$(PublishDir)*\*.resources.dll"/>
+        </ItemGroup>
+        <Error Condition="'@(_LeftBeside)' != ''"
+               Text="Translations were not compiled into the native app: @(_LeftBeside)"/>
     </Target>
 
 </Project>

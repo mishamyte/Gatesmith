@@ -187,6 +187,15 @@ module SessionFiles =
     [<Literal>]
     let Staging = ".importing"
 
+    /// The first of `named ""`, `named "-2"`, `named "-3"` and so on that `isFree` takes: a second session or backup
+    /// in the same millisecond gets -2. A loop, not Seq.initInfinite, whose Lazy fails the native build's trim check.
+    let internal firstFree (isFree: string -> bool) (named: string -> string) =
+        let rec from n =
+            let candidate = named (if n = 1 then "" else $"-{n}")
+            if isFree candidate then candidate else from (n + 1)
+
+        from 1
+
 module internal StepJson =
 
     // The words on disk, indexed by enum value: each array follows its enum. Never rename or drop a word, or older
@@ -581,11 +590,9 @@ type SessionRecorder internal (folder: string, time: TimeProvider, initialFailur
         let stamp =
             b.Created.ToLocalTime().ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)
 
-        // A second backup in the same millisecond gets -2, and so on.
         let path =
-            Seq.initInfinite (fun n -> if n = 0 then "" else $"-{n + 1}")
-            |> Seq.map (fun more -> Path.Combine(folder, $"{stamp}-model{b.Device.ModelByte}{more}.json"))
-            |> Seq.find (File.Exists >> not)
+            SessionFiles.firstFree (File.Exists >> not) (fun more ->
+                Path.Combine(folder, $"{stamp}-model{b.Device.ModelByte}{more}.json"))
 
         let notSaved (e: exn) =
             IOException($"the backup could not be saved ({e.Message})", e)
@@ -1206,9 +1213,7 @@ type SessionStore(root: string, time: TimeProvider) =
             $"""{time.GetLocalNow().ToString(SessionFiles.Stamp, CultureInfo.InvariantCulture)}-{command}"""
 
         let folder =
-            Seq.initInfinite (fun n -> if n = 0 then name else $"{name}-{n + 1}")
-            |> Seq.map (fun id -> Path.Combine(sessions, id))
-            |> Seq.find (Directory.Exists >> not)
+            SessionFiles.firstFree (Directory.Exists >> not) (fun more -> Path.Combine(sessions, name + more))
 
         let recorder =
             try

@@ -10,8 +10,9 @@
         <ApplicationId>org.gatesmith.app</ApplicationId>
         <ApplicationTitle>Gatesmith</ApplicationTitle>
         <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
-        <!-- The version code Android compares, which must grow with each release: MAJOR * 10000 + MINOR * 100 + PATCH
-             of the version; a pre-release shares its release's code. -->
+        <!-- The version code Android compares, which must never fall (Android refuses a downgrade): MAJOR * 10000 +
+             MINOR * 100 + PATCH of the version (CheckVersion keeps MINOR and PATCH under 100); a pre-release shares
+             its release's code, so the release installs over it. -->
         <_VerCore>$([System.Text.RegularExpressions.Regex]::Match($(Version), '^\d+\.\d+\.\d+').Value)</_VerCore>
         <_VerMajor>$([System.Version]::Parse($(_VerCore)).Major)</_VerMajor>
         <_VerMinor>$([System.Version]::Parse($(_VerCore)).Minor)</_VerMinor>
@@ -25,6 +26,11 @@
              warns that it found nothing to remove. -->
         <NoWarn>$(NoWarn);IL2040</NoWarn>
     </PropertyGroup>
+
+    <Target Name="CheckVersion" BeforeTargets="BeforeBuild">
+        <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(Version), '^\d+\.\d\d?\.\d\d?(-.+)?$'))"
+               Text="The APK's version code needs MAJOR.MINOR.PATCH with MINOR and PATCH under 100, not $(Version)."/>
+    </Target>
 
     <ItemGroup>
         <PackageReference Include="Avalonia.Android"/>

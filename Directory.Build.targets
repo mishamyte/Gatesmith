@@ -1,15 +1,5 @@
 <Project>
     <!--
-      The native builds (the desktop app and the CLI) list each trim warning on its own rather than one per assembly,
-      so that one can be let through: FSharp.Core's IL2091 on the Lazy of Seq.init, made from a function, never by the
-      constructor the warning is about. Any other fails the publish.
-    -->
-    <PropertyGroup Condition="'$(PublishAot)' == 'true'">
-        <TrimmerSingleWarn>false</TrimmerSingleWarn>
-        <NoWarn>$(NoWarn);IL2091</NoWarn>
-    </PropertyGroup>
-
-    <!--
       Installs the Husky git hooks before restore, so contributors get them with no manual step.
       Runs only inside a git repository; set HUSKY=0 to opt out (CI should).
     -->

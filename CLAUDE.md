@@ -221,9 +221,8 @@ it in the shell or the user environment before `dotnet build` or `dotnet test`.
 - C#: StyleCop.Analyzers.Unstable, rules in `.editorconfig`; one type per file.
 - F#: Fantomas (aligned brackets, 120 columns), formatted by the Husky pre-commit hook.
 - LF line endings (`.gitattributes`), 4-space indent, BOM-less UTF-8.
-- The desktop app and the CLI are published with Native AOT, so every library they ship is `IsAotCompatible` and
-  their trim warnings are errors (`Directory.Build.targets` lets one through): no reflection (bindings are compiled,
-  `{l:Tr}` too), and the uk and ru string tables are compiled into the exe (`Gatesmith.Desktop.csproj`). Check a
-  change that might reflect in a published build, not only in tests, which run on the JIT.
-- Semantic Versioning 2.0.0 for the app, the CLI and the APK, tagged `vMAJOR.MINOR.PATCH`: the version is `<Version>` in
-  `Directory.Build.props` (no MinVer, no FAKE), which says what bumps what; the APK's version code is made from it.
+- The desktop app and the CLI are published with Native AOT, so every Gatesmith library they ship is
+  `IsAotCompatible` and every trim warning fails the publish: no reflection, bindings compiled (`{l:Tr}` too), no
+  `Seq.init`. A change that might use reflection is checked in a published build too: tests run on the JIT.
+- The version is `<Version>` in `Directory.Build.props` (Semantic Versioning, no MinVer, no FAKE), whose comment says
+  what bumps what.
