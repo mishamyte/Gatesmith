@@ -147,16 +147,23 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
 $cliFolder = Join-Path $folder 'cli'
 $userPath = Get-UserPath
-# Written whole under another name, then moved, which fails where a file is: so the saved PATH is never half
-# written, and never another check's.
+# Written whole under another name, then moved, which fails where a file is: the saved PATH is never half written,
+# and another check's is never replaced.
 $saving = "$savedPath.$([guid]::NewGuid().ToString('N'))"
-try { $userPath | Export-Clixml -LiteralPath $saving; [IO.File]::Move($saving, $savedPath) }
+try {
+    $userPath | Export-Clixml -LiteralPath $saving
+    Move-Item -LiteralPath $saving -Destination $savedPath
+}
 catch {
-    $failure = $_.Exception.GetBaseException().Message.Trim()
-    Remove-Item -LiteralPath $saving -ErrorAction Ignore
-    throw ("Could not save the user's PATH as $savedPath ($failure). If that file is there, another check runs, or " +
-        'one ended without putting PATH back, so PATH may not be as it was: Import-Clixml gives its Value and Kind. ' +
-        'If the file stays once no check runs, put PATH back and delete the file.')
+    if (-not (Test-Path -LiteralPath $savedPath)) { throw "Could not save the user's PATH as $savedPath`: $_" }
+    throw ("$savedPath is there: another check runs, or one ended without putting PATH back, so the user's PATH " +
+        'may not be as it was. Import-Clixml gives its Value and Kind: if the file stays once no check runs, put ' +
+        'PATH back and delete the file.')
+}
+finally {
+    if (Test-Path -LiteralPath $saving) {
+        try { Remove-Item -LiteralPath $saving } catch { Write-Warning "Could not remove $saving`: $_" }
+    }
 }
 $hadData = Test-Path $data
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
