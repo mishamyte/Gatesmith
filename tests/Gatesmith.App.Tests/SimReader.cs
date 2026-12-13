@@ -11,8 +11,14 @@ using Gatesmith.Protocol;
 /// unless <see cref="Filters"/> is set. Nothing
 /// waits unless <see cref="Gate"/> is set, so a test on the UI thread sees an operation finish.
 /// </summary>
-public sealed class SimReader(string identity = "0F 00 00 01", string parameters = "01 00 00 00 A6") : ILink
+public sealed class SimReader(string identity = "0F 00 00 01", string parameters = SimReader.Matrix2Params) : ILink
 {
+    /// <summary>A Matrix-II's parameters in protected mode (d0 = 1), so its filters are read.</summary>
+    public const string Matrix2Params = "01 00 00 00 A6";
+
+    /// <summary><see cref="Matrix2Params"/> out of protected mode (d0 = 0), so its filters are not asked for.</summary>
+    public const string Matrix2ParamsUnprotected = "00 00 00 00 A7";
+
     /// <summary>A Matrix3-NFC (model 15): the reader that takes filter switches.</summary>
     public const string Nfc = "01 00 01 0F";
 

@@ -68,12 +68,10 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     {
         { Device.Model: null } => L["Reader_NoteUnknown"],
         { Capabilities.MakesCards: true } => null,
-        { Capabilities.FilterWrite: FilterWriteKind.NotSupported } =>
-            r.Capabilities.ReadsFilters && FiltersNotShown(r) is { } why
-                ? $"{L["Filters_ReadOnly"]}\n{why}"
-                : L["Filters_ReadOnly"],
-        { Params: null } => ReaderPageViewModel.ParamsNote(r),
-        { Capabilities.FilterWrite: not FilterWriteKind.Tlv } => null,
+        { Capabilities: { FilterWrite: FilterWriteKind.NotSupported, ReadsFilters: true } }
+            when FilterTexts.AsRead(r) is null && FiltersNotShown(r) is { } why => $"{L["Filters_ReadOnly"]}\n{why}",
+        { Capabilities.FilterWrite: FilterWriteKind.NotSupported } => L["Filters_ReadOnly"],
+        { Capabilities.FilterWrite: not FilterWriteKind.Tlv } => ReaderPageViewModel.ParamsNote(r),
         _ => FiltersNotShown(r),
     };
 
@@ -308,15 +306,15 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     }
 
     /// <summary>
-    /// Why the filters a read asks for as the original's does (models 1, 2, 15 and 16) are not shown; null when they
-    /// are. The master-mode note quotes Filters_AutoStep1, which says only how to enter master mode.
+    /// Why the filters are not shown on a model the original reads them from (1, 2, 15 and 16); null when they are.
+    /// The master-mode note quotes Filters_AutoStep1, which says only how to enter master mode.
     /// </summary>
     private string? FiltersNotShown(ReadResult r) => r switch
     {
         { Params: null } => ReaderPageViewModel.ParamsNote(r),
         { FiltersReadByDefault: false } => L["Filters_NotRead"],
         { FiltersNeedMasterMode: true } => L.Format("Filters_MasterMode", L["Filters_AutoStep1"]),
-        _ when ReadBlock is null => L["Filters_Unreadable"],
+        { Filters: not { HasValidHeader: true } } => L["Filters_Unreadable"],
         _ => null,
     };
 

@@ -18,6 +18,14 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     private const string CounterOn =
         "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 31 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
 
+    private const string ReadOnly = "Gatesmith cannot change this reader's filters.";
+
+    private const string NotRead = "The filters were not read: Gatesmith asks for them only when the reader is in";
+
+    private const string MasterMode = "The reader refused to give its filters. Put the reader into master mode";
+
+    private const string Unreadable = "The reader answered, but Gatesmith could not find the filters";
+
     /// <summary>The default block with its AA 55 header zeroed: 32 bytes, not decoded (B §2.1).</summary>
     private const string Headerless = "00 00 " + SimReader.DefaultFiltersBody;
 
@@ -39,7 +47,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, _, _) = Connect(temp, new SimReader { Filters = SimReader.DefaultFilters });
         ShowFilters(window);
 
-        Named<NoticeCard>(window, "ReadNote").Text.ShouldBe("Gatesmith cannot change this reader's filters.");
+        Named<NoticeCard>(window, "ReadNote").Text.ShouldBe(ReadOnly);
         var on = Texts(Named<ItemsControl>(window, "On"));
         on.ShouldContain("Filter 1");
         on.ShouldContain("MF3");
@@ -53,26 +61,40 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>
-    /// A Matrix-II whose filters do not show says why under the note that Gatesmith cannot change them: out of
-    /// protected mode they are not asked for, a refusal asks for master mode, as the original does (B §1), and a reply
-    /// too short to hold them asks to read again.
+    /// A Matrix-II whose filters do not show says why under the note that Gatesmith cannot change them: settings
+    /// refused say so, out of protected mode they are not asked for, a refusal asks for master mode, as the original
+    /// does (B §1), and a reply too short to hold them asks to read again.
     /// </summary>
     [Theory]
-    [InlineData("00 00 00 00 A7", null, "The filters were not read: Gatesmith asks for them only in")]
-    [InlineData("01 00 00 00 A6", null, "The reader refused to give its filters. Put the reader into master mode")]
-    [InlineData("01 00 00 00 A6", "AA 55 01", "The reader answered, but Gatesmith could not find the filters")]
-    public Task A_matrix_ii_without_its_filters_says_why(string parameters, string? filters, string says) =>
+    [InlineData(SimReader.Matrix2Params, null, (byte)0x02, "The reader refused to give its settings.")]
+    [InlineData(SimReader.Matrix2ParamsUnprotected, null, (byte)0x55, NotRead)]
+    [InlineData(SimReader.Matrix2Params, null, (byte)0x55, MasterMode)]
+    [InlineData(SimReader.Matrix2Params, "AA 55 01", (byte)0x55, Unreadable)]
+    public Task A_matrix_ii_without_its_filters_says_why(
+        string parameters, string? filters, byte status, string says) => Run(temp =>
+    {
+        var sim = new SimReader(parameters: parameters) { Filters = filters, ReadStatus = status };
+        var (window, _, _) = Connect(temp, sim);
+        ShowFilters(window);
+
+        Named<NoticeCard>(window, "ReadNote").Text.ShouldStartWith($"{ReadOnly}\n{says}");
+        Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
+    });
+
+    /// <summary>A read-only reader whose filters are never asked for says only that they cannot change.</summary>
+    [Theory]
+    [InlineData("0F 00 00 00")]
+    [InlineData("0F 00 00 06")]
+    [InlineData("0F 00 00 07")]
+    public Task A_reader_never_asked_for_its_filters_says_only_that_they_cannot_change(string identity) =>
         Run(temp =>
         {
-            var (window, _, _) = Connect(temp, new SimReader(parameters: parameters) { Filters = filters });
+            var (window, _, ports) = Connect(temp, new SimReader(identity) { Filters = SimReader.DefaultFilters });
             ShowFilters(window);
 
-            var note = Named<NoticeCard>(window, "ReadNote").Text.ShouldNotBeNull().Split('\n');
-            note.Length.ShouldBe(2);
-            note[0].ShouldBe("Gatesmith cannot change this reader's filters.");
-            note[1].ShouldStartWith(says);
-            Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
-            Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
+            Named<NoticeCard>(window, "ReadNote").Text.ShouldBe(ReadOnly);
+            ports.Reader!.Commands.ShouldNotContain(Command.ReadFilters);
         });
 
     [Fact]
@@ -326,10 +348,10 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     /// without their header, asks to read again.
     /// </summary>
     [Theory]
-    [InlineData(SimReader.NfcParamsUnprotected, null, "The filters were not read: Gatesmith asks for them only in")]
-    [InlineData(SimReader.NfcParams, null, "The reader refused to give its filters. Put the reader into master mode")]
-    [InlineData(SimReader.NfcParams, "AA 55 01", "The reader answered, but Gatesmith could not find the filters")]
-    [InlineData(SimReader.NfcParams, Headerless, "The reader answered, but Gatesmith could not find the filters")]
+    [InlineData(SimReader.NfcParamsUnprotected, null, NotRead)]
+    [InlineData(SimReader.NfcParams, null, MasterMode)]
+    [InlineData(SimReader.NfcParams, "AA 55 01", Unreadable)]
+    [InlineData(SimReader.NfcParams, Headerless, Unreadable)]
     public Task Switches_not_read_cannot_be_edited(string parameters, string? filters, string says) => Run(temp =>
     {
         var (window, _, _) = Connect(temp, new SimReader(SimReader.Nfc, parameters) { Filters = filters });
