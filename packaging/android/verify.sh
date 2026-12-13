@@ -13,7 +13,7 @@ artifacts=$(cd "${1:-$root/artifacts}" && pwd)
 project=$root/src/Gatesmith.Android/Gatesmith.Android.csproj
 
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${LOCALAPPDATA:-}/Android/Sdk}}
-tools=$(ls -d "$sdk"/build-tools/* 2>/dev/null | sort -V | tail -1)
+tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -1 || true)
 [[ -n $tools ]] || { echo "No Android build-tools under $sdk" >&2; exit 1; }
 # The tool by its Linux name or its Windows one.
 tool() {

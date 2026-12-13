@@ -64,7 +64,8 @@ for _ in $(seq 60); do
 done
 [[ -n $window ]] || fail "no window: $(cat /tmp/gatesmith-app.log)"
 class=$(sed -n 's/^StartupWMClass=//p' "/usr/share/applications/$id.desktop")
-xprop -id "$window" WM_CLASS | grep -q "\"$class\"" || fail "window class $(xprop -id "$window" WM_CLASS), not $class"
+wm_class=$(xprop -id "$window" WM_CLASS)
+grep -q "\"$class\"" <<< "$wm_class" || fail "window class $wm_class, not $class"
 sleep 3
 kill -0 "$app_pid" 2>/dev/null || fail "the app exited: $(cat /tmp/gatesmith-app.log)"
 if [[ -n ${SCREENSHOT:-} ]]; then import -window root "$SCREENSHOT"; fi
@@ -75,5 +76,5 @@ for path in /opt/gatesmith /usr/bin/gatesmith "/usr/share/applications/$id.deskt
   /usr/lib/udev/rules.d/70-gatesmith.rules; do
   [[ -e $path || -L $path ]] && fail "removing the package left $path"
 done
-echo "Package checked on $(. /etc/os-release && echo "$PRETTY_NAME"): install, menu entry, CLI, serial port, app" \
-  "window, removal."
+echo "Package checked on $(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | tr -d '"'): install, menu entry, CLI," \
+  "serial port, app window, removal."

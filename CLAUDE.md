@@ -26,6 +26,8 @@ dotnet publish src/Gatesmith.Cli -c Release -r win-x64                          
 dotnet publish src/Gatesmith.Android -c Release                                    # APK, signed with the debug key
 dotnet publish src/Gatesmith.Android -c Release -r android-arm64                   # phones only, half the size
 dotnet tool restore && dotnet fantomas src tests                                    # format F#
+powershell -File packaging/windows/package.ps1                                     # release files into artifacts/
+bash packaging/linux/package.sh                                                    # (on Linux; android/ likewise)
 ```
 
 ## Architecture
@@ -195,6 +197,20 @@ The Android projects need the `android` workload and JDK 21: `Directory.Build.pr
 a `JavaSdkDirectory`. Nothing tests `Gatesmith.Transport.Android` off a device; `FtdiLink` is tested with a fake
 `IUsbConnection`. A smoke test runs the APK on an emulator (`adb install`, `adb exec-out screencap`), which has no
 USB; a converter is tried on a phone.
+
+## Packaging and releases
+
+`packaging/<windows|linux|android>/package.*` build the release files into `artifacts/`, named without a version so
+`releases/latest/download/<file>` links last; `verify.*` installs and checks them: Windows in a temporary folder (it
+refuses where Gatesmith is installed), Linux in a clean container (`docker run --rm -v "$PWD:/src" -w /src debian:12
+bash packaging/linux/verify.sh`), Android with the SDK's aapt2 and apksigner. A package script lists the files a
+publish ships and stops on any other, so a new native library is noticed. The CLI sits in `cli/` beside the app
+(Windows cannot hold `Gatesmith.exe` and `gatesmith.exe` in one folder); on Linux each binary needs
+`libSystem.IO.Ports.Native.so` beside it (no static form). Linux builds on Ubuntu 22.04, a container in CI: the
+binaries then need glibc 2.34, and a newer host raises that. The udev rule hands Iron Logic's converters (0403:1237,
+0403:1234) to `ftdi_sio`, whose table lacks them. `.github/workflows/release.yml` runs on a tag `v<Version>` and
+drafts a GitHub release, published by hand; the APKs get the release key only from the `ANDROID_KEYSTORE_*`
+secrets, else the debug key. `ci.yml` tests each test project on its own (the solution holds the Android projects).
 
 ## Build telemetry
 

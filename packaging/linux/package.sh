@@ -39,7 +39,7 @@ shipped() {
   found=$(cd "$folder" && find . -type f ! -name '*.dbg' ! -name '*.pdb' ! -name '*.xml' | sed 's|^\./||' | sort)
   expected=$(printf '%s\n' "$@" | sort)
   if [[ $found != "$expected" ]]; then
-    echo "Publish of $folder changed. Found: $(echo $found). Expected: $*." >&2
+    echo "Publish of $folder changed. Found: ${found//$'\n'/ }. Expected: $*." >&2
     exit 1
   fi
 }
@@ -99,7 +99,7 @@ Homepage: https://github.com/mishamyte/Gatesmith
 Depends: libc6 (>= $glibc), libgcc-s1, libstdc++6, libicu78 | libicu77 | libicu76 | libicu74 | libicu72 | libicu70,
  libfontconfig1, libx11-6, libice6, libsm6, libxext6, libxrandr2, libxi6, libxcursor1
 Description: $summary
-$(sed 's/^/ /' <<< "$description")
+ ${description//$'\n'/$'\n' }
 EOF
 for script in postinst postrm; do
   printf '#!/bin/sh\nset -e\n%s\n' "$reload_rules" > "$deb/DEBIAN/$script"

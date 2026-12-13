@@ -1,0 +1,67 @@
+# Every push to main and every pull request: F# formatting, the tests, and the Android build. The tests run on Windows
+# only: those that make a file write fail hold the file with FileShare.None, which Linux does not enforce.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AVALONIA_TELEMETRY_OPTOUT: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  HUSKY: '0'
+
+jobs:
+  test:
+    name: Test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Check F# formatting
+        run: dotnet tool restore && dotnet fantomas --check src tests
+      # Each test project on its own: the solution also holds the Android projects, which need the workload.
+      - name: Test
+        shell: bash
+        run: |
+          for project in tests/*/*.?sproj; do
+            dotnet test "$project" -c Release
+          done
+
+  android:
+    name: Build (Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install the Android workload and the platform the app targets
+        run: |
+          dotnet workload install android
+          dotnet build src/Gatesmith.Android -t:InstallAndroidDependencies \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+      - name: Build
+        run: dotnet build src/Gatesmith.Android -c Release -p:AndroidSdkDirectory="$ANDROID_HOME"

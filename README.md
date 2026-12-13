@@ -11,6 +11,29 @@ original does. The desktop app reads, changes and backs up a reader's settings a
 session, and installs firmware on the 8-bit family: a CP-Z-2 MF-I update from the app matched the original's frames byte
 for byte.
 
+## Install
+
+Download from [Releases](https://github.com/mishamyte/Gatesmith/releases/latest); `SHA256SUMS` there lists each
+file's checksum.
+
+| system | file | |
+|---|---|---|
+| Windows 10/11 x64 | `gatesmith-win-x64-setup.exe` | for you alone, no administrator rights; can put the CLI on PATH |
+| | `gatesmith-win-x64.zip` | the same, to run without installing |
+| Linux x64, glibc 2.34+ | `gatesmith-linux-x64.deb`, `.rpm` | menu entry, the `gatesmith` command, the udev rule |
+| | `gatesmith-linux-x64.tar.gz` | to run without installing: copy `70-gatesmith.rules` to `/etc/udev/rules.d` |
+| Android 8+ | `gatesmith-android-arm64.apk` | most phones; `gatesmith-android-arm.apk` for 32-bit ones |
+| CLI alone | `gatesmith-cli-win-x64.zip`, `gatesmith-cli-linux-x64.tar.gz` | |
+
+- glibc 2.34+ means Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 or newer. A phone needs a USB OTG adapter.
+- The files are not code-signed yet, so Windows asks before running the setup.
+- On Windows, install the converter's USB driver if Windows has not (Iron Logic supplies it). On Linux, the udev rule
+  makes the kernel's FTDI driver take Iron Logic's converters and gives you their port; it has not yet been tried
+  with a converter.
+- The APKs are signed with a build key until the project has a release key: an APK signed with the release key
+  installs only after the earlier one is removed.
+- Uninstalling keeps the sessions, backups and preferences (`%LOCALAPPDATA%\Gatesmith`, `~/.local/share/Gatesmith`).
+
 ## Use
 
 ```sh
@@ -68,6 +91,8 @@ Object card. Nothing on the Z-2 can be read back, so the reader that takes the c
 | `tests/fixtures/captures/reference-sim` | the original against a simulated reader, for every model (`tools/reference-harness`) |
 | `tests/fixtures/expected/<reader>.json` | expected decoded values; each one says where it was confirmed |
 | `tools/reference-harness` | runs the original under Frida against a simulated reader and records its frames |
+| `packaging/` | the release files' scripts per system (`package.*`) and their checks (`verify.*`) |
+| `.github/workflows` | CI (tests, Android build) and the release |
 | `assets/` | the logo (`logo.svg`) and other non-code files |
 
 ## Develop
@@ -78,6 +103,10 @@ dotnet tool restore && dotnet fantomas src tests    # format F#
 ```
 
 A Husky pre-commit hook formats staged F# files. It installs itself on restore; `HUSKY=0` turns it off.
+
+To release, set `<Version>` in `Directory.Build.props`, commit, and push the tag `v<Version>`: the Release workflow
+builds and checks every file and drafts a GitHub release, published by hand. `packaging/<os>/package.*` builds the
+files locally, and `verify.*` installs and checks them.
 
 Design and protocol notes live in the reverse-engineering workspace for now
 (`ARCHITECTURE.md`, `SPEC.md`, `spec/`, `TESTPLAN.md`).
