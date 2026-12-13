@@ -4,30 +4,37 @@ Installs, updates and uninstalls the setup package.ps1 made, and checks each ste
 
 .DESCRIPTION
 Runs the setup silently for the current user into a new temporary folder (never over an installed Gatesmith) and
-checks: the files match the portable zip, whose names use /; the CLI zip holds the same CLI and the licence; the
-uninstall entry has the app's version (and Version, when given); with StartApp, the app starts and keeps running;
-the "add to PATH" task puts the CLI's folder on the user's PATH and an update without it takes it off, the rest of
-PATH unchanged; the installed CLI runs; uninstalling removes the app, the shortcut, the entry and the PATH change, and
-leaves the user's data folder (on a machine without one, a marker put there) alone. If a check fails, Gatesmith is
-uninstalled and the user's PATH put back as it was.
+checks: the files match the portable zip, whose names use /; the CLI zip holds the same CLI and the licence; the app
+and its uninstall entry have one version (Version, when given); with StartApp, the app opens a window and keeps
+running; the "add to PATH" task puts the CLI's folder on the user's PATH and an update without it takes it off, the
+rest of PATH as it was (setup writes it back as REG_EXPAND_SZ); the installed CLI runs; uninstalling removes the app,
+the shortcut, the entry and the PATH change, and leaves the user's data folder (on a machine without one, a marker
+put there) alone. Whatever happens, Gatesmith is uninstalled, the user's PATH put back as it was and a data folder
+the check made removed.
 
 .PARAMETER Artifacts
 The folder package.ps1 wrote to. Default: artifacts\ in the repository.
 
 .PARAMETER Version
-The version the files must have, as in Directory.Build.props. Default: not checked against one.
+The version the app and its uninstall entry must have, as in Directory.Build.props. Required in CI (CI set).
 
 .PARAMETER StartApp
-Also start the installed app. It connects to a Z-397 that is plugged in and reads the reader behind it, as it always
-does, so CI passes this and a check on a desk does not unless asked.
+Also start the installed app. With Auto-connect on (the default) it connects to the only Z-397 plugged in, reads the
+reader behind it and keeps that session in the user's history, so CI passes this and a check on a desk does not unless
+asked.
+
+.PARAMETER SamplePath
+A user PATH to check the setup with instead of the user's own, which is put back afterwards: CI passes an odd one.
 #>
 param(
     [string] $Artifacts = (Join-Path $PSScriptRoot '..\..\artifacts'),
     [string] $Version = '',
-    [switch] $StartApp
+    [switch] $StartApp,
+    [string] $SamplePath = ''
 )
 
 $ErrorActionPreference = 'Stop'
+if ($env:CI -and -not $Version) { throw 'In CI, give the version to check against: -Version.' }
 $Artifacts = (Resolve-Path $Artifacts).Path
 $setup = Join-Path $Artifacts 'gatesmith-win-x64-setup.exe'
 # The AppId in gatesmith.iss.
@@ -41,6 +48,31 @@ function Get-UserPath {
     $value = $environment.GetValue('Path', $null, 'DoNotExpandEnvironmentNames')
     $kind = if ($null -eq $value) { $null } else { $environment.GetValueKind('Path') }
     return @{ Value = $value; Kind = $kind }
+}
+
+function Set-UserPath($Path) {
+    if ($null -eq $Path.Value) { Remove-ItemProperty 'HKCU:\Environment' -Name Path -ErrorAction SilentlyContinue }
+    else { Set-ItemProperty 'HKCU:\Environment' -Name Path -Value $Path.Value -Type $Path.Kind }
+}
+
+# Tells running programs, Explorer above all, that the environment changed, as setup does, so none keeps a PATH the
+# check put there.
+function Send-EnvironmentChange {
+    Add-Type -Namespace Gatesmith -Name Native -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern IntPtr SendMessageTimeout(IntPtr window, uint message, UIntPtr wParam, string lParam, uint flags,
+    uint timeout, out UIntPtr result);
+'@
+    $result = [UIntPtr]::Zero
+    # HWND_BROADCAST, WM_SETTINGCHANGE, SMTO_ABORTIFHUNG, 5 s.
+    $null = [Gatesmith.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000,
+        [ref] $result)
+}
+
+# The user's PATH has the text it had before the check; setup writes it as REG_EXPAND_SZ.
+function Test-PathAsBefore {
+    $now = Get-UserPath
+    return $now.Value -ceq $pathBefore.Value -and ($now.Kind -eq $pathBefore.Kind -or $now.Kind -eq 'ExpandString')
 }
 
 function Install-Gatesmith([string] $Tasks) {
@@ -59,6 +91,30 @@ function Uninstall-Gatesmith {
     if (Test-Path $key) { throw 'Uninstall left its entry' }
 }
 
+# Starts the installed app, waits up to a minute for its window, and checks it still runs and responds 3 s later
+# and wrote no crash report.
+function Test-App {
+    $started = Get-Date
+    $app = Start-Process (Join-Path $folder 'Gatesmith.exe') -PassThru
+    $null = $app.Handle # Windows PowerShell gives the exit code only to a process whose handle was read
+    try {
+        $deadline = $started.AddSeconds(60)
+        do { Start-Sleep -Milliseconds 250; $app.Refresh() }
+        until ($app.HasExited -or $app.MainWindowHandle -ne 0 -or (Get-Date) -gt $deadline)
+        Assert (-not $app.HasExited) "The app exited with $($app.ExitCode) before it showed a window"
+        Assert ($app.MainWindowHandle -ne 0) 'The app showed no window within a minute'
+        Start-Sleep -Seconds 3
+        $app.Refresh()
+        Assert (-not $app.HasExited -and $app.Responding) 'The app stopped or hung after it showed its window'
+    }
+    finally {
+        if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force; $app.WaitForExit() }
+    }
+    $crashes = @(Get-ChildItem -Path $data, (Join-Path ([IO.Path]::GetTempPath()) 'Gatesmith') -Filter 'crash-*.txt' `
+        -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $started })
+    Assert (-not $crashes.Count) "The app wrote $($crashes.FullName -join ', ')"
+}
+
 function Assert([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message } }
 
 function Get-ZipEntries([string] $Zip) {
@@ -70,17 +126,17 @@ if (Test-Path $key) { throw 'Gatesmith is installed on this machine: uninstall i
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
 $cliFolder = Join-Path $folder 'cli'
-$pathBefore = Get-UserPath
+$userPath = Get-UserPath
 $hadData = Test-Path $data
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
 $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
 try {
+    if ($SamplePath) { Set-UserPath @{ Value = $SamplePath; Kind = 'ExpandString' } }
+    $pathBefore = Get-UserPath
     $portableZip = Join-Path $Artifacts 'gatesmith-win-x64.zip'
     $cliZip = Join-Path $Artifacts 'gatesmith-cli-win-x64.zip'
-    foreach ($zip in $portableZip, $cliZip) {
-        $named = @(Get-ZipEntries $zip | Where-Object { $_ -like '*\*' })
-        Assert (-not $named.Count) "$zip names entries with \: $($named -join ', ')"
-    }
+    $named = @(Get-ZipEntries $portableZip | Where-Object { $_ -like '*\*' })
+    Assert (-not $named.Count) "The portable zip names entries with \: $($named -join ', ')"
     $cliEntries = @(Get-ZipEntries $cliZip | Sort-Object)
     Assert (($cliEntries -join ',') -eq 'gatesmith.exe,LICENSE.txt') "The CLI zip holds $($cliEntries -join ', ')"
     [IO.Compression.ZipFile]::ExtractToDirectory($portableZip, "$unpacked\portable")
@@ -112,38 +168,38 @@ try {
     Assert (((Get-UserPath).Value -split ';') -contains $cliFolder) 'The CLI folder is not on PATH'
     & (Join-Path $cliFolder 'gatesmith.exe') --help | Out-Null
     Assert ($LASTEXITCODE -eq 0) "The installed CLI exited with $LASTEXITCODE"
-
-    if ($StartApp) {
-        $app = Start-Process (Join-Path $folder 'Gatesmith.exe') -PassThru
-        Start-Sleep -Seconds 8
-        $running = -not $app.HasExited
-        if ($running) { Stop-Process -Id $app.Id -Force; $app.WaitForExit() }
-        Assert $running "The app exited at once with $($app.ExitCode)"
-    }
+    if ($StartApp) { Test-App }
 
     Install-Gatesmith ''
-    $after = Get-UserPath
-    Assert ($after.Value -eq $pathBefore.Value -and $after.Kind -eq $pathBefore.Kind) `
-        'An update without the task did not put PATH back as it was'
+    Assert (Test-PathAsBefore) 'An update without the task did not put PATH back as it was'
 
     Install-Gatesmith 'addtopath'
     Uninstall-Gatesmith
     Assert (-not (Test-Path (Join-Path $folder 'Gatesmith.exe'))) 'Uninstall left the app'
     Assert (-not (Test-Path $shortcut)) 'Uninstall left the shortcut'
-    $after = Get-UserPath
-    Assert ($after.Value -eq $pathBefore.Value -and $after.Kind -eq $pathBefore.Kind) 'Uninstall did not put PATH back'
-    Assert ((Test-Path $data) -and ($hadData -or (Test-Path $marker))) 'Uninstall touched the user data folder'
-    'Setup checked: zips, install, files, version, app, shortcut, PATH, CLI, update, uninstall.'
+    Assert (Test-PathAsBefore) 'Uninstall did not put PATH back'
+    Assert (Test-Path $(if ($hadData) { $data } else { $marker })) 'Uninstall touched the user data folder'
+    "Setup checked ($appVersion): zips, install, files, version, shortcut, PATH, CLI, update, uninstall" +
+        $(if ($StartApp) { ', app.' } else { '; the app not started.' })
 }
 finally {
+    $uninstalled = $true
     try { if (Test-Path $key) { Uninstall-Gatesmith } }
-    catch { Write-Warning "Could not uninstall the checked Gatesmith: $_" }
-    $now = Get-UserPath
-    if ($now.Value -ne $pathBefore.Value -or $now.Kind -ne $pathBefore.Kind) {
-        if ($null -eq $pathBefore.Value) { Remove-ItemProperty 'HKCU:\Environment' -Name Path }
-        else { Set-ItemProperty 'HKCU:\Environment' -Name Path -Value $pathBefore.Value -Type $pathBefore.Kind }
-        Write-Warning 'PATH was put back as it was before the check.'
+    catch {
+        $uninstalled = $false
+        Write-Warning "Could not uninstall the checked Gatesmith from $folder (left there): $_"
     }
-    if (-not $hadData) { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue }
-    Remove-Item -LiteralPath $unpacked, $folder -Recurse -Force -ErrorAction SilentlyContinue
+    $now = Get-UserPath
+    if ($now.Value -cne $userPath.Value -or $now.Kind -ne $userPath.Kind) {
+        Set-UserPath $userPath
+        Send-EnvironmentChange
+        if (-not $SamplePath) { Write-Warning 'PATH was put back as it was before the check.' }
+    }
+    $made = @($unpacked)
+    if ($uninstalled) { $made += $folder }
+    if (-not $hadData) { $made += $data }
+    foreach ($path in $made) {
+        try { if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
+        catch { Write-Warning "Could not remove $path, which the check made: $_" }
+    }
 }

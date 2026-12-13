@@ -33,6 +33,9 @@ CloseApplications=yes
 RestartApplications=no
 ; The PATH task changes the user's environment.
 ChangesEnvironment=yes
+; A log in the temporary folder: a silent install's only account of a PATH it could not change.
+SetupLogging=yes
+UninstallLogging=yes
 ShowLanguageDialog=auto
 
 [Languages]
@@ -65,37 +68,26 @@ Filename: "{app}\Gatesmith.exe"; Description: "{cm:LaunchProgram,Gatesmith}"; Fl
 [Code]
 const
     EnvironmentKey = 'Environment';
+    { Setup's exit code when it could not change PATH: Inno's own run from 0 to 8. }
+    PathNotChanged = 20;
 
-{ The same folder, ignoring case and a trailing backslash. }
-function SameFolder(const A, B: String): Boolean;
+var
+    PathFailed: Boolean;
+
+{ The same folder, ignoring case, spaces around the PATH entry and a trailing backslash. }
+function SameFolder(const Entry, Folder: String): Boolean;
 begin
-    Result := CompareText(RemoveBackslashUnlessRoot(Trim(A)), RemoveBackslashUnlessRoot(B)) = 0;
+    Result := PathSame(RemoveBackslashUnlessRoot(Trim(Entry)), RemoveBackslashUnlessRoot(Folder));
 end;
 
 { PATH with the folder on it or off it. Changes nothing else: the other entries, empty ones and a trailing ; stay as
-  they were, and a PATH that already is as asked comes back the same. }
+  they were (the folder goes before that ;), and a PATH already as asked comes back the same. }
 function ChangedPath(const Path, Folder: String; const OnPath: Boolean): String;
 var
     Entries, Kept: TArrayOfString;
     I, Count: Integer;
-    Found: Boolean;
 begin
-    Result := Path;
     Entries := StringSplit(Path, [';'], stAll);
-    Found := False;
-    for I := 0 to GetArrayLength(Entries) - 1 do
-        if SameFolder(Entries[I], Folder) then
-            Found := True;
-    if Found = OnPath then
-        Exit;
-    if OnPath then
-    begin
-        if (Path <> '') and (Copy(Path, Length(Path), 1) <> ';') then
-            Result := Path + ';' + Folder
-        else
-            Result := Path + Folder;
-        Exit;
-    end;
     SetArrayLength(Kept, GetArrayLength(Entries));
     Count := 0;
     for I := 0 to GetArrayLength(Entries) - 1 do
@@ -105,20 +97,31 @@ begin
             Count := Count + 1;
         end;
     SetArrayLength(Kept, Count);
-    Result := StringJoin(';', Kept);
+    if (Count < GetArrayLength(Entries)) = OnPath then
+        Result := Path
+    else if not OnPath then
+        Result := StringJoin(';', Kept)
+    else if Path = '' then
+        Result := Folder
+    else if Copy(Path, Length(Path), 1) = ';' then
+        Result := Path + Folder + ';'
+    else
+        Result := Path + ';' + Folder;
 end;
 
+{ Tells the user (Setup logs it too) and makes a silent install end with PathNotChanged. }
 procedure Fail(const Text: String);
 begin
-    Log(Text);
+    PathFailed := True;
     SuppressibleMsgBox(Text, mbError, MB_OK, IDOK);
 end;
 
-{ Puts the CLI's folder on the user's PATH, or takes it off. Touches PATH only when that changes it; says so when it
-  cannot read or write it, and then leaves it as it was. }
+{ Puts the CLI's folder on the user's PATH, or takes it off. Touches PATH only when that changes it, and writes it
+  as REG_EXPAND_SZ; says so when it cannot read or write it, and then leaves it as it was. }
 procedure SetCliOnPath(const OnPath: Boolean);
 var
     Path, Changed, Folder: String;
+    Written: Boolean;
 begin
     Folder := ExpandConstant('{app}\cli');
     if not RegQueryStringValue(HKCU, EnvironmentKey, 'Path', Path) then
@@ -134,15 +137,22 @@ begin
     if Changed = Path then
         Exit;
     if Changed = '' then
-    begin
-        if not RegDeleteValue(HKCU, EnvironmentKey, 'Path') then
-            Fail('Could not remove ' + Folder + ' from the user''s PATH. Remove it by hand.');
-    end
-    else if not RegWriteExpandStringValue(HKCU, EnvironmentKey, 'Path', Changed) then
+        Written := RegDeleteValue(HKCU, EnvironmentKey, 'Path')
+    else
+        Written := RegWriteExpandStringValue(HKCU, EnvironmentKey, 'Path', Changed);
+    if not Written then
         if OnPath then
             Fail('Could not add ' + Folder + ' to the user''s PATH. Add it by hand.')
         else
             Fail('Could not remove ' + Folder + ' from the user''s PATH. Remove it by hand.');
+end;
+
+function GetCustomSetupExitCode: Integer;
+begin
+    if PathFailed then
+        Result := PathNotChanged
+    else
+        Result := 0;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

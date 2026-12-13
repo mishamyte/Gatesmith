@@ -4,11 +4,12 @@
 #
 #   docker run --rm -v "$PWD:/src" -w /src debian:12 bash packaging/linux/verify.sh artifacts
 #
-# Checks: the package's dependencies install; its version is VERSION's, when set (as in Directory.Build.props); the
-# menu entry is valid; the CLI runs from /usr/bin, and it and each tar.gz's CLI open a serial port (a pseudo-terminal,
-# which proves their serial library loads) and get no reply; the tar.gz files hold what they should; the app opens its
-# window on a virtual display, with the window class the menu entry names; removing the package removes its files.
-# Set SCREENSHOT to a file to keep a picture of that window.
+# Checks: the package's dependencies install; it and the CLI have VERSION's version (as in Directory.Build.props;
+# required when CI is set); the menu entry is valid; the CLI runs from /usr/bin, opens a serial port (a pseudo-terminal,
+# which proves its serial library loads) and gets no reply; each tar.gz holds the installed app (or CLI), byte for byte
+# and with its modes, with the udev rule and the licence; the app opens its window on a virtual display, with the
+# window class the menu entry names; removing the package removes its files. Set SCREENSHOT to a file to keep a
+# picture of that window.
 #
 # Usage: verify.sh [artifacts folder]   (default: artifacts/ in the repository)
 set -euo pipefail
@@ -16,12 +17,13 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 artifacts=$(cd "${1:-$root/artifacts}" && pwd)
 id=io.github.mishamyte.gatesmith
-ports=libSystem.IO.Ports.Native.so
 
 fail() {
     echo "FAILED: $*" >&2
     exit 1
 }
+
+[[ -n ${VERSION:-} || -z ${CI:-} ]] || fail 'in CI, set VERSION to the version to check against'
 
 if command -v apt-get >/dev/null; then
     export DEBIAN_FRONTEND=noninteractive
@@ -42,43 +44,45 @@ test -f "/usr/share/icons/hicolor/scalable/apps/$id.svg" || fail 'no icon'
 test -f /usr/lib/udev/rules.d/70-gatesmith.rules || fail 'no udev rule'
 
 help=$(gatesmith --help) || fail 'gatesmith --help'
+help=${help%%$'\n'*}
 if [[ -n ${VERSION:-} ]]; then
+    # package.sh's version for deb and rpm: a pre-release's hyphens become ~.
     [[ $installed_version == "${VERSION//-/\~}" ]] || fail "the package is version $installed_version, not $VERSION"
-    [[ ${help%%$'\n'*} == "gatesmith $VERSION"[+:]* ]] || fail "the CLI says ${help%%$'\n'*}, not $VERSION"
+    [[ $help == "gatesmith $VERSION"[+:]* ]] || fail "the CLI says $help, not $VERSION"
 fi
 
-# A port with no reader behind it: the CLI opens it, asks, and gets no reply (exit 1; --no-log writes no traffic log).
-silent_read() {
-    local cli=$1 output status=0
-    socat pty,raw,echo=0,link=/tmp/gatesmith-port pty,raw,echo=0,link=/tmp/gatesmith-other &
-    local socat_pid=$!
-    for _ in $(seq 50); do [[ -e /tmp/gatesmith-port ]] && break; sleep 0.1; done
-    output=$("$cli" read --port /tmp/gatesmith-port --any-port --no-log 2>&1) || status=$?
-    kill "$socat_pid"
-    wait "$socat_pid" 2>/dev/null || true
-    [[ $status == 1 ]] || fail "$cli read on a silent port exited with $status: $output"
-    if grep -qi 'DllNotFound\|Unable to load' <<< "$output"; then
-        fail "$cli: the serial library did not load: $output"
-    fi
-}
-silent_read gatesmith
+# A port with no reader behind it: the CLI opens it, asks, and gets no reply (exit 1 with NoReply; --no-log writes no
+# traffic log). Any other error, such as a port it could not open, fails.
+socat pty,raw,echo=0,link=/tmp/gatesmith-port pty,raw,echo=0,link=/tmp/gatesmith-other &
+socat_pid=$!
+for _ in $(seq 50); do [[ -e /tmp/gatesmith-port ]] && break; sleep 0.1; done
+[[ -e /tmp/gatesmith-port ]] || fail 'socat made no pseudo-terminal'
+status=0
+output=$(gatesmith read --port /tmp/gatesmith-port --any-port --no-log 2>&1) || status=$?
+kill "$socat_pid" 2>/dev/null || true
+if [[ $status != 1 ]] || ! grep -q '^error (NoReply)' <<< "$output"; then
+    fail "gatesmith read on a silent port exited with $status: $output"
+fi
 
-# The tar.gz files: their files, and their CLIs, each with the serial library beside it.
+# Each tar.gz: the installed files it copies, byte for byte and with their modes, plus the udev rule and the licence.
 unpacked=$(mktemp -d)
-listed() {
-    tar -tzf "$artifacts/$1" | grep -v '/$' | sort
+contents() {
+    (cd "$1" && find . -type f -printf '%m %p ' -exec sha256sum {} \; | LC_ALL=C sort)
 }
-expected_app=$(printf 'gatesmith/%s\n' Gatesmith libHarfBuzzSharp.so libSkiaSharp.so "$ports" cli/gatesmith \
-    "cli/$ports" 70-gatesmith.rules LICENSE | sort)
-expected_cli=$(printf 'gatesmith-cli/%s\n' gatesmith "$ports" 70-gatesmith.rules LICENSE | sort)
-[[ $(listed gatesmith-linux-x64.tar.gz) == "$expected_app" ]] || fail "gatesmith-linux-x64.tar.gz holds" \
-    "$(listed gatesmith-linux-x64.tar.gz)"
-[[ $(listed gatesmith-cli-linux-x64.tar.gz) == "$expected_cli" ]] || fail "gatesmith-cli-linux-x64.tar.gz holds" \
-    "$(listed gatesmith-cli-linux-x64.tar.gz)"
-tar -xzf "$artifacts/gatesmith-linux-x64.tar.gz" -C "$unpacked"
-tar -xzf "$artifacts/gatesmith-cli-linux-x64.tar.gz" -C "$unpacked"
-silent_read "$unpacked/gatesmith/cli/gatesmith"
-silent_read "$unpacked/gatesmith-cli/gatesmith"
+same() {
+    [[ $(sha256sum < "$1") == "$(sha256sum < "$2")" ]]
+}
+tarball() {
+    local file=$1 folder=$unpacked/$2 installed=$3
+    tar -xzf "$artifacts/$file" -C "$unpacked"
+    same "$folder/70-gatesmith.rules" /usr/lib/udev/rules.d/70-gatesmith.rules || fail "$file: another udev rule"
+    same "$folder/LICENSE" "$root/LICENSE" || fail "$file: another licence"
+    rm "$folder/70-gatesmith.rules" "$folder/LICENSE"
+    [[ $(contents "$folder") == "$(contents "$installed")" ]] || fail "$file differs from $installed:" \
+        "$(contents "$folder")"
+}
+tarball gatesmith-linux-x64.tar.gz gatesmith /opt/gatesmith
+tarball gatesmith-cli-linux-x64.tar.gz gatesmith-cli /opt/gatesmith/cli
 rm -rf "$unpacked"
 
 Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
@@ -107,5 +111,5 @@ for path in /opt/gatesmith /usr/bin/gatesmith "/usr/share/applications/$id.deskt
     /usr/lib/udev/rules.d/70-gatesmith.rules; do
     [[ -e $path || -L $path ]] && fail "removing the package left $path"
 done
-echo "Package checked on $(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | tr -d '"'): install, version, menu entry," \
-    "CLIs, serial port, tar.gz files, app window, removal."
+echo "Package checked on $(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | tr -d '"'): ${help%%:*}; install," \
+    "${VERSION:+version, }menu entry, CLI, serial port, tar.gz files, app window, removal."

@@ -30,8 +30,8 @@ file's checksum.
 - On Windows, install the converter's USB driver if Windows has not (Iron Logic supplies it). On Linux, the udev rule
   makes the kernel's FTDI driver take Iron Logic's converters and gives you their port; it has not yet been tried
   with a converter.
-- Until the project has a release key, each release's APKs are signed with a new debug key: remove the earlier APK
-  before installing a new one.
+- Until the project has a release key, each release's APKs are signed with a new debug key: uninstall the app before
+  installing a new one, which deletes its history on the phone.
 - Uninstalling keeps the sessions, backups and preferences (`%LOCALAPPDATA%\Gatesmith`, `~/.local/share/Gatesmith`).
 
 ## Use

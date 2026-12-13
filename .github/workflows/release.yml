@@ -4,8 +4,8 @@
 #
 # The APKs are signed with the release key when the secrets ANDROID_KEYSTORE_BASE64 (the keystore, base64),
 # ANDROID_KEY_ALIAS and ANDROID_KEYSTORE_PASSWORD are set, else with a new debug key each run
-# (packaging/android/package.sh). The repository variable ANDROID_SIGNER_SHA256, the release certificate's SHA-256
-# digest, makes the check refuse APKs signed by any other key.
+# (packaging/android/package.sh). With the keystore, the repository variable ANDROID_SIGNER_SHA256 (the release
+# certificate's SHA-256 digest) must be set too: the check refuses APKs signed by any other key.
 name: Release
 
 on:
@@ -44,6 +44,7 @@ jobs:
         id: version
         run: |
           version=$(dotnet msbuild src/Gatesmith.Cli/Gatesmith.Cli.csproj -getProperty:Version)
+          [[ -n $version ]] || { echo "::error::No version in Directory.Build.props."; exit 1; }
           if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "v$version" ]]; then
             echo "::error::The tag $GITHUB_REF_NAME is not v$version, the version in Directory.Build.props."
             exit 1
@@ -71,7 +72,9 @@ jobs:
       - name: Package
         run: ./packaging/windows/package.ps1
       - name: Check the setup
-        run: ./packaging/windows/verify.ps1 -Version '${{ needs.version.outputs.version }}' -StartApp
+        run: >-
+          ./packaging/windows/verify.ps1 -Version '${{ needs.version.outputs.version }}' -StartApp
+          -SamplePath '%USERPROFILE%\AppData\Local\Microsoft\WindowsApps;;C:\Tools\;'
       - uses: actions/upload-artifact@v7
         with:
           name: release-windows
@@ -169,10 +172,10 @@ jobs:
           path: artifacts/gatesmith-*
           if-no-files-found: error
 
+  # On a tag, the draft release; run by hand, only the check that every file the README links to is there.
   release:
     name: Draft the release
     needs: [version, windows, linux, linux-check, android]
-    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -183,25 +186,22 @@ jobs:
           pattern: release-*
           merge-multiple: true
           path: artifacts
-      # Every file the README links to, and nothing else: a missing one would break its releases/latest link.
       - name: Check the files and write their checksums
         working-directory: artifacts
         run: |
-          expected=$(printf '%s\n' gatesmith-android-arm.apk gatesmith-android-arm64.apk \
-            gatesmith-cli-linux-x64.tar.gz gatesmith-cli-win-x64.zip gatesmith-linux-x64.deb gatesmith-linux-x64.rpm \
-            gatesmith-linux-x64.tar.gz gatesmith-win-x64-setup.exe gatesmith-win-x64.zip | LC_ALL=C sort)
-          found=$(LC_ALL=C ls)
-          if [[ $found != "$expected" ]]; then
-            echo "::error::The release files are ${found//$'\n'/ }"
-            exit 1
-          fi
-          sha256sum gatesmith-* > SHA256SUMS
+          sha256sum gatesmith-win-x64-setup.exe gatesmith-win-x64.zip gatesmith-cli-win-x64.zip \
+            gatesmith-linux-x64.deb gatesmith-linux-x64.rpm gatesmith-linux-x64.tar.gz gatesmith-cli-linux-x64.tar.gz \
+            gatesmith-android-arm64.apk gatesmith-android-arm.apk > SHA256SUMS
       - name: Create the draft release
+        if: github.ref_type == 'tag'
+        working-directory: artifacts
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           prerelease=()
           if [[ $VERSION == *-* ]]; then prerelease=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --draft \
+          files=()
+          while read -r _ file; do files+=("$file"); done < SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" --draft \
             --title "Gatesmith $VERSION" --generate-notes "${prerelease[@]}"
