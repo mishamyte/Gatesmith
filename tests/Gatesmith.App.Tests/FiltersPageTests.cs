@@ -18,9 +18,8 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     private const string CounterOn =
         "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 31 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
 
-    /// <summary>The default block without its AA 55 header: whole, but not filters Gatesmith reads (B §2.1).</summary>
-    private const string Headerless =
-        "00 00 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
+    /// <summary>The default block with its AA 55 header zeroed: 32 bytes, not decoded (B §2.1).</summary>
+    private const string Headerless = "00 00 " + SimReader.DefaultFiltersBody;
 
     [Fact]
     public Task Without_a_reader_it_leads_to_the_reader_page() => Run(temp =>
@@ -305,16 +304,15 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     /// </summary>
     [Theory]
     [InlineData(SimReader.NfcParamsUnprotected, null, "The filters were not read: the reader gives them only in")]
-    [InlineData(SimReader.NfcParams, null, "The reader refused to give its filters. Put it into master mode")]
-    [InlineData(SimReader.NfcParams, "AA 55 01", "The reader answered, but not with its filters.")]
-    [InlineData(SimReader.NfcParams, Headerless, "The reader answered, but not with its filters.")]
+    [InlineData(SimReader.NfcParams, null, "The reader refused to give its filters. Put the reader into master mode")]
+    [InlineData(SimReader.NfcParams, "AA 55 01", "The reader answered, but Gatesmith could not find its filters")]
+    [InlineData(SimReader.NfcParams, Headerless, "The reader answered, but Gatesmith could not find its filters")]
     public Task Switches_not_read_cannot_be_edited(string parameters, string? filters, string says) => Run(temp =>
     {
         var (window, _, _) = Connect(temp, new SimReader(SimReader.Nfc, parameters) { Filters = filters });
         ShowFilters(window);
 
         Named<NoticeCard>(window, "ReadNote").Text.ShouldStartWith(says);
-        Named<Button>(window, "ReadNoteAgain").IsEffectivelyVisible.ShouldBeTrue();
         Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeFalse();
         Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
     });
@@ -326,12 +324,32 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         var (window, _, ports) = Connect(temp, new SimReader(SimReader.Nfc, SimReader.NfcParams));
         ShowFilters(window);
 
-        ports.Reader!.Filters = SimReader.DefaultFilters;
+        ports.Reader!.Filters = CounterOn;
         Click(window, Named<Button>(window, "ReadNoteAgain"));
 
-        ports.Reader.Commands.Count(c => c == 0x2B).ShouldBe(2);
+        ports.Reader.Commands.Count(c => c == Command.ReadFilters).ShouldBe(2);
         Named<NoticeCard>(window, "ReadNote").IsEffectivelyVisible.ShouldBeFalse();
         Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeTrue();
+        Toggle(window, "Counter").IsChecked.ShouldBe(true);
+    });
+
+    /// <summary>
+    /// A CP-Z-2 NFC or Matrix-II MF-K sets its filters only automatically and is never asked for them: no note, nothing
+    /// said missing, automatic setup offered blind.
+    /// </summary>
+    [Theory]
+    [InlineData("01 00 01 0D")]
+    [InlineData("01 00 01 0E")]
+    public Task A_reader_whose_filters_are_never_read_is_offered_automatic_setup(string identity) => Run(temp =>
+    {
+        var (window, _, ports) = Connect(temp, new SimReader(identity, SimReader.NfcParams));
+        ShowFilters(window);
+
+        Notices(window).IsVisible.ShouldBeFalse();
+        Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
+        Named<TextBlock>(window, "AutoIntro").Text.ShouldNotBeNull().ShouldContain("may not show");
+        ports.Reader!.Commands.ShouldNotContain(Command.ReadFilters);
     });
 
     [Fact]
@@ -525,7 +543,9 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
         Named<Border>(window, "FiltersNow").IsEffectivelyVisible.ShouldBeFalse();
         Named<TextBlock>(window, "FiltersMissing").Text.ShouldBeNull();
-        ports.Reader.Commands.Where(c => c == 0x2B).ShouldHaveSingleItem();
+        Notices(window).IsVisible.ShouldBeFalse();
+        Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeTrue();
+        ports.Reader.Commands.Where(c => c == Command.ReadFilters).ShouldHaveSingleItem();
     });
 
     /// <summary>A parameters card changes the filters without the app: the header's icon reads them again.</summary>

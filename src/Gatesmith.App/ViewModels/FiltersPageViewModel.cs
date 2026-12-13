@@ -72,8 +72,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         { Params: null } => ReaderPageViewModel.ParamsNote(r),
         { Capabilities.FilterWrite: not FilterWriteKind.Tlv } => null,
         { FiltersReadByDefault: false } => L["Filters_NotRead"],
-        { FiltersNeedMasterMode: true } => L["Filters_MasterMode"],
-        _ => ReadBlock is null ? L["Filters_Unreadable"] : null,
+        { FiltersNeedMasterMode: true } => L.Format("Filters_MasterMode", L["Filters_AutoStep1"]),
+        _ when ReadBlock is null => L["Filters_Unreadable"],
+        _ => null,
     };
 
     /// <summary>
@@ -233,9 +234,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     private FilterSet? NowSet => FilterTexts.AsRead(Last);
 
     /// <summary>
-    /// The filters were asked for and did not come, and no note already says why: one does on models 1, 2, 15 and 16,
-    /// so this is a CP-Z-2 MF-I in protected mode (nothing probes), whose refusal is the firmware's
-    /// (<see cref="FirmwareRefuses"/>).
+    /// The filters were asked for and did not come, and no note shows. Models 1, 2, 15 and 16 always get one (on 1
+    /// and 2 it says only that Gatesmith cannot change them), so this is a CP-Z-2 MF-I in protected mode (nothing
+    /// probes), where a refusal is the firmware's (<see cref="FirmwareRefuses"/>).
     /// </summary>
     private bool FiltersAbsent =>
         Fresh is { FiltersRead: not BlockRead.NotSent } && NowSet is null && ReadNote is null;

@@ -34,7 +34,6 @@ let private matrix2Read: ReadResult =
         ParamsRead = BlockRead.Read
         ParamsStatus = Nullable 0x55uy
         Params = Matrix2.block
-        FiltersReadByDefault = false
         FiltersRead = BlockRead.NotSent
         FiltersStatus = Nullable()
         Filters = null

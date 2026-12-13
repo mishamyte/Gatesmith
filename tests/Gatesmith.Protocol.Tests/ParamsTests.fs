@@ -107,6 +107,18 @@ let ``capabilities for CP-Z-2 1.7.28`` () =
     test <@ c.BootMode = BootMode.Old @>
     test <@ c.WiegandCount = 6 @>
 
+/// The original reads 2B on models 1/2/15/16 and Gatesmith also on model 4: no model is both, so a refusal is either
+/// the original's case for master mode or the CP-Z-2 MF-I firmware's, never both (`ReadResult`).
+[<Fact>]
+let ``no model reads its filters both as the original does and beyond it`` () =
+    let both =
+        [ 0uy .. 255uy ]
+        |> List.filter (fun m ->
+            let c = caps m 0uy 0uy
+            c.ReadsFilters && c.AlsoReadsFilters)
+
+    test <@ both = [] @>
+
 [<Fact>]
 let ``unknown model bytes`` () =
     let d = device 3uy 0uy 0uy

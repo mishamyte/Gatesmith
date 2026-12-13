@@ -35,8 +35,11 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     public const string Z2 = "05 06 00 0A";
 
     /// <summary>The default switches as a 2B block, Zero not inverted (B §5.2).</summary>
-    public const string DefaultFilters =
-        "AA 55 00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
+    public const string DefaultFilters = "AA 55 " + DefaultFiltersBody;
+
+    /// <summary><see cref="DefaultFilters"/> after its AA 55 header.</summary>
+    public const string DefaultFiltersBody =
+        "00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 35 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
 
     /// <summary>
     /// <see cref="DefaultFilters"/> with bit 0x11.6 set, the switch automatic setup set on the CP-Z-2 captured in

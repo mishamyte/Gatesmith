@@ -130,7 +130,13 @@ let ``a CP-Z-2 that refuses 2B is read without its filters`` () =
         let filtersStatus = Option.ofNullable r.FiltersStatus
         let hasFilters = present r.Filters
         test <@ filtersStatus = Some 2uy && not hasFilters && r.FiltersRead = BlockRead.Refused @>
-        test <@ r.ParamsRead = BlockRead.Read && r.FirmwareRefusesFilters @>
+
+        test
+            <@
+                r.ParamsRead = BlockRead.Read
+                && r.FirmwareRefusesFilters
+                && not r.FiltersNeedMasterMode
+            @>
     }
 
 /// Reader mode and own-key mode: the CP-Z-2 is read as the original reads it.
@@ -181,6 +187,31 @@ let ``Matrix-II in protected mode: a read includes 2B`` () =
         let! r = Reader(s).ReadAllAsync(false, ct)
         test <@ link.Written.Length = 3 && r.FiltersReadByDefault @>
         test <@ r.Capabilities.FilterLayout = FilterLayout.ZeroInverted @>
+    }
+
+[<Fact>]
+let ``Matrix-II in protected mode that refuses 2B needs master mode, as the original says`` () =
+    task {
+        let matrix2 = replyFrame Command.Version 0x55uy (hex "0B 00 01 01") // model 1, fw 1.0.11
+
+        let s, _, _, _ =
+            session (
+                byCommand
+                    [
+                        Command.Version, [ matrix2 ]
+                        Command.ReadParams, [ Cpz2.parameters ]
+                        Command.ReadFilters, [ replyFrame Command.ReadFilters 0x02uy [||] ]
+                    ]
+            )
+
+        let! r = Reader(s).ReadAllAsync(false, ct)
+
+        test
+            <@
+                r.FiltersRead = BlockRead.Refused
+                && r.FiltersNeedMasterMode
+                && not r.FirmwareRefusesFilters
+            @>
     }
 
 [<Fact>]

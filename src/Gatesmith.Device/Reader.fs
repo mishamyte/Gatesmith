@@ -29,27 +29,32 @@ type ReadResult =
         /// Status of the 2A reply, for technical details; null when 2A was not sent (Z-2 desktop readers).
         ParamsStatus: Nullable<byte>
         Params: ParamBlock | null
-        /// 2B is part of the original's read here (models 1/2/15/16 in protected mode); false for a probe, and for the
-        /// CP-Z-2 MF-I's read (`Capabilities.AlsoReadsFilters`).
-        FiltersReadByDefault: bool
         FiltersRead: BlockRead
         /// Status of the 2B reply, for technical details; null when 2B was not sent or not answered.
         FiltersStatus: Nullable<byte>
         Filters: FilterBlock | null
     }
 
+    /// The settings read put the reader in protected mode, where the filters are asked for.
+    member r.InProtectedMode =
+        match r.Params with
+        | null -> false
+        | p -> p.IsProtected
+
+    /// 2B is part of the original's read here (models 1/2/15/16 in protected mode); false for a probe, and for the
+    /// CP-Z-2 MF-I's read (`Capabilities.AlsoReadsFilters`).
+    member r.FiltersReadByDefault = r.Capabilities.ReadsFilters && r.InProtectedMode
+
     /// A CP-Z-2 MF-I refused 2B in its read, in protected mode: its firmware does not give its filters. 1.6.5 refuses
     /// them in master mode too, and refuses automatic setup there as well (SPEC §8 row 23, TESTPLAN L5/L6); 1.6.13
     /// and newer give them (row 24). A probe outside protected mode proves nothing.
     member r.FirmwareRefusesFilters =
         r.Capabilities.AlsoReadsFilters
+        && r.InProtectedMode
         && r.FiltersRead = BlockRead.Refused
-        && (match r.Params with
-            | null -> false
-            | p -> p.IsProtected)
 
-    /// The original's own read asked for the filters (models 1, 2, 15 and 16 in protected mode) and was refused: the
-    /// original asks for master mode then (B §1, §2).
+    /// The original's own read (`FiltersReadByDefault`) asked for the filters and was refused: the original asks for
+    /// master mode then (B §1).
     member r.FiltersNeedMasterMode =
         r.FiltersReadByDefault && r.FiltersRead = BlockRead.Refused
 
@@ -380,7 +385,6 @@ type Reader(session: Session) =
                     ParamsRead = paramsRead
                     ParamsStatus = paramsStatus
                     Params = block
-                    FiltersReadByDefault = filtersByDefault
                     FiltersRead = filtersRead
                     FiltersStatus = filtersStatus
                     Filters = filters

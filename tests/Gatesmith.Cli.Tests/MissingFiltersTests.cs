@@ -14,7 +14,8 @@ public class MissingFiltersTests
     {
         var r = Refused(Devices.Cpz2Old, Protected);
 
-        (r.FirmwareRefusesFilters, r.FiltersNeedMasterMode).ShouldBe((true, false));
+        r.FirmwareRefusesFilters.ShouldBeTrue();
+        r.FiltersNeedMasterMode.ShouldBeFalse();
         Commands.MissingFilters(r).ShouldStartWith("refused by this firmware");
     }
 
@@ -24,19 +25,24 @@ public class MissingFiltersTests
     {
         var r = Refused(Devices.Matrix2, Protected);
 
-        (r.FirmwareRefusesFilters, r.FiltersNeedMasterMode).ShouldBe((false, true));
+        r.FirmwareRefusesFilters.ShouldBeFalse();
+        r.FiltersNeedMasterMode.ShouldBeTrue();
         Commands.MissingFilters(r).ShouldBe("refused: enter master mode and read again");
     }
 
-    /// <summary>A probe outside protected mode proves nothing about the firmware.</summary>
+    /// <summary>A probe outside protected mode proves nothing, nor sends to master mode a model whose own read would
+    /// not ask for the filters.</summary>
     [Theory]
-    [InlineData("00 00 00 00 A7")]
-    [InlineData("02 00 00 00 A5")]
-    public void A_refused_probe_blames_neither_the_firmware_nor_master_mode(string parameters)
+    [InlineData(false, "00 00 00 00 A7")]
+    [InlineData(false, "02 00 00 00 A5")]
+    [InlineData(true, "00 00 00 00 A7")]
+    [InlineData(true, "02 00 00 00 A5")]
+    public void A_refused_probe_blames_neither_the_firmware_nor_master_mode(bool matrix2, string parameters)
     {
-        var r = Refused(Devices.Cpz2Old, parameters);
+        var r = Refused(matrix2 ? Devices.Matrix2 : Devices.Cpz2Old, parameters);
 
-        (r.FirmwareRefusesFilters, r.FiltersNeedMasterMode).ShouldBe((false, false));
+        r.FirmwareRefusesFilters.ShouldBeFalse();
+        r.FiltersNeedMasterMode.ShouldBeFalse();
         Commands.MissingFilters(r).ShouldBe("refused: this reader may not give them, or not in this mode");
     }
 
@@ -49,20 +55,14 @@ public class MissingFiltersTests
         bool accepted, bool firmwareRefuses, string says) =>
         FilterCommands.AutoSetReply(accepted, firmwareRefuses).ShouldBe(says);
 
-    /// <summary>A read whose 2B was refused, asked as the read's rules ask it.</summary>
-    private static ReadResult Refused(DeviceInfo device, string parameters)
-    {
-        var caps = CapabilitiesModule.Of(device);
-        var block = Devices.Block(parameters);
-        return new ReadResult(
-            device,
-            caps,
-            BlockRead.Read,
-            0x55,
-            block,
-            caps.ReadsFilters && block.IsProtected,
-            BlockRead.Refused,
-            0x02,
-            null);
-    }
+    /// <summary>A read whose 2B was refused.</summary>
+    private static ReadResult Refused(DeviceInfo device, string parameters) => new(
+        device,
+        CapabilitiesModule.Of(device),
+        BlockRead.Read,
+        0x55,
+        Devices.Block(parameters),
+        BlockRead.Refused,
+        0x02,
+        null);
 }
