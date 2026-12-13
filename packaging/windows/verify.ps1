@@ -47,7 +47,8 @@ $setup = Join-Path $Artifacts 'gatesmith-win-x64-setup.exe'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{4576C031-A443-4C8C-8BD7-640CDD1AAA99}_is1'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Gatesmith.lnk'
 $data = Join-Path $env:LOCALAPPDATA 'Gatesmith'
-$savedPath = Join-Path ([IO.Path]::GetTempPath()) 'gatesmith-check-path.xml'
+$temp = [IO.Path]::GetTempPath()
+$savedPath = Join-Path $temp 'gatesmith-check-path.xml'
 
 # The user's PATH as stored, %VARIABLES% unexpanded, and its registry type.
 function Get-UserPath {
@@ -85,13 +86,14 @@ function New-Log([string] $Name) {
 function Install-Gatesmith($Tasks, [int] $Expect = 0) {
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$folder`"", "/LOG=`"$(New-Log setup)`"")
     if ($null -ne $Tasks) { $arguments += "/TASKS=`"$Tasks`"" }
-    $process = Start-Process $setup -Wait -PassThru -ArgumentList $arguments
+    $process = Start-Process (Get-Literal $setup) -Wait -PassThru -ArgumentList $arguments
     if ($process.ExitCode -ne $Expect) { throw "Setup exited with $($process.ExitCode), not $Expect" }
 }
 
 # Runs the uninstaller and waits for it: it finishes from a copy of itself in the temporary folder.
 function Uninstall-Gatesmith {
-    $process = Start-Process (Join-Path $folder 'unins000.exe') -Wait -PassThru -ArgumentList @('/VERYSILENT',
+    $uninstaller = Get-Literal (Join-Path $folder 'unins000.exe')
+    $process = Start-Process $uninstaller -Wait -PassThru -ArgumentList @('/VERYSILENT',
         '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$(New-Log uninstall)`"")
     if ($process.ExitCode -ne 0) { throw "Uninstall exited with $($process.ExitCode)" }
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
@@ -104,7 +106,7 @@ function Uninstall-Gatesmith {
 # the failure).
 function Test-App {
     $started = Get-Date
-    $app = Start-Process $appExe -PassThru
+    $app = Start-Process (Get-Literal $appExe) -PassThru
     $null = $app.Handle # Windows PowerShell gives the exit code only to a process whose handle was read
     try {
         $deadline = $started.AddSeconds(60)
@@ -127,7 +129,7 @@ function Test-App {
             if (-not $app.WaitForExit(10000)) { $problem += "Could not stop the app (process $($app.Id))." }
         }
     }
-    $folders = @($data, (Join-Path ([IO.Path]::GetTempPath()) 'Gatesmith')) | Where-Object { Test-Path -LiteralPath $_ }
+    $folders = @($data, (Join-Path $temp 'Gatesmith')) | Where-Object { Test-Path -LiteralPath $_ }
     foreach ($crash in @(Get-ChildItem -LiteralPath $folders -Filter 'crash-*.txt' |
             Where-Object { $_.LastWriteTime -ge $started })) {
         $problem += "It wrote $($crash.FullName):`n$(Get-Content -Raw -LiteralPath $crash.FullName)"
@@ -137,13 +139,17 @@ function Test-App {
 
 function Assert([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message } }
 
+# Start-Process and & take a path as a wildcard pattern: escaped, a [ or ] in it runs that file, not another or none.
+function Get-Literal([string] $Path) { return [WildcardPattern]::Escape($Path) }
+
 # Removes a file or folder the check made, if it is there, and warns if it cannot.
 function Remove-Made([string] $Path) {
     try { if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force } }
     catch { Write-Warning "Could not remove $Path, which the check made: $_" }
 }
 
-# ErrorAction: Windows PowerShell's Get-FileHash, a module function, ignores the script's ErrorActionPreference.
+# ErrorAction: Windows PowerShell's Get-FileHash, a module function, ignores the script's ErrorActionPreference when the
+# script is run from a prompt, and two missing files would compare equal.
 function Get-Hash([string] $Path) { return (Get-FileHash -LiteralPath $Path -ErrorAction Stop).Hash }
 
 function Get-ZipEntries([string] $Zip) {
@@ -152,11 +158,8 @@ function Get-ZipEntries([string] $Zip) {
 }
 
 if (Test-Path $key) { throw 'Gatesmith is installed on this machine: uninstall it before checking the setup.' }
-# Start-Process and & take a path as a wildcard pattern, so with a [ or ] in it they would run another file, or none.
-Assert ("$Artifacts$([IO.Path]::GetTempPath())" -notmatch '[\[\]]') ("The check cannot run from a path with [ or ]: " +
-    "$Artifacts, or the temporary folder (set TMP to another).")
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$folder = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
+$folder = Join-Path $temp ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
 $appExe = Join-Path $folder 'Gatesmith.exe'
 $cliFolder = Join-Path $folder 'cli'
 $cliExe = Join-Path $cliFolder 'gatesmith.exe'
@@ -178,8 +181,8 @@ catch {
 finally { Remove-Made $saving }
 $madeData = $false
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
-$unpacked = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
-$logs = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-check-logs-' + [guid]::NewGuid().ToString('N'))
+$unpacked = Join-Path $temp ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
+$logs = Join-Path $temp ('gatesmith-check-logs-' + [guid]::NewGuid().ToString('N'))
 $runs = 0
 $lastLog = $null
 $passed = $false
@@ -222,7 +225,7 @@ try {
     Assert (-not $Version -or $appVersion -eq $Version) "The app is $appVersion, not $Version"
     Assert (Test-Path -LiteralPath $shortcut) 'No Start menu shortcut'
     Assert (Test-CliOnPath) 'The CLI folder is not on PATH'
-    & $cliExe --help | Out-Null
+    & (Get-Literal $cliExe) --help | Out-Null
     Assert ($LASTEXITCODE -eq 0) "The installed CLI exited with $LASTEXITCODE"
     if ($StartApp) { Test-App }
 

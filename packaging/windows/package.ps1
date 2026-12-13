@@ -22,8 +22,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 
+# & takes a path as a wildcard pattern: escaped, a [ or ] in it runs that file.
 function Invoke-Tool([string] $File, [string[]] $Arguments) {
-    & $File @Arguments
+    & ([WildcardPattern]::Escape($File)) @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$File exited with $LASTEXITCODE" }
 }
 
