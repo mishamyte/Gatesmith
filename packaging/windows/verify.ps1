@@ -86,14 +86,13 @@ function New-Log([string] $Name) {
 function Install-Gatesmith($Tasks, [int] $Expect = 0) {
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$folder`"", "/LOG=`"$(New-Log setup)`"")
     if ($null -ne $Tasks) { $arguments += "/TASKS=`"$Tasks`"" }
-    $process = Start-Process (Get-Literal $setup) -Wait -PassThru -ArgumentList $arguments
+    $process = Start-Process $setup -Wait -PassThru -ArgumentList $arguments
     if ($process.ExitCode -ne $Expect) { throw "Setup exited with $($process.ExitCode), not $Expect" }
 }
 
 # Runs the uninstaller and waits for it: it finishes from a copy of itself in the temporary folder.
 function Uninstall-Gatesmith {
-    $uninstaller = Get-Literal (Join-Path $folder 'unins000.exe')
-    $process = Start-Process $uninstaller -Wait -PassThru -ArgumentList @('/VERYSILENT',
+    $process = Start-Process (Join-Path $folder 'unins000.exe') -Wait -PassThru -ArgumentList @('/VERYSILENT',
         '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$(New-Log uninstall)`"")
     if ($process.ExitCode -ne 0) { throw "Uninstall exited with $($process.ExitCode)" }
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
@@ -106,7 +105,7 @@ function Uninstall-Gatesmith {
 # the failure).
 function Test-App {
     $started = Get-Date
-    $app = Start-Process (Get-Literal $appExe) -PassThru
+    $app = Start-Process $appExe -PassThru
     $null = $app.Handle # Windows PowerShell gives the exit code only to a process whose handle was read
     try {
         $deadline = $started.AddSeconds(60)
@@ -139,9 +138,6 @@ function Test-App {
 
 function Assert([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message } }
 
-# Start-Process and & take a path as a wildcard pattern: escaped, a [ or ] in it runs that file, not another or none.
-function Get-Literal([string] $Path) { return [WildcardPattern]::Escape($Path) }
-
 # Removes a file or folder the check made, if it is there, and warns if it cannot.
 function Remove-Made([string] $Path) {
     try { if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force } }
@@ -158,6 +154,11 @@ function Get-ZipEntries([string] $Zip) {
 }
 
 if (Test-Path $key) { throw 'Gatesmith is installed on this machine: uninstall it before checking the setup.' }
+# Start-Process and & take a path as a wildcard pattern, and only Windows PowerShell undoes an escaped one: with a [
+# or ] in it they would run another file, or none.
+foreach ($path in $Artifacts, $temp) {
+    Assert ($path -notmatch '[\[\]]') "Cannot check from ${path}: it has [ or ] (the temporary folder: set TMP)."
+}
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $folder = Join-Path $temp ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
 $appExe = Join-Path $folder 'Gatesmith.exe'
@@ -225,7 +226,7 @@ try {
     Assert (-not $Version -or $appVersion -eq $Version) "The app is $appVersion, not $Version"
     Assert (Test-Path -LiteralPath $shortcut) 'No Start menu shortcut'
     Assert (Test-CliOnPath) 'The CLI folder is not on PATH'
-    & (Get-Literal $cliExe) --help | Out-Null
+    & $cliExe --help | Out-Null
     Assert ($LASTEXITCODE -eq 0) "The installed CLI exited with $LASTEXITCODE"
     if ($StartApp) { Test-App }
 

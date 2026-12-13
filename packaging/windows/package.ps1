@@ -22,9 +22,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 
-# & takes a path as a wildcard pattern: escaped, a [ or ] in it runs that file.
 function Invoke-Tool([string] $File, [string[]] $Arguments) {
-    & ([WildcardPattern]::Escape($File)) @Arguments
+    & $File @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$File exited with $LASTEXITCODE" }
 }
 
@@ -62,6 +61,8 @@ if (-not $Iscc) {
         Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
     if (-not $Iscc) { throw 'Inno Setup 6 not found: install it, or pass -Iscc.' }
 }
+# & takes a path as a wildcard pattern: with a [ or ] in it, it would run another file, or none.
+if ($Iscc -match '[\[\]]') { throw "Cannot run $Iscc, which has [ or ]: pass -Iscc a path without them." }
 
 $version = (& dotnet msbuild (Join-Path $root 'src\Gatesmith.Cli\Gatesmith.Cli.csproj') -getProperty:Version).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $version) { throw 'Could not read the version.' }
