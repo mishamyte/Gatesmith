@@ -143,17 +143,21 @@ function Get-ZipEntries([string] $Zip) {
 }
 
 if (Test-Path $key) { throw 'Gatesmith is installed on this machine: uninstall it before checking the setup.' }
-if (Test-Path $savedPath) {
-    throw ("Another check is running, or one was cut short, so the user's PATH may not be as it was. It is saved in " +
-        "$savedPath (Import-Clixml gives its Value and Kind). If the file stays once no check runs, put PATH back " +
-        'and delete the file.')
-}
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-install-' + [guid]::NewGuid().ToString('N'))
 $cliFolder = Join-Path $folder 'cli'
 $userPath = Get-UserPath
-# NoClobber: fails if another check saved its PATH since the test above.
-$userPath | Export-Clixml -LiteralPath $savedPath -NoClobber
+# Written whole under another name, then moved, which fails where a file is: so the saved PATH is never half
+# written, and never another check's.
+$saving = "$savedPath.$([guid]::NewGuid().ToString('N'))"
+try { $userPath | Export-Clixml -LiteralPath $saving; [IO.File]::Move($saving, $savedPath) }
+catch {
+    $failure = $_.Exception.GetBaseException().Message.Trim()
+    Remove-Item -LiteralPath $saving -ErrorAction Ignore
+    throw ("Could not save the user's PATH as $savedPath ($failure). If that file is there, another check runs, or " +
+        'one ended without putting PATH back, so PATH may not be as it was: Import-Clixml gives its Value and Kind. ' +
+        'If the file stays once no check runs, put PATH back and delete the file.')
+}
 $hadData = Test-Path $data
 $marker = Join-Path $data ('gatesmith-check-' + [guid]::NewGuid().ToString('N'))
 $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('gatesmith-zips-' + [guid]::NewGuid().ToString('N'))
