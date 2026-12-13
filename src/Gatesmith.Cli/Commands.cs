@@ -8,6 +8,14 @@ using Gatesmith.Transport.Serial;
 /// <summary>The CLI commands. Each prints a report and returns an exit code.</summary>
 public static class Commands
 {
+    /// <summary>
+    /// The width of a row's label under a heading: the longest caption of a setting or a filter, so every list of
+    /// fields and changes lines up, whatever it holds.
+    /// </summary>
+    internal static readonly int FieldWidth = Enum.GetValues<ParamField>().Select(ParamFields.Caption)
+        .Concat(FilterFields.All.Select(FilterFields.Caption))
+        .Max(c => c.Length);
+
     private static readonly string[] Interfaces = ["Auto", "One TM", "UART / RS-485", "Wiegand"];
     private static readonly string[] CodeTypes = ["Direct transmission", "RdAll", "7UID -> 6UID", "7UID reverse"];
 
@@ -545,9 +553,9 @@ public static class Commands
 
     internal static void Row(string label, string text) => Console.WriteLine($"{label,-9} {text}");
 
-    /// <summary>A row under a heading; a list whose captions run past the usual column gives its own width.</summary>
-    internal static void Field(string label, string text, int width = 18) =>
-        Console.WriteLine($"  {label.PadRight(width)} {text}");
+    /// <summary>A row under a heading, its label padded to <see cref="FieldWidth"/>.</summary>
+    internal static void Field(string label, string text) =>
+        Console.WriteLine($"  {label.PadRight(FieldWidth)} {text}");
 
     internal static void TechRow(string label, string text)
     {

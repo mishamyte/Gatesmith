@@ -60,7 +60,7 @@ public static class ArchiveCommands
             foreach (var c in step.Changes)
             {
                 var change = result ? $"expected {c.Before}, holds {c.After}" : $"{c.Before} -> {c.After}";
-                Console.WriteLine($"            {c.Field,-18} {change}");
+                Console.WriteLine($"            {c.Field.PadRight(Commands.FieldWidth)} {change}");
             }
 
             if (Technical && step.Technical.Length > 0)

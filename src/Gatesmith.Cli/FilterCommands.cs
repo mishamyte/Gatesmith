@@ -298,12 +298,11 @@ public static class FilterCommands
         var card = FilterEdits.Card(options.Edits);
         var holds = FilterWrite.CardResult(card);
         Row("Card", "a parameters card: the Z-2 writes these switches on the next key card made with its Object card");
-        var width = FilterFields.OnCard.Max(f => FilterFields.Caption(f).Length);
         foreach (var f in FilterFields.OnCard)
         {
             var note = holds.Get(f) == FilterSet.Default.Get(f) ? string.Empty : "   (not the factory setting)";
             var needs = FilterWrite.CardAllows(card, f) ? string.Empty : "   (needs OTP 2)";
-            Field(FilterFields.Caption(f), $"{OnOff(holds.Get(f))}{needs}{note}", width);
+            Field(FilterFields.Caption(f), $"{OnOff(holds.Get(f))}{needs}{note}");
         }
 
         TechRow("Codes", Hex.Format(FilterWrite.CardCodes(card)));
