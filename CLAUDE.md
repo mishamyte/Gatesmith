@@ -21,6 +21,7 @@ dotnet test Gatesmith.slnx
 dotnet test tests/Gatesmith.Protocol.Tests --filter "FullyQualifiedName~Capture"   # one class
 dotnet run --project src/Gatesmith.Cli -- read                                     # needs a reader on COM
 dotnet run --project src/Gatesmith.Desktop                                         # the app
+dotnet publish src/Gatesmith.Desktop -c Release -r win-x64                         # native app (Native AOT)
 dotnet publish src/Gatesmith.Android -c Release                                    # APK, signed with the debug key
 dotnet publish src/Gatesmith.Android -c Release -r android-arm64                   # phones only, half the size
 dotnet tool restore && dotnet fantomas src tests                                    # format F#
@@ -219,5 +220,9 @@ it in the shell or the user environment before `dotnet build` or `dotnet test`.
 - C#: StyleCop.Analyzers.Unstable, rules in `.editorconfig`; one type per file.
 - F#: Fantomas (aligned brackets, 120 columns), formatted by the Husky pre-commit hook.
 - LF line endings (`.gitattributes`), 4-space indent, BOM-less UTF-8.
+- The desktop app is published with Native AOT, so every library it ships is `IsAotCompatible` and its trim warnings
+  are errors: no reflection (bindings are compiled, `{l:Tr}` too), and the uk and ru string tables are compiled into
+  the exe (`Gatesmith.Desktop.csproj`). Check a change that might reflect in the published app, not only in tests,
+  which run on the JIT.
 - Semantic Versioning 2.0.0 for the app, the CLI and the APK, tagged `vMAJOR.MINOR.PATCH`: the version is `<Version>` in
   `Directory.Build.props` (no MinVer, no FAKE), which says what bumps what; the APK's version code is made from it.

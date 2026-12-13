@@ -3,6 +3,8 @@
     <PropertyGroup>
         <RootNamespace>Gatesmith.App</RootNamespace>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <!-- The desktop app is compiled natively (Native AOT): the analyzers refuse reflection it would lose. -->
+        <IsAotCompatible>true</IsAotCompatible>
         <!-- English is in Strings.resx itself; uk and ru are satellite assemblies. -->
         <NeutralLanguage>en</NeutralLanguage>
     </PropertyGroup>

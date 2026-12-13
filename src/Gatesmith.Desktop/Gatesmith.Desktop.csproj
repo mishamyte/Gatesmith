@@ -7,6 +7,12 @@
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <!-- The logo, as the window shows it (Views/MainWindow.axaml). -->
         <ApplicationIcon>..\Gatesmith.App\Assets\gatesmith.ico</ApplicationIcon>
+        <!-- Published as native code: no .NET to install, and it starts at once. -->
+        <PublishAot>true</PublishAot>
+        <!-- Each trim warning on its own rather than one per assembly, so that one can be let through: FSharp.Core's
+             IL2091 on the Lazy of Seq.init, made from a function, never by the constructor the warning is about. -->
+        <TrimmerSingleWarn>false</TrimmerSingleWarn>
+        <NoWarn>$(NoWarn);IL2091</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
@@ -17,5 +23,18 @@
         <ProjectReference Include="..\Gatesmith.App\Gatesmith.App.csproj"/>
         <ProjectReference Include="..\Gatesmith.Transport.Serial\Gatesmith.Transport.Serial.csproj"/>
     </ItemGroup>
+
+    <!-- The native compiler embeds the translations of NuGet packages and of this project, not those of a referenced
+         project: Gatesmith.App's uk and ru would stay files beside the app, which a native app cannot load, so it would
+         show English whatever the language. -->
+    <Target Name="EmbedReferencedTranslations" BeforeTargets="ComputeIlcCompileInputs"
+            Condition="'$(PublishAot)' == 'true'">
+        <ItemGroup>
+            <_NotFromPackages Include="@(ResolvedFileToPublish)"
+                              Condition="'%(ResolvedFileToPublish.AssetType)' != 'resources'"/>
+            <IlcSatelliteAssembly Include="@(_NotFromPackages)"
+                                  Condition="$([System.String]::Copy('%(Filename)').EndsWith('.resources'))"/>
+        </ItemGroup>
+    </Target>
 
 </Project>
