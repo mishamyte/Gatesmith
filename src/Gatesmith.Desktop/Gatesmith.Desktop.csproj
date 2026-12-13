@@ -9,10 +9,6 @@
         <ApplicationIcon>..\Gatesmith.App\Assets\gatesmith.ico</ApplicationIcon>
         <!-- Published as native code: no .NET to install, and it starts at once. -->
         <PublishAot>true</PublishAot>
-        <!-- Each trim warning on its own rather than one per assembly, so that one can be let through: FSharp.Core's
-             IL2091 on the Lazy of Seq.init, made from a function, never by the constructor the warning is about. -->
-        <TrimmerSingleWarn>false</TrimmerSingleWarn>
-        <NoWarn>$(NoWarn);IL2091</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

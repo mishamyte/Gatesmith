@@ -5,6 +5,8 @@
         <RootNamespace>Gatesmith.Cli</RootNamespace>
         <AssemblyName>gatesmith</AssemblyName>
         <InvariantGlobalization>true</InvariantGlobalization>
+        <!-- Published as native code: one file, no .NET to install. -->
+        <PublishAot>true</PublishAot>
     </PropertyGroup>
 
     <ItemGroup>
