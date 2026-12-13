@@ -9,8 +9,8 @@ using Gatesmith.Transport.Serial;
 public static class Commands
 {
     /// <summary>
-    /// The width of a row's label under a heading: the longest caption of a setting or a filter, so every list of
-    /// fields and changes lines up, whatever it holds.
+    /// The width of a row's label under a heading: the longest caption of a parameter field or a filter switch, so
+    /// every list of fields and changes lines up. A label that is not a caption must stay within it.
     /// </summary>
     internal static readonly int FieldWidth = Enum.GetValues<ParamField>().Select(ParamFields.Caption)
         .Concat(FilterFields.All.Select(FilterFields.Caption))

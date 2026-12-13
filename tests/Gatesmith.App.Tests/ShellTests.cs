@@ -769,41 +769,29 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             palette.RegionColor.ShouldBe(Token(app, "Gs.Bg", variant));
             palette.BaseHigh.ShouldBe(Token(app, "Gs.Text", variant));
             palette.ChromeWhite.ShouldBe(Token(app, "Gs.OnAccent", variant));
-
-            // What Fluent draws on the accent takes ChromeWhite: checked here, as an Avalonia update may change it.
-            string[] onAccent =
-            [
-                "ToggleSwitchKnobFillOn", "ToggleSwitchKnobFillOnPointerOver", "ToggleSwitchKnobFillOnPressed",
-                "RadioButtonCheckGlyphFill", "RadioButtonCheckGlyphFillPointerOver", "RadioButtonCheckGlyphFillPressed",
-            ];
-            foreach (var key in onAccent)
-            {
-                Token(app, key, variant).ShouldBe(Token(app, "Gs.OnAccent", variant), key);
-            }
-
-            // The knob sits on the switch's fill, the accent.
-            Token(app, "ToggleSwitchFillOn", variant).ShouldBe(Token(app, "Gs.Accent", variant));
         }
     });
 
     [Fact]
     public Task In_the_dark_theme_marks_and_selected_text_on_the_accent_take_its_text_colour() => Run(temp =>
     {
-        var (window, vm) = Open(temp);
+        var (window, _) = Open(temp);
         ShowPreferences(window);
-        vm.Preferences.ThemeChoices[2].Pick();
+        var dark = Radio(window, "Dark");
+        Click(window, dark);
         var toggle = Technical(window);
         Click(window, toggle);
+        window.MouseMove(new Point(1, 1));
         Dispatch();
 
-        // In the light theme Gs.OnAccent is Fluent's own white, so only the dark theme tells them apart.
+        // Fluent's knob and dot are white, as Gs.OnAccent is in the light theme, so the dark theme checks them.
         window.ActualThemeVariant.ShouldBe(ThemeVariant.Dark);
         toggle.IsChecked.ShouldBe(true);
         var onAccent = Token(window, "Gs.OnAccent", ThemeVariant.Dark);
-        ColorOf(Part<Avalonia.Controls.Shapes.Shape>(toggle, "SwitchKnobOn").Fill).ShouldBe(onAccent);
-        var dark = window.GetVisualDescendants().OfType<RadioButton>()
-            .Single(r => r.GroupName == "theme" && r.IsChecked == true);
-        ColorOf(Part<Avalonia.Controls.Shapes.Shape>(dark, "CheckGlyph").Fill).ShouldBe(onAccent);
+        var accent = Token(window, "Gs.Accent", ThemeVariant.Dark);
+        ColorOf(Named<Border>(toggle, "SwitchKnobBounds").Background).ShouldBe(accent);
+        ColorOf(Named<Avalonia.Controls.Shapes.Ellipse>(toggle, "SwitchKnobOn").Fill).ShouldBe(onAccent);
+        ColorOf(Named<Avalonia.Controls.Shapes.Ellipse>(dark, "CheckGlyph").Fill).ShouldBe(onAccent);
         ColorOf(Named<SelectableTextBlock>(window, "LogFolder").SelectionForegroundBrush).ShouldBe(onAccent);
     });
 

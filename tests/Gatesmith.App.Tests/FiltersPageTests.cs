@@ -52,7 +52,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task A_desktop_reader_makes_a_parameters_card_reviewed_then_sent_once() => Run(temp =>
     {
-        var (window, vm, ports) = Connect(temp, new SimReader(SimReader.Z2));
+        var (window, _, ports) = Connect(temp, new SimReader(SimReader.Z2));
         ShowFilters(window);
         var rows = Named<ItemsControl>(window, "CardRows");
 
@@ -71,9 +71,6 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Dispatch();
         Texts(rows).ShouldContain("factory: On");
         Texts(Named<PendingBar>(window, "CardPending")).ShouldContain("Not at the factory setting: OTP 1, MF3.");
-        vm.Preferences.ThemeChoices[2].Pick();
-        Snapshot(window, "Dark-English-filters-card-edited");
-        vm.Preferences.ThemeChoices[1].Pick();
         Click(window, CardBar(window, "Review"));
 
         var review = Named<ReviewCard>(window, "CardReviewCard");

@@ -235,6 +235,22 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         Selected(window, "Protocol").ShouldBe("Factory settings");
     });
 
+    /// <summary>Selected digits in the open time stay readable: the selection is the accent, as is the text.</summary>
+    [Fact]
+    public Task Selected_digits_in_the_open_time_take_the_accents_text_colour() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp, new SimReader("01 00 01 0F", "01 00 02 00 00 0A 00 00 00"));
+        ShowSettings(window);
+        foreach (var (choice, variant) in new[] { (1, ThemeVariant.Light), (2, ThemeVariant.Dark) })
+        {
+            vm.Preferences.ThemeChoices[choice].Pick();
+            Dispatcher.UIThread.RunJobs();
+            window.ActualThemeVariant.ShouldBe(variant);
+            var text = Named<TextPresenter>(Number(window, "Open time"), "PART_TextPresenter");
+            ColorOf(text.SelectionForegroundBrush).ShouldBe(Token(window, "Gs.OnAccent", variant));
+        }
+    });
+
     /// <summary>A Matrix-III NFC with HID analysis on, which it does not show: every write turns it off.</summary>
     [Fact]
     public Task The_open_time_takes_steps_of_100_ms_and_the_review_shows_what_every_write_sets() => Run(temp =>
