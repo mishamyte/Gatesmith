@@ -6,8 +6,9 @@
         <OutputType>Exe</OutputType>
         <RootNamespace>Gatesmith.Android</RootNamespace>
 
-        <!-- A placeholder until the project has a home: it cannot change once an APK is installed or published. -->
-        <ApplicationId>org.gatesmith.app</ApplicationId>
+        <!-- From the project's home, github.com/mishamyte/Gatesmith. It never changes: Android installs an update only
+             over an app with the same ID. -->
+        <ApplicationId>io.github.mishamyte.gatesmith</ApplicationId>
         <ApplicationTitle>Gatesmith</ApplicationTitle>
         <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
         <AndroidPackageFormat>apk</AndroidPackageFormat>
