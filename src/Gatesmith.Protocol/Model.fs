@@ -204,6 +204,11 @@ type Capabilities =
     /// filters of its own (a Z-2 of model 10 or 11, B §5.5).
     member c.MakesCards = c.FilterWrite = FilterWriteKind.OpCodes
 
+    /// Gatesmith installs firmware on the reader: the 8-bit family's bootloader (`Boot`, C §4). Models 10 and up (the
+    /// Z-2 desktop readers and the 32-bit family) take the newer one, not written yet, so `Rom.fit` finds a file for
+    /// one `NotYet`.
+    member c.UpdatesFirmware = c.BootMode = BootMode.Old
+
 [<RequireQualifiedAccess>]
 module Capabilities =
 

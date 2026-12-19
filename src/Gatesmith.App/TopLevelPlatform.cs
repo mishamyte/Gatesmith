@@ -1,5 +1,6 @@
 namespace Gatesmith.App;
 
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Gatesmith.App.Localization;
@@ -15,7 +16,22 @@ internal sealed class TopLevelPlatform(
 {
     public bool CanOpenFolders => !OperatingSystem.IsAndroid();
 
+    public bool NeedsDriver => OperatingSystem.IsWindows();
+
     public void ShowUpdate(UpdateNotice? notice, Action unguarded) => showUpdate?.Invoke(notice, unguarded);
+
+    public async Task<bool> OpenPageAsync(Uri page)
+    {
+        try
+        {
+            return topLevel() is { } top && await top.Launcher.LaunchUriAsync(page);
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            // No browser to start (no program for https links): the page says where to go instead.
+            return false;
+        }
+    }
 
     public async Task<bool> OpenFolderAsync(string folder)
     {

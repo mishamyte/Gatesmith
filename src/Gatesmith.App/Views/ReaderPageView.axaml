@@ -80,9 +80,9 @@
                         </Panel>
                     </c:HoldRow>
                     <c:HoldRow Name="FirmwareRow" Caption="{l:Tr Nav_Firmware}" Value="{Binding FirmwareVersion}"
-                               Detail="{l:Tr Reader_FirmwareFiles}">
+                               Detail="{Binding FirmwareDetail}">
                         <Button Name="UpdateFirmware" Content="{l:Tr Reader_Update}"
-                                Command="{Binding OpenFirmwareCommand}" IsVisible="{Binding CanChange}"/>
+                                Command="{Binding OpenFirmwareCommand}" IsVisible="{Binding CanUpdate}"/>
                     </c:HoldRow>
                 </StackPanel>
             </Border>
@@ -101,7 +101,8 @@
             </Border>
         </c:PairPanel>
 
-        <!-- No converter: what to plug in. The list updates by itself; Look again lists at once. -->
+        <!-- No converter: what to plug in, and on Windows where its driver is. The list updates by itself; Look again
+             lists at once. -->
         <Border Name="NoPorts" Classes="card" Padding="24" IsVisible="{Binding NoPorts}">
             <StackPanel Spacing="14">
                 <TextBlock Classes="h2" Text="{l:Tr Reader_NoPorts}"/>
@@ -109,6 +110,13 @@
                               ItemTemplate="{StaticResource HelpStepTemplate}"/>
                 <Button Name="LookAgain" Content="{l:Tr Reader_LookAgain}"
                         Command="{Binding LookAgainCommand}"/>
+                <StackPanel Name="Driver" Spacing="10" Margin="0,6,0,0" IsVisible="{Binding OffersDriver}">
+                    <TextBlock Classes="muted" Text="{l:Tr Reader_DriverHelp}" TextWrapping="Wrap"/>
+                    <Button Name="GetDriver" Content="{l:Tr Reader_GetDriver}"
+                            Command="{Binding OpenDriverPageCommand}"/>
+                    <SelectableTextBlock Name="DriverProblem" Classes="optional muted small"
+                                         Text="{Binding DriverProblem}" TextWrapping="Wrap"/>
+                </StackPanel>
             </StackPanel>
         </Border>
 

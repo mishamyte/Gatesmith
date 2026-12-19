@@ -64,6 +64,18 @@ public sealed partial class FirmwarePageViewModel : ConnectedPageViewModel
     /// <summary>Step 1: choosing a file and checking it.</summary>
     public bool IsChoosing => reader.Last is not null && !ShowsStages;
 
+    /// <summary>
+    /// Gatesmith does not update the reader read last (<see cref="Capabilities.UpdatesFirmware"/>), which its model
+    /// tells before any file is chosen: what the page says instead of its steps; null otherwise.
+    /// </summary>
+    public string? CannotUpdate => IsChoosing && reader.Last is { Device: { Model: not null } d } r
+        && !r.Capabilities.UpdatesFirmware
+            ? L.Format("Firmware_CannotUpdate", ReaderPageViewModel.ModelText(d))
+            : null;
+
+    /// <summary>The steps show, and step 1 offers a file: unless Gatesmith does not update this reader.</summary>
+    public bool ShowsSteps => CannotUpdate is null;
+
     /// <summary>Step 2: the update runs.</summary>
     public bool IsUpdating => stop is not null;
 

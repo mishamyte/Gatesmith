@@ -127,6 +127,13 @@ let ``a parameters card carries eleven switches: not the filter mode or the coun
         @>
 
 [<Fact>]
+let ``a parameters card lists its switches as the Filters page does`` () =
+    let inPageOrder =
+        FilterFields.all |> Array.filter (fun f -> Array.contains f FilterFields.onCard)
+
+    test <@ FilterFields.onCard = inPageOrder @>
+
+[<Fact>]
 let ``a reader keeps OTP 2 Plus off without OTP 2, whatever the card says (hardware)`` () =
     let card otp2 plus =
         { FilterSet.Default with

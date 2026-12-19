@@ -36,6 +36,7 @@ public sealed partial class MainViewModel : LocalizedObject
         ReaderNav = Nav(new ReaderPageViewModel(
             reader,
             preferences,
+            platform,
             () => Show(SettingsNav),
             () => Show(FiltersNav),
             ShowFirmwarePage,

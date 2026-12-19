@@ -9,6 +9,16 @@ public interface IPlatform
     /// <summary>Gets a value indicating whether a folder can be shown: not on Android (the app's is private).</summary>
     bool CanOpenFolders { get; }
 
+    /// <summary>
+    /// Gets a value indicating whether a converter needs a driver the user installs: on Windows, Iron Logic's. Linux's
+    /// kernel has one (the udev rule hands it the converters), and the Android app drives the converter itself.
+    /// </summary>
+    bool NeedsDriver { get; }
+
+    /// <summary>Opens <paramref name="page"/> in the browser.</summary>
+    /// <returns>False when the platform could not open it.</returns>
+    Task<bool> OpenPageAsync(Uri page);
+
     /// <summary>Shows <paramref name="folder"/> in the platform's file manager, creating it first.</summary>
     /// <returns>False when the platform could not show it.</returns>
     Task<bool> OpenFolderAsync(string folder);

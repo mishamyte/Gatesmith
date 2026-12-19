@@ -205,7 +205,7 @@
     <value>Like protected mode, with a key of your own instead of the one from an Iron Logic Object card.</value>
   </data>
   <data name="Settings_ModeNow" xml:space="preserve">
-    <value>Mode now: {0}. {1}</value>
+    <value>Mode now: {0}.</value>
   </data>
   <data name="Error_NoReply" xml:space="preserve">
     <value>The reader did not answer. Check its 12 V supply and the wiring to the converter.</value>
@@ -424,7 +424,22 @@
     <value>Leaves the parity bits out of the Wiegand code.</value>
   </data>
   <data name="Help_RestrictTm" xml:space="preserve">
-    <value>Makes the TM code the same size as the Wiegand code.</value>
+    <value>TM (Touch Memory) sends as many bytes as the Wiegand format, so a card gives the same code on both.</value>
+  </data>
+  <data name="Help_ReverseCode" xml:space="preserve">
+    <value>Sends the code's bytes in reverse order: 123 goes out as 321.</value>
+  </data>
+  <data name="Help_Lock" xml:space="preserve">
+    <value>In protected mode, a card that passes opens the lock through the DATA1 wire; DATA0 then sends the code as TM.</value>
+  </data>
+  <data name="Help_LockPolarity" xml:space="preserve">
+    <value>Off: DATA1 opens the lock by pulling to ground (up to 30 mA). On: by going to +5 V through 10 kΩ.</value>
+  </data>
+  <data name="Help_OpenTime" xml:space="preserve">
+    <value>How long DATA1 holds the lock open, in steps of 100 ms.</value>
+  </data>
+  <data name="Help_Bcc7Uid" xml:space="preserve">
+    <value>Converts the number the way a Z-5R (mod. 5000) controller expects it.</value>
   </data>
   <data name="Value_On" xml:space="preserve">
     <value>On</value>
@@ -434,6 +449,9 @@
   </data>
   <data name="Value_Ms" xml:space="preserve">
     <value>{0} ms</value>
+  </data>
+  <data name="Unit_Ms" xml:space="preserve">
+    <value>ms</value>
   </data>
   <data name="Value_Absent" xml:space="preserve">
     <value>absent</value>
@@ -900,6 +918,15 @@
   <data name="Reader_WireStep" xml:space="preserve">
     <value>Wire the reader to the Z-397 and power it.</value>
   </data>
+  <data name="Reader_DriverHelp" xml:space="preserve">
+    <value>Plugged in but still not found? Windows needs Iron Logic's driver for the converter. Its page is in Russian.</value>
+  </data>
+  <data name="Reader_GetDriver" xml:space="preserve">
+    <value>Open the driver page</value>
+  </data>
+  <data name="Reader_DriverNotOpened" xml:space="preserve">
+    <value>The browser did not open. The driver is on this page: {0}</value>
+  </data>
   <data name="Reader_Z397" xml:space="preserve">
     <value>Z-397 Guard converter</value>
   </data>
@@ -978,8 +1005,8 @@
   <data name="Reader_SwitchesOff" xml:space="preserve">
     <value>Every switch is off.</value>
   </data>
-  <data name="Reader_FiltersOnOff" xml:space="preserve">
-    <value>{0} on, {1} off</value>
+  <data name="Reader_FiltersCustom" xml:space="preserve">
+    <value>Custom: {0} of {1} on</value>
   </data>
   <data name="Reader_FiltersNotShown" xml:space="preserve">
     <value>Not shown</value>
@@ -995,6 +1022,9 @@
   </data>
   <data name="Reader_FirmwareFiles" xml:space="preserve">
     <value>Updates come as .rom files from Iron Logic.</value>
+  </data>
+  <data name="Reader_FirmwareNotYet" xml:space="preserve">
+    <value>Gatesmith can't update this reader yet.</value>
   </data>
   <data name="History_RestoreNotHere" xml:space="preserve">
     <value>Gatesmith cannot change this reader's settings, so it cannot set them back.</value>
@@ -1058,6 +1088,9 @@
   </data>
   <data name="Firmware_NotYetHelp" xml:space="preserve">
     <value>The file is for your reader, but this kind of firmware isn't supported yet.</value>
+  </data>
+  <data name="Firmware_CannotUpdate" xml:space="preserve">
+    <value>Gatesmith can't update the firmware of the {0} yet: this reader takes updates a newer way. Iron Logic's own configurator can update it.</value>
   </data>
   <data name="Firmware_Unknown" xml:space="preserve">
     <value>Gatesmith doesn't know which reader this file is for</value>

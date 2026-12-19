@@ -7,6 +7,15 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
 
     public bool CanOpenFolders { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether a converter needs a driver, as on Windows.</summary>
+    public bool NeedsDriver { get; set; } = true;
+
+    /// <summary>Gets the web pages the app asked the browser for.</summary>
+    public List<Uri> Pages { get; } = [];
+
+    /// <summary>Gets or sets a value indicating whether the browser does not open.</summary>
+    public bool PagesFail { get; set; }
+
     /// <summary>Gets or sets the path the save picker answers with; null cancels.</summary>
     public string? SaveTo { get; set; }
 
@@ -109,5 +118,11 @@ public sealed class FakePlatform(Func<string, Task<bool>>? open = null) : IPlatf
     {
         Opened.Add(folder);
         return open?.Invoke(folder) ?? Task.FromResult(true);
+    }
+
+    public Task<bool> OpenPageAsync(Uri page)
+    {
+        Pages.Add(page);
+        return Task.FromResult(!PagesFail);
     }
 }
