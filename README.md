@@ -105,9 +105,12 @@ dotnet tool restore && dotnet fantomas src tests    # format F#
 
 A Husky pre-commit hook formats staged F# files. It installs itself on restore; `HUSKY=0` turns it off.
 
-To release, set `<Version>` in `Directory.Build.props`, commit, and push the tag `v<Version>`: the Release workflow
-builds and checks every file and drafts a GitHub release, published by hand. `packaging/<os>/package.*` builds the
-files locally, and `verify.*` checks them (on Windows and Linux by installing them).
+Each change a user would notice gets a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
+
+To release, move those lines under the new version, set `<Version>` in `Directory.Build.props`, commit, and push the
+tag `v<Version>`: the Release workflow builds and checks every file and drafts a GitHub release, published by hand.
+`packaging/<os>/package.*` builds the files locally, and `verify.*` checks them (on Windows and Linux by installing
+them).
 
 Design and protocol notes live in the reverse-engineering workspace for now
 (`ARCHITECTURE.md`, `SPEC.md`, `spec/`, `TESTPLAN.md`).
