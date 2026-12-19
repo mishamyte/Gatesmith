@@ -7,9 +7,9 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// One line of a session's history: a step, or a write with how it ended (its Sent and Result steps together, or the
-/// backup saved for a write the record stopped before noting). Texts follow the language; the technical text (frames,
-/// status, port) shows only while technical details are on.
+/// One line of a session's history: a step, reads in a row that found the same, or a write with how it ended (its Sent
+/// and Result steps together, or the backup saved for a write the record stopped before noting). Texts follow the
+/// language; the technical text (frames, status, port) shows only while technical details are on.
 /// </summary>
 public sealed partial class HistoryRow : LocalizedObject
 {
@@ -72,6 +72,12 @@ public sealed partial class HistoryRow : LocalizedObject
     /// <summary>The ReaderRead step last before a write.</summary>
     internal SessionStep? ReaderStep { get; private init; }
 
+    /// <summary>The first ReaderRead step of a read's line, which may stand for several in a row.</summary>
+    internal SessionStep? Read { get; private init; }
+
+    /// <summary>How many reads in a row a read's line stands for: each found what the first did.</summary>
+    internal int Reads { get; private init; } = 1;
+
     /// <summary>A write's Sent step (null when only its result was recorded).</summary>
     internal SessionStep? Sent { get; private init; }
 
@@ -97,10 +103,10 @@ public sealed partial class HistoryRow : LocalizedObject
     private Action<HistoryRow>? OnRestore { get; init; }
 
     /// <summary>
-    /// Every step of <paramref name="record"/>, a write's Sent and Result as one line; or, with
-    /// <paramref name="writesOnly"/>, the writes alone. A write whose settings can be set back offers it through
-    /// <paramref name="restore"/>. While the session is <paramref name="writing"/>, a backup with nothing after it is
-    /// that write, not one left unfinished.
+    /// Every step of <paramref name="record"/>, a write's Sent and Result as one line and reads in a row that found the
+    /// same as one; or, with <paramref name="writesOnly"/>, the writes alone. A write whose settings can be set back
+    /// offers it through <paramref name="restore"/>. While the session is <paramref name="writing"/>, a backup with
+    /// nothing after it is that write, not one left unfinished.
     /// </summary>
     internal static List<HistoryRow> Of(
         SessionRecord record,
@@ -150,7 +156,18 @@ public sealed partial class HistoryRow : LocalizedObject
                         StepKind.Refused => (reader, null),
                         _ => (reader, backup),
                     };
-                    if (!writesOnly)
+                    if (writesOnly)
+                    {
+                        break;
+                    }
+
+                    // A read that found what the one before it found (Read again, a wait for master mode's) adds to
+                    // its line rather than a line of its own.
+                    if (rows is [.., { Read: { } first } line] && Same(first, step))
+                    {
+                        rows[^1] = Step(first, technical, (line.Reads + 1, step.Time));
+                    }
+                    else
                     {
                         rows.Add(Step(step, technical));
                     }
@@ -255,14 +272,14 @@ public sealed partial class HistoryRow : LocalizedObject
         };
     }
 
-    /// <summary>
-    /// The file of <paramref name="backup"/> in <paramref name="record"/>'s folder; null when it was recorded as
-    /// unreadable (copied in), or names anything but a backup file right in that folder.
-    /// </summary>
     /// <summary>The data a write's result step recorded as read back, or null when it read nothing back.</summary>
     private static byte[]? ReadBackOf(SessionStep? result) =>
         result is { } r ? RecordTexts.Data("read back", r.Technical) : null;
 
+    /// <summary>
+    /// The file of <paramref name="backup"/> in <paramref name="record"/>'s folder; null when it was recorded as
+    /// unreadable (copied in), or names anything but a backup file right in that folder.
+    /// </summary>
     private static string? BackupIn(SessionRecord record, SessionStep? backup) =>
         backup is { File: { Length: > 0 } file, Text.Length: 0 } && Path.GetFileName(file) == file
             && file.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
@@ -290,7 +307,12 @@ public sealed partial class HistoryRow : LocalizedObject
         };
     }
 
-    private static HistoryRow Step(SessionStep step, Func<bool> technical)
+    /// <summary>
+    /// The line of <paramref name="step"/>; a read's may stand for <paramref name="repeated"/> reads in a row that all
+    /// found the same, from <paramref name="step"/> to the last at the time given: it says how many and when that was.
+    /// </summary>
+    private static HistoryRow Step(
+        SessionStep step, Func<bool> technical, (int Reads, DateTimeOffset Last)? repeated = null)
     {
         var loc = Localizer.Instance;
         Func<string?> none = () => null;
@@ -300,7 +322,16 @@ public sealed partial class HistoryRow : LocalizedObject
                 "Event_Opened",
                 step.Text is "app" or "" ? none : () => loc.Format("Event_Command", step.Text),
                 step.Technical),
-            StepKind.ReaderRead => ("Event_Read", () => RecordTexts.Reader(step), step.Technical),
+            StepKind.ReaderRead => (
+                "Event_Read",
+                repeated is var (reads, last)
+                    ? () => loc.Format(
+                        "Event_ReadRepeated",
+                        RecordTexts.Reader(step),
+                        reads,
+                        last.ToLocalTime().ToString("T", loc.Culture))
+                    : () => RecordTexts.Reader(step),
+                step.Technical),
             StepKind.BackupSaved => (
                 "Event_Saved",
                 step.Text.Length > 0 ? () => loc["Event_SavedUnreadable"] : none,
@@ -314,8 +345,19 @@ public sealed partial class HistoryRow : LocalizedObject
                     new[] { step.ExitCode?.ToString(loc.Culture), step.Text }.Where(t => !string.IsNullOrEmpty(t)))),
             _ => ("Event_Imported", () => step.Text, string.Empty),
         };
-        return new HistoryRow(step.Time, () => loc[title], detail, none, text, technical);
+        return new HistoryRow(step.Time, () => loc[title], detail, none, text, technical)
+        {
+            Read = step.Kind == StepKind.ReaderRead ? step : null,
+            Reads = repeated?.Reads ?? 1,
+        };
     }
+
+    /// <summary>
+    /// Two reads found the same: the same reader, and the same answers recorded (28, and 2A and 2B where they came), so
+    /// a read that got the filters differs from one that did not.
+    /// </summary>
+    private static bool Same(SessionStep read, SessionStep next) =>
+        next.Kind == StepKind.ReaderRead && next.Reader == read.Reader && next.Technical == read.Technical;
 
     [RelayCommand]
     private Task RestoreAsync()

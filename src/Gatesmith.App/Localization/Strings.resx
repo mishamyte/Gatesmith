@@ -532,7 +532,19 @@
     <value>The filters were not read: Gatesmith asks for them only when the reader is in protected mode. Once it is, read it again.</value>
   </data>
   <data name="Filters_MasterMode" xml:space="preserve">
-    <value>The reader refused to give its filters. {0} Then read it again straight away. If it still refuses, this reader may not give its filters.</value>
+    <value>The reader gives its filters only in master mode (Iron Logic calls it service mode). Press Wait for master mode, then show the reader its Object card: Gatesmith reads it every few seconds and shows the filters as soon as they come.</value>
+  </data>
+  <data name="Filters_Wait" xml:space="preserve">
+    <value>Wait for master mode</value>
+  </data>
+  <data name="Filters_Waiting" xml:space="preserve">
+    <value>Gatesmith waits for master mode: show the reader its Object card. The filters show as soon as they come. {0} s left.</value>
+  </data>
+  <data name="Filters_StopWaiting" xml:space="preserve">
+    <value>Stop waiting</value>
+  </data>
+  <data name="Filters_WaitedOut" xml:space="preserve">
+    <value>The filters did not come in {0} seconds. Wait again, and show the reader its Object card while Gatesmith waits. If they still do not come, this reader may not give its filters.</value>
   </data>
   <data name="Filters_Unreadable" xml:space="preserve">
     <value>The reader answered, but Gatesmith could not find the filters in the reply. Read it again; if that does not help, this reader may give them in a form Gatesmith does not read.</value>
@@ -830,6 +842,9 @@
   </data>
   <data name="Event_Read" xml:space="preserve">
     <value>Reader read</value>
+  </data>
+  <data name="Event_ReadRepeated" xml:space="preserve">
+    <value>{0}, {1} times in a row (the last at {2})</value>
   </data>
   <data name="Event_Saved" xml:space="preserve">
     <value>Settings saved before a change</value>

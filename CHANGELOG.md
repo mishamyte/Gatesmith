@@ -20,6 +20,11 @@ on GitHub shows its version's section, and the development build the `[Unrelease
   describe them, and shows the open time in ms. The header gives just the mode; the Reader page explains it.
 - App: the Reader page sums up the filters as Factory settings, All off, or how many are on, as the Filters presets
   name them. A Z-2 parameters card lists its switches in the Filters page's order.
+- App: a reader that gives its filters only in master mode (Matrix-II and Matrix-III MF-I, Matrix-III NFC, CP-Z-3
+  NFC) no longer needs Read again within its 15 seconds: press Wait for master mode, show the reader its Object card,
+  and the Filters page reads it every few seconds for 30 seconds and shows the filters as soon as they come.
+- App: in a session's timeline in History, reads in a row that found the same are one line that says how many, so a
+  wait for master mode or repeated Read again no longer fills it.
 
 ## [0.1.0] - 2026-12-19
 

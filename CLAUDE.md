@@ -120,7 +120,10 @@ bash packaging/android/package.sh                                               
    parameters card), automatic setup in master mode (Start, or Enter), a parameters card on a Z-2
    (`ParametersCardViewModel`: from the factory settings, reviewed, sent by `ReaderService.MakeCardAsync` down the same
    path with no backup or read-back), or the filters as read (on and off badges); when none came, a note says why on
-   models 1, 2, 15 and 16 (protected mode, master mode, or reading again), and a card on a CP-Z-2 MF-I asked in
+   models 1, 2, 15 and 16 (protected mode, or reading again; refused, they come only in master mode, and Wait for
+   master mode waits for it: `FiltersPageViewModel.WaitTickAsync`, every second from `PortWatch`, reads every 3 s for
+   30 s while the page shows, and stops on Stop waiting, once they come, or when the reader is not the one, or not up
+   to date and answering), and a card on a CP-Z-2 MF-I asked in
    protected mode: read again, with automatic setup still offered, or, where the firmware refused them
    (`ReadResult.FirmwareRefusesFilters`), newer firmware and no automatic setup. The Firmware page checks a file against
    the reader read last (a reader Gatesmith does not update, `Capabilities.UpdatesFirmware`, is told so at once, and
@@ -139,23 +142,24 @@ bash packaging/android/package.sh                                               
    to the update (`MainViewModel.Back`, which on Preferences, at any time, goes back to the page shown before). History
    copies in the folders an older Gatesmith kept (`ImportLegacy`, as the CLI does) and reads the session store each time
    it is shown; the Reader page lists this run's last changes (`HistoryRow.ThisRun`). History shows: this run's writes
-   (`ReaderService.Sessions`), and the archive, a session opened as a timeline and exported as a zip; the record keeps
-   English text, which `RecordTexts` reads back into the app's words. Its restore stages the change back to a backup on
-   the Settings page (`StageRestore`), only for a reader of the backup's model and firmware, checked again on Go on, and
-   asks first unless the change's recorded read-back matches what the reader holds now. A change refuses while the last
-   read is stale. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light and dark, always `DynamicResource`). The
-   Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg`, `Gs.Text` and `Gs.OnAccent` (`ChromeWhite`: what
-   Fluent draws on the accent); `Styles.axaml` gives selected text `Gs.OnAccent` too, and a drop-down's picked option an
-   accent button's colours (`Gs.Accent`, `Gs.OnAccent`); on the faceplate a selection is `Gs.PlateText` with `Gs.Plate`
-   text. Every keyboard focus ring is `FocusRingTemplate` (`Templates.axaml`, `Gs.Accent` outside `Gs.OnAccent`), a
-   drop-down's too; a text box has none, its accent border marks focus. Text is `{l:Tr Key}` in views and
-   `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises its properties when the language changes), from
-   `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes live, on the UI thread, so no string but the name
-   "Gatesmith" goes into a view as a literal. Who owns a selection holds its state: `NavItem` and `Choice` ask their
-   owner and tell it when picked. Whatever a view calls synchronously only posts its work: a two-way binding's setter
-   calls `FromView.Apply`, and a command is async. Avalonia drops what a binding's setter or getter throws, and UI
-   Automation what its call throws, while an error in a dispatcher job or an async command reaches the crash handler
-   (`ViewModelTests` checks setters and commands). Getters must not throw.
+   (`ReaderService.Sessions`), and the archive, a session opened as a timeline (`HistoryRow.Of`: reads in a row that
+   found the same reader and bytes share one line, which says how many; `steps.jsonl` keeps each) and exported as a
+   zip; the record keeps English text, which `RecordTexts` reads back into the app's words. Its restore stages the
+   change back to a backup on the Settings page (`StageRestore`), only for a reader of the backup's model and
+   firmware, checked again on Go on, and asks first unless the change's recorded read-back matches what the reader
+   holds now. A change refuses while the last read is stale. Colours are `Gs.*` tokens in `Themes/Tokens.axaml` (light
+   and dark, always `DynamicResource`). The Fluent palettes in `GatesmithApp.axaml` copy `Gs.Accent`, `Gs.Bg`, `Gs.Text`
+   and `Gs.OnAccent` (`ChromeWhite`: what Fluent draws on the accent); `Styles.axaml` gives selected text `Gs.OnAccent`
+   too, and a drop-down's picked option an accent button's colours (`Gs.Accent`, `Gs.OnAccent`); on the faceplate a
+   selection is `Gs.PlateText` with `Gs.Plate` text. Every keyboard focus ring is `FocusRingTemplate`
+   (`Templates.axaml`, `Gs.Accent` outside `Gs.OnAccent`), a drop-down's too; a text box has none, its accent border
+   marks focus. Text is `{l:Tr Key}` in views and `Localizer.Instance[Key]` in view models (a `PageViewModel` re-raises
+   its properties when the language changes), from `Localization/Strings.resx` (+ `.uk`, `.ru`): the language changes
+   live, on the UI thread, so no string but the name "Gatesmith" goes into a view as a literal. Who owns a selection
+   holds its state: `NavItem` and `Choice` ask their owner and tell it when picked. Whatever a view calls synchronously
+   only posts its work: a two-way binding's setter calls `FromView.Apply`, and a command is async. Avalonia drops what a
+   binding's setter or getter throws, and UI Automation what its call throws, while an error in a dispatcher job or an
+   async command reaches the crash handler (`ViewModelTests` checks setters and commands). Getters must not throw.
 6. `tools/reference-harness` (Python + Frida + PowerShell, Windows): runs the original against a simulated reader and
    records its frames and screen into `tests/fixtures/captures/reference-sim`. `ReferenceSimTests.predict` must
    model every scenario except those in `notModelled`; add a scenario before changing write logic. See its README.

@@ -24,8 +24,6 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
     private const string NotRead = "The filters were not read: Gatesmith asks for them only when the reader is in";
 
-    private const string MasterMode = "The reader refused to give its filters. Put the reader into master mode";
-
     private const string Unreadable = "The reader answered, but Gatesmith could not find the filters";
 
     /// <summary>The default block with its AA 55 header zeroed: 32 bytes, not decoded (B §2.1).</summary>
@@ -64,13 +62,12 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
     /// <summary>
     /// A Matrix-II whose filters do not show says why under the note that Gatesmith cannot change them: settings
-    /// refused say so, out of protected mode they are not asked for, a refusal asks for master mode, as the original
-    /// does (B §1), and a reply too short to hold them asks to read again.
+    /// refused say so, out of protected mode they are not asked for, and a reply too short to hold them asks to read
+    /// again. A refusal asks for master mode (<see cref="FiltersWaitTests"/>).
     /// </summary>
     [Theory]
     [InlineData(SimReader.Matrix2Params, null, (byte)0x02, "The reader refused to give its settings.")]
     [InlineData(SimReader.Matrix2ParamsUnprotected, null, (byte)0x55, NotRead)]
-    [InlineData(SimReader.Matrix2Params, null, (byte)0x55, MasterMode)]
     [InlineData(SimReader.Matrix2Params, "AA 55 01", (byte)0x55, Unreadable)]
     public Task A_matrix_ii_without_its_filters_says_why(
         string parameters, string? filters, byte status, string says) => Run(temp =>
@@ -346,12 +343,11 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
 
     /// <summary>
     /// Switches not read cannot be edited, and the note says why: out of protected mode they are not asked for; in
-    /// it, a refusal asks for master mode, as the original does (B §1), and a reply too short to hold them, or
-    /// without their header, asks to read again.
+    /// it, a reply too short to hold them, or without their header, asks to read again. A refusal asks for master mode
+    /// (<see cref="FiltersWaitTests"/>).
     /// </summary>
     [Theory]
     [InlineData(SimReader.NfcParamsUnprotected, null, NotRead)]
-    [InlineData(SimReader.NfcParams, null, MasterMode)]
     [InlineData(SimReader.NfcParams, "AA 55 01", Unreadable)]
     [InlineData(SimReader.NfcParams, Headerless, Unreadable)]
     public Task Switches_not_read_cannot_be_edited(string parameters, string? filters, string says) => Run(temp =>
@@ -364,18 +360,24 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Named<Border>(window, "FiltersMissingCard").IsEffectivelyVisible.ShouldBeFalse();
     });
 
-    /// <summary>After a refusal, reading again in master mode shows the switches.</summary>
+    /// <summary>
+    /// After a refusal, reading again in master mode shows the switches; until then they cannot be edited, as the
+    /// original asks for master mode (B §1).
+    /// </summary>
     [Fact]
     public Task After_a_refusal_reading_again_in_master_mode_shows_the_switches() => Run(temp =>
     {
         var (window, _, ports) = Connect(temp, new SimReader(SimReader.Nfc, SimReader.NfcParams));
         ShowFilters(window);
+        var refused = Named<StackPanel>(window, "Edit").IsEffectivelyVisible;
 
         ports.Reader!.Filters = CounterOn;
-        Click(window, Named<Button>(window, "ReadNoteAgain"));
+        Click(window, Named<Button>(window, "MasterModeReadAgain"));
 
+        refused.ShouldBeFalse();
         ports.Reader.Commands.Count(c => c == Command.ReadFilters).ShouldBe(2);
-        Named<NoticeCard>(window, "ReadNote").IsEffectivelyVisible.ShouldBeFalse();
+        Named<NoticeCard>(window, "MasterMode").IsEffectivelyVisible.ShouldBeFalse();
+        Notices(window).IsVisible.ShouldBeFalse();
         Named<StackPanel>(window, "Edit").IsEffectivelyVisible.ShouldBeTrue();
         Toggle(window, "Counter").IsChecked.ShouldBe(true);
     });

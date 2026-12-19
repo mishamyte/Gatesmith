@@ -125,7 +125,10 @@ public sealed partial class HistoryPageViewModel : PageViewModel
         ? L.Format("History_Readers", RecordTexts.Models(s.Readers))
         : null;
 
-    /// <summary>Every step of the open session.</summary>
+    /// <summary>
+    /// The open session's steps as <c>HistoryRow.Of</c> lines them up: one line each, but one for a write's Sent and
+    /// Result and one for reads in a row that found the same.
+    /// </summary>
     public IReadOnlyList<HistoryRow> Timeline { get; private set; } = [];
 
     /// <summary>Where the open session was exported to.</summary>
