@@ -20,8 +20,9 @@
 
         <v:ReaderNoticesView ConnectText="{l:Tr Filters_Connect}" StaleText="{l:Tr Reader_NoteStale}"/>
 
-        <!-- The reader gives its filters only in master mode: Gatesmith waits for it, reading every few seconds, while
-             the user shows the reader its Object card. -->
+        <!-- The reader refused its filters, which it gives only in master mode: Read again, or Wait for master mode,
+             which reads every few seconds while the user shows the reader its Object card; while it waits, Stop
+             waiting only. -->
         <c:NoticeCard Name="MasterMode" Classes="muted" Text="{Binding MasterModeNote}">
             <c:ActionRow>
                 <Button Name="MasterModeReadAgain" Content="{l:Tr Reader_ReadAgain}"

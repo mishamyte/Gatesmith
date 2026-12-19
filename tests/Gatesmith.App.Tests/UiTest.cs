@@ -309,6 +309,24 @@ public abstract class UiTest(UiSession ui)
     protected static List<string?> Texts(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
 
+    /// <summary>Runs the UI thread's loop, timers too, for up to <paramref name="span"/>, or until done.</summary>
+    protected static void Pump(TimeSpan span, Func<bool>? done = null)
+    {
+        using var stop = new CancellationTokenSource(span);
+        using var check = DispatcherTimer.Run(
+            () =>
+            {
+                if (done?.Invoke() == true)
+                {
+                    stop.Cancel();
+                }
+
+                return true;
+            },
+            TimeSpan.FromMilliseconds(20));
+        Dispatcher.UIThread.MainLoop(stop.Token);
+    }
+
     /// <summary>
     /// Renders the window (or a popup's top level); saves the frame as a PNG when GATESMITH_SNAPSHOTS names a folder.
     /// </summary>

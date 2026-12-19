@@ -30,7 +30,8 @@ public sealed partial class MainViewModel : LocalizedObject
         FirmwareNav = Nav(new FirmwarePageViewModel(reader, preferences, platform, ShowReaderPage));
         var settingsPage = new SettingsPageViewModel(reader, preferences, ShowReaderPage, ShowFirmwarePage);
         SettingsNav = Nav(settingsPage);
-        FiltersNav = Nav(new FiltersPageViewModel(reader, preferences, ShowReaderPage, ShowFirmwarePage));
+        FiltersPage = new FiltersPageViewModel(reader, preferences, ShowReaderPage, ShowFirmwarePage);
+        FiltersNav = Nav(FiltersPage);
         HistoryNav = Nav(new HistoryPageViewModel(reader, preferences, settingsPage, () => Show(SettingsNav)));
         PreferencesNav = Nav(preferences);
         ReaderNav = Nav(new ReaderPageViewModel(
@@ -175,7 +176,7 @@ public sealed partial class MainViewModel : LocalizedObject
     internal ReaderService Reader => reader;
 
     /// <summary>The Filters page, whose wait for master mode the app's timer moves on.</summary>
-    internal FiltersPageViewModel FiltersPage => (FiltersPageViewModel)FiltersNav.Page;
+    internal FiltersPageViewModel FiltersPage { get; }
 
     /// <summary>
     /// Whether the app may close now: yes unless an update runs, which closing would cut off mid-record and leave

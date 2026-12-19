@@ -213,7 +213,9 @@ public sealed partial class ReaderService(
     });
 
     /// <summary>Reads the connected reader again. Read-only.</summary>
-    public Task ReadAsync() => Run(ReadCoreAsync);
+    /// <returns>Why the read failed (as <see cref="Problem"/> says), or null when it worked or another operation was
+    /// running and nothing started.</returns>
+    public async Task<Problem?> ReadAsync() => await Run(ReadCoreAsync) ? Problem : null;
 
     /// <summary>Ends the session and closes the port.</summary>
     public Task DisconnectAsync() => Run(() => CloseAsync(0, null));
@@ -934,11 +936,12 @@ public sealed partial class ReaderService(
     }
 
     /// <summary>Runs one operation unless another is running; a device failure becomes <see cref="Problem"/>.</summary>
-    private async Task Run(Func<Task> operation)
+    /// <returns>Whether it ran: false when another operation was running.</returns>
+    private async Task<bool> Run(Func<Task> operation)
     {
         if (IsBusy)
         {
-            return;
+            return false;
         }
 
         IsBusy = true;
@@ -961,5 +964,7 @@ public sealed partial class ReaderService(
             OnPropertyChanged(nameof(RecordProblem));
             OnPropertyChanged(nameof(State));
         }
+
+        return true;
     }
 }

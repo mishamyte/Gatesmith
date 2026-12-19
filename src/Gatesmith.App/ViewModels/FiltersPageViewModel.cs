@@ -17,8 +17,9 @@ using Gatesmith.Protocol;
 public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilterSwitches
 {
     /// <summary>
-    /// How long Gatesmith waits for master mode, in seconds: twice the about 15 s a reader stays in it, so a card shown
-    /// at any time in the wait leaves at least one read inside the window.
+    /// How long Gatesmith waits for master mode, in seconds of the wait: time to reach the reader and show it its
+    /// Object card. A read comes every <see cref="ReadEvery"/> seconds, the last at the end, so a card shown at any
+    /// time in the wait is read well inside the about 15 s the reader stays in master mode.
     /// </summary>
     internal const int WaitSeconds = 30;
 
@@ -27,17 +28,11 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     private readonly ReaderService reader;
 
-    /// <summary>The seconds the wait for master mode has left; null while Gatesmith does not wait.</summary>
-    private int? waitLeft;
-
-    /// <summary>The reader the wait is for: another one read, or none, ends it.</summary>
-    private DeviceInfo? waitFor;
-
-    /// <summary>The last wait ended after <see cref="WaitSeconds"/> with the filters still refused.</summary>
-    private bool waitedOut;
-
-    /// <summary>A read of the wait runs: the wait stands still until it ends, however long it takes.</summary>
-    private bool waitReading;
+    /// <summary>
+    /// The wait for master mode while it runs, or once it ran out without the filters (until a read outside it, Stop,
+    /// or another reader); null otherwise.
+    /// </summary>
+    private MasterWait? wait;
 
     private FilterSet? edited;
     private DeviceInfo? editsFor;
@@ -92,6 +87,12 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     }
 
     /// <summary>
+    /// The reader's problem, or else why a read of the wait for master mode failed, kept while it waits and once it ran
+    /// out: the next read clears the reader's, and a wait that ends without the filters may have missed them by it.
+    /// </summary>
+    public override string? Problem => (reader.Problem ?? wait?.Failed)?.Text(Technical);
+
+    /// <summary>
     /// Why this page cannot change the reader's filters, and on models 1, 2, 15 and 16 why they are not shown; null
     /// when it can, when no reader was read, while the read may be out of date (a notice says so then), or when the
     /// reader gives them only in master mode (<see cref="MasterModeNote"/> says so, with the wait for it).
@@ -110,19 +111,19 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     /// <summary>
     /// The reader refused its filters, which it gives only in master mode (<c>ReadResult.FiltersNeedMasterMode</c>,
-    /// models 1, 2, 15 and 16 in protected mode): how to get them, what to try after a wait that ended without them,
-    /// or, while Gatesmith waits for master mode, how long it still waits. Under the note that the page cannot change
-    /// the filters, where it cannot. Null otherwise, and while the read may be out of date.
+    /// models 1, 2, 15 and 16 in protected mode): how to get them, or what to try after a wait that ended without
+    /// them, under the note that the page cannot change the filters where it cannot; while Gatesmith waits for master
+    /// mode, only how long it still waits. Null otherwise, and while the read may be out of date.
     /// </summary>
-    public string? MasterModeNote => Fresh is not { FiltersNeedMasterMode: true } r || ReadNote is not null ? null
-        : waitLeft is { } left ? L.Format("Filters_Waiting", left)
+    public string? MasterModeNote => Fresh is not { FiltersNeedMasterMode: true } r ? null
+        : wait is { Left: { } left } ? L.Format("Filters_Waiting", left)
         : (r.Capabilities.FilterWrite == FilterWriteKind.NotSupported ? $"{L["Filters_ReadOnly"]}\n" : string.Empty)
-            + (waitedOut ? L.Format("Filters_WaitedOut", WaitSeconds) : L["Filters_MasterMode"]);
+            + (wait is not null ? L.Format("Filters_WaitedOut", WaitSeconds) : L["Filters_MasterMode"]);
 
     /// <summary>
     /// Gatesmith waits for master mode, reading the reader every few seconds (<see cref="WaitTickAsync"/>).
     /// </summary>
-    public bool IsWaiting => waitLeft is not null;
+    public bool IsWaiting => wait is { Left: not null };
 
     /// <summary>A wait for master mode may start: the reader answers, its read is up to date, nothing runs.</summary>
     public bool CanWait => !IsBusy && reader.State == ReaderState.Current;
@@ -302,12 +303,12 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     /// </summary>
     private bool FirmwareRefuses => Fresh is { FirmwareRefusesFilters: true };
 
-    private bool CanSwitch => !Noted && Fresh is { Capabilities.FilterWrite: FilterWriteKind.Tlv };
+    private bool CanSwitch => Fresh is { Capabilities.FilterWrite: FilterWriteKind.Tlv } && !Noted;
 
     /// <summary>
     /// <see cref="ReadNote"/> or <see cref="MasterModeNote"/> shows: the page offers no switches, card or setup.
     /// </summary>
-    private bool Noted => ReadNote is not null || MasterModeNote is not null;
+    private bool Noted => ReadNote is not null || Fresh is { FiltersNeedMasterMode: true };
 
     /// <summary>
     /// Automatic setup is offered where it is the only way to set the filters, unless the firmware refuses them.
@@ -364,44 +365,49 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     /// <summary>
     /// One second of the wait for master mode, from the app's timer (<c>PortWatch</c>): every
-    /// <see cref="ReadEvery"/> seconds it reads the reader, as Read again does. The wait ends once the filters come
-    /// (by its read or another), after <see cref="WaitSeconds"/>, or when it cannot go on: the page is not shown, the
-    /// connection closed, another reader was read, or the reader stopped answering or is being updated. While its read
-    /// runs, the seconds do not count down, so a slow read neither overlaps the next nor cuts the wait short. Reads
-    /// only.
+    /// <see cref="ReadEvery"/> seconds it reads the reader, as Read again does. The wait ends once a read no longer
+    /// finds the filters refused (they came, by its read or another), after <see cref="WaitSeconds"/>, or when it
+    /// cannot go on: the page is not shown, the connection closed, another reader was read, or the read is not up to
+    /// date and answering (stale, not answering, being updated or in update mode). While its read runs, the seconds do
+    /// not count down, so a slow read neither overlaps the next nor cuts the wait short. Reads only.
     /// </summary>
     internal async Task WaitTickAsync()
     {
-        if (waitLeft is not { } left || waitReading)
+        if (wait is not { Left: { } left } running)
         {
             return;
         }
 
-        if (!IsShown || reader.Last is not { FiltersNeedMasterMode: true } last || !last.Device.Equals(waitFor)
-            || reader.State != ReaderState.Current)
+        if (!IsShown || reader.Last is not { FiltersNeedMasterMode: true })
         {
             EndWait(timedOut: false);
             return;
         }
 
-        waitLeft = --left;
-        if (left % ReadEvery == 0)
+        // A read runs (the wait's own, the header's refresh, or the idle check's, which marks the read stale
+        // meanwhile): its outcome decides, and the wait stands still until it ends, so its own reads, the last too,
+        // all come, and never two at once.
+        if (reader.IsBusy)
         {
-            // Busy with another operation (an idle check's read), this read is skipped: the next one comes.
-            waitReading = true;
-            try
-            {
-                await reader.ReadAsync();
-            }
-            finally
-            {
-                waitReading = false;
-            }
+            return;
         }
 
-        if (waitLeft is null)
+        if (reader.State != ReaderState.Current)
         {
-            // Stopped while the read ran.
+            EndWait(timedOut: false);
+            return;
+        }
+
+        wait = running = running with { Left = --left };
+        if (left % ReadEvery == 0 && await reader.ReadAsync() is { } failed && wait is not null)
+        {
+            // An idle check's 28 does not make the reader busy: the read waits for the session meanwhile.
+            wait = running = running with { Failed = failed };
+        }
+
+        if (wait is null)
+        {
+            // Stopped, or another reader read, while the read ran.
             return;
         }
 
@@ -415,7 +421,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         }
         else
         {
-            Refresh();
+            OnPropertyChanged(nameof(MasterModeNote));
         }
     }
 
@@ -438,8 +444,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     }
 
     /// <summary>
-    /// Why the filters are not shown on a model the original reads them from (1, 2, 15 and 16); null when they are, or
-    /// when the reader refused them, which <see cref="MasterModeNote"/> says.
+    /// Why the filters are not shown on a model the original reads them from (1, 2, 15 and 16); null when they are.
+    /// Not for a refusal, which would read as Filters_Unreadable here: <see cref="ReadNote"/> leaves it to
+    /// <see cref="MasterModeNote"/> before it asks.
     /// </summary>
     private string? FiltersNotShown(ReadResult r) => r switch
     {
@@ -451,10 +458,10 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     private void ReaderChanged(string? property)
     {
-        // A read outside a wait for master mode (Read again) says no more that a wait ran out.
-        if (waitLeft is null && property is nameof(ReaderService.Reads))
+        // A read outside a wait for master mode (Read again, or the idle check's) says no more that a wait ran out.
+        if (wait is { Left: null } && property is nameof(ReaderService.Reads))
         {
-            waitedOut = false;
+            wait = null;
         }
 
         if (applying || property is not (nameof(ReaderService.Last) or nameof(ReaderService.Port) or null or ""))
@@ -476,10 +483,10 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
             NoticeKey = null;
         }
 
-        // Another reader, or none, drops the last result too (Rebuild drops the edits).
+        // Another reader, or none, drops the last result and the wait for master mode too (Rebuild drops the edits).
         if (OtherReader)
         {
-            (applied, autoSet, Result) = (null, null, null);
+            (applied, autoSet, Result, wait) = (null, null, null, null);
             ListResult();
         }
 
@@ -532,9 +539,10 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         }
     }
 
+    /// <summary>Ends the wait: what it found stays once it ran out (<paramref name="timedOut"/>).</summary>
     private void EndWait(bool timedOut)
     {
-        (waitLeft, waitFor, waitedOut) = (null, null, timedOut);
+        wait = timedOut ? wait! with { Left = null } : null;
         Refresh();
     }
 
@@ -545,9 +553,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     [RelayCommand]
     private Task WaitAsync()
     {
-        if (waitLeft is null && CanWait && Fresh is { FiltersNeedMasterMode: true } r)
+        if (!IsWaiting && CanWait && Fresh is { FiltersNeedMasterMode: true })
         {
-            (waitLeft, waitFor, waitedOut) = (WaitSeconds, r.Device, false);
+            wait = new MasterWait(WaitSeconds, null);
             Refresh();
         }
 
@@ -557,7 +565,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     [RelayCommand]
     private Task StopWaitAsync()
     {
-        if (waitLeft is not null)
+        if (IsWaiting)
         {
             EndWait(timedOut: false);
         }
@@ -698,4 +706,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
 
     /// <summary>A change fixed for review: the reader, its settings and filters, and the switches to send.</summary>
     private sealed record FilterReview(DeviceInfo Device, ParamBlock Settings, FilterBlock Before, FilterSet Edited);
+
+    /// <summary>
+    /// A wait for master mode: the seconds it has left (null once it ran out), and why a read of it failed, if one did.
+    /// </summary>
+    private sealed record MasterWait(int? Left, Problem? Failed);
 }

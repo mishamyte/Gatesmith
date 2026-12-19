@@ -886,22 +886,4 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         static double Linear(byte channel) =>
             channel / 255.0 is var v && v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
     }
-
-    /// <summary>Runs the UI thread's loop, timers too, for up to <paramref name="span"/>, or until done.</summary>
-    private static void Pump(TimeSpan span, Func<bool>? done = null)
-    {
-        using var stop = new CancellationTokenSource(span);
-        using var check = DispatcherTimer.Run(
-            () =>
-            {
-                if (done?.Invoke() == true)
-                {
-                    stop.Cancel();
-                }
-
-                return true;
-            },
-            TimeSpan.FromMilliseconds(20));
-        Dispatcher.UIThread.MainLoop(stop.Token);
-    }
 }

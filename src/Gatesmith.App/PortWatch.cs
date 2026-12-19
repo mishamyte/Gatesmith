@@ -26,7 +26,7 @@ internal sealed class PortWatch : IDisposable
         Return();
     }
 
-    /// <summary>Stops looking and checking until <see cref="Return"/>.</summary>
+    /// <summary>Stops looking, checking and moving a wait on until <see cref="Return"/>.</summary>
     public void Leave()
     {
         timer?.Dispose();

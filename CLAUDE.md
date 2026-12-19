@@ -120,10 +120,10 @@ bash packaging/android/package.sh                                               
    parameters card), automatic setup in master mode (Start, or Enter), a parameters card on a Z-2
    (`ParametersCardViewModel`: from the factory settings, reviewed, sent by `ReaderService.MakeCardAsync` down the same
    path with no backup or read-back), or the filters as read (on and off badges); when none came, a note says why on
-   models 1, 2, 15 and 16 (protected mode, or reading again; refused, they come only in master mode, and the page
-   waits for it: `FiltersPageViewModel.WaitTickAsync`, every second from `PortWatch`, reads every 3 s for 30 s while
-   the page shows, and stops once they come or the reader is not the one, or not up to date and answering), and a card
-   on a CP-Z-2 MF-I asked in
+   models 1, 2, 15 and 16 (protected mode, or reading again; refused, they come only in master mode, and Wait for
+   master mode waits for it: `FiltersPageViewModel.WaitTickAsync`, every second from `PortWatch`, reads every 3 s for
+   30 s while the page shows, and stops on Stop waiting, once they come, or when the reader is not the one, or not up
+   to date and answering), and a card on a CP-Z-2 MF-I asked in
    protected mode: read again, with automatic setup still offered, or, where the firmware refused them
    (`ReadResult.FirmwareRefusesFilters`), newer firmware and no automatic setup. The Firmware page checks a file against
    the reader read last (a reader Gatesmith does not update, `Capabilities.UpdatesFirmware`, is told so at once, and
