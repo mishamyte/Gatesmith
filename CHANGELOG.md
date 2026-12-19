@@ -6,7 +6,8 @@ The changes someone using Gatesmith would notice, newest first. This is not the 
 
 Each line starts with the part it changes: `App:` (desktop and Android), `CLI:`, or `App & CLI:`. A change lands
 under `[Unreleased]`. At a release that section becomes `## [x.y.z] - date`, which starts with `### Summary` (its most
-important changes, three at most) and then `### Details` (the full list).
+important changes, three at most) and then `### Details` (the full list). This file is the release notes: a release
+on GitHub shows its version's section, and the development build the `[Unreleased]` lines.
 
 ## [Unreleased]
 
