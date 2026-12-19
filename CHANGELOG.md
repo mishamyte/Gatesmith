@@ -11,6 +11,17 @@ on GitHub shows its version's section, and the development build the `[Unrelease
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
+### Summary
+- App: **Wait for master mode** - a reader that gives its filters only in master mode no longer needs Read again
+  within its 15 seconds: the Filters page waits for them and shows them as soon as they come
+- App: **A clearer first run** - a hint when the converter's driver is missing, readers Gatesmith can't update named
+  at once, and Settings explains Lock, Open time and the other settings that need it
+- App: **Easier to read** - the Reader page sums up the filters, and History shows reads in a row that found the same
+  as one line
+
+### Details
 - App: on Windows, with no converter found, the Reader page says the converter needs Iron Logic's driver and opens its
   page.
 - App: for a reader Gatesmith can't update yet (Matrix-III NFC, CP-Z-2 NFC, CP-Z-3 NFC, Matrix-II MF-K and the Z-2
@@ -56,5 +67,6 @@ The first release.
   [development build](https://github.com/mishamyte/Gatesmith/releases/tag/dev), with the same files as a release and
   a version such as 0.1.1-dev.3 (three commits after 0.1.0).
 
-[Unreleased]: https://github.com/mishamyte/Gatesmith/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/mishamyte/Gatesmith/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mishamyte/Gatesmith/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/mishamyte/Gatesmith/releases/tag/v0.1.0
