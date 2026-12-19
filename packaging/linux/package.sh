@@ -21,7 +21,8 @@ summary='Configurator for Iron Logic access-control readers'
 description='Reads, changes and backs up the settings and filters of Matrix-II, CP-Z-2 and related readers through a
 Z-397 USB converter, keeps a history of every session and installs firmware. With the gatesmith command-line tool.'
 
-version=$(dotnet msbuild "$root/src/Gatesmith.Cli/Gatesmith.Cli.csproj" -getProperty:Version)
+# MinVer's version, from the git tags (Directory.Build.props), which it sets as the build runs.
+version=$(dotnet msbuild "$root/src/Gatesmith.Cli/Gatesmith.Cli.csproj" -restore -t:MinVer -getProperty:Version)
 # deb and rpm sort 1.0.0~beta.1 before 1.0.0; a hyphen means something else to both (and rpm refuses one).
 pkgversion=${version//-/\~}
 

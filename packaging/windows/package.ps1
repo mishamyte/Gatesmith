@@ -64,7 +64,9 @@ if (-not $Iscc) {
 # & takes a path as a wildcard pattern: with a [ or ] in it, it would run another file, or none.
 if ($Iscc -match '[\[\]]') { throw "Cannot run $Iscc, which has [ or ]: pass -Iscc a path without them." }
 
-$version = (& dotnet msbuild (Join-Path $root 'src\Gatesmith.Cli\Gatesmith.Cli.csproj') -getProperty:Version).Trim()
+# MinVer's version, from the git tags (Directory.Build.props), which it sets as the build runs.
+$version = (& dotnet msbuild (Join-Path $root 'src\Gatesmith.Cli\Gatesmith.Cli.csproj') -restore -t:MinVer `
+    -getProperty:Version).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $version) { throw 'Could not read the version.' }
 # Windows file versions are numbers only: 1.0.0-beta.1 is 1.0.0 there.
 $numeric = ($version -split '-')[0]

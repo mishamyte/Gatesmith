@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Checks the APKs package.sh made: the app ID, the version name and code the build gives (Directory.Build.props and
-# Gatesmith.Android.csproj), and VERSION's (required when CI is set); one CPU type each; and a valid signature, by the
-# certificate whose SHA-256 digest ANDROID_SIGNER_SHA256 gives, when set (required with ANDROID_KEYSTORE). It prints
-# each APK's signer, so a debug key shows as one.
+# Checks the APKs package.sh made: the app ID, the version name and code the build gives (MinVer's version, from the git
+# tags, and Gatesmith.Android.csproj's AndroidVersion), and VERSION's (required when CI is set); one CPU type each; and
+# a valid signature, by the certificate whose SHA-256 digest ANDROID_SIGNER_SHA256 gives, when set (required with
+# ANDROID_KEYSTORE). It prints each APK's signer, so a debug key shows as one.
 #
 # Needs the Android SDK's build-tools (aapt2, apksigner) under ANDROID_HOME (or ANDROID_SDK_ROOT, or where the
 # workload puts the SDK on Windows) and Java for apksigner.
@@ -39,7 +39,8 @@ tool() {
 aapt2=$(tool aapt2)
 apksigner=$(tool apksigner)
 
-property() { dotnet msbuild "$project" "-getProperty:$1" | tr -d '\r'; }
+# After AndroidVersion, which runs MinVer and sets the version name and code from its version.
+property() { dotnet msbuild "$project" -restore -t:AndroidVersion "-getProperty:$1" | tr -d '\r'; }
 id=$(property ApplicationId)
 name=$(property ApplicationDisplayVersion)
 code=$(property ApplicationVersion)

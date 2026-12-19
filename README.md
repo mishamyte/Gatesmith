@@ -34,6 +34,10 @@ file's checksum.
   installing a new one, which deletes its sessions, backups and preferences on the phone.
 - On Windows and Linux, uninstalling keeps the sessions, backups and preferences (`%LOCALAPPDATA%\Gatesmith`,
   `~/.local/share/Gatesmith`).
+- To try a change before it is released, take the same files from the
+  [development build](https://github.com/mishamyte/Gatesmith/releases/tag/dev), which each change to `main` replaces.
+  Its version says how far it is past the last release: `0.1.1-dev.3` is three commits after 0.1.0. Preferences shows
+  the version you run.
 
 ## Use
 
@@ -107,8 +111,13 @@ A Husky pre-commit hook formats staged F# files. It installs itself on restore; 
 
 Each change a user would notice gets a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
 
-To release, move those lines under the new version, set `<Version>` in `Directory.Build.props`, commit, and push the
-tag `v<Version>`: the Release workflow builds and checks every file and drafts a GitHub release, published by hand.
+The version comes from the git tags ([MinVer](https://github.com/adamralph/minver)): a commit tagged `v0.2.0` builds
+0.2.0, and the third commit after it 0.2.1-dev.3. A build without git history, from a source archive, is 0.1.0-dev
+unless it sets `-p:MinVerVersionOverride=<version>`.
+
+To release, move the `[Unreleased]` lines under the new version, commit, and push the tag `v<version>`: the Release
+workflow builds and checks every file and drafts a GitHub release, published by hand. Every push to `main` builds and
+checks them the same way and replaces the [development build](https://github.com/mishamyte/Gatesmith/releases/tag/dev).
 `packaging/<os>/package.*` builds the files locally, and `verify.*` checks them (on Windows and Linux by installing
 them).
 

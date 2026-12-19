@@ -1,6 +1,5 @@
 namespace Gatesmith.App;
 
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -32,9 +31,7 @@ public sealed class GatesmithApp(
     }
 
     /// <summary>Gets the name and version the session records and backups give for the app.</summary>
-    internal static string Tool =>
-        "gatesmith-app " + (typeof(GatesmithApp).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?");
+    internal static string Tool => "gatesmith-app " + AppVersion.Full;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 

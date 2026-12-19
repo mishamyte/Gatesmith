@@ -235,9 +235,12 @@ noticed. The CLI sits in `cli/` beside the app (Windows cannot hold `Gatesmith.e
 on Linux each binary needs `libSystem.IO.Ports.Native.so` beside it (no static form). Linux builds on Ubuntu 22.04, a
 container in CI: the binaries then need glibc 2.34, and a newer host raises that. The udev rule hands Iron Logic's
 converters (0403:1237, 0403:1234) to `ftdi_sio`, whose table lacks them. `.github/workflows/release.yml` runs on a tag
-`v<Version>` and drafts a GitHub release, published by hand; the APKs get the release key only from the `ANDROID_KEY*`
-secrets, else a new debug key each run (the variable `ANDROID_SIGNER_SHA256`, required with the key, pins it). `ci.yml`
-tests each test project on its own (the solution holds the Android projects).
+`v<version>` and drafts a GitHub release, published by hand, and on every push to `main` (but one changing only
+Markdown, or a commit with its own release tag), which replaces the prerelease `dev` (its tag moved to the commit,
+never the latest release; its notes the changelog's `[Unreleased]` lines) with the same checked files; the APKs get
+the release key only from the `ANDROID_KEY*` secrets, else a new debug key each run (the variable
+`ANDROID_SIGNER_SHA256`, required with the key, pins it). `ci.yml` tests each test project on its own (the solution
+holds the Android projects).
 
 ## Build telemetry
 
@@ -268,5 +271,9 @@ it in the shell or the user environment before `dotnet build` or `dotnet test`.
   `IsAotCompatible` and every trim warning fails the publish: no reflection, bindings compiled (`{l:Tr}` too), no
   `Seq.init` or `Seq.initInfinite`. A change that might use reflection is checked in a published build too: tests run
   on the JIT.
-- The version is `<Version>` in `Directory.Build.props` (Semantic Versioning, no MinVer, no FAKE), whose comment says
-  what bumps what.
+- The version comes from the git tags through MinVer (Semantic Versioning, tags `v1.2.3`, no FAKE):
+  `Directory.Build.props` says what bumps what, and a commit past a release tag builds the next patch's `dev`
+  pre-release (`0.1.1-dev.3` three commits after `v0.1.0`; `0.1.0-dev.N` before any tag). MinVer sets it as the build
+  runs, so a script reads it with `dotnet msbuild <project> -restore -t:MinVer -getProperty:Version` (the APK's name
+  and code: `-t:AndroidVersion`), and a checkout that builds release files needs its tags (`fetch-depth: 0`). The app
+  shows it on Preferences (`AppVersion`, with the commit).

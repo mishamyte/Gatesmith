@@ -1,5 +1,6 @@
 <Project>
-    <Target Name="CheckVersion" BeforeTargets="BeforeBuild">
+    <!-- MinVer sets the version as the build runs (Directory.Build.props), so it is checked once that has run. -->
+    <Target Name="CheckVersion" AfterTargets="MinVer">
         <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '$(_VersionShape)'))"
                Text="Version must be MAJOR.MINOR.PATCH, MINOR and PATCH under 100, no +build part, not $(Version)."/>
     </Target>

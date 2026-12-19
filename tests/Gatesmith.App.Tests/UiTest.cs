@@ -37,7 +37,8 @@ public abstract class UiTest(UiSession ui)
     protected static PreferencesStore Store(TempFolder temp) => new(temp.File(PreferencesStore.FileName));
 
     /// <summary>
-    /// Every text shown is a Ukrainian string, a name, a language's own name, the log folder, or a number.
+    /// Every text shown is a Ukrainian string, a name, a language's own name, the log folder, the app's version, or a
+    /// number.
     /// </summary>
     protected static void AssertAllUkrainian(Window window, MainViewModel vm, string where)
     {
@@ -47,7 +48,7 @@ public abstract class UiTest(UiSession ui)
             .Select(e => (string)e.Value!)
             .Concat(
             [
-                "Gatesmith", "English", "Українська", "Русский", vm.Preferences.LogFolder,
+                "Gatesmith", "English", "Українська", "Русский", vm.Preferences.LogFolder, vm.Preferences.Version,
                 Localizer.Instance.Format(
                     "Prefs_LanguageSystem", Languages.NativeName(LanguageChoice.System)),
             ])

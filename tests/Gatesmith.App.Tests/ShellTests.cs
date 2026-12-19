@@ -677,6 +677,17 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
     });
 
     [Fact]
+    public Task Preferences_show_the_apps_version_to_copy() => Run(temp =>
+    {
+        var (window, _) = Open(temp);
+        ShowPreferences(window);
+
+        var version = Named<SelectableTextBlock>(window, "Version");
+        version.IsEffectivelyVisible.ShouldBeTrue();
+        version.Text.ShouldBe(AppVersion.Shown);
+    });
+
+    [Fact]
     public Task Where_no_folder_can_be_shown_Preferences_point_to_the_export() => Run(temp =>
     {
         var platform = new FakePlatform { CanOpenFolders = false };

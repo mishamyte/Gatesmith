@@ -10,7 +10,6 @@
              over an app with the same ID. -->
         <ApplicationId>io.github.mishamyte.gatesmith</ApplicationId>
         <ApplicationTitle>Gatesmith</ApplicationTitle>
-        <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
         <AndroidPackageFormat>apk</AndroidPackageFormat>
 
         <!-- F# assemblies carry trimming hints that remove resources the F# compiler no longer embeds; the trimmer
@@ -18,19 +17,23 @@
         <NoWarn>$(NoWarn);IL2040</NoWarn>
     </PropertyGroup>
 
-    <!-- The version code Android compares, which must never fall (Android refuses a downgrade): MAJOR * 10000 +
-         MINOR * 100 + PATCH of the version; a pre-release shares its release's code, so the release installs over
-         it. Made only from a version of the shape Directory.Build.targets checks, so 1.0 or v1.0.0 fails with that
-         check's message, not a parse error here. -->
-    <PropertyGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '$(_VersionShape)'))">
-        <_VerCore>$([System.Text.RegularExpressions.Regex]::Match($(Version), '^\d+\.\d+\.\d+').Value)</_VerCore>
-        <_VerMajor>$([System.Version]::Parse($(_VerCore)).Major)</_VerMajor>
-        <_VerMinor>$([System.Version]::Parse($(_VerCore)).Minor)</_VerMinor>
-        <_VerPatch>$([System.Version]::Parse($(_VerCore)).Build)</_VerPatch>
-        <_VerLow>$([MSBuild]::Add($([MSBuild]::Multiply($(_VerMinor), 100)), $(_VerPatch)))</_VerLow>
-        <_VerHigh>$([MSBuild]::Multiply($(_VerMajor), 10000))</_VerHigh>
-        <ApplicationVersion>$([MSBuild]::Add($(_VerHigh), $(_VerLow)))</ApplicationVersion>
-    </PropertyGroup>
+    <!-- The version name and code, from the version MinVer sets as the build runs, so in a target. The code is what
+         Android compares, and it must never fall (Android refuses a downgrade): MAJOR * 10000 + MINOR * 100 + PATCH
+         of the version; a pre-release (0.1.1-dev.3) shares its release's code, so the release installs over it.
+         Before _GetAndroidPackageName, which copies them for the manifest well before the compile MinVer would
+         otherwise run before; after CheckVersion, so 1.0 fails with that check's message, not a parse error here. -->
+    <Target Name="AndroidVersion" BeforeTargets="_GetAndroidPackageName" DependsOnTargets="MinVer;CheckVersion">
+        <PropertyGroup>
+            <_VerCore>$([System.Text.RegularExpressions.Regex]::Match($(Version), '^\d+\.\d+\.\d+').Value)</_VerCore>
+            <_VerMajor>$([System.Version]::Parse($(_VerCore)).Major)</_VerMajor>
+            <_VerMinor>$([System.Version]::Parse($(_VerCore)).Minor)</_VerMinor>
+            <_VerPatch>$([System.Version]::Parse($(_VerCore)).Build)</_VerPatch>
+            <_VerLow>$([MSBuild]::Add($([MSBuild]::Multiply($(_VerMinor), 100)), $(_VerPatch)))</_VerLow>
+            <_VerHigh>$([MSBuild]::Multiply($(_VerMajor), 10000))</_VerHigh>
+            <ApplicationVersion>$([MSBuild]::Add($(_VerHigh), $(_VerLow)))</ApplicationVersion>
+            <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+        </PropertyGroup>
+    </Target>
 
     <ItemGroup>
         <PackageReference Include="Avalonia.Android"/>

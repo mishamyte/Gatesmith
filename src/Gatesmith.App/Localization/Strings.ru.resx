@@ -111,6 +111,12 @@
   <data name="Prefs_LogExport" xml:space="preserve">
     <value>Чтобы отправить его, отключите считыватель, затем откройте его сеанс в Истории, раздел «Архив», и экспортируйте.</value>
   </data>
+  <data name="Prefs_Version" xml:space="preserve">
+    <value>Версия Gatesmith</value>
+  </data>
+  <data name="Prefs_VersionNote" xml:space="preserve">
+    <value>Укажите её, когда сообщаете о проблеме.</value>
+  </data>
   <data name="Prefs_LogNote" xml:space="preserve">
     <value>Gatesmith записывает, что отправил считывателю и что получил в ответ, только на этом устройстве. Если что-то пошло не так, приложите эту запись к сообщению о проблеме. Ключи карт туда никогда не попадают.</value>
   </data>

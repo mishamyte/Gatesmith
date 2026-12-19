@@ -4,12 +4,12 @@
 #
 #   docker run --rm -v "$PWD:/src" -w /src debian:12 bash packaging/linux/verify.sh artifacts
 #
-# Checks: the package's dependencies install; it and the CLI have VERSION's version (as in Directory.Build.props;
-# required when CI is set); the menu entry is valid; the CLI runs from /usr/bin, opens a serial port (a pseudo-terminal,
-# which proves its serial library loads) and gets no reply; each tar.gz holds the installed app (or CLI), byte for byte
-# and with its modes, with the udev rule and the licence; the app opens its window on a virtual display, with the
-# window class the menu entry names; removing the package removes its files. Set SCREENSHOT to a file to keep a
-# picture of that window.
+# Checks: the package's dependencies install; it and the CLI have VERSION's version (the one the build got from the git
+# tags; required when CI is set); the menu entry is valid; the CLI runs from /usr/bin, opens a serial port (a
+# pseudo-terminal, which proves its serial library loads) and gets no reply; each tar.gz holds the installed app (or
+# CLI), byte for byte and with its modes, with the udev rule and the licence; the app opens its window on a virtual
+# display, with the window class the menu entry names; removing the package removes its files. Set SCREENSHOT to a file
+# to keep a picture of that window.
 #
 # Usage: verify.sh [artifacts folder]   (default: artifacts/ in the repository)
 set -euo pipefail
