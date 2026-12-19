@@ -567,27 +567,22 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     [Fact]
     public Task Reads_in_a_row_that_found_the_same_are_one_line() => Run(temp =>
     {
-        var (first, firstVm, ports) = Connect(temp, new SimReader());
-        ShowFilters(first);
-        Click(first, Named<Button>(first, "Wait"));
-        for (var i = 0; i < FiltersPageViewModel.WaitSeconds; i++)
-        {
-            Until(firstVm.FiltersPage.WaitTickAsync());
-        }
+        var (window, vm, ports) = Connect(temp, new SimReader());
+        ShowFilters(window);
+        Click(window, Named<Button>(window, "Wait"));
+        Tick(vm, FiltersPageViewModel.WaitSeconds);
 
         ports.Reader.Filters = SimReader.DefaultFilters;
-        Until(firstVm.Reader.ReadAsync());
-        Until(firstVm.Reader.DisconnectAsync());
-        first.Close();
-
-        var (window, vm) = Open(temp, keepSaved: true);
+        Until(vm.Reader.ReadAsync());
+        Until(vm.Reader.DisconnectAsync());
         ShowHistory(window);
         Click(window, Radio(window, "Archive"));
         OpenOnlySession(window);
 
         var timeline = ((HistoryPageViewModel)vm.HistoryNav.Page).Timeline;
-        var recorded = File.ReadLines(temp.StepsFile())
-            .Count(l => l.Contains("\"kind\":\"reader\"", StringComparison.Ordinal));
+        var store = new SessionStore(temp.Path);
+        var recorded = store.Load(store.List().ShouldHaveSingleItem().Id).Steps
+            .Count(s => s.Kind == StepKind.ReaderRead);
         timeline.Select(r => r.Title).ShouldBe(["Session started", "Reader read", "Reader read", "Session ended"]);
         recorded.ShouldBeGreaterThan(2);
         timeline[1].Reads.ShouldBe(recorded - 1);
@@ -601,7 +596,6 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Misfits(window).ShouldBeEmpty();
     });
 
-    /// <summary>The tones of the badges shown in <paramref name="list"/>.</summary>
     /// <summary>
     /// Only reads next to each other that found the same fold: a refusal, a write (an update that put back the same
     /// firmware) or a read that found other settings keeps the reads on each side apart, and A, B, A stays three
@@ -669,6 +663,7 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         rows[3].Detail.ShouldNotBeNull().ShouldNotContain("in a row");
     });
 
+    /// <summary>The tones of the badges shown in <paramref name="list"/>.</summary>
     private static string[] Tones(Visual list) =>
         [.. list.GetVisualDescendants().OfType<Badge>().Where(b => b.IsEffectivelyVisible)
             .SelectMany(b => b.Classes.Where(c => c is "ok" or "warn" or "bad"))];

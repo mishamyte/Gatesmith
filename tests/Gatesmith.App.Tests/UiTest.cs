@@ -170,6 +170,15 @@ public abstract class UiTest(UiSession ui)
         Dispatch();
     }
 
+    /// <summary>Moves a wait for master mode on <paramref name="seconds"/> seconds, as the app's timer does.</summary>
+    protected static void Tick(MainViewModel vm, int seconds)
+    {
+        for (var i = 0; i < seconds; i++)
+        {
+            Until(vm.FiltersPage.WaitTickAsync());
+        }
+    }
+
     /// <summary>Sets the protocol to Wiegand 26 on the settings page and applies it.</summary>
     protected static void ChangeProtocol(Window window)
     {

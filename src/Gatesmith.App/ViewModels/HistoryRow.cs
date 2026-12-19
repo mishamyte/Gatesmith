@@ -165,7 +165,7 @@ public sealed partial class HistoryRow : LocalizedObject
                     // its line rather than a line of its own.
                     if (rows is [.., { Read: { } first } line] && Same(first, step))
                     {
-                        rows[^1] = Repeated(first, step, line.Reads + 1, technical);
+                        rows[^1] = Step(first, technical, (line.Reads + 1, step.Time));
                     }
                     else
                     {
@@ -307,7 +307,12 @@ public sealed partial class HistoryRow : LocalizedObject
         };
     }
 
-    private static HistoryRow Step(SessionStep step, Func<bool> technical)
+    /// <summary>
+    /// The line of <paramref name="step"/>; a read's may stand for <paramref name="repeated"/> reads in a row that all
+    /// found the same, from <paramref name="step"/> to the last at the time given: it says how many and when that was.
+    /// </summary>
+    private static HistoryRow Step(
+        SessionStep step, Func<bool> technical, (int Reads, DateTimeOffset Last)? repeated = null)
     {
         var loc = Localizer.Instance;
         Func<string?> none = () => null;
@@ -317,7 +322,16 @@ public sealed partial class HistoryRow : LocalizedObject
                 "Event_Opened",
                 step.Text is "app" or "" ? none : () => loc.Format("Event_Command", step.Text),
                 step.Technical),
-            StepKind.ReaderRead => ("Event_Read", () => RecordTexts.Reader(step), step.Technical),
+            StepKind.ReaderRead => (
+                "Event_Read",
+                repeated is var (reads, last)
+                    ? () => loc.Format(
+                        "Event_ReadRepeated",
+                        RecordTexts.Reader(step),
+                        reads,
+                        last.ToLocalTime().ToString("T", loc.Culture))
+                    : () => RecordTexts.Reader(step),
+                step.Technical),
             StepKind.BackupSaved => (
                 "Event_Saved",
                 step.Text.Length > 0 ? () => loc["Event_SavedUnreadable"] : none,
@@ -334,30 +348,7 @@ public sealed partial class HistoryRow : LocalizedObject
         return new HistoryRow(step.Time, () => loc[title], detail, none, text, technical)
         {
             Read = step.Kind == StepKind.ReaderRead ? step : null,
-        };
-    }
-
-    /// <summary>
-    /// The line of <paramref name="reads"/> reads in a row, from <paramref name="first"/> to <paramref name="last"/>,
-    /// which all found the same: at the first one's time, saying how many and when the last was.
-    /// </summary>
-    private static HistoryRow Repeated(SessionStep first, SessionStep last, int reads, Func<bool> technical)
-    {
-        var loc = Localizer.Instance;
-        return new HistoryRow(
-            first.Time,
-            () => loc["Event_Read"],
-            () => loc.Format(
-                "Event_ReadRepeated",
-                RecordTexts.Reader(first),
-                reads,
-                last.Time.ToLocalTime().ToString("T", loc.Culture)),
-            () => null,
-            first.Technical,
-            technical)
-        {
-            Read = first,
-            Reads = reads,
+            Reads = repeated?.Reads ?? 1,
         };
     }
 

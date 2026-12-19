@@ -409,13 +409,4 @@ public sealed class FiltersWaitTests(UiSession ui) : UiTest(ui)
 
     /// <summary>How many times the reader was asked for its filters.</summary>
     private static int Asked(FakeReaderPorts ports) => ports.Reader.Commands.Count(c => c == Command.ReadFilters);
-
-    /// <summary>Moves the wait on <paramref name="seconds"/> seconds, as the app's timer does.</summary>
-    private static void Tick(MainViewModel vm, int seconds)
-    {
-        for (var i = 0; i < seconds; i++)
-        {
-            Until(vm.FiltersPage.WaitTickAsync());
-        }
-    }
 }
