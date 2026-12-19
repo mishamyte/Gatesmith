@@ -36,6 +36,30 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>Считыватель не подключён</value>
   </data>
+  <data name="Status_NotAnswering" xml:space="preserve">
+    <value>{0}: не отвечает</value>
+  </data>
+  <data name="Ports_Heading" xml:space="preserve">
+    <value>Подключено конвертеров: {0}</value>
+  </data>
+  <data name="Ports_ConnectedNow" xml:space="preserve">
+    <value>{0}, подключён сейчас</value>
+  </data>
+  <data name="Ports_ConnectedNotRead" xml:space="preserve">
+    <value>Подключён, не прочитан</value>
+  </data>
+  <data name="Ports_ReadAt" xml:space="preserve">
+    <value>{0}, прочитан в {1}</value>
+  </data>
+  <data name="Ports_NotRead" xml:space="preserve">
+    <value>В этот раз не читался</value>
+  </data>
+  <data name="Ports_SwitchNote" xml:space="preserve">
+    <value>Выбор другого завершает этот сеанс и читает считыватель на нём. Ни в один из них ничего не записывается.</value>
+  </data>
+  <data name="Ports_Switch" xml:space="preserve">
+    <value>Сменить конвертер</value>
+  </data>
   <data name="Status_PortBusy" xml:space="preserve">
     <value>{0}: порт занят</value>
   </data>
@@ -79,7 +103,7 @@
     <value>Подключаться автоматически</value>
   </data>
   <data name="Prefs_AutoConnectNote" xml:space="preserve">
-    <value>Когда подключён только один Z-397, Gatesmith подключается к нему при запуске и как только его вставят. Подключение только читает. После «Отключить» Gatesmith ждёт, пока конвертер не вынут из USB и не вставят снова.</value>
+    <value>Когда подключён только один Z-397 или считыватель Z-2 USB, Gatesmith подключается к нему при запуске и как только его вставят. Подключение только читает. После «Отключить» Gatesmith ждёт, пока его не вынут из USB и не вставят снова.</value>
   </data>
   <data name="Prefs_Log" xml:space="preserve">
     <value>Журнал диагностики</value>
@@ -135,6 +159,9 @@
   <data name="Reader_PortZ397" xml:space="preserve">
     <value>Z-397 Guard на {0}</value>
   </data>
+  <data name="Reader_PortZ2Usb" xml:space="preserve">
+    <value>Считыватель Z-2 USB на {0}</value>
+  </data>
   <data name="Reader_PortOther" xml:space="preserve">
     <value>USB-конвертер на {0}</value>
   </data>
@@ -182,6 +209,12 @@
   </data>
   <data name="Error_Refused" xml:space="preserve">
     <value>Считыватель отклонил запрос.</value>
+  </data>
+  <data name="Error_LostIdle" xml:space="preserve">
+    <value>Конвертер отключён или его порт закрыт, когда ничего не изменялось, поэтому ни одно изменение не прервано.</value>
+  </data>
+  <data name="Apply_NotAnswering" xml:space="preserve">
+    <value>Ничего не отправлено: считыватель перестал отвечать. Gatesmith прочитает его снова, как только он ответит.</value>
   </data>
   <data name="Error_LinkLost" xml:space="preserve">
     <value>Конвертер отключён или порт закрыт.</value>
@@ -426,6 +459,9 @@
   <data name="Reader_NoteTooShort" xml:space="preserve">
     <value>Считыватель прислал только часть своих настроек. Прочитайте его снова; если так и останется, проверьте подключение.</value>
   </data>
+  <data name="Reader_NoteQuiet" xml:space="preserve">
+    <value>Считыватель не отвечает с {0}. Проверьте его питание 12 В и соединение с конвертером. Gatesmith спрашивает каждые 5 секунд и прочитает его снова, как только он ответит; до тех пор изменения ждут.</value>
+  </data>
   <data name="Reader_NoteStale" xml:space="preserve">
     <value>Считывателю что-то отправлено, а с тех пор его не прочитали, поэтому показанное может быть устаревшим. Прочитайте его снова.</value>
   </data>
@@ -539,6 +575,21 @@
   </data>
   <data name="Filters_Unsure" xml:space="preserve">
     <value>Для этой модели считывателя Gatesmith пока не может подтвердить, что означает каждый фильтр.</value>
+  </data>
+  <data name="Filters_PresetFactory" xml:space="preserve">
+    <value>Заводские настройки</value>
+  </data>
+  <data name="Filters_PresetFactoryHelp" xml:space="preserve">
+    <value>{0} включены, остальные выключены.</value>
+  </data>
+  <data name="Filters_PresetOff" xml:space="preserve">
+    <value>Всё выключено</value>
+  </data>
+  <data name="Filters_PresetOffHelp" xml:space="preserve">
+    <value>Все фильтры выключены, так что считыватель будет принимать и скопированные карты.</value>
+  </data>
+  <data name="Filters_PresetOffFilter2" xml:space="preserve">
+    <value>Все фильтры выключены, которые позволяет изменить «Фильтр 2»; заблокированные им остаются как есть.</value>
   </data>
   <data name="Filters_Explain" xml:space="preserve">
     <value>Фильтры заставляют считыватель отклонять скопированные карты: каждый ловит определённый тип заготовки для клонов (OTP 1, OTP 2 и другие). Only ILogic и Only MPlus пропускают только карты IL-30 или Mifare Plus.</value>
@@ -835,7 +886,7 @@
     <value>Вся история</value>
   </data>
   <data name="Reader_NoPortsSub" xml:space="preserve">
-    <value>Gatesmith сам найдёт Z-397, как только его подключат.</value>
+    <value>Gatesmith сам найдёт Z-397 или считыватель Z-2 USB, как только его подключат.</value>
   </data>
   <data name="Reader_PlugStep" xml:space="preserve">
     <value>Подключите Z-397 к USB-порту этого устройства. Телефону нужен переходник USB OTG.</value>
@@ -845,6 +896,9 @@
   </data>
   <data name="Reader_Z397" xml:space="preserve">
     <value>Конвертер Z-397 Guard</value>
+  </data>
+  <data name="Reader_Z2Usb" xml:space="preserve">
+    <value>Настольный считыватель Z-2 USB</value>
   </data>
   <data name="Reader_OtherConverter" xml:space="preserve">
     <value>USB-конвертер</value>
@@ -867,14 +921,17 @@
   <data name="Reader_AutoOn" xml:space="preserve">
     <value>Включить</value>
   </data>
-  <data name="Reader_AutoNoZ397" xml:space="preserve">
-    <value>Автоматически Gatesmith подключается только к Z-397.</value>
+  <data name="Reader_AutoOthers" xml:space="preserve">
+    <value>Автоматически Gatesmith подключается только к Z-397 или считывателю Z-2 USB.</value>
   </data>
   <data name="Reader_AutoWaits" xml:space="preserve">
     <value>Gatesmith подключается автоматически один раз после каждого подключения конвертера, поэтому сейчас ждёт вас.</value>
   </data>
   <data name="Reader_AutoMany" xml:space="preserve">
-    <value>Автоматически Gatesmith подключается, только когда подключён один Z-397.</value>
+    <value>Автоматически Gatesmith подключается, только когда подключён один Z-397 или считыватель Z-2 USB.</value>
+  </data>
+  <data name="Reader_StatusQuiet" xml:space="preserve">
+    <value>Не отвечает</value>
   </data>
   <data name="Reader_StatusConnected" xml:space="preserve">
     <value>Подключён</value>
@@ -1190,9 +1247,6 @@
   </data>
   <data name="Card_Review" xml:space="preserve">
     <value>Просмотреть карту</value>
-  </data>
-  <data name="Card_Reset" xml:space="preserve">
-    <value>Заводские настройки</value>
   </data>
   <data name="Card_ReviewTitle" xml:space="preserve">
     <value>Проверьте карту с параметрами</value>

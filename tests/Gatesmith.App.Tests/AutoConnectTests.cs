@@ -4,8 +4,8 @@ using Gatesmith.App.Readers;
 using Gatesmith.Device;
 
 /// <summary>
-/// Connecting on its own: to the only Z-397 plugged in, once per plug-in, never back after Disconnect or a failure
-/// until the converter is plugged in again, except to a port another program held, once it is free.
+/// Connecting on its own: to the only Z-397 or Z-2 USB reader plugged in, once per plug-in, never back after Disconnect
+/// or a failure until it is plugged in again, except to a port another program held, once it is free.
 /// </summary>
 public sealed class AutoConnectTests : IDisposable
 {
@@ -204,8 +204,8 @@ public sealed class AutoConnectTests : IDisposable
     }
 
     /// <summary>
-    /// A converter unplugged while nothing runs is lost at the next watch, not at the next operation, and the one
-    /// plugged in again (on Android under a new name) is connected.
+    /// A converter gone from the listing whose link did not say so is lost at the next watch, not at the next
+    /// operation, and the one plugged in again (on Android under a new name) is connected.
     /// </summary>
     [Fact]
     public async Task A_converter_unplugged_while_idle_closes_and_is_connected_again_when_plugged_in()
@@ -221,7 +221,7 @@ public sealed class AutoConnectTests : IDisposable
         ports.Ports.Add(FakeReaderPorts.Z397);
         await auto.WatchAsync();
 
-        (problem?.Key).ShouldBe("Error_LinkLost");
+        (problem?.Key).ShouldBe("Error_LostIdle");
         afterUnplug.ShouldBeNull();
         ended.ExitCode.ShouldBe(1);
         service.Port.ShouldBe(FakeReaderPorts.Z397);
@@ -272,7 +272,7 @@ public sealed class AutoConnectTests : IDisposable
         problemDuring.ShouldBeNull();
         afterRead.ShouldBe(FakeReaderPorts.Z397);
         service.Port.ShouldBeNull();
-        (service.Problem?.Key).ShouldBe("Error_LinkLost");
+        (service.Problem?.Key).ShouldBe("Error_LostIdle");
     }
 
     /// <summary>A failed listing empties the list: it is not an unplug, which would undo Disconnect.</summary>
@@ -297,6 +297,37 @@ public sealed class AutoConnectTests : IDisposable
         service.Ports.ShouldBe([FakeReaderPorts.Z397]);
         service.Port.ShouldBeNull();
         ports.Opened.ShouldHaveSingleItem();
+    }
+
+    /// <summary>A Z-2 USB reader connects as a Z-397 does: only when it is the only one.</summary>
+    [Fact]
+    public async Task The_only_Z2_USB_reader_is_connected_and_one_beside_a_Z397_waits_for_a_pick()
+    {
+        ports.Ports.Add(FakeReaderPorts.Z2Usb);
+        var (service, auto) = Watching();
+
+        await auto.WatchAsync();
+        var both = service.Port;
+        ports.Ports.RemoveAt(0);
+        await auto.WatchAsync();
+
+        both.ShouldBeNull();
+        service.Port.ShouldBe(FakeReaderPorts.Z2Usb);
+        ports.Opened.ShouldBe(["COM14"]);
+    }
+
+    /// <summary>A reader plugged in while another is connected only joins the port menu.</summary>
+    [Fact]
+    public async Task A_Z2_USB_reader_plugged_in_beside_a_connected_reader_connects_nothing()
+    {
+        var (service, auto) = Watching();
+        await auto.WatchAsync();
+
+        ports.Ports.Add(FakeReaderPorts.Z2Usb);
+        await auto.WatchAsync();
+
+        service.Port.ShouldBe(FakeReaderPorts.Z397);
+        ports.Opened.ShouldBe(["COM11"]);
     }
 
     [Fact]

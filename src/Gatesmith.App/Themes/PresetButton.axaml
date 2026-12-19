@@ -1,0 +1,66 @@
+<!-- A preset (Controls/PresetButton.cs): a card with a round mark, its name and what it sets, checked while the switches
+     match it (ChoiceList.presets). Picking one only sets the switches; nothing is sent before a review. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Gatesmith.App.Controls">
+    <ControlTheme x:Key="{x:Type c:PresetButton}" TargetType="c:PresetButton">
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="MinHeight" Value="44"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Border" Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Name="PART_Mark" Width="22" Height="22" Margin="0,1,0,0" VerticalAlignment="Top"
+                                CornerRadius="11" BorderThickness="1.5" BorderBrush="{DynamicResource Gs.Off}">
+                            <c:LineIcon Name="PART_Tick" Width="14" Height="14" StrokeThickness="3"
+                                        Data="{DynamicResource Icon.Check}" Foreground="{DynamicResource Gs.OnAccent}"
+                                        IsVisible="False"/>
+                        </Border>
+                        <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <!-- Set by styles, not in the template, so the checked look can change them. -->
+        <Style Selector="^ /template/ Border#PART_Border">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,12"/>
+        </Style>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface3}"/>
+        </Style>
+        <!-- Checked: the card on the page's surface, ringed in ink, and the mark filled with a tick. The thicker ring
+             takes its pixel from the padding, so nothing moves. -->
+        <Style Selector="^:checked">
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.Accent}"/>
+        </Style>
+        <Style Selector="^:checked /template/ Border#PART_Border">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="Padding" Value="13,11"/>
+        </Style>
+        <Style Selector="^:checked /template/ Border#PART_Mark">
+            <Setter Property="Background" Value="{DynamicResource Gs.Accent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Gs.Accent}"/>
+        </Style>
+        <Style Selector="^:checked /template/ c|LineIcon#PART_Tick">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Cursor" Value="Arrow"/>
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Gs.Muted}"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

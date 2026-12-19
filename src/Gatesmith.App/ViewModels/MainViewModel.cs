@@ -42,14 +42,36 @@ public sealed partial class MainViewModel : LocalizedObject
             () => Show(HistoryNav)));
         Items = [ReaderNav, SettingsNav, FiltersNav, FirmwareNav, HistoryNav, PreferencesNav];
         Current = ReaderNav.Page;
+        ListPorts();
         reader.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(ReaderService.Ports))
+            {
+                ListPorts();
+            }
+
+            if (e.PropertyName is nameof(ReaderService.Port) or nameof(ReaderService.Last))
+            {
+                foreach (var port in PortChoices)
+                {
+                    port.Refresh();
+                }
+            }
+
+            if (e.PropertyName is nameof(ReaderService.IsBusy))
+            {
+                OnPropertyChanged(nameof(CanSwitchNow));
+            }
+
             if (e.PropertyName is nameof(ReaderService.Port) or nameof(ReaderService.Connecting)
-                or nameof(ReaderService.BusyPort))
+                or nameof(ReaderService.BusyPort) or nameof(ReaderService.State))
             {
                 OnPropertyChanged(nameof(IsConnected));
                 OnPropertyChanged(nameof(IsConnecting));
+                OnPropertyChanged(nameof(IsQuiet));
                 OnPropertyChanged(nameof(Status));
+                OnPropertyChanged(nameof(ShowsPortChip));
+                OnPropertyChanged(nameof(PortName));
             }
 
             // An update that ended while the question showed leaves nothing to stop: its result shows instead.
@@ -73,6 +95,33 @@ public sealed partial class MainViewModel : LocalizedObject
 
     public bool IsConnected => reader.Port is not null;
 
+    /// <summary>
+    /// The converters plugged in, to switch between when there are two or more (the sidebar's status, the phone's port
+    /// chip): the one connected is picked, and picking another connects to it, which ends this session first and reads
+    /// the reader there. Refused while an operation runs, as every connect is.
+    /// </summary>
+    public IReadOnlyList<Choice> PortChoices { get; private set; } = [];
+
+    /// <summary>Two or more converters are plugged in: the status opens the port menu.</summary>
+    public bool CanSwitchPorts => reader.Ports.Count > 1;
+
+    /// <summary>The port menu's items can be picked: nothing runs.</summary>
+    public bool CanSwitchNow => !reader.IsBusy;
+
+    /// <summary>How many converters the port menu lists.</summary>
+    public string PortsHeading => Localizer.Instance.Format("Ports_Heading", reader.Ports.Count);
+
+    /// <summary>
+    /// The phone's top bar shows the connected port, which opens the port menu, with two or more converters plugged in.
+    /// </summary>
+    public bool ShowsPortChip => CanSwitchPorts && reader.Port is not null;
+
+    /// <summary>The connected port's name, for the phone's port chip.</summary>
+    public string? PortName => reader.Port?.Name;
+
+    /// <summary>Connected, but the reader stopped answering: the status light is a hollow ring.</summary>
+    public bool IsQuiet => reader.State == ReaderState.NotAnswering;
+
     /// <summary>A connection is opening and reading the reader for the first time (the status spins).</summary>
     public bool IsConnecting => reader.Connecting is not null;
 
@@ -85,9 +134,14 @@ public sealed partial class MainViewModel : LocalizedObject
     /// <summary>Preferences is shown: the phone's top bar offers to close it instead of opening it.</summary>
     public bool ShowsPreferences => Current == PreferencesNav.Page;
 
-    /// <summary>The connection, as the sidebar shows it: a port another program holds is named too.</summary>
+    /// <summary>
+    /// The connection, as the sidebar shows it: a port another program holds is named too, and a reader that stopped
+    /// answering says so.
+    /// </summary>
     public string Status => IsConnecting ? Localizer.Instance["Status_Connecting"]
-        : reader.Port is { } p ? ReaderPageViewModel.Label(p)
+        : reader.Port is { } p
+            ? IsQuiet ? Localizer.Instance.Format("Status_NotAnswering", ReaderPageViewModel.Label(p))
+            : ReaderPageViewModel.Label(p)
         : reader.BusyPort is { } busy ? Localizer.Instance.Format("Status_PortBusy", ReaderPageViewModel.Label(busy))
         : Localizer.Instance["Status_NoReader"];
 
@@ -169,6 +223,38 @@ public sealed partial class MainViewModel : LocalizedObject
     }
 
     private NavItem Nav(PageViewModel page) => new(page, item => item.Page == Current, Show);
+
+    /// <summary>Lists the converters for the port menu again: one choice per port plugged in.</summary>
+    private void ListPorts()
+    {
+        PortChoices = [.. reader.Ports.Select(PortChoice)];
+        OnPropertyChanged(nameof(PortChoices));
+        OnPropertyChanged(nameof(CanSwitchPorts));
+        OnPropertyChanged(nameof(PortsHeading));
+        OnPropertyChanged(nameof(ShowsPortChip));
+    }
+
+    /// <summary>
+    /// A port in the port menu: its name, and the reader connected or read on it this run. Picking it connects, which
+    /// <see cref="ReaderService.ConnectAsync"/> refuses while an operation runs.
+    /// </summary>
+    private Choice PortChoice(ReaderPort port) => new(
+        () => ReaderPageViewModel.Label(port),
+        () => reader.Port == port,
+        () => FromView.Apply(async () => await reader.ConnectAsync(port)),
+        () => PortDetail(port));
+
+    private string PortDetail(ReaderPort port)
+    {
+        var l = Localizer.Instance;
+        return reader.Port == port
+            ? reader.Last is { } r
+                ? l.Format("Ports_ConnectedNow", ReaderPageViewModel.ModelText(r.Device))
+                : l["Ports_ConnectedNotRead"]
+            : reader.ReadOn(port) is { } read
+                ? l.Format("Ports_ReadAt", ReaderPageViewModel.ModelText(read.Device), read.At.ToString("t", l.Culture))
+                : l["Ports_NotRead"];
+    }
 
     partial void OnCurrentChanged(PageViewModel oldValue, PageViewModel newValue)
     {

@@ -14,14 +14,14 @@
                 <TextBlock Name="CardIntro" Classes="muted" Text="{l:Tr Card_Intro}" TextWrapping="Wrap"/>
             </StackPanel>
             <TextBlock Name="CardRecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
+            <c:ChoiceList Name="CardPresets" Classes="presets" ItemsSource="{Binding Presets}"/>
             <Border Classes="card" Padding="8">
                 <ItemsControl Name="CardRows" ItemsSource="{Binding Rows}"
                               ItemTemplate="{StaticResource FilterRowTemplate}"/>
             </Border>
             <c:PendingBar Name="CardPending" Text="{Binding PendingText}" IsPending="{Binding HasChanges}"
                           CanReview="{Binding CanReview}" ReviewCommand="{Binding ReviewCommand}"
-                          DiscardCommand="{Binding ResetCommand}"
-                          ReviewText="{l:Tr Card_Review}" DiscardText="{l:Tr Card_Reset}"/>
+                          ReviewText="{l:Tr Card_Review}"/>
         </StackPanel>
 
         <c:ReviewCard Name="CardReviewCard" Title="{l:Tr Card_ReviewTitle}" Help="{l:Tr Card_ReviewHelp}"
@@ -44,8 +44,10 @@
                 <TextBlock Name="CardNote" Classes="optional" Text="{Binding Note}" TextWrapping="Wrap"/>
                 <SelectableTextBlock Name="CardCodes" Classes="optional muted small" Text="{Binding Codes}"
                                      TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
-                <Button Name="CardDone" Classes="accent" Content="{l:Tr Settings_Done}"
-                        Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>
+                <c:ActionRow>
+                    <Button Name="CardDone" Classes="accent" Content="{l:Tr Settings_Done}"
+                            Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>
+                </c:ActionRow>
             </StackPanel>
         </Border>
     </StackPanel>

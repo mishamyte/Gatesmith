@@ -129,6 +129,25 @@ public sealed class FtdiLinkTests
         write.Code.ShouldBe(ErrorCode.LinkLost);
     }
 
+    /// <summary>
+    /// The link says it lost the chip by itself, with no read or write to find out; closing it is no loss.
+    /// </summary>
+    [Fact]
+    public async Task An_unplugged_chip_is_reported_lost_at_once_and_a_closed_link_never()
+    {
+        var usb = new FakeUsb();
+        var link = FtdiLink.Open(usb);
+        var closed = FtdiLink.Open(new FakeUsb());
+        await closed.DisposeAsync();
+
+        usb.Unplugged = true;
+        var lost = await link.Lost.WaitAsync(TimeSpan.FromSeconds(10));
+        await link.DisposeAsync();
+
+        lost.Code.ShouldBe(ErrorCode.LinkLost);
+        closed.Lost.IsCompleted.ShouldBeFalse();
+    }
+
     [Fact]
     public async Task A_platform_exception_in_a_transfer_is_a_lost_link()
     {

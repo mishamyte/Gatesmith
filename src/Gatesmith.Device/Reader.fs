@@ -395,6 +395,15 @@ type Reader(session: Session) =
                 }
         }
 
+    /// 28 once, unlogged (Session.CheckAsync), under the session lock: for the app's check while idle. Returns the
+    /// reply as it came, a refusal too, or throws DeviceException when the reader did not answer, answered garbled or
+    /// the link was lost.
+    member _.CheckAsync(ct: CancellationToken) : Task<Reply> =
+        task {
+            use! _lock = session.LockAsync ct
+            return! session.CheckAsync(Requests.version (), ct)
+        }
+
     /// 5E slots 0..31, stopping at the first refusal. Read-only.
     member _.ReadKeysAsync(ct: CancellationToken) : Task<KeySlotResult[]> =
         task {

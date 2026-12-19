@@ -11,7 +11,7 @@ using Gatesmith.Protocol;
 public sealed class ReaderServiceTests : IDisposable
 {
     /// <summary>A Matrix-II MF-I image's banner (ironlogic_re REPORT §14): it fits the default sim only.</summary>
-    private const string MatrixRom = "MIIimfi(1-65535) /bild 10:00 01.02.19";
+    internal const string MatrixRom = "MIIimfi(1-65535) /bild 10:00 01.02.19";
 
     /// <summary>Stop, asked for before the update starts: the fake flasher notices it at its pause.</summary>
     private static readonly CancellationToken Stopped = new(canceled: true);
@@ -209,11 +209,17 @@ public sealed class ReaderServiceTests : IDisposable
         service.Last!.Params!.Protocol.ShouldBe(1);
     }
 
-    [Fact]
-    public async Task A_reader_unplugged_during_the_write_ends_the_session_and_the_write_stays_unconfirmed()
+    /// <summary>
+    /// Whether the link says so at once or not, a loss during a write is the write's: unconfirmed, never "no change
+    /// was cut off" (Error_LostIdle).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_reader_unplugged_during_the_write_ends_the_session_and_the_write_stays_unconfirmed(bool says)
     {
         var service = await Connected();
-        ports.Reader.AfterWrite = r => r.Unplugged = true;
+        ports.Reader.AfterWrite = says ? r => r.Unplug() : r => r.Unplugged = true;
 
         var applied = await Apply(service, ParamField.Protocol, 1);
 
@@ -999,11 +1005,12 @@ public sealed class ReaderServiceTests : IDisposable
         ports.Reader.Commands.ShouldNotContain(Command.Z2FilterCode);
     }
 
+    /// <summary>A firmware file read: <paramref name="payload"/> bytes under <paramref name="banner"/>.</summary>
+    internal static RomImage Image(string banner, int payload) =>
+        Rom.Read(FakeFlasher.File(banner, payload)).Image ?? throw new InvalidOperationException("not read");
+
     private static Task<ChangeApply<ParamWriteResult>?> Apply(ReaderService service, ParamField field, int value) =>
         service.ApplyParamsAsync(service.Last!.Device, service.Last.Params!, [new ParamEdit(field, value)]);
-
-    private static RomImage Image(string banner, int payload) =>
-        Rom.Read(FakeFlasher.File(banner, payload)).Image ?? throw new InvalidOperationException("not read");
 
     private static Task<FlashRun?> Flash(
         ReaderService service,

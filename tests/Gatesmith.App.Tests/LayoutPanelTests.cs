@@ -6,8 +6,8 @@ using Avalonia.Layout;
 using Gatesmith.App.Controls;
 
 /// <summary>
-/// The shell's own panels on their own: where <see cref="PairPanel"/> puts cards and how <see cref="TabStrip"/>
-/// shares a row, read as the slot each child is given.
+/// The shell's own panels on their own: where <see cref="PairPanel"/> puts cards, how <see cref="TabStrip"/> shares a
+/// row and where <see cref="ActionRow"/> puts the buttons that end a step, read as the slot each child is given.
 /// </summary>
 [Collection(UiCollection.Name)]
 public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
@@ -148,6 +148,62 @@ public sealed class LayoutPanelTests(UiSession ui) : UiTest(ui)
         var empty = new TabStrip();
         empty.Measure(Size.Infinity);
         empty.DesiredSize.ShouldBe(default);
+    });
+
+    [Fact]
+    public Task Actions_stand_at_their_own_widths_at_the_rows_end() => Run(_ =>
+    {
+        var row = new ActionRow();
+        var buttons = Tabs(row, 60, 80);
+
+        Lay(row, 300);
+
+        Slot(buttons[0]).ShouldBe(new Rect(150, 0, 60, 30));
+        Slot(buttons[1]).ShouldBe(new Rect(220, 0, 80, 30));
+        row.DesiredSize.ShouldBe(new Size(150, 30));
+    });
+
+    [Fact]
+    public Task Stacked_actions_share_the_row_in_equal_parts() => Run(_ =>
+    {
+        var row = new ActionRow { Stacked = true };
+        var buttons = Tabs(row, 60, 80);
+
+        Lay(row, 300);
+
+        Slot(buttons[0]).ShouldBe(new Rect(0, 0, 145, 30));
+        Slot(buttons[1]).ShouldBe(new Rect(155, 0, 145, 30));
+    });
+
+    [Theory]
+    [InlineData(false, 200)]
+    [InlineData(true, 160)]
+    public Task Actions_too_wide_for_the_row_take_a_row_each_in_order(bool stacked, double first) => Run(_ =>
+    {
+        var row = new ActionRow { Stacked = stacked };
+        var buttons = Tabs(row, first, 80);
+
+        Lay(row, 270);
+
+        Slot(buttons[0]).ShouldBe(new Rect(0, 0, 270, 30));
+        Slot(buttons[1]).ShouldBe(new Rect(0, 40, 270, 30));
+        row.DesiredSize.Height.ShouldBe(70);
+    });
+
+    [Fact]
+    public Task A_hidden_action_takes_no_place_and_an_empty_row_none_at_all() => Run(_ =>
+    {
+        var row = new ActionRow();
+        var buttons = Tabs(row, 60, 80);
+        buttons[1].IsVisible = false;
+
+        Lay(row, 300);
+
+        Slot(buttons[0]).ShouldBe(new Rect(240, 0, 60, 30));
+
+        buttons[0].IsVisible = false;
+        row.Measure(new Size(300, double.PositiveInfinity));
+        row.DesiredSize.ShouldBe(default);
     });
 
     private static Border[] Cards(Panel panel, params double[] heights)

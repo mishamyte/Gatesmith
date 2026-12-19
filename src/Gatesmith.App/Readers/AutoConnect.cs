@@ -3,13 +3,14 @@ namespace Gatesmith.App.Readers;
 using System.ComponentModel;
 
 /// <summary>
-/// Connects on its own (which only reads) when exactly one Z-397 is plugged in and nothing is connected, while
-/// <c>enabled</c> says so: once per plug-in. A port connected before, by the user or by this, waits until it is
-/// unplugged and plugged in again, so Disconnect, a failed connection or a lost link do not bring it back. An unplug
-/// counts once a watch lists the ports without it; a watch skips while the reader is busy or the listing fails. The
-/// exception is a connect that found its port in use by another program (<see cref="ReaderService.BusyPort"/>): each
-/// watch looks whether the port is free, without a session, and connects once it is. That goes for the user's connect
-/// whatever <c>enabled</c> says, and for this one's while <c>enabled</c> says so. Used on the UI thread only.
+/// Connects on its own (which only reads) when exactly one Z-397 or Z-2 USB reader is plugged in
+/// (<see cref="ReaderPort.IsIronLogic"/>) and nothing is connected, while <c>enabled</c> says so: once per plug-in. A
+/// port connected before, by the user or by this, waits until it is unplugged and plugged in again, so Disconnect, a
+/// failed connection or a lost link do not bring it back. An unplug counts once a watch lists the ports without it; a
+/// watch skips while the reader is busy or the listing fails. The exception is a connect that found its port in use by
+/// another program (<see cref="ReaderService.BusyPort"/>): each watch looks whether the port is free, without a
+/// session, and connects once it is. That goes for the user's connect whatever <c>enabled</c> says, and for this one's
+/// while <c>enabled</c> says so. Used on the UI thread only.
 /// </summary>
 public sealed class AutoConnect
 {
@@ -35,8 +36,8 @@ public sealed class AutoConnect
 
     /// <summary>
     /// Lists the ports (<see cref="ReaderService.WatchPortsAsync"/>), then connects to
-    /// <see cref="ReaderService.BusyPort"/> once it is free, or else to the only Z-397 when it is new. Runs one at a
-    /// time; a call while one runs does nothing.
+    /// <see cref="ReaderService.BusyPort"/> once it is free, or else to the only Z-397 or Z-2 USB reader when it is
+    /// new. Runs one at a time; a call while one runs does nothing.
     /// </summary>
     public async Task WatchAsync()
     {
@@ -68,7 +69,7 @@ public sealed class AutoConnect
                     await ConnectAsync(busy, lastForUser);
                 }
             }
-            else if (enabled() && reader.Port is null && reader.Ports.Where(p => p.IsZ397).ToList() is [var only]
+            else if (enabled() && reader.Port is null && reader.Ports.Where(p => p.IsIronLogic).ToList() is [var only]
                 && !done.Contains(only.Name))
             {
                 await ConnectAsync(only, user: false);

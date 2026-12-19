@@ -79,6 +79,10 @@ public sealed class FakeFlasher : IFlasher
             throw new InvalidOperationException("the service let through a file that is not for the reader");
         }
 
+        // As a flasher does (IFlasher): the session is the update's, after an idle check's 28 that holds it. A Stop
+        // asked before the call (the tests' Stopped) stands for one asked mid-update, noticed at PauseAt.
+        using var session =
+            await reader.Session.LockAsync(stop.IsCancellationRequested ? CancellationToken.None : stop);
         Sent.Add(image);
         Resuming.Add(resuming);
         var failAt = FailAt ?? image.Records / 2;

@@ -28,10 +28,29 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
         this.reader = reader;
         this.technical = technical;
         Rows = [.. FilterFields.OnCard.Select(f => new FilterRow(this, f))];
+        Presets =
+        [
+            new Choice(
+                () => L["Filters_PresetFactory"],
+                () => Taken.Equals(FilterSet.Default),
+                () => SetAll(FilterSet.Default),
+                FilterTexts.FactoryHelp),
+            new Choice(
+                () => L["Filters_PresetOff"],
+                () => FilterFields.OnCard.All(f => !Taken.Get(f)),
+                () => SetAll(FilterTexts.AllOff(card, FilterFields.OnCard, FilterWrite.CardAllows)),
+                () => L["Filters_PresetOffHelp"]),
+        ];
     }
 
     /// <summary>The switches a card carries.</summary>
     public IReadOnlyList<FilterRow> Rows { get; }
+
+    /// <summary>
+    /// Every switch at once: the factory settings, or every switch the card carries off. Picked while the card matches
+    /// it.
+    /// </summary>
+    public IReadOnlyList<Choice> Presets { get; }
 
     /// <summary>The switches can be set: no review or result is shown.</summary>
     public bool IsEditing => reviewed is null && made is null;
@@ -50,8 +69,8 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
         ? L.Format("Card_NotFactory", string.Join(", ", changes.Select(c => FilterTexts.Caption(c.Field))))
         : L["Card_AllFactory"];
 
-    /// <summary>The card can be reviewed now: the session record works and nothing else runs.</summary>
-    public bool CanReview => IsEditing && reader.RecordProblem is null && !reader.IsBusy;
+    /// <summary>The card can be reviewed now (<see cref="ReaderService.MayChange"/>).</summary>
+    public bool CanReview => IsEditing && reader.MayChange;
 
     /// <summary>Why no card can be made now: the session record or its log stopped.</summary>
     public string? RecordProblem => reader.NoRecord?.Text(technical());
@@ -154,12 +173,17 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
         Refresh();
     }
 
-    /// <summary>Raises every property again, and each row's.</summary>
+    /// <summary>Raises every property again, and each row's and preset's.</summary>
     internal void Refresh()
     {
         foreach (var row in Rows)
         {
             row.Refresh();
+        }
+
+        foreach (var preset in Presets)
+        {
+            preset.Refresh();
         }
 
         OnPropertyChanged(string.Empty);
@@ -182,18 +206,17 @@ public sealed partial class ParametersCardViewModel : LocalizedObject, IFilterSw
         return Task.CompletedTask;
     }
 
-    /// <summary>Sets every switch back to its factory setting.</summary>
-    [RelayCommand]
-    private Task ResetAsync()
+    /// <summary>Sets every switch to <paramref name="target"/> while editing (a preset).</summary>
+    private void SetAll(FilterSet target)
     {
         if (IsEditing)
         {
-            card = FilterSet.Default;
+            card = target;
             notice = null;
-            Refresh();
         }
 
-        return Task.CompletedTask;
+        // Refreshed even when nothing was set: the presets follow the card, never the click.
+        Refresh();
     }
 
     [RelayCommand]

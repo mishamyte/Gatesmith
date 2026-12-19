@@ -1,5 +1,7 @@
 namespace Gatesmith.App.Tests;
 
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -110,7 +112,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
         rows.GetVisualDescendants().OfType<ToggleSwitch>().Count().ShouldBe(FilterFields.OnCard.Length);
         Toggle(rows, "OTP 1").IsChecked.ShouldBe(true);
-        CardBar(window, "Discard").IsEffectivelyEnabled.ShouldBeFalse();
+        CardBar(window, "Discard").IsVisible.ShouldBeFalse();
         Texts(Named<PendingBar>(window, "CardPending")).ShouldContain("Every filter at its factory setting.");
         Snapshot(window, "Light-English-filters-card");
 
@@ -409,8 +411,14 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Texts(Named<ItemsControl>(window, "Rows")).ShouldContain("was Off");
         Click(window, Named<Button>(window, "Review"));
 
-        Named<ReviewCard>(window, "ReviewCard").IsEffectivelyVisible.ShouldBeTrue();
+        var review = Named<ReviewCard>(window, "ReviewCard");
+        review.IsEffectivelyVisible.ShouldBeTrue();
         Rows(window, "Changes").ShouldBe(["Counter", "Off", "On"]);
+
+        // Back first, the action last, at the row's right end.
+        var (back, apply) = (Named<Button>(review, "Back"), Named<Button>(review, "Apply"));
+        back.Bounds.Right.ShouldBeLessThan(apply.Bounds.Left);
+        apply.Bounds.Right.ShouldBe(apply.GetVisualParent().ShouldNotBeNull().Bounds.Width, 0.5);
         ports.Reader!.Commands.ShouldNotContain((byte)0x2C);
         Snapshot(window, "Light-English-filters-review");
 
@@ -422,6 +430,85 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Done"));
         Toggle(window, "Counter").IsChecked.ShouldBe(true);
         Named<Button>(window, "Discard").IsEnabled.ShouldBeFalse();
+    });
+
+    [Fact]
+    public Task A_preset_sets_every_switch_and_is_picked_while_they_match_it() => Run(temp =>
+    {
+        var (window, vm, ports) = Connect(temp, SimReader.NfcWithFilters());
+        ShowFilters(window);
+        var presets = Named<ChoiceList>(window, "Presets");
+        Preset(presets, "Factory settings").IsChecked.ShouldBe(true);
+        Preset(presets, "All off").IsChecked.ShouldBe(false);
+        Texts(presets).ShouldContain("Zero, OTP 1, OTP 2, OTP 2 Plus, MF3, SMK, SMK Plus on, the rest off.");
+
+        Click(window, Preset(presets, "All off"));
+
+        Preset(presets, "All off").IsChecked.ShouldBe(true);
+        Preset(presets, "Factory settings").IsChecked.ShouldBe(false);
+        Named<ItemsControl>(window, "Rows").GetVisualDescendants().OfType<ToggleSwitch>()
+            .ShouldAllBe(t => t.IsChecked == false);
+        Radio(window, "Filter 1").IsChecked.ShouldBe(true);
+        Named<PendingBar>(window, "Pending").IsPending.ShouldBeTrue();
+        ports.Reader!.Commands.ShouldNotContain((byte)0x2C);
+        foreach (var theme in EachTheme(window, vm))
+        {
+            Snapshot(window, $"{theme}-English-filters-all-off");
+        }
+
+        Click(window, Preset(presets, "Factory settings"));
+
+        Preset(presets, "Factory settings").IsChecked.ShouldBe(true);
+        Toggle(window, "SMK Plus").IsChecked.ShouldBe(true);
+        Named<Button>(window, "Review").IsEnabled.ShouldBeFalse();
+    });
+
+    /// <summary>
+    /// All off turns off what the filter mode lets change: what Filter 2 locks stays as it is, and the help says so.
+    /// </summary>
+    [Fact]
+    public Task All_off_leaves_what_filter_2_locks() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, SimReader.NfcWithFilters());
+        ShowFilters(window);
+        var presets = Named<ChoiceList>(window, "Presets");
+        Click(window, Radio(window, "Filter 2"));
+
+        Click(window, Preset(presets, "All off"));
+
+        Radio(window, "Filter 2").IsChecked.ShouldBe(true);
+        Toggle(window, "Zero").IsChecked.ShouldBe(true);
+        Toggle(window, "SMK").IsChecked.ShouldBe(false);
+        Preset(presets, "All off").IsChecked.ShouldBe(true);
+        AutomationProperties.GetHelpText(Preset(presets, "All off"))
+            .ShouldBe("Every filter off that Filter 2 lets change; the ones it locks stay as they are.");
+    });
+
+    [Fact]
+    public Task A_parameters_card_takes_a_preset() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp, new SimReader(SimReader.Z2));
+        ShowFilters(window);
+        var presets = Named<ChoiceList>(window, "CardPresets");
+        var rows = Named<ItemsControl>(window, "CardRows");
+        Preset(presets, "Factory settings").IsChecked.ShouldBe(true);
+
+        Click(window, Preset(presets, "All off"));
+
+        rows.GetVisualDescendants().OfType<ToggleSwitch>().ShouldAllBe(t => t.IsChecked == false);
+        Preset(presets, "All off").IsChecked.ShouldBe(true);
+        var pending = Texts(Named<PendingBar>(window, "CardPending"));
+        pending.ShouldContain(t => t != null && t.StartsWith("Not at the factory setting: ", StringComparison.Ordinal)
+            && t.Contains("OTP 2 Plus", StringComparison.Ordinal) && t.Contains("SMK Plus", StringComparison.Ordinal));
+        foreach (var theme in EachTheme(window, vm))
+        {
+            Snapshot(window, $"{theme}-English-filters-card-all-off");
+        }
+
+        Click(window, Preset(presets, "Factory settings"));
+
+        Toggle(rows, "OTP 1").IsChecked.ShouldBe(true);
+        Texts(Named<PendingBar>(window, "CardPending")).ShouldContain("Every filter at its factory setting.");
     });
 
     [Fact]
@@ -765,4 +852,7 @@ public sealed class FiltersPageTests(UiSession ui) : UiTest(ui)
         Click(window, Named<Button>(window, "Done"));
         Named<Border>(window, "AutoCard").IsEffectivelyVisible.ShouldBeFalse();
     });
+
+    /// <summary>The preset a screen reader names <paramref name="label"/>.</summary>
+    private static PresetButton Preset(Visual presets, string label) => Spoken<PresetButton>(presets, label);
 }

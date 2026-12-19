@@ -2,6 +2,23 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:Gatesmith.App.Controls">
+    <!-- The port menu's flyout (Views/PortMenuView): a card over the page, in Gatesmith's colours, not Fluent's. -->
+    <Style Selector="FlyoutPresenter.portMenu">
+        <Setter Property="Background" Value="{DynamicResource Gs.Surface}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Gs.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Padding" Value="6"/>
+        <Setter Property="MaxWidth" Value="360"/>
+    </Style>
+
+    <!-- The buttons that end a step fill the slot ActionRow gives them: their own width side by side, an equal part
+         on a phone, or the whole row where they do not fit side by side (Controls/ActionRow.cs). -->
+    <Style Selector="c|ActionRow > Button">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
     <!-- Headings wrap: a translation may be twice as long as the English beside a button. -->
     <Style Selector="TextBlock.h1">
         <Setter Property="FontSize" Value="26"/>

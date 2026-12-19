@@ -31,11 +31,38 @@
     </UserControl.DataTemplates>
 
     <UserControl.Styles>
-        <Style Selector="Ellipse#StatusDot">
+        <Style Selector="Ellipse.status">
             <Setter Property="Fill" Value="{DynamicResource Gs.Off}"/>
         </Style>
-        <Style Selector="Ellipse#StatusDot.connected">
+        <Style Selector="Ellipse.status.connected">
             <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
+        </Style>
+        <!-- Connected, but the reader does not answer: a hollow ring, as on the faceplate. -->
+        <Style Selector="Ellipse.status.quiet">
+            <Setter Property="Fill" Value="Transparent"/>
+            <Setter Property="Stroke" Value="{DynamicResource Gs.Off}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+        </Style>
+
+        <!-- The sidebar's status: a disabled button that reads as text with one converter, a button that opens the port
+             menu with two or more. -->
+        <Style Selector="Button#PortSwitch">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button#PortSwitch:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Gs.Hover}"/>
+        </Style>
+        <!-- The phone's port chip, beside the gear. -->
+        <Style Selector="Button#PortChip">
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
         </Style>
 
         <!-- Wide: the sidebar. Compact (a phone, a narrowed window): a top bar whose gear opens Preferences, and tabs
@@ -116,29 +143,61 @@
                                 <TextBlock Text="{l:Tr Nav_Preferences}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
-                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="12,8">
-                            <Ellipse Name="StatusDot" Classes.connected="{Binding IsConnected}" Width="8" Height="8"
-                                     VerticalAlignment="Center" IsVisible="{Binding !IsConnecting}"/>
-                            <c:LineIcon Name="StatusSpinner" Classes="spinner" Classes.spin="{Binding IsConnecting}"
-                                        Width="12" Height="12" VerticalAlignment="Center"
-                                        IsVisible="{Binding IsConnecting}"/>
-                            <TextBlock Name="Status" Classes="muted small" Text="{Binding Status}" TextWrapping="Wrap"/>
-                        </StackPanel>
+                        <Button Name="PortSwitch" IsEnabled="{Binding CanSwitchPorts}"
+                                AutomationProperties.Name="{Binding Status}"
+                                AutomationProperties.HelpText="{l:Tr Ports_Switch}">
+                            <Button.Flyout>
+                                <Flyout Placement="TopEdgeAlignedLeft" FlyoutPresenterClasses="portMenu">
+                                    <v:PortMenuView/>
+                                </Flyout>
+                            </Button.Flyout>
+                            <!-- A grid, not a horizontal stack, so a long status wraps inside the sidebar. -->
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Ellipse Name="StatusDot" Classes="status" Classes.connected="{Binding IsConnected}"
+                                         Classes.quiet="{Binding IsQuiet}" Width="8" Height="8"
+                                         VerticalAlignment="Center" IsVisible="{Binding !IsConnecting}"/>
+                                <c:LineIcon Name="StatusSpinner" Classes="spinner"
+                                            Classes.spin="{Binding IsConnecting}" Width="12" Height="12"
+                                            VerticalAlignment="Center" IsVisible="{Binding IsConnecting}"/>
+                                <TextBlock Name="Status" Grid.Column="1" Classes="muted small"
+                                           Text="{Binding Status}" TextWrapping="Wrap"/>
+                                <c:LineIcon Grid.Column="2" Data="{StaticResource Icon.Expand}" Width="14"
+                                            Height="14" Foreground="{DynamicResource Gs.Muted}"
+                                            VerticalAlignment="Center" IsVisible="{Binding CanSwitchPorts}"/>
+                            </Grid>
+                        </Button>
                     </StackPanel>
                 </Border>
             </Grid>
         </Border>
 
         <Border Name="TopBar" Grid.Column="1" Padding="20,12,12,4">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto">
                 <TemplatedControl Template="{StaticResource BrandTemplate}" VerticalAlignment="Center"/>
+                <!-- With two or more converters plugged in: the connected port, which opens the port menu. -->
+                <Button Name="PortChip" Grid.Column="1" IsVisible="{Binding ShowsPortChip}"
+                        AutomationProperties.Name="{Binding Status}"
+                        AutomationProperties.HelpText="{l:Tr Ports_Switch}">
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="portMenu">
+                            <v:PortMenuView/>
+                        </Flyout>
+                    </Button.Flyout>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Ellipse Classes="status connected" Classes.quiet="{Binding IsQuiet}" Width="8" Height="8"
+                                 VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding PortName}" FontWeight="Medium" VerticalAlignment="Center"/>
+                        <c:LineIcon Data="{StaticResource Icon.Expand}" Width="14" Height="14"
+                                    VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
                 <!-- Preferences: the gear opens it; there the cross goes back to the page shown before. -->
-                <Button Name="PreferencesGear" Grid.Column="1" Classes="icon"
+                <Button Name="PreferencesGear" Grid.Column="2" Classes="icon"
                         Command="{Binding OpenPreferencesCommand}" IsVisible="{Binding !ShowsPreferences}"
                         ToolTip.Tip="{l:Tr Nav_Preferences}" AutomationProperties.Name="{l:Tr Nav_Preferences}">
                     <c:LineIcon Data="{StaticResource Icon.Preferences}" Width="20" Height="20"/>
                 </Button>
-                <Button Name="ClosePreferences" Grid.Column="1" Classes="icon"
+                <Button Name="ClosePreferences" Grid.Column="2" Classes="icon"
                         Command="{Binding ClosePreferencesCommand}" IsVisible="{Binding ShowsPreferences}"
                         ToolTip.Tip="{l:Tr Nav_ClosePreferences}"
                         AutomationProperties.Name="{l:Tr Nav_ClosePreferences}">
@@ -189,13 +248,12 @@
                     <TextBlock Classes="muted small" Text="{l:Tr Firmware_StopHelp}" TextWrapping="Wrap"/>
                     <TextBlock Name="Stopping" Classes="muted" Text="{l:Tr Close_Stopping}" TextWrapping="Wrap"
                                IsVisible="{Binding IsClosing}"/>
-                    <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8"
-                               IsVisible="{Binding !IsClosing}">
+                    <c:ActionRow IsVisible="{Binding !IsClosing}">
                         <Button Name="KeepUpdating" Content="{l:Tr Close_Keep}"
                                 Command="{Binding KeepUpdatingCommand}"/>
                         <Button Name="StopAndClose" Classes="accent" Content="{l:Tr Close_Stop}"
                                 Command="{Binding StopAndCloseCommand}"/>
-                    </WrapPanel>
+                    </c:ActionRow>
                 </StackPanel>
             </Border>
         </Border>

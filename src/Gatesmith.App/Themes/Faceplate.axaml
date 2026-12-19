@@ -65,6 +65,15 @@
         <Style Selector="^[IsWaiting=True] /template/ Ellipse#PART_Halo">
             <Setter Property="Fill" Value="{DynamicResource Gs.LedWaitHalo}"/>
         </Style>
+        <!-- Not answering: the light is out, a hollow ring with no halo (after IsWaiting, so it wins). -->
+        <Style Selector="^[IsQuiet=True] /template/ Ellipse#PART_Light">
+            <Setter Property="Fill" Value="Transparent"/>
+            <Setter Property="Stroke" Value="{DynamicResource Gs.PlateMuted}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+        </Style>
+        <Style Selector="^[IsQuiet=True] /template/ Ellipse#PART_Halo">
+            <Setter Property="Fill" Value="Transparent"/>
+        </Style>
 
         <!-- A phone: no tile, a smaller header, the actions on a line of their own (in the text column: a span over
              the Auto columns would widen them and squeeze the text). -->

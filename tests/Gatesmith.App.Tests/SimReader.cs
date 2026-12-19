@@ -11,7 +11,8 @@ using Gatesmith.Protocol;
 /// unless <see cref="Filters"/> is set. Nothing
 /// waits unless <see cref="Gate"/> is set, so a test on the UI thread sees an operation finish.
 /// </summary>
-public sealed class SimReader(string identity = "0F 00 00 01", string parameters = SimReader.Matrix2Params) : ILink
+public sealed class SimReader(string identity = "0F 00 00 01", string parameters = SimReader.Matrix2Params)
+    : IWatchedLink
 {
     /// <summary>A Matrix-II's parameters in protected mode (d0 = 1), so its filters are read.</summary>
     public const string Matrix2Params = "01 00 00 00 A6";
@@ -74,6 +75,9 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     };
 
     private readonly Queue<byte[]> incoming = new();
+    private readonly TaskCompletionSource<DeviceException> lost =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private byte[] data = Hex.Parse(parameters);
     private int codesRead;
 
@@ -149,6 +153,9 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
     /// <summary>Gets or sets a value indicating whether the link was closed.</summary>
     public bool Closed { get; set; }
 
+    /// <summary>Gets a task that completes when <see cref="Unplug"/> is called, as a converter's link says.</summary>
+    public Task<DeviceException> Lost => lost.Task;
+
     /// <summary>A Matrix3-NFC in protected mode with the default switches: it reads and takes switches.</summary>
     public static SimReader NfcWithFilters() => new(Nfc, NfcParams) { Filters = DefaultFilters };
 
@@ -159,6 +166,13 @@ public sealed class SimReader(string identity = "0F 00 00 01", string parameters
 
     /// <summary>Changes the parameters behind the app's back, as another program would.</summary>
     public void Store(string hex) => data = Hex.Parse(hex);
+
+    /// <summary>Unplugs the converter while idle: reads throw LinkLost, and <see cref="Lost"/> says so.</summary>
+    public void Unplug()
+    {
+        Unplugged = true;
+        lost.TrySetResult(new DeviceException(ErrorCode.LinkLost, "sim was unplugged"));
+    }
 
     public Task WriteAsync(ReadOnlyMemory<byte> frame, CancellationToken ct)
     {

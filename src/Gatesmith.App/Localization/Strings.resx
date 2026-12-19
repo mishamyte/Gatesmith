@@ -36,6 +36,30 @@
   <data name="Status_NoReader" xml:space="preserve">
     <value>No reader connected</value>
   </data>
+  <data name="Status_NotAnswering" xml:space="preserve">
+    <value>{0}: not answering</value>
+  </data>
+  <data name="Ports_Heading" xml:space="preserve">
+    <value>{0} converters plugged in</value>
+  </data>
+  <data name="Ports_ConnectedNow" xml:space="preserve">
+    <value>{0}, connected now</value>
+  </data>
+  <data name="Ports_ConnectedNotRead" xml:space="preserve">
+    <value>Connected, not read</value>
+  </data>
+  <data name="Ports_ReadAt" xml:space="preserve">
+    <value>{0}, read at {1}</value>
+  </data>
+  <data name="Ports_NotRead" xml:space="preserve">
+    <value>Not read this run</value>
+  </data>
+  <data name="Ports_SwitchNote" xml:space="preserve">
+    <value>Picking another ends this session and reads the reader there. Nothing is written to either.</value>
+  </data>
+  <data name="Ports_Switch" xml:space="preserve">
+    <value>Switch converter</value>
+  </data>
   <data name="Status_PortBusy" xml:space="preserve">
     <value>{0}: port in use</value>
   </data>
@@ -79,7 +103,7 @@
     <value>Connect automatically</value>
   </data>
   <data name="Prefs_AutoConnectNote" xml:space="preserve">
-    <value>When only one Z-397 is plugged in, Gatesmith connects to it on start and when it is plugged in. Connecting only reads. After Disconnect, Gatesmith waits until the converter is unplugged and plugged in again.</value>
+    <value>When only one Z-397 or Z-2 USB reader is plugged in, Gatesmith connects to it on start and when it is plugged in. Connecting only reads. After Disconnect, Gatesmith waits until it is unplugged and plugged in again.</value>
   </data>
   <data name="Prefs_Log" xml:space="preserve">
     <value>Diagnostic log</value>
@@ -135,6 +159,9 @@
   <data name="Reader_PortZ397" xml:space="preserve">
     <value>Z-397 Guard on {0}</value>
   </data>
+  <data name="Reader_PortZ2Usb" xml:space="preserve">
+    <value>Z-2 USB reader on {0}</value>
+  </data>
   <data name="Reader_PortOther" xml:space="preserve">
     <value>USB serial converter on {0}</value>
   </data>
@@ -182,6 +209,12 @@
   </data>
   <data name="Error_Refused" xml:space="preserve">
     <value>The reader refused the request.</value>
+  </data>
+  <data name="Error_LostIdle" xml:space="preserve">
+    <value>The converter was unplugged or its port closed while nothing was being changed, so no change was cut off.</value>
+  </data>
+  <data name="Apply_NotAnswering" xml:space="preserve">
+    <value>Nothing was sent: the reader stopped answering. Gatesmith reads it again once it answers.</value>
   </data>
   <data name="Error_LinkLost" xml:space="preserve">
     <value>The converter was unplugged or the port closed.</value>
@@ -426,6 +459,9 @@
   <data name="Reader_NoteTooShort" xml:space="preserve">
     <value>The reader sent only part of its settings. Read it again; if this stays, check the wiring.</value>
   </data>
+  <data name="Reader_NoteQuiet" xml:space="preserve">
+    <value>The reader has not answered since {0}. Check its 12 V supply and the wiring to the converter. Gatesmith asks every 5 seconds and reads it again once it answers; changes wait until then.</value>
+  </data>
   <data name="Reader_NoteStale" xml:space="preserve">
     <value>Something was sent to the reader and it was not read since, so what is shown may be out of date. Read it again.</value>
   </data>
@@ -539,6 +575,21 @@
   </data>
   <data name="Filters_Unsure" xml:space="preserve">
     <value>On this reader model, Gatesmith cannot yet confirm what every filter means.</value>
+  </data>
+  <data name="Filters_PresetFactory" xml:space="preserve">
+    <value>Factory settings</value>
+  </data>
+  <data name="Filters_PresetFactoryHelp" xml:space="preserve">
+    <value>{0} on, the rest off.</value>
+  </data>
+  <data name="Filters_PresetOff" xml:space="preserve">
+    <value>All off</value>
+  </data>
+  <data name="Filters_PresetOffHelp" xml:space="preserve">
+    <value>Every filter off, so the reader takes copied cards too.</value>
+  </data>
+  <data name="Filters_PresetOffFilter2" xml:space="preserve">
+    <value>Every filter off that Filter 2 lets change; the ones it locks stay as they are.</value>
   </data>
   <data name="Filters_Explain" xml:space="preserve">
     <value>Filters make the reader refuse copied cards: each one catches a kind of clone blank (OTP 1, OTP 2 and others). Only ILogic and Only MPlus let through only IL-30 or Mifare Plus cards.</value>
@@ -835,7 +886,7 @@
     <value>All history</value>
   </data>
   <data name="Reader_NoPortsSub" xml:space="preserve">
-    <value>Gatesmith finds the Z-397 by itself once it is plugged in.</value>
+    <value>Gatesmith finds a Z-397 or a Z-2 USB reader by itself once it is plugged in.</value>
   </data>
   <data name="Reader_PlugStep" xml:space="preserve">
     <value>Plug the Z-397 into a USB port of this device. A phone needs a USB OTG adapter.</value>
@@ -845,6 +896,9 @@
   </data>
   <data name="Reader_Z397" xml:space="preserve">
     <value>Z-397 Guard converter</value>
+  </data>
+  <data name="Reader_Z2Usb" xml:space="preserve">
+    <value>Z-2 USB desktop reader</value>
   </data>
   <data name="Reader_OtherConverter" xml:space="preserve">
     <value>USB serial converter</value>
@@ -867,14 +921,17 @@
   <data name="Reader_AutoOn" xml:space="preserve">
     <value>Turn it on</value>
   </data>
-  <data name="Reader_AutoNoZ397" xml:space="preserve">
-    <value>Gatesmith connects automatically only to a Z-397.</value>
+  <data name="Reader_AutoOthers" xml:space="preserve">
+    <value>Gatesmith connects automatically only to a Z-397 or a Z-2 USB reader.</value>
   </data>
   <data name="Reader_AutoWaits" xml:space="preserve">
     <value>Gatesmith connects automatically once each time the converter is plugged in, so now it waits for you.</value>
   </data>
   <data name="Reader_AutoMany" xml:space="preserve">
-    <value>Gatesmith connects automatically only when one Z-397 is plugged in.</value>
+    <value>Gatesmith connects automatically only when one Z-397 or Z-2 USB reader is plugged in.</value>
+  </data>
+  <data name="Reader_StatusQuiet" xml:space="preserve">
+    <value>Not answering</value>
   </data>
   <data name="Reader_StatusConnected" xml:space="preserve">
     <value>Connected</value>
@@ -1190,9 +1247,6 @@
   </data>
   <data name="Card_Review" xml:space="preserve">
     <value>Review card</value>
-  </data>
-  <data name="Card_Reset" xml:space="preserve">
-    <value>Factory settings</value>
   </data>
   <data name="Card_ReviewTitle" xml:space="preserve">
     <value>Review the parameters card</value>

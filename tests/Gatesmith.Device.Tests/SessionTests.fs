@@ -278,6 +278,62 @@ let ``a read that never answers gives up after its one retry`` () =
     }
 
 [<Fact>]
+let ``a check is sent once and logs nothing of its own, answered or not`` () =
+    task {
+        let s, link, log, _ =
+            session (byCommand [ Command.Version, [ hex "FF"; Cpz2.version ] ])
+
+        let! r = s.CheckAsync(Requests.version (), ct)
+        let silent, quietLink, quietLog, _ = session (fun _ -> [])
+
+        let! code =
+            task {
+                try
+                    let! _ = silent.CheckAsync(Requests.version (), ct)
+                    return None
+                with :? DeviceException as e ->
+                    return Some e.Code
+            }
+
+        test <@ r.IsOk && link.Written.Length = 1 && log.Entries = [||] @>
+
+        test
+            <@
+                code = Some ErrorCode.NoReply
+                && quietLink.Written.Length = 1
+                && quietLog.Entries = [||]
+            @>
+    }
+
+[<Fact>]
+let ``a check logs what earlier exchanges left, and refuses writes and key reads`` () =
+    task {
+        let s, _, log, _ =
+            session (byCommand [ Command.Version, [ Cpz2.version; hex "AA" ] ])
+
+        let! _ = s.TransactAsync(Requests.version (), ct)
+        let! _ = s.CheckAsync(Requests.version (), ct)
+        test <@ notes log = [ "tx", ""; "rx", ""; "rx", "discarded" ] @>
+        let keys = Requests.readKeySlot 0
+        let restart = Requests.restart ()
+        raises<InvalidOperationException> <@ s.CheckAsync(keys, ct) @>
+        raises<InvalidOperationException> <@ s.CheckAsync(restart, ct) @>
+    }
+
+[<Fact>]
+let ``what a check left goes unlogged into the next check, and the next exchange logs it`` () =
+    task {
+        let s, _, log, _ =
+            session (byCommand [ Command.Version, [ Cpz2.version; hex "AA" ] ])
+
+        let! _ = s.CheckAsync(Requests.version (), ct)
+        let! _ = s.CheckAsync(Requests.version (), ct)
+        test <@ log.Entries = [||] @>
+        let! _ = s.TransactAsync(Requests.version (), ct)
+        test <@ notes log = [ "rx", "discarded"; "tx", ""; "rx", "" ] @>
+    }
+
+[<Fact>]
 let ``cancelling after a write went out still waits for its reply`` () =
     task {
         use cts = new CancellationTokenSource()

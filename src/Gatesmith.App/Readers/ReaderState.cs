@@ -13,6 +13,12 @@ public enum ReaderState
     Stale,
 
     /// <summary>
+    /// The reader stopped answering the idle check (<see cref="ReaderService.QuietSince"/>): its supply or its wiring.
+    /// Nothing may change until it answers again, which reads it again.
+    /// </summary>
+    NotAnswering,
+
+    /// <summary>
     /// An update did not finish: the reader may wait in update mode, and an update may start again on it.
     /// </summary>
     UpdateMode,

@@ -97,11 +97,18 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// <summary>More than one converter: the user picks the one the reader is wired to.</summary>
     public bool ManyPorts => CanConnect && reader.Ports.Count > 1;
 
-    /// <summary>The converter ports to pick from; one is always picked while there are any, a Z-397 first.</summary>
+    /// <summary>
+    /// The converter ports to pick from; one is always picked while there are any, a Z-397 or Z-2 USB first.
+    /// </summary>
     public IReadOnlyList<Choice> Ports { get; private set; } = [];
 
-    /// <summary>The only converter's name: a Z-397, or another USB serial converter.</summary>
-    public string? PortName => OnePort ? L[reader.Ports[0].IsZ397 ? "Reader_Z397" : "Reader_OtherConverter"] : null;
+    /// <summary>The only converter's name: a Z-397, a Z-2 USB reader, or another USB serial converter.</summary>
+    public string? PortName => OnePort ? L[reader.Ports[0].Kind switch
+    {
+        PortKind.Z397 => "Reader_Z397",
+        PortKind.Z2Usb => "Reader_Z2Usb",
+        _ => "Reader_OtherConverter",
+    }] : null;
 
     /// <summary>Where the only converter is.</summary>
     public string? PortWhere => OnePort ? L.Format("Reader_PortWhere", reader.Ports[0].Name) : null;
@@ -114,9 +121,12 @@ public sealed partial class ReaderPageViewModel : PageViewModel
         : reader.Problem is not null ? "Reader_ConnectAgain"
         : "Reader_Connect"];
 
-    /// <summary>A port in use, which clears by itself, is a warning; any other problem beside Connect, a fault.
+    /// <summary>
+    /// A port in use, which clears by itself, or a converter unplugged while nothing was sent is a warning; any other
+    /// problem beside Connect, a fault.
     /// </summary>
-    public Tone ProblemTone => reader.BusyPort is not null ? Tone.Warn : Tone.Bad;
+    public Tone ProblemTone =>
+        reader.BusyPort is not null || reader.Problem is { Key: "Error_LostIdle" } ? Tone.Warn : Tone.Bad;
 
     /// <summary>
     /// Why Gatesmith waits for a click instead of connecting by itself; null while connecting or after a problem,
@@ -124,9 +134,9 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// </summary>
     public string? WaitReason => !CanConnect || IsConnecting || ConnectProblem is not null ? null
         : !preferences.Current.AutoConnect ? L["Reader_AutoOff"]
-        : reader.Ports.Count(p => p.IsZ397) switch
+        : reader.Ports.Count(p => p.IsIronLogic) switch
         {
-            0 => L["Reader_AutoNoZ397"],
+            0 => L["Reader_AutoOthers"],
             1 => L["Reader_AutoWaits"],
             _ => L["Reader_AutoMany"],
         };
@@ -143,16 +153,20 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public string? FirmwareVersion => Device?.Firmware.ToString();
 
     /// <summary>
-    /// The reader's status light: on once read, unless it waits in update mode or an update runs. A port that opened
-    /// on a reader that did not answer keeps it off.
+    /// The reader's status light: on once read, unless it waits in update mode, an update runs or it stopped
+    /// answering. A port that opened on a reader that did not answer keeps it off.
     /// </summary>
     public bool StatusOk => HasRead && reader.State is ReaderState.Current or ReaderState.Stale;
+
+    /// <summary>The reader stopped answering: the status light is out, a hollow ring.</summary>
+    public bool IsQuiet => reader.State == ReaderState.NotAnswering;
 
     /// <summary>What the status light says.</summary>
     public string Status => L[reader.State switch
     {
         ReaderState.Updating => "Reader_StatusUpdating",
         ReaderState.UpdateMode or ReaderState.UpdateModeStuck => "Reader_StatusUpdateMode",
+        ReaderState.NotAnswering => "Reader_StatusQuiet",
         _ => HasRead ? "Reader_StatusConnected" : "Reader_StatusNotRead",
     }];
 
@@ -216,14 +230,15 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     public bool CanChange => reader.Last is { Device.Model: not null, Capabilities.ReadsParams: true };
 
     /// <summary>
-    /// What to know about this read: an update running or unfinished, out of date, settings not read, or what Gatesmith
-    /// cannot do.
+    /// What to know about this read: an update running or unfinished, a reader not answering, out of date, settings not
+    /// read, or what Gatesmith cannot do.
     /// </summary>
     public string? Note => UpdateNoteOf(reader.State, "Reader_NoteUpdateMode") ?? (reader.Last, reader.State) switch
     {
         // An update, running or unfinished, comes first (above): reading again would not help, and a reader left in
         // update mode may not answer a read at all.
         (null, _) => null,
+        (_, ReaderState.NotAnswering) => QuietNoteOf(reader),
         (_, ReaderState.Stale) => L["Reader_NoteStale"],
         ({ Device.Model: null }, _) => L["Reader_NoteUnknown"],
         ({ Capabilities.MakesCards: true }, _) => L["Reader_NoteCard"],
@@ -232,8 +247,8 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     };
 
     /// <summary>
-    /// The note warns while an update runs, what is shown may be out of date, or the reader may wait in update mode;
-    /// otherwise it only informs.
+    /// The note warns while an update runs, the reader is not answering, what is shown may be out of date, or the
+    /// reader may wait in update mode; otherwise it only informs.
     /// </summary>
     public Tone NoteTone => reader.State is not ReaderState.Current ? Tone.Warn : Tone.None;
 
@@ -279,6 +294,11 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
     internal static string FirmwareText(DeviceInfo d) => L.Format("Reader_Firmware", d.Firmware);
 
+    /// <summary>Since when the reader has not answered, and what to check; null while it answers.</summary>
+    internal static string? QuietNoteOf(ReaderService reader) => reader.QuietSince is { } at
+        ? L.Format("Reader_NoteQuiet", at.ToString("t", L.Culture))
+        : null;
+
     /// <summary>
     /// What a firmware update means for a reader in <paramref name="state"/>: one runs; or one did not finish, so the
     /// reader may wait in update mode (<paramref name="waitingKey"/>: the page's words), or no update can start on it
@@ -302,7 +322,14 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     };
 
     /// <summary>The port as the user knows it: its name and what the converter is.</summary>
-    internal static string Label(ReaderPort p) => L.Format(p.IsZ397 ? "Reader_PortZ397" : "Reader_PortOther", p.Name);
+    internal static string Label(ReaderPort p) => L.Format(
+        p.Kind switch
+        {
+            PortKind.Z397 => "Reader_PortZ397",
+            PortKind.Z2Usb => "Reader_PortZ2Usb",
+            _ => "Reader_PortOther",
+        },
+        p.Name);
 
     /// <summary>Lists this run's last changes again: one may have been made on another page.</summary>
     internal override void OnShown()
@@ -362,7 +389,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
         if (selected is null || !reader.Ports.Contains(selected))
         {
-            selected = reader.Ports.FirstOrDefault(p => p.IsZ397) ?? reader.Ports.FirstOrDefault();
+            selected = reader.Ports.FirstOrDefault(p => p.IsIronLogic) ?? reader.Ports.FirstOrDefault();
         }
 
         Ports = [.. reader.Ports.Select(p => new Choice(() => Label(p), () => p == selected, () => Pick(p)))];
@@ -403,8 +430,8 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     private Task DisconnectAsync() => reader.DisconnectAsync();
 
     /// <summary>
-    /// Turns automatic connection on. The next watch connects only if one Z-397 is plugged in and was not connected or
-    /// tried since it was plugged in.
+    /// Turns automatic connection on. The next watch connects only if one Z-397 or Z-2 USB reader is plugged in and was
+    /// not connected or tried since it was plugged in.
     /// </summary>
     [RelayCommand]
     private Task ConnectByItselfAsync()

@@ -64,10 +64,17 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     /// stopped, sends no write.
     let mutable broken: exn | null = null
 
+    /// Set while a check's exchange runs (CheckAsync): it writes no line. A Note still does.
+    let mutable quiet = false
+
+    /// Whether the last exchange was a check: what it left (a reply come too late, noise on the line) the next check
+    /// drops unlogged, so a line that keeps answering late logs no line every few seconds; another exchange logs it.
+    let mutable checkedLast = false
+
     /// Writes a line and never throws: lines are written mid-exchange and while a write's outcome is reported, and
     /// what the log throws must neither break off the exchange nor replace the outcome. The first exception stops the
     /// log (broken).
-    let entry dir cmd hex note =
+    let write dir cmd hex note =
         if isNull broken then
             try
                 log.Write
@@ -80,6 +87,16 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                     }
             with e ->
                 broken <- e
+
+    /// An exchange's line (write), none of a check's (quiet).
+    let entry dir cmd hex note =
+        if not quiet then
+            write dir cmd hex note
+
+    /// Throws unless `request` is a request frame.
+    let requireRequest (request: byte[]) =
+        if isNull (box request) || request.Length < 6 || request[0] <> Frame.Start then
+            invalidArg (nameof request) "not a request frame"
 
     /// Why the log stopped recording: its own Failure, or what its Write threw; null while it works.
     let failure () : exn | null =
@@ -272,8 +289,8 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
             return new Releaser(gate) :> IDisposable
         }
 
-    /// Writes a note line into the traffic log. Never throws.
-    member _.Note(text: string) = entry TrafficDirection.Note 0uy "" text
+    /// Writes a note line into the traffic log, even while a check runs (it is not the check's). Never throws.
+    member _.Note(text: string) = write TrafficDirection.Note 0uy "" text
 
     /// Writes `e` whole into the traffic log after `what`. Never throws (noteError).
     member internal _.NoteError(what: string, e: exn) = noteError what e
@@ -372,8 +389,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
     /// As above; `retryReads = false` sends a read once: for a read whose silence is an answer and must not cost
     /// another timeout (2B on a CP-Z-2 MF-I, a probe, 28 to a reader that may wait in update mode).
     member this.TransactAsync(request: byte[], retryReads: bool, ct: CancellationToken) : Task<Reply> =
-        if isNull (box request) || request.Length < 6 || request[0] <> Frame.Start then
-            invalidArg (nameof request) "not a request frame"
+        requireRequest request
 
         if Requests.riskOf request[3] = Risk.Forbidden then
             invalidOp $"command {request[3]:X2} is never sent (key-table writes and unknown commands)"
@@ -391,7 +407,7 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
 
                 while result.IsNone do
                     try
-                        let! reply = this.Exchange(request, ct)
+                        let! reply = this.Exchange(request, false, ct)
                         result <- Some reply
                     with :? DeviceException as e when e.Code = ErrorCode.NoReply && attempt < retries ->
                         attempt <- attempt + 1
@@ -400,15 +416,38 @@ type Session(link: ILink, log: ITrafficLog, time: TimeProvider, options: Session
                 return result.Value
             })
 
-    member private _.Exchange(request: byte[], ct: CancellationToken) : Task<Reply> =
+    /// Sends one read request once, writing no line into the traffic log, and returns the reply: for a check the app
+    /// repeats every few seconds while idle (Reader.CheckAsync), whose caller notes only a change in the answer (Note).
+    /// What another exchange left is logged first; what a check reads or drains, or leaves for the next check, is not
+    /// (the next other exchange logs what is left). Only a read, and never 5E.
+    member internal this.CheckAsync(request: byte[], ct: CancellationToken) : Task<Reply> =
+        requireRequest request
+
+        if Requests.riskOf request[3] <> Risk.Read || request[3] = Command.ReadKeySlot then
+            invalidOp $"command {request[3]:X2} is never sent unlogged"
+
+        exclusive (fun () ->
+            task {
+                try
+                    return! this.Exchange(request, true, ct)
+                finally
+                    quiet <- false
+            })
+
+    /// One exchange; a `check` (CheckAsync) writes no line of its own.
+    member private _.Exchange(request: byte[], check: bool, ct: CancellationToken) : Task<Reply> =
         task {
             let cmd = request[3]
             let isWrite = Requests.riskOf cmd <> Risk.Read
 
+            // What another exchange left is logged first; what a check left, the next check drops (checkedLast).
+            quiet <- check && checkedLast
             purge ()
 
             do! drain TimeSpan.Zero ct
+            quiet <- check
             ct.ThrowIfCancellationRequested()
+            checkedLast <- check
 
             if cmd = Command.ReadKeySlot then
                 keysSent <- true

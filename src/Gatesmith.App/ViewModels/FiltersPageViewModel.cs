@@ -45,6 +45,19 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
                 () => Set(FilterField.Filter2, true)),
         ];
         Rows = [.. Listed.Select(f => new FilterRow(this, f))];
+        Presets =
+        [
+            new Choice(
+                () => L["Filters_PresetFactory"],
+                () => Shown is { } s && s.Equals(FilterSet.Default),
+                () => SetAll(FilterSet.Default),
+                FilterTexts.FactoryHelp),
+            new Choice(
+                () => L["Filters_PresetOff"],
+                () => Shown is { } s && Listed.All(f => !s.Get(f) || !Allows(s, f)),
+                () => SetAll(Shown is { } s ? FilterTexts.AllOff(s, Listed, Allows) : null),
+                () => L[Shown is { Filter2: true } ? "Filters_PresetOffFilter2" : "Filters_PresetOffHelp"]),
+        ];
         Card = new ParametersCardViewModel(reader, () => Technical);
 
         // A card's result stays on show after a failed read or a lost link: the page follows the card's state too.
@@ -145,6 +158,12 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     /// <summary>The filter mode: Filter 1 or Filter 2.</summary>
     public IReadOnlyList<Choice> Modes { get; }
 
+    /// <summary>
+    /// Every switch at once: the factory settings, or every switch but the filter mode off (those the filter mode
+    /// locks stay). Picked while the switches match it. Nothing is sent before a review.
+    /// </summary>
+    public IReadOnlyList<Choice> Presets { get; }
+
     public IReadOnlyList<FilterRow> Rows { get; }
 
     /// <summary>Some switch differs from what the reader holds.</summary>
@@ -153,10 +172,10 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     /// <summary>The switches changed and not sent yet, or that nothing is sent before a review.</summary>
     public string PendingText => NotSentText(FilterFields.All.Where(IsChanged).Select(FilterTexts.Caption));
 
-    public bool CanReview => HasChanges && reader.RecordProblem is null && !reader.IsBusy;
+    public bool CanReview => HasChanges && reader.MayChange;
 
     /// <summary>Automatic setup can start now.</summary>
-    public bool CanStart => IsAuto && reader.RecordProblem is null && !reader.IsBusy;
+    public bool CanStart => IsAuto && reader.MayChange;
 
     /// <summary>The switches the change under review sets.</summary>
     public IReadOnlyList<ChangeRow> Changes { get; private set; } = [];
@@ -265,10 +284,10 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     void IFilterSwitches.Set(FilterField field, bool on) => Set(field, on);
 
     /// <summary>
-    /// The other switches allow changing <paramref name="field"/> (B §5.3, except that Filter 2 also locks OTP 2 Plus,
-    /// which B §5.3's rule 4 unlocks whenever OTP 2 is on).
+    /// Whether <paramref name="s"/> allows changing <paramref name="field"/>: B §5.3's interlocks, except that Filter 2
+    /// also locks OTP 2 Plus, which B §5.3's rule 4 unlocks whenever OTP 2 is on.
     /// </summary>
-    internal bool Allows(FilterField field) => Shown is { } s && field switch
+    internal static bool Allows(FilterSet s, FilterField field) => field switch
     {
         FilterField.Filter2Exception => s.Filter2,
         FilterField.Zero or FilterField.Otp1 or FilterField.Otp2 or FilterField.Mf3 => !s.Filter2,
@@ -276,6 +295,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         FilterField.CounterMake or FilterField.CounterDelete => s.Counter,
         _ => true,
     };
+
+    /// <summary>The switches shown allow changing <paramref name="field"/> (see the static overload).</summary>
+    internal bool Allows(FilterField field) => Shown is { } s && Allows(s, field);
 
     internal bool IsChanged(FilterField field) => edited is { } e && Current is { } c && e.Get(field) != c.Get(field);
 
@@ -285,7 +307,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
     /// </summary>
     internal void Set(FilterField field, bool on)
     {
-        if (!IsEditing || Current is not { } current || Shown is not { } shown || !Allows(field))
+        if (!IsEditing || Shown is not { } shown || !Allows(field))
         {
             // The switch the user moved shows what the page holds again.
             RefreshRows();
@@ -293,14 +315,23 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
         }
 
         var next = shown.With(field, on);
-        if (field == FilterField.Filter2)
+        SetAll(field == FilterField.Filter2 ? next.With(FilterField.Filter1, !on) : next);
+    }
+
+    /// <summary>
+    /// Sets every switch to <paramref name="target"/> while editing (a preset, or one switch through Set), then the
+    /// interlocks. Setting what the reader holds drops the edit.
+    /// </summary>
+    private void SetAll(FilterSet? target)
+    {
+        if (IsEditing && Current is { } current && target is { } t)
         {
-            next = next.With(FilterField.Filter1, !on);
+            var next = t.WithInterlocks();
+            edited = next.Equals(current) ? null : next;
+            NoticeKey = null;
         }
 
-        next = next.WithInterlocks();
-        edited = next.Equals(current) ? null : next;
-        NoticeKey = null;
+        // Refreshed even when nothing was set: the presets follow the switches, never the click.
         RefreshRows();
         Refresh();
     }
@@ -370,9 +401,9 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
             row.Refresh();
         }
 
-        foreach (var mode in Modes)
+        foreach (var choice in Modes.Concat(Presets))
         {
-            mode.Refresh();
+            choice.Refresh();
         }
     }
 

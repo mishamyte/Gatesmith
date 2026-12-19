@@ -80,6 +80,20 @@ let ``a closed link ends reads, also one that does not wait`` () =
     }
 
 [<Fact>]
+let ``a lost device says so at once, a closed link never`` () =
+    task {
+        let q = ReceiveQueue "test"
+        let pending = q.Lost.IsCompleted
+        q.Fail(DeviceException(ErrorCode.LinkLost, "test was unplugged"))
+        let! error = q.Lost
+        let closed = ReceiveQueue "closed"
+        closed.Complete()
+        closed.Fail(DeviceException(ErrorCode.LinkLost, "closed was unplugged"))
+        let closedLost = closed.Lost.IsCompleted
+        test <@ not pending && error.Message = "test was unplugged" && not closedLost @>
+    }
+
+[<Fact>]
 let ``a cancelled read throws OperationCanceledException`` () =
     task {
         let q = ReceiveQueue "test"

@@ -154,16 +154,18 @@ public abstract class UiTest(UiSession ui)
     }
 
     /// <summary>One port watch, as the app's timer runs it: its listing finishes off the UI thread.</summary>
-    protected static void Watch(MainViewModel vm)
+    protected static void Watch(MainViewModel vm) => Until(vm.AutoConnect.WatchAsync());
+
+    /// <summary>Runs the UI thread's jobs until <paramref name="task"/> ends, then passes on what it threw.</summary>
+    protected static void Until(Task task)
     {
-        var watch = vm.AutoConnect.WatchAsync();
-        while (!watch.IsCompleted)
+        while (!task.IsCompleted)
         {
             Dispatcher.UIThread.RunJobs();
             Thread.Yield();
         }
 
-        watch.GetAwaiter().GetResult();
+        task.GetAwaiter().GetResult();
         Dispatch();
     }
 
@@ -207,12 +209,16 @@ public abstract class UiTest(UiSession ui)
     }
 
     /// <summary>
-    /// The reader notices of the page shown: connect, read again, an update running or unfinished, what the read lacks.
+    /// The reader notices of the page shown: connect, read again, an update running or unfinished, a reader not
+    /// answering, what the read lacks.
     /// </summary>
     protected static ReaderNoticesView Notices(Visual root) =>
         root.GetVisualDescendants().OfType<ReaderNoticesView>().Single();
 
-    /// <summary>A button of the parameters card's bar: Review, or Discard (factory settings).</summary>
+    /// <summary>
+    /// A button of the parameters card's bar: Review, or Discard, which the card hides (its presets set the factory
+    /// settings).
+    /// </summary>
     protected static Button CardBar(Window window, string name) =>
         Named<Button>(Named<PendingBar>(window, "CardPending"), name);
 
@@ -224,9 +230,13 @@ public abstract class UiTest(UiSession ui)
         where T : Control =>
         root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
+    /// <summary>The <typeparamref name="T"/> a screen reader names <paramref name="caption"/>.</summary>
+    protected static T Spoken<T>(Visual root, string caption)
+        where T : Control =>
+        root.GetVisualDescendants().OfType<T>().Single(c => AutomationProperties.GetName(c) == caption);
+
     /// <summary>The drop-down a screen reader names <paramref name="caption"/>.</summary>
-    protected static ComboBox Box(Visual root, string caption) =>
-        root.GetVisualDescendants().OfType<ComboBox>().Single(c => AutomationProperties.GetName(c) == caption);
+    protected static ComboBox Box(Visual root, string caption) => Spoken<ComboBox>(root, caption);
 
     /// <summary>Picks an option of a list setting, as choosing it in the drop-down does.</summary>
     protected static void Pick(Visual root, string caption, string option)
@@ -237,12 +247,10 @@ public abstract class UiTest(UiSession ui)
     }
 
     /// <summary>The number box a screen reader names <paramref name="caption"/>.</summary>
-    protected static NumericUpDown Number(Visual root, string caption) =>
-        root.GetVisualDescendants().OfType<NumericUpDown>().Single(n => AutomationProperties.GetName(n) == caption);
+    protected static NumericUpDown Number(Visual root, string caption) => Spoken<NumericUpDown>(root, caption);
 
     /// <summary>The switch a screen reader names <paramref name="caption"/>.</summary>
-    protected static ToggleSwitch Toggle(Visual root, string caption) =>
-        root.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => AutomationProperties.GetName(t) == caption);
+    protected static ToggleSwitch Toggle(Visual root, string caption) => Spoken<ToggleSwitch>(root, caption);
 
     protected static RadioButton Radio(Visual root, string label) =>
         root.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Content as string == label);
@@ -300,8 +308,10 @@ public abstract class UiTest(UiSession ui)
     protected static List<string?> Texts(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
 
-    /// <summary>Renders the window; saves the frame as a PNG when GATESMITH_SNAPSHOTS names a folder.</summary>
-    protected static void Snapshot(Window window, string name)
+    /// <summary>
+    /// Renders the window (or a popup's top level); saves the frame as a PNG when GATESMITH_SNAPSHOTS names a folder.
+    /// </summary>
+    protected static void Snapshot(TopLevel window, string name)
     {
         Dispatcher.UIThread.RunJobs();
         using var frame = window.CaptureRenderedFrame();
