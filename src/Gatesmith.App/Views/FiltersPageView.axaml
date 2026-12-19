@@ -20,6 +20,20 @@
 
         <v:ReaderNoticesView ConnectText="{l:Tr Filters_Connect}" StaleText="{l:Tr Reader_NoteStale}"/>
 
+        <!-- The reader gives its filters only in master mode: Gatesmith waits for it, reading every few seconds, while
+             the user shows the reader its Object card. -->
+        <c:NoticeCard Name="MasterMode" Classes="muted" Text="{Binding MasterModeNote}">
+            <c:ActionRow>
+                <Button Name="MasterModeReadAgain" Content="{l:Tr Reader_ReadAgain}"
+                        Command="{Binding ReadAgainCommand}" IsEnabled="{Binding !IsBusy}"
+                        IsVisible="{Binding !IsWaiting}"/>
+                <Button Name="Wait" Classes="accent" Content="{l:Tr Filters_Wait}" Command="{Binding WaitCommand}"
+                        IsEnabled="{Binding CanWait}" IsVisible="{Binding !IsWaiting}"/>
+                <Button Name="StopWaiting" Content="{l:Tr Filters_StopWaiting}" Command="{Binding StopWaitCommand}"
+                        IsVisible="{Binding IsWaiting}"/>
+            </c:ActionRow>
+        </c:NoticeCard>
+
         <!-- Why no filters show, and the way forward: newer firmware, or reading again. -->
         <Border Name="FiltersMissingCard" Classes="card"
                 IsVisible="{Binding FiltersMissing, Converter={x:Static ObjectConverters.IsNotNull}}">

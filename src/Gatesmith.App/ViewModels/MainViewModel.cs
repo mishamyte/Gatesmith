@@ -174,6 +174,9 @@ public sealed partial class MainViewModel : LocalizedObject
 
     internal ReaderService Reader => reader;
 
+    /// <summary>The Filters page, whose wait for master mode the app's timer moves on.</summary>
+    internal FiltersPageViewModel FiltersPage => (FiltersPageViewModel)FiltersNav.Page;
+
     /// <summary>
     /// Whether the app may close now: yes unless an update runs, which closing would cut off mid-record and leave
     /// unfinished in the record; then the shell asks first (<see cref="AsksToClose"/>) and the answer is no.
