@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Gatesmith.App.Controls"
+             xmlns:l="using:Gatesmith.App.Localization"
+             xmlns:vm="using:Gatesmith.App.ViewModels"
+             x:Class="Gatesmith.App.Views.PortMenuView"
+             x:DataType="vm:MainViewModel">
+    <!-- The port menu, in a flyout (FlyoutPresenter.portMenu): each converter plugged in, with the reader connected or
+         read on it this run; the one connected has a green light and a tick. Picking another connects to it. -->
+    <UserControl.Styles>
+        <Style Selector="Button.port">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="MinHeight" Value="56"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button.port:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Gs.Surface2}"/>
+        </Style>
+        <Style Selector="Ellipse.light">
+            <Setter Property="Fill" Value="Transparent"/>
+            <Setter Property="Stroke" Value="{DynamicResource Gs.Off}"/>
+            <Setter Property="StrokeThickness" Value="2"/>
+        </Style>
+        <Style Selector="Ellipse.light.current">
+            <Setter Property="Fill" Value="{DynamicResource Gs.Ok}"/>
+            <Setter Property="StrokeThickness" Value="0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="2" Width="320">
+        <TextBlock Name="PortsHeading" Classes="muted small" Text="{Binding PortsHeading}" Margin="10,8,10,4"/>
+        <ItemsControl Name="PortItems" ItemsSource="{Binding PortChoices}" IsEnabled="{Binding CanSwitchNow}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="2"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:Choice">
+                    <Button Classes="port" Command="{Binding PickCommand}"
+                            AutomationProperties.Name="{Binding Label}"
+                            AutomationProperties.HelpText="{Binding Detail}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Ellipse Classes="light" Classes.current="{Binding IsSelected}" Width="10" Height="10"
+                                     VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Spacing="1">
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock Classes="muted small" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <c:LineIcon Grid.Column="2" Data="{DynamicResource Icon.Check}" Width="16" Height="16"
+                                        VerticalAlignment="Center" IsVisible="{Binding IsSelected}"/>
+                        </Grid>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border BorderBrush="{DynamicResource Gs.Surface3}" BorderThickness="0,1,0,0" Margin="4,4,4,0"
+                Padding="6,10,6,6">
+            <TextBlock Classes="muted small" Text="{l:Tr Ports_SwitchNote}" TextWrapping="Wrap"/>
+        </Border>
+    </StackPanel>
+</UserControl>

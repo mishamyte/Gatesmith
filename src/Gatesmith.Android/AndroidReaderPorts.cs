@@ -7,8 +7,6 @@ using Gatesmith.Transport.Android;
 /// <summary>Readers on Android: FTDI converters on the USB host. Other devices are never offered.</summary>
 internal sealed class AndroidReaderPorts(UsbConverters converters) : IReaderPorts
 {
-    private const int Z397 = 0x1237;
-
     /// <exception cref="DeviceException">Android would not list its USB devices.</exception>
     public IReadOnlyList<ReaderPort> List()
     {
@@ -16,8 +14,10 @@ internal sealed class AndroidReaderPorts(UsbConverters converters) : IReaderPort
         {
             return
             [
-                .. converters.List().Select(c =>
-                    new ReaderPort(c.Name, c.ProductId == Z397, $"{UsbConverters.FtdiVendor:X4}:{c.ProductId:X4}")),
+                .. converters.List().Select(c => new ReaderPort(
+                    c.Name,
+                    ReaderPort.KindOf(UsbConverters.FtdiVendor, c.ProductId),
+                    $"{UsbConverters.FtdiVendor:X4}:{c.ProductId:X4}")),
             ];
         }
         catch (Java.Lang.Exception e)

@@ -7,10 +7,10 @@ using Avalonia.Controls.Primitives;
 /// <summary>
 /// The bar under what the user edits: its <see cref="Text"/> says what is not sent yet, on a yellow tint while
 /// <see cref="IsPending"/>, or that nothing is sent until reviewed. Its Discard button drops the edits
-/// (<see cref="DiscardCommand"/>, while pending) and its Review button opens their review
-/// (<see cref="ReviewCommand"/>, while <see cref="CanReview"/>); <see cref="ReviewText"/> and
-/// <see cref="DiscardText"/> name them where Review and Discard do not fit (a parameters card). When
-/// <see cref="Stacked"/> (a phone) the buttons go under the text. Themes/PendingBar.axaml draws it.
+/// (<see cref="DiscardCommand"/>, while pending; none without one) and its Review button opens their review
+/// (<see cref="ReviewCommand"/>, while <see cref="CanReview"/>); <see cref="ReviewText"/> names Review where it does
+/// not fit (a parameters card). When <see cref="Stacked"/> (a phone) the buttons go under the text, across the bar in
+/// equal parts (ActionRow). Themes/PendingBar.axaml draws it.
 /// </summary>
 public sealed class PendingBar : TemplatedControl
 {
@@ -31,9 +31,6 @@ public sealed class PendingBar : TemplatedControl
 
     public static readonly StyledProperty<string?> ReviewTextProperty =
         AvaloniaProperty.Register<PendingBar, string?>(nameof(ReviewText));
-
-    public static readonly StyledProperty<string?> DiscardTextProperty =
-        AvaloniaProperty.Register<PendingBar, string?>(nameof(DiscardText));
 
     public static readonly StyledProperty<bool> StackedProperty =
         NarrowLayout.StackedProperty.AddOwner<PendingBar>();
@@ -75,13 +72,6 @@ public sealed class PendingBar : TemplatedControl
     {
         get => GetValue(ReviewTextProperty);
         set => SetValue(ReviewTextProperty, value);
-    }
-
-    /// <summary>Gets or sets the Discard button's label (the theme's default: Discard).</summary>
-    public string? DiscardText
-    {
-        get => GetValue(DiscardTextProperty);
-        set => SetValue(DiscardTextProperty, value);
     }
 
     /// <summary>Gets or sets a value indicating whether the bar is laid out for a narrow screen.</summary>

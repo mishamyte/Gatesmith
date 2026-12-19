@@ -20,7 +20,8 @@ check that was killed leaves that file, and the next one refuses to start until 
 The folder package.ps1 wrote to. Default: artifacts\ in the repository.
 
 .PARAMETER Version
-The version the app and its uninstall entry must have, as in Directory.Build.props. Required in CI (CI set).
+The version the app and its uninstall entry must have, the one the build got from the git tags. Required in CI (CI
+set).
 
 .PARAMETER StartApp
 Also start the installed app. With Auto-connect on (the default) it connects to the only Z-397 plugged in, reads the

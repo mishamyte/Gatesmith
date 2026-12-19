@@ -7,7 +7,8 @@ using Gatesmith.App.Readers;
 /// <summary>
 /// A page that works on the reader read last (Settings, Filters, Firmware): its header (the reader, a read-again
 /// button), the notices <c>Views/ReaderNoticesView</c> shows (connect a reader, read it again, an update running or
-/// unfinished, what the read lacks), its problem lines and its notice, all from the shared connection.
+/// unfinished, a reader not answering, what the read lacks), its problem lines and its notice, all from the shared
+/// connection.
 /// <paramref name="showFirmware"/> leads to the update page; null on that page.
 /// </summary>
 public abstract partial class ConnectedPageViewModel(
@@ -35,6 +36,12 @@ public abstract partial class ConnectedPageViewModel(
     /// in update mode. Null when neither.
     /// </summary>
     public virtual string? UpdateNote => ReaderPageViewModel.UpdateNoteOf(reader.State, "Reader_NoteUpdateMode");
+
+    /// <summary>
+    /// Gets since when the reader has not answered and what to check, while it does not (no change starts until it
+    /// answers: the pages offer none, and ReaderService refuses one under review); null while it answers.
+    /// </summary>
+    public string? QuietNote => ReaderPageViewModel.QuietNoteOf(reader);
 
     /// <summary>Gets a value indicating whether the update notice leads to the Firmware page, to start it again.
     /// </summary>

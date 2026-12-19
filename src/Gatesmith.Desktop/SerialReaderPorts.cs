@@ -18,7 +18,7 @@ internal sealed class SerialReaderPorts : IReaderPorts
             [
                 .. SerialPorts.List()
                     .Where(p => p.IsCandidate)
-                    .Select(p => new ReaderPort(p.Name, p is { VendorId: 0x0403, ProductId: 0x1237 }, p.UsbId)),
+                    .Select(p => new ReaderPort(p.Name, ReaderPort.KindOf(p.VendorId, p.ProductId), p.UsbId)),
             ];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException

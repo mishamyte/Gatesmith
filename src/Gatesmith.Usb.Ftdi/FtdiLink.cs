@@ -8,7 +8,7 @@ using Gatesmith.Device;
 /// into a <see cref="ReceiveQueue"/>. The chip sends its status every few milliseconds even with nothing to say, so a
 /// read that times out asks the chip whether it is still there: a chip that does not answer was unplugged.
 /// </summary>
-public sealed class FtdiLink : ILink
+public sealed class FtdiLink : IWatchedLink
 {
     /// <summary>The original configurator's speed.</summary>
     public const int BaudRate = 9600;
@@ -33,6 +33,9 @@ public sealed class FtdiLink : ILink
     }
 
     public string Name => usb.Name;
+
+    /// <summary>Gets a task that completes when the chip fails while open: the converter was unplugged.</summary>
+    public Task<DeviceException> Lost => received.Lost;
 
     private bool Disposed => Volatile.Read(ref disposed) != 0;
 

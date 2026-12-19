@@ -146,10 +146,10 @@
 
         <!-- Setting back settings the reader does not hold as the change left them: the user's word first. -->
         <c:NoticeCard Name="Confirm" Classes="warn" Text="{Binding ConfirmText}" IsVisible="{Binding IsConfirming}">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Name="GoOn" Classes="accent" Content="{l:Tr History_GoOn}" Command="{Binding GoOnCommand}"/>
+            <c:ActionRow>
                 <Button Name="Cancel" Content="{l:Tr History_Cancel}" Command="{Binding CancelCommand}"/>
-            </StackPanel>
+                <Button Name="GoOn" Classes="accent" Content="{l:Tr History_GoOn}" Command="{Binding GoOnCommand}"/>
+            </c:ActionRow>
         </c:NoticeCard>
 
         <!-- This session (this run of the app): the changes it made. -->

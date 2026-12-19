@@ -18,6 +18,9 @@ public sealed partial class ReaderService(
     SessionStore store, IReaderPorts ports, string tool, IFlasher? flasher = null) : ObservableObject
 {
     private readonly List<string> sessions = [];
+
+    /// <summary>The reader read last on each port this run, and when: the port menu names it.</summary>
+    private readonly Dictionary<string, (DeviceInfo Device, DateTimeOffset At)> readOn = [];
     private ReaderConnection? connection;
 
     /// <summary>
@@ -35,6 +38,18 @@ public sealed partial class ReaderService(
     /// <summary>The last <see cref="IsFreeAsync"/>: a connect waits for it, so as not to find its port held.</summary>
     private Task<bool>? probing;
     private CancellationTokenSource? flashStop;
+
+    /// <summary>Set while the idle check's 28 is out (<see cref="CheckAsync"/>), so no second one goes.</summary>
+    private bool checking;
+
+    /// <summary>
+    /// What a check heard that started a read (another reader than the one read last, or one before any read worked):
+    /// not again for the same answer, so a read that fails is not repeated every few seconds.
+    /// </summary>
+    private byte[]? heardOther;
+
+    /// <summary>Checks in a row the reader read last did not answer: it is not answering from the second one.</summary>
+    private int missed;
 
     /// <summary>The ports a converter may be on, as last listed.</summary>
     [ObservableProperty]
@@ -73,13 +88,22 @@ public sealed partial class ReaderService(
     [ObservableProperty]
     public partial bool IsStale { get; private set; }
 
+    /// <summary>
+    /// When the reader read last stopped answering the idle check (<see cref="CheckAsync"/>, two in a row); null while
+    /// it answers. Cleared by an answer, a read that works, or when the connection closes. Meanwhile no change starts.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(State))]
+    public partial DateTimeOffset? QuietSince { get; private set; }
+
     /// <summary>How many reads worked, on any connection: a page can tell whether one worked since.</summary>
     [ObservableProperty]
     public partial int Reads { get; private set; }
 
     /// <summary>
-    /// Why the last listing, connect, read or disconnect failed, or the read after a change or a finished update; null
-    /// when it worked. A change reports its own failures in the <see cref="ChangeApply{TWrite}"/> it returns.
+    /// Why the last listing, connect, read or disconnect failed, or the read after a change or a finished update, or
+    /// that the link was lost while no operation ran (Error_LostIdle); null when it worked. A change reports its own
+    /// failures in the <see cref="ChangeApply{TWrite}"/> it returns.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BusyPort))]
@@ -108,6 +132,12 @@ public sealed partial class ReaderService(
     /// <summary>Gets why no change can be made on this connection (the record or its log stopped), or null.</summary>
     public string? RecordProblem => connection?.WriteBlocker;
 
+    /// <summary>
+    /// Gets whether a page may offer a change (a review, automatic setup) now: the record works, nothing runs, and the
+    /// reader answers. A change under review is checked again when sent.
+    /// </summary>
+    public bool MayChange => RecordProblem is null && !IsBusy && State != ReaderState.NotAnswering;
+
     /// <summary>Gets <see cref="RecordProblem"/> as a problem to show, or null while the record works.</summary>
     public Problem? NoRecord => RecordProblem is { } why ? new Problem("Settings_NoRecord", why) : null;
 
@@ -116,14 +146,15 @@ public sealed partial class ReaderService(
 
     /// <summary>
     /// Gets what the reader read last may be doing now: being updated (<see cref="IsFlashing"/>), as read, changed
-    /// since (<see cref="IsStale"/>), or waiting in update mode after an update that did not finish, where it is not
-    /// expected to answer reads (an update may start again on it while it is the reader read last and the record
-    /// works).
+    /// since (<see cref="IsStale"/>), not answering (<see cref="QuietSince"/>), or waiting in update mode after an
+    /// update that did not finish, where it is not expected to answer reads (an update may start again on it while it
+    /// is the reader read last and the record works).
     /// </summary>
     public ReaderState State =>
         IsFlashing ? ReaderState.Updating
         : updating is not null
             ? Last is not null && RecordProblem is null ? ReaderState.UpdateMode : ReaderState.UpdateModeStuck
+        : QuietSince is not null ? ReaderState.NotAnswering
         : IsStale ? ReaderState.Stale
         : ReaderState.Current;
 
@@ -132,6 +163,10 @@ public sealed partial class ReaderService(
     /// uses it where it must not offer what an out-of-date read shows.
     /// </summary>
     public ReadResult? Fresh => IsStale ? null : Last;
+
+    /// <summary>The reader read last on <paramref name="port"/> this run, and when; null if none was.</summary>
+    public (DeviceInfo Device, DateTimeOffset At)? ReadOn(ReaderPort port) =>
+        readOn.TryGetValue(port.Name, out var read) ? read : null;
 
     /// <summary>Lists the converter ports again.</summary>
     public void ListPorts()
@@ -163,6 +198,7 @@ public sealed partial class ReaderService(
             connection =
                 await ReaderConnection.OpenAsync(store, ports, port, tool, sessions.Add, CancellationToken.None);
             Port = port;
+            WatchLink(connection);
             await ReadCoreAsync();
         }
         catch (DeviceException e) when (e.Code == ErrorCode.PortBusy)
@@ -367,6 +403,7 @@ public sealed partial class ReaderService(
             : !Last.Device.Equals(device)
                 ? ("Firmware_ReaderChanged", "another reader was read since the file was checked")
             : IsStale && updating is null ? ("Reader_NoteStale", "the last read may not be what the reader runs")
+            : QuietSince is not null ? ("Apply_NotAnswering", "the reader stopped answering")
             : fit is not (RomFit.Fits or RomFit.Unsure)
                 ? ("Firmware_NotForReader", $"the file is not for this reader ({fit})")
             : Last.Params is null ? ("Apply_NoBackup", "the last read has no settings to back up")
@@ -445,13 +482,112 @@ public sealed partial class ReaderService(
             Problem = null;
         }
 
-        // Unplugged while nothing ran: the link failed unseen, so it closes now, as a link lost in an operation does.
-        if (Port is { } port && !now.Contains(port))
+        // A connected port gone from the listing closes now, unless WatchLink closed it already (a link that cannot
+        // tell, or one that told while an operation ran).
+        if (Port is { } port && !now.Contains(port) && connection is { } c)
         {
-            await Run(() => throw new DeviceException(ErrorCode.LinkLost, $"{port.Name} was unplugged"));
+            await LoseAsync(c, new DeviceException(ErrorCode.LinkLost, $"{port.Name} was unplugged"));
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Asks the connected reader for its version while nothing runs (<c>PortWatch</c>, every 5 s), so the app sees it
+    /// stop answering (its supply, its wiring) and start again without waiting for an operation. The 28 goes once and
+    /// is not logged (<see cref="Reader.CheckAsync"/>); the traffic log notes only a change: the reader stopped
+    /// answering (no answer, or a broken one, twice in a row), or answers again, which reads it again. An answer unlike
+    /// the last read's (another reader, or a refusal) marks the read stale and reads it, once for the same answer.
+    /// Before a read worked on this connection (the reader had no power when it connected, say), silence is no news
+    /// and an answer reads it, once for the same answer. A lost link closes, as when unplugged. Not while an update
+    /// runs or the reader may wait in update mode, where it is not expected to answer. An operation that starts
+    /// meanwhile waits for the session, which the 28 holds, and the check then leaves the outcome to it.
+    /// </summary>
+    internal async Task CheckAsync()
+    {
+        if (IsBusy || checking || connection is not { } c
+            || State is not (ReaderState.Current or ReaderState.Stale or ReaderState.NotAnswering))
+        {
+            return;
+        }
+
+        var last = Last;
+
+        Reply? reply = null;
+        DeviceException? error = null;
+        checking = true;
+        try
+        {
+            reply = await c.Reader.CheckAsync(CancellationToken.None);
+        }
+        catch (DeviceException e)
+        {
+            error = e;
+        }
+        finally
+        {
+            checking = false;
+        }
+
+        // The connection closed, or an operation started meanwhile (it waited for the session): its own outcome says
+        // how the reader is.
+        if (connection != c || IsBusy)
+        {
+            return;
+        }
+
+        if (error is { Code: ErrorCode.LinkLost })
+        {
+            await LoseAsync(c, error);
+            return;
+        }
+
+        if (last is null)
+        {
+            await FirstAnswerAsync(c, reply);
+            return;
+        }
+
+        if (reply is null)
+        {
+            // One answer missed is no news (a CP-Z-2 once let a 28 go by, SPEC §8): the second in a row is.
+            if (++missed == 2)
+            {
+                c.Reader.Session.Note($"the reader stopped answering the idle check: {error?.Message}");
+                QuietSince = DateTimeOffset.Now;
+            }
+
+            return;
+        }
+
+        missed = 0;
+        var again = QuietSince is not null;
+        if (again)
+        {
+            c.Reader.Session.Note("the reader answers the idle check again");
+            QuietSince = null;
+        }
+
+        if (reply.IsOk && reply.Data.AsSpan().SequenceEqual(last.Device.Raw))
+        {
+            heardOther = null;
+            if (again)
+            {
+                await Run(ReadCoreAsync);
+            }
+
+            return;
+        }
+
+        if (!again && reply.Raw.AsSpan().SequenceEqual(heardOther))
+        {
+            return;
+        }
+
+        // Another reader, or a refusal: the last read is not what answers, until a read works.
+        heardOther = reply.Raw;
+        IsStale = true;
+        await Run(ReadCoreAsync);
     }
 
     /// <summary>
@@ -480,12 +616,14 @@ public sealed partial class ReaderService(
         ChangeApply<T>? applied = null;
         await Run(async () =>
         {
-            // A stale read may not be what the reader holds: its backup would not be either.
-            var (key, why) = IsStale
-                ? ("Reader_NoteStale", "the last read may not be what the reader holds now")
+            // A stale read may not be what the reader holds: its backup would not be either. A reader not answering
+            // would refuse after the backup, a few timeouts later.
+            var (key, why) =
+                IsStale ? ("Reader_NoteStale", "the last read may not be what the reader holds now")
+                : QuietSince is not null ? ("Apply_NotAnswering", "the reader stopped answering")
                 : ("Error_ReaderChanged", "the reader was read again since the change was reviewed");
             var same = before is null ? Last?.Device.Equals(device) == true : Holds(device, before);
-            if (connection is not { } c || Fresh is not { } r || !same || !holds(r))
+            if (connection is not { } c || Fresh is not { } r || !same || !holds(r) || QuietSince is not null)
             {
                 connection?.Steps.Refused($"nothing sent: {why}");
                 applied = ChangeApply<T>.NotSent(device, before, ApplyStep.Save, new Problem(key, why));
@@ -580,6 +718,24 @@ public sealed partial class ReaderService(
         }
     }
 
+    /// <summary>
+    /// The idle check on a connection whose read never worked: reads the reader at its first answer, and again only
+    /// for another answer or after it went silent, so a read that fails is not tried every 5 s.
+    /// </summary>
+    private async Task FirstAnswerAsync(ReaderConnection c, Reply? reply)
+    {
+        if (reply is null)
+        {
+            heardOther = null;
+        }
+        else if (!reply.Raw.AsSpan().SequenceEqual(heardOther))
+        {
+            heardOther = reply.Raw;
+            c.Reader.Session.Note("the reader answers the idle check");
+            await Run(ReadCoreAsync);
+        }
+    }
+
     private async Task ReadCoreAsync()
     {
         if (connection is not { } c)
@@ -589,12 +745,47 @@ public sealed partial class ReaderService(
 
         var r = await c.Reader.ReadAllAsync(false, CancellationToken.None);
         c.Steps.ReaderRead(r);
-        ReadAt = DateTimeOffset.Now;
+        var at = DateTimeOffset.Now;
+        ReadAt = at;
         IsStale = false;
+        QuietSince = null;
+        missed = 0;
         updating = null;
+        if (Port is { } port)
+        {
+            readOn[port.Name] = (r.Device, at);
+        }
+
         Last = r;
         Reads++;
     }
+
+    /// <summary>
+    /// Closes <paramref name="c"/> as lost once its link says its device went away (unplugged, or its port failed), so
+    /// an idle connection does not wait for the next operation, port watch or idle check to find out. A link that
+    /// cannot tell is left to those.
+    /// </summary>
+    private async void WatchLink(ReaderConnection c)
+    {
+        if (c.Lost is { } lost)
+        {
+            await LoseAsync(c, await lost);
+        }
+    }
+
+    /// <summary>
+    /// Closes <paramref name="c"/>, whose link was lost while no operation ran (an idle check at most, which changes
+    /// nothing), so no change was cut off: the problem says so, and the traffic log keeps the error whole. Does nothing
+    /// once <paramref name="c"/> closed, or while an operation runs: that one meets the loss if it uses the link
+    /// again, else the next port watch or idle check closes the connection.
+    /// </summary>
+    private Task LoseAsync(ReaderConnection c, DeviceException e) =>
+        connection != c ? Task.CompletedTask : Run(async () =>
+        {
+            c.Reader.Session.Note(ErrorText.Whole("the link was lost while no operation ran", e));
+            await CloseAsync(1, e.Message);
+            Problem = new Problem("Error_LostIdle", e.Message);
+        });
 
     private async Task CloseAsync(int exitCode, string? error)
     {
@@ -602,6 +793,8 @@ public sealed partial class ReaderService(
         {
             connection = null;
             IsStale = false;
+            QuietSince = null;
+            (heardOther, missed) = (null, 0);
             ReadAt = null;
             Last = null;
             Port = null;

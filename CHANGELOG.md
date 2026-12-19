@@ -1,0 +1,44 @@
+# Changelog
+
+The changes someone using Gatesmith would notice, newest first. This is not the git log. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) (see the note on the version in `Directory.Build.props`).
+
+Each line starts with the part it changes: `App:` (desktop and Android), `CLI:`, or `App & CLI:`. A change lands
+under `[Unreleased]`. At a release that section becomes `## [x.y.z] - date`, which starts with `### Summary` (its most
+important changes, three at most) and then `### Details` (the full list).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-19
+
+The first release.
+
+### Summary
+- App & CLI: **Reader settings and filters** - read, change and back up the settings and filters of Matrix-II, CP-Z-2
+  and related readers through a Z-397 converter, each change reviewed, backed up and read back
+- App & CLI: **Firmware** - install firmware on the 8-bit family from a `.rom` file checked against the reader
+- App: **Windows, Linux and Android** - in English, Ukrainian and Russian, with a history of every session
+
+### Details
+- App: with two or more converters plugged in, the reader status in the sidebar (on a phone, the port chip in the top
+  bar) opens a list of them, each with the reader last read there. Picking one connects to it, with no Disconnect
+  first.
+- App: the Filters page has two presets, Factory settings and All off. They set every filter that the filter mode lets
+  change.
+- App: a converter unplugged while nothing is being changed closes the connection at once and says so, rather than
+  the next action failing.
+- App: while idle, the app checks every 5 seconds that the connected reader still answers. A reader that stops
+  answering (its power or its wires to a Z-397 cut) shows as not answering, and no change starts. Once it answers
+  again, it is read again. The log notes only when it stops and starts answering.
+- App: a reader that had no power when it was connected is read as soon as it answers.
+- App: a Z-2 USB desktop reader connects by itself, as a Z-397 does, when it is the only one plugged in and nothing
+  is connected.
+- App: in each row of buttons, the action now comes last, on the right, after Back or Cancel.
+- App: Preferences shows the app's version and the commit it was built from, to give in a problem report.
+- App & CLI: every change to `main` is published as a
+  [development build](https://github.com/mishamyte/Gatesmith/releases/tag/dev), with the same files as a release and
+  a version such as 0.1.1-dev.3 (three commits after 0.1.0).
+
+[Unreleased]: https://github.com/mishamyte/Gatesmith/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/mishamyte/Gatesmith/releases/tag/v0.1.0

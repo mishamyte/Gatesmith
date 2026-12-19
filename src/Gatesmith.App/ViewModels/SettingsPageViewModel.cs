@@ -76,7 +76,7 @@ public sealed partial class SettingsPageViewModel : ConnectedPageViewModel
     /// <summary>The settings changed and not sent yet, or that nothing is sent before a review.</summary>
     public string PendingText => NotSentText(Rows.Where(r => r.IsChanged).Select(r => r.Caption));
 
-    public bool CanReview => HasChanges && reader.RecordProblem is null && !reader.IsBusy;
+    public bool CanReview => HasChanges && reader.MayChange;
 
     /// <summary>The fields the user changed, as the review lists them.</summary>
     public IReadOnlyList<ChangeRow> Asked { get; private set; } = [];

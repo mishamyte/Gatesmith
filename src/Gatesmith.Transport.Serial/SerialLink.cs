@@ -9,7 +9,7 @@ using Gatesmith.Device;
 /// One background thread reads the port into a queue, so <see cref="ReadAsync"/> keeps its timeout on
 /// every OS (SerialStream ignores cancellation on Windows).
 /// </summary>
-public sealed class SerialLink : ILink
+public sealed class SerialLink : IWatchedLink
 {
     private const int BaudRate = 9600;
 
@@ -30,6 +30,9 @@ public sealed class SerialLink : ILink
     }
 
     public string Name => port.PortName;
+
+    /// <summary>Gets a task that completes when the port fails while open: the converter was unplugged.</summary>
+    public Task<DeviceException> Lost => received.Lost;
 
     private bool Disposed => Volatile.Read(ref disposed) != 0;
 

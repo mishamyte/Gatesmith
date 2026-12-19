@@ -106,6 +106,25 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         vm.Reader.Last.ShouldNotBeNull();
     });
 
+    /// <summary>A Z-2 USB reader is its own converter: named so, and connected by the watch as a Z-397 is.</summary>
+    [Fact]
+    public Task A_Z2_USB_reader_plugged_in_is_named_and_connected_by_the_watch() => Run(temp =>
+    {
+        var ports = new FakeReaderPorts { Reader = new SimReader(SimReader.Z2) };
+        var (window, vm) = Open(temp, ports: ports);
+
+        ports.Ports.Add(FakeReaderPorts.Z2Usb);
+        Watch(vm);
+
+        ports.Opened.ShouldBe(["COM14"]);
+        Named<TextBlock>(window, "Model").Text.ShouldBe("Z-2 USB MF");
+        Named<TextBlock>(window, "Status").Text.ShouldBe("Z-2 USB reader on COM14");
+        Click(window, Named<Button>(window, "Disconnect"));
+        Named<TextBlock>(window, "PortName").Text.ShouldBe("Z-2 USB desktop reader");
+        Named<TextBlock>(window, "WaitReason").Text.ShouldBe(
+            "Gatesmith connects automatically once each time the converter is plugged in, so now it waits for you.");
+    });
+
     [Fact]
     public Task Connecting_reads_the_reader_and_sends_nothing_else() => Run(temp =>
     {
@@ -279,6 +298,28 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         vm.IsConnected.ShouldBeFalse();
         ports.Reader.Closed.ShouldBeTrue();
         Named<TextBlock>(window, "Status").Text.ShouldBe("No reader connected");
+    });
+
+    /// <summary>
+    /// A converter unplugged while nothing runs closes the connection as its link says so, before any port watch, and
+    /// the page says nothing was cut off.
+    /// </summary>
+    [Fact]
+    public Task A_converter_unplugged_while_idle_disconnects_at_once() => Run(temp =>
+    {
+        var (window, vm, ports) = Connect(temp);
+
+        ports.Reader.Unplug();
+        Dispatch();
+
+        var notice = Named<NoticeCard>(window, "ConnectProblem");
+        notice.Text.ShouldBe(
+            "The converter was unplugged or its port closed while nothing was being changed, "
+            + "so no change was cut off.");
+        notice.Classes.ShouldContain("warn");
+        vm.IsConnected.ShouldBeFalse();
+        ports.Reader.Closed.ShouldBeTrue();
+        new SessionStore(temp.Path).List().ShouldHaveSingleItem().ExitCode.ShouldBe(1);
     });
 
     [Fact]

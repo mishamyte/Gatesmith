@@ -4,12 +4,17 @@
         <Authors>Gatesmith contributors</Authors>
         <Copyright>Copyright (C) 2026 $(Authors). GPL-3.0-or-later.</Copyright>
         <Product>Gatesmith</Product>
-        <!-- Semantic Versioning 2.0.0 for the app, the CLI and the APK alike, tagged vMAJOR.MINOR.PATCH: MAJOR for a
-             change that breaks a CLI command, option or exit code, or stops reading what an earlier version saved
-             (backups, sessions, preferences); MINOR for a feature; PATCH for a fix; a pre-release as 1.0.0-beta.1.
-             Before 1.0.0, a breaking change bumps MINOR and a feature or a fix PATCH. MINOR and PATCH stay under 100:
-             the APK's version code is made from them (Directory.Build.targets checks). -->
-        <Version>0.1.0</Version>
+        <!-- Semantic Versioning 2.0.0 for the app, the CLI and the APK alike. MinVer takes the version from the latest
+             tag vMAJOR.MINOR.PATCH before the commit built: MAJOR for a change that breaks a CLI command, option or
+             exit code, or stops reading what an earlier version saved (backups, sessions, preferences); MINOR for a
+             feature; PATCH for a fix; a pre-release tagged as v1.0.0-beta.1. Before 1.0.0, a breaking change bumps
+             MINOR and a feature or a fix PATCH. A commit after the tag v0.1.0 builds 0.1.1-dev.N, N commits on; before
+             any tag, 0.1.0-dev.N. A build without git history (a source archive) is 0.1.0-dev.0 unless it sets
+             MinVerVersionOverride. MINOR and PATCH stay under 100: the APK's version code is made from them
+             (Directory.Build.targets checks). The commit follows a +, in the version the app and the CLI show. -->
+        <MinVerTagPrefix>v</MinVerTagPrefix>
+        <MinVerDefaultPreReleaseIdentifiers>dev</MinVerDefaultPreReleaseIdentifiers>
+        <MinVerMinimumMajorMinor>0.1</MinVerMinimumMajorMinor>
         <_VersionShape>^\d+\.\d\d?\.\d\d?(-[0-9A-Za-z.-]+)?$</_VersionShape>
 
         <!-- Compiler strictness, applied to every project in the repo -->
@@ -50,6 +55,11 @@
         <Using Include="Shouldly"/>
         <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/CaseSensitiveStrings.cs"
                  Link="CaseSensitiveStrings.cs"/>
+    </ItemGroup>
+
+    <!-- The version, from git (see Version above). -->
+    <ItemGroup>
+        <PackageReference Include="MinVer" PrivateAssets="All"/>
     </ItemGroup>
 
     <!-- StyleCop: C# projects only. Rule severity lives in .editorconfig. -->

@@ -21,6 +21,14 @@ type ILink =
     /// OperationCanceledException only when `ct` was cancelled.
     abstract ReadAsync: buffer: Memory<byte> * timeout: TimeSpan * ct: CancellationToken -> Task<int>
 
+/// A link that says at once when its device went away (its reader thread failed), not only at the next exchange, so
+/// a connection left idle can close then. Closing the link is not a loss.
+type IWatchedLink =
+    inherit ILink
+
+    /// Completes with the error that ended the link when its device went away; never when the link closes.
+    abstract Lost: Task<DeviceException>
+
 /// What a link's reader thread received, for ReadAsync to hand out: one thread posts, one caller reads, and a read
 /// keeps its timeout whatever the platform's own read does. It ends once, by the first of Complete (the link is
 /// closing) and Fail (the device went away): a link completes it as it starts to close, so its reader thread may fail
@@ -37,6 +45,10 @@ type ReceiveQueue(name: string) =
     let gate = obj ()
     let mutable ending: DeviceException | null = null
 
+    let lost =
+        TaskCompletionSource<DeviceException>(TaskCreationOptions.RunContinuationsAsynchronously)
+
+    /// Ends the queue with `error` unless it ended already: whether it did now.
     let endWith (error: DeviceException) =
         let first =
             lock gate (fun () ->
@@ -49,6 +61,8 @@ type ReceiveQueue(name: string) =
 
         if first then
             received.Writer.TryComplete error |> ignore
+
+        first
 
     let copyAvailable (target: Memory<byte>) =
         let mutable copied = 0
@@ -84,10 +98,17 @@ type ReceiveQueue(name: string) =
 
     /// Ends the queue as the link closes: reads after the last bytes throw LinkLost "closed".
     member _.Complete() =
-        endWith (DeviceException(ErrorCode.LinkLost, $"{name} is closed"))
+        endWith (DeviceException(ErrorCode.LinkLost, $"{name} is closed")) |> ignore
 
-    /// Ends the queue as the device went away, unless it ended already: reads after the last bytes throw `error`.
-    member _.Fail(error: DeviceException) = endWith error
+    /// Ends the queue as the device went away, unless it ended already: reads after the last bytes throw `error`, and
+    /// Lost completes with it.
+    member _.Fail(error: DeviceException) =
+        if endWith error then
+            lost.TrySetResult error |> ignore
+
+    /// IWatchedLink.Lost: completes with Fail's error, never after Complete. Its continuations run apart from the
+    /// reader thread that failed.
+    member _.Lost = lost.Task
 
     /// Throws what ended the queue, at once: for a write, which cannot reach a closed or lost device.
     member _.ThrowIfLost() =

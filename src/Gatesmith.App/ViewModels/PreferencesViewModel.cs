@@ -5,9 +5,9 @@ using Gatesmith.App.Localization;
 using Gatesmith.App.Preferences;
 
 /// <summary>
-/// Language, theme, technical details and the diagnostic log. A choice applies at once and is saved; when it cannot be
-/// saved it still applies until the app closes, and <see cref="SaveProblem"/> says so. A problem names its cause only
-/// with technical details on: the cause comes from the system, in English.
+/// Language, theme, technical details, the diagnostic log and the app's version. A choice applies at once and is saved;
+/// when it cannot be saved it still applies until the app closes, and <see cref="SaveProblem"/> says so. A problem
+/// names its cause only with technical details on: the cause comes from the system, in English.
 /// </summary>
 public sealed partial class PreferencesViewModel : PageViewModel
 {
@@ -64,7 +64,10 @@ public sealed partial class PreferencesViewModel : PageViewModel
         set => FromView.Apply(() => SetTechnical(value));
     }
 
-    /// <summary>Connect on its own to the only Z-397 plugged in.</summary>
+    /// <summary>Gets the app's version and the commit it was built from (<see cref="AppVersion.Shown"/>).</summary>
+    public string Version => AppVersion.Shown;
+
+    /// <summary>Connect on its own to the only Z-397 or Z-2 USB reader plugged in.</summary>
     public bool AutoConnect
     {
         get => Current.AutoConnect;

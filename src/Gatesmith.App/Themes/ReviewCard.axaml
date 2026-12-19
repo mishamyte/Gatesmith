@@ -15,16 +15,16 @@
                         <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"/>
                         <TextBlock Classes="muted" Text="{TemplateBinding Help}" TextWrapping="Wrap"/>
-                        <StackPanel Orientation="Horizontal" Spacing="10">
+                        <c:ActionRow>
+                            <Button Name="Back" Content="{l:Tr Settings_Back}"
+                                    Command="{TemplateBinding BackCommand}"
+                                    IsEnabled="{TemplateBinding IsBusy, Converter={x:Static BoolConverters.Not}}"/>
                             <Button Name="Apply" Classes="accent" Command="{TemplateBinding ApplyCommand}"
                                     IsEnabled="{TemplateBinding IsBusy, Converter={x:Static BoolConverters.Not}}">
                                 <c:BusyLabel Text="{TemplateBinding ApplyText}" BusyText="{TemplateBinding BusyText}"
                                              IsBusy="{TemplateBinding IsBusy}"/>
                             </Button>
-                            <Button Name="Back" Content="{l:Tr Settings_Back}"
-                                    Command="{TemplateBinding BackCommand}"
-                                    IsEnabled="{TemplateBinding IsBusy, Converter={x:Static BoolConverters.Not}}"/>
-                        </StackPanel>
+                        </c:ActionRow>
                     </StackPanel>
                 </Border>
             </ControlTemplate>

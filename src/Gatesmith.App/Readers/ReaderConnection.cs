@@ -26,6 +26,12 @@ internal sealed class ReaderConnection
     public SessionRecorder Steps { get; }
 
     /// <summary>
+    /// Gets a task that completes when the link's device went away (<see cref="IWatchedLink"/>), or null for a link
+    /// that tells only at the next exchange.
+    /// </summary>
+    public Task<DeviceException>? Lost => (link as IWatchedLink)?.Lost;
+
+    /// <summary>
     /// Gets why no write may start: the record or its traffic log stopped, as the session sees it. Null while both
     /// work.
     /// </summary>
@@ -107,13 +113,19 @@ internal sealed class ReaderConnection
         }
     }
 
-    /// <summary>Records the end of the session (0 and no error when it ended well), closes the port and log.</summary>
+    /// <summary>
+    /// Records the end of the session (0 and no error when it ended well), closes the port and log: the port once the
+    /// exchange in progress, an idle check's, has ended (it holds the session).
+    /// </summary>
     public async ValueTask CloseAsync(int exitCode, string? error)
     {
         End(exitCode, error);
         try
         {
-            await link.DisposeAsync();
+            using (await Reader.Session.LockAsync(CancellationToken.None))
+            {
+                await link.DisposeAsync();
+            }
         }
         finally
         {

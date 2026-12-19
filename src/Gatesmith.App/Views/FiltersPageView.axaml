@@ -89,6 +89,7 @@
         <!-- The switches one by one (models 15 and 16). -->
         <StackPanel Name="Edit" Spacing="16" IsVisible="{Binding IsEditing}">
             <TextBlock Name="RecordProblem" Classes="problem" Text="{Binding RecordProblem}"/>
+            <c:ChoiceList Name="Presets" Classes="presets" ItemsSource="{Binding Presets}"/>
             <Border Classes="card" Padding="8">
                 <StackPanel>
                     <c:FieldRow Caption="{l:Tr Filters_Mode}" ControlBelow="True">
@@ -127,8 +128,10 @@
                 <SelectableTextBlock Name="AutoBytes" Classes="optional muted small" Text="{Binding AutoBytes}"
                                      TextWrapping="Wrap" FontFamily="{DynamicResource Gs.MonoFont}"/>
                 <TextBlock Name="ResultNote" Classes="optional" Text="{Binding ResultNote}" TextWrapping="Wrap"/>
-                <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
-                        Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>
+                <c:ActionRow>
+                    <Button Name="Done" Classes="accent" Content="{l:Tr Settings_Done}"
+                            Command="{Binding DoneCommand}" IsEnabled="{Binding !IsBusy}"/>
+                </c:ActionRow>
             </StackPanel>
         </Border>
     </StackPanel>

@@ -1,4 +1,4 @@
-<!-- Choices one of which is picked (Controls/ChoiceList.cs). -->
+<!-- Choices one of which is picked, or presets (Controls/ChoiceList.cs). -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:Gatesmith.App.Controls"
@@ -21,6 +21,27 @@
                 <ItemsPanelTemplate>
                     <StackPanel Orientation="Horizontal" Spacing="16"/>
                 </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <!-- Presets: cards side by side, one under another on a phone, each with what it sets. A click picks one
+             through PickCommand; the card shows pressed only while its owner says it is picked. -->
+        <Style Selector="^.presets">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <c:PairPanel Spacing="10"/>
+                </ItemsPanelTemplate>
+            </Setter>
+            <Setter Property="ItemTemplate">
+                <DataTemplate x:DataType="vm:Choice">
+                    <c:PresetButton IsChecked="{Binding IsSelected, Mode=OneWay}" Command="{Binding PickCommand}"
+                                    AutomationProperties.Name="{Binding Label}"
+                                    AutomationProperties.HelpText="{Binding Detail}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Classes="muted small" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </c:PresetButton>
+                </DataTemplate>
             </Setter>
         </Style>
         <Style Selector="^.tabs">

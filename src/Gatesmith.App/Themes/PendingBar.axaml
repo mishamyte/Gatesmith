@@ -10,7 +10,6 @@
         <Setter Property="CornerRadius" Value="12"/>
         <Setter Property="Padding" Value="18,12"/>
         <Setter Property="ReviewText" Value="{l:Tr Settings_Review}"/>
-        <Setter Property="DiscardText" Value="{l:Tr Settings_Discard}"/>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
@@ -22,20 +21,22 @@
                         <TextBlock Name="PART_Text" Grid.Column="1" Text="{TemplateBinding Text}" TextWrapping="Wrap"
                                    VerticalAlignment="Center"/>
                         <!-- Named for UI Automation (a name is its AutomationId) and tests; one bar a page. -->
-                        <StackPanel Name="PART_Actions" Orientation="Horizontal" Spacing="10"
-                                    VerticalAlignment="Center">
-                            <Button Name="Discard" Content="{TemplateBinding DiscardText}"
-                                    Command="{TemplateBinding DiscardCommand}" IsEnabled="{TemplateBinding IsPending}"/>
+                        <c:ActionRow Name="PART_Actions" VerticalAlignment="Center">
+                            <!-- Without a DiscardCommand (a parameters card: its presets do that) there is none. -->
+                            <Button Name="Discard" Content="{l:Tr Settings_Discard}"
+                                    Command="{TemplateBinding DiscardCommand}" IsEnabled="{TemplateBinding IsPending}"
+                                    IsVisible="{TemplateBinding DiscardCommand,
+                                                Converter={x:Static ObjectConverters.IsNotNull}}"/>
                             <Button Name="Review" Classes="accent signal" Content="{TemplateBinding ReviewText}"
                                     Command="{TemplateBinding ReviewCommand}" IsEnabled="{TemplateBinding CanReview}"/>
-                        </StackPanel>
+                        </c:ActionRow>
                     </Grid>
                 </Border>
             </ControlTemplate>
         </Setter>
 
         <!-- Set by styles, not in the template, so Stacked and IsPending can change them. -->
-        <Style Selector="^ /template/ StackPanel#PART_Actions">
+        <Style Selector="^ /template/ c|ActionRow#PART_Actions">
             <Setter Property="Grid.Column" Value="2"/>
             <Setter Property="Margin" Value="16,0,0,0"/>
         </Style>
@@ -50,10 +51,10 @@
             <Setter Property="Foreground" Value="{DynamicResource Gs.Text}"/>
             <Setter Property="FontWeight" Value="Medium"/>
         </Style>
-        <Style Selector="^[Stacked=True] /template/ StackPanel#PART_Actions">
+        <Style Selector="^[Stacked=True] /template/ c|ActionRow#PART_Actions">
             <Setter Property="Grid.Row" Value="1"/>
-            <Setter Property="Grid.Column" Value="1"/>
-            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Grid.Column" Value="0"/>
+            <Setter Property="Grid.ColumnSpan" Value="3"/>
             <Setter Property="Margin" Value="0,12,0,0"/>
         </Style>
     </ControlTheme>

@@ -12,7 +12,8 @@
 
         <!-- Connected: the faceplate, and a note about the read when there is one. -->
         <StackPanel Spacing="16" IsVisible="{Binding ShowsReader}">
-            <c:Faceplate Name="Faceplate" Status="{Binding Status}" IsWaiting="{Binding !StatusOk}">
+            <c:Faceplate Name="Faceplate" Status="{Binding Status}" IsWaiting="{Binding !StatusOk}"
+                         IsQuiet="{Binding IsQuiet}">
                 <c:Faceplate.Header>
                     <TextBlock Name="Model" Text="{Binding Model}" TextWrapping="Wrap"/>
                 </c:Faceplate.Header>
