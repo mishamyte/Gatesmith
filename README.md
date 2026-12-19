@@ -116,8 +116,9 @@ The version comes from the git tags ([MinVer](https://github.com/adamralph/minve
 unless it sets `-p:MinVerVersionOverride=<version>`.
 
 To release, move the `[Unreleased]` lines under the new version, commit, and push the tag `v<version>`: the Release
-workflow builds and checks every file and drafts a GitHub release, published by hand. Every push to `main` builds and
-checks them the same way and replaces the [development build](https://github.com/mishamyte/Gatesmith/releases/tag/dev).
+workflow builds and checks every file and drafts a GitHub release, published by hand, whose notes are that section (a
+tag whose version has none is refused). Every push to `main` builds and checks them the same way and replaces the
+[development build](https://github.com/mishamyte/Gatesmith/releases/tag/dev), whose notes are the `[Unreleased]` lines.
 `packaging/<os>/package.*` builds the files locally, and `verify.*` checks them (on Windows and Linux by installing
 them).
 

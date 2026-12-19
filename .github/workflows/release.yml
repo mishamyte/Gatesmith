@@ -1,5 +1,6 @@
 # A tag v<version> builds every release file, checks each against that version (MinVer's, read from the tag:
-# Directory.Build.props), and makes a draft GitHub release with them and their SHA-256 sums, to be published by hand.
+# Directory.Build.props), and makes a draft GitHub release with them and their SHA-256 sums, to be published by hand;
+# its notes are the changelog's section for the version, which the first job requires.
 # Every push to main builds and checks them the same way and replaces the prerelease `dev` (its tag `dev`, never the
 # latest release) with them: version 0.1.1-dev.3 three commits after v0.1.0, its notes the changelog's [Unreleased]
 # lines. Run by hand on a branch, it builds and checks the files without a release. On the new repository GitHub listed
@@ -61,6 +62,11 @@ jobs:
           if [[ $GITHUB_REF_TYPE == tag ]]; then
             if [[ $GITHUB_REF_NAME != "v$version" ]]; then
               echo "::error::The tag $GITHUB_REF_NAME gives $version: tag vMAJOR.MINOR.PATCH, or v1.0.0-beta.1."
+              exit 1
+            fi
+            # The release's notes are the changelog's section for its version: refused now, not after the build.
+            if ! bash .github/scripts/changelog-section.sh "$version" > /dev/null; then
+              echo "::error::CHANGELOG.md has no notes under ## [$version]: move the [Unreleased] lines there first."
               exit 1
             fi
             channel=release
@@ -215,12 +221,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      # The dev build's notes come from the changelog.
+      # The notes come from the changelog (.github/scripts/changelog-section.sh).
       - uses: actions/checkout@v7
-        if: needs.version.outputs.channel == 'dev'
+        if: needs.version.outputs.channel != 'none'
         with:
           persist-credentials: false
-          sparse-checkout: CHANGELOG.md
+          sparse-checkout: |
+            CHANGELOG.md
+            .github/scripts/
           sparse-checkout-cone-mode: false
           path: source
       - uses: actions/download-artifact@v8
@@ -241,11 +249,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
+          notes=$RUNNER_TEMP/notes.md
+          bash ../source/.github/scripts/changelog-section.sh "$VERSION" ../source/CHANGELOG.md > "$notes"
           prerelease=()
           if [[ $VERSION == *-* ]]; then prerelease=(--prerelease); fi
           mapfile -t files < <(cut -d' ' -f3- SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" --draft \
-            --title "Gatesmith $VERSION" --generate-notes "${prerelease[@]}"
+            --title "Gatesmith $VERSION" --notes-file "$notes" "${prerelease[@]}"
       # The old dev prerelease goes with its tag, so the new one's tag names this build's commit: gh release create
       # would leave an existing tag where it was. Only "not found" (the first dev build) lets it go on. The old one
       # goes after the files above were checked, so a run that fails before leaves it in place.
@@ -257,9 +267,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           notes=$RUNNER_TEMP/notes.md
-          # The changelog's [Unreleased] lines, without leading blank lines or its link definitions.
-          changes=$(awk '/^## \[Unreleased\]/ { on = 1; next } /^## / { on = 0 } on && !/^\[[^]]*\]: /' \
-            ../source/CHANGELOG.md | sed '/./,$!d')
+          changes=$(bash ../source/.github/scripts/changelog-section.sh Unreleased ../source/CHANGELOG.md || true)
           {
             echo "A development build of main at ${GITHUB_SHA:0:7}. Each push to main replaces it; it is not a release."
             echo

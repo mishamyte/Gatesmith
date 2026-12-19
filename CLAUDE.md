@@ -218,7 +218,9 @@ USB; a converter is tried on a phone.
 
 `CHANGELOG.md` (Keep a Changelog): a change a user would notice adds a line under `[Unreleased]`, in the same commit,
 starting with `App:`, `CLI:` or `App & CLI:` and saying what changed for the user. A release moves them under
-`## [x.y.z] - date`, opening with `### Summary` (three at most) and then `### Details`.
+`## [x.y.z] - date`, opening with `### Summary` (three at most) and then `### Details`. It is the release notes:
+`.github/scripts/changelog-section.sh` prints a section (wrapped bullets joined into one line) for the release a tag
+drafts, which the release workflow refuses to build without, and `[Unreleased]` for the dev build.
 
 `packaging/<windows|linux|android>/package.*` build the release files into `artifacts/`, named without a version so
 a `releases/latest/download/<file>` link keeps working; `verify.*` checks them: Windows by installing in a temporary
