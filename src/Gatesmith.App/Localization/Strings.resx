@@ -843,6 +843,9 @@
   <data name="Event_Read" xml:space="preserve">
     <value>Reader read</value>
   </data>
+  <data name="Event_ReadRepeated" xml:space="preserve">
+    <value>{0}, {1} times in a row (the last at {2})</value>
+  </data>
   <data name="Event_Saved" xml:space="preserve">
     <value>Settings saved before a change</value>
   </data>

@@ -7,9 +7,9 @@ using Gatesmith.Device;
 using Gatesmith.Protocol;
 
 /// <summary>
-/// One line of a session's history: a step, or a write with how it ended (its Sent and Result steps together, or the
-/// backup saved for a write the record stopped before noting). Texts follow the language; the technical text (frames,
-/// status, port) shows only while technical details are on.
+/// One line of a session's history: a step, reads in a row that found the same, or a write with how it ended (its Sent
+/// and Result steps together, or the backup saved for a write the record stopped before noting). Texts follow the
+/// language; the technical text (frames, status, port) shows only while technical details are on.
 /// </summary>
 public sealed partial class HistoryRow : LocalizedObject
 {
@@ -71,6 +71,12 @@ public sealed partial class HistoryRow : LocalizedObject
 
     /// <summary>The ReaderRead step last before a write.</summary>
     internal SessionStep? ReaderStep { get; private init; }
+
+    /// <summary>The first ReaderRead step of a read's line, which may stand for several in a row.</summary>
+    internal SessionStep? Read { get; private init; }
+
+    /// <summary>How many reads in a row a read's line stands for: each found what the first did.</summary>
+    internal int Reads { get; private init; } = 1;
 
     /// <summary>A write's Sent step (null when only its result was recorded).</summary>
     internal SessionStep? Sent { get; private init; }
@@ -150,7 +156,18 @@ public sealed partial class HistoryRow : LocalizedObject
                         StepKind.Refused => (reader, null),
                         _ => (reader, backup),
                     };
-                    if (!writesOnly)
+                    if (writesOnly)
+                    {
+                        break;
+                    }
+
+                    // A read that found what the one before it found (Read again, a wait for master mode's) adds to
+                    // its line rather than a line of its own.
+                    if (rows is [.., { Read: { } first } line] && Same(first, step))
+                    {
+                        rows[^1] = Repeated(first, step, line.Reads + 1, technical);
+                    }
+                    else
                     {
                         rows.Add(Step(step, technical));
                     }
@@ -314,8 +331,39 @@ public sealed partial class HistoryRow : LocalizedObject
                     new[] { step.ExitCode?.ToString(loc.Culture), step.Text }.Where(t => !string.IsNullOrEmpty(t)))),
             _ => ("Event_Imported", () => step.Text, string.Empty),
         };
-        return new HistoryRow(step.Time, () => loc[title], detail, none, text, technical);
+        return new HistoryRow(step.Time, () => loc[title], detail, none, text, technical)
+        {
+            Read = step.Kind == StepKind.ReaderRead ? step : null,
+        };
     }
+
+    /// <summary>
+    /// The line of <paramref name="reads"/> reads in a row, from <paramref name="first"/> to <paramref name="last"/>,
+    /// which all found the same: at the first one's time, saying how many and when the last was.
+    /// </summary>
+    private static HistoryRow Repeated(SessionStep first, SessionStep last, int reads, Func<bool> technical)
+    {
+        var loc = Localizer.Instance;
+        return new HistoryRow(
+            first.Time,
+            () => loc["Event_Read"],
+            () => loc.Format(
+                "Event_ReadRepeated",
+                RecordTexts.Reader(first),
+                reads,
+                last.Time.ToLocalTime().ToString("T", loc.Culture)),
+            () => null,
+            first.Technical,
+            technical)
+        {
+            Read = first,
+            Reads = reads,
+        };
+    }
+
+    /// <summary>Two reads found the same: the same reader, and the same bytes from each block read.</summary>
+    private static bool Same(SessionStep read, SessionStep next) =>
+        next.Kind == StepKind.ReaderRead && next.Reader == read.Reader && next.Technical == read.Technical;
 
     [RelayCommand]
     private Task RestoreAsync()

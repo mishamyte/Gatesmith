@@ -560,6 +560,47 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         Snapshot(window, "Light-English-compact-history-opened");
     });
 
+    /// <summary>
+    /// Reads in a row that found the same (the connect's, a wait for master mode's ten) are one line of the timeline,
+    /// saying how many; the read that found the filters, which differs, has its own. The record keeps every read.
+    /// </summary>
+    [Fact]
+    public Task Reads_in_a_row_that_found_the_same_are_one_line() => Run(temp =>
+    {
+        var (first, firstVm, ports) = Connect(temp, new SimReader());
+        ShowFilters(first);
+        Click(first, Named<Button>(first, "Wait"));
+        for (var i = 0; i < FiltersPageViewModel.WaitSeconds; i++)
+        {
+            Until(firstVm.FiltersPage.WaitTickAsync());
+        }
+
+        ports.Reader.Filters = SimReader.DefaultFilters;
+        Until(firstVm.Reader.ReadAsync());
+        Until(firstVm.Reader.DisconnectAsync());
+        first.Close();
+
+        var (window, vm) = Open(temp, keepSaved: true);
+        ShowHistory(window);
+        Click(window, Radio(window, "Archive"));
+        OpenOnlySession(window);
+
+        var timeline = ((HistoryPageViewModel)vm.HistoryNav.Page).Timeline;
+        timeline.Select(r => r.Title).ShouldBe(["Session started", "Reader read", "Reader read", "Session ended"]);
+        var reads = 1 + (FiltersPageViewModel.WaitSeconds / FiltersPageViewModel.ReadEvery);
+        timeline[1].Reads.ShouldBe(reads);
+        timeline[1].Detail.ShouldNotBeNull().ShouldStartWith("Matrix-II MF-I");
+        timeline[1].Detail.ShouldNotBeNull().ShouldContain($", {reads} times in a row (the last at ");
+        timeline[2].Reads.ShouldBe(1);
+        timeline[2].Detail.ShouldNotBeNull().ShouldNotContain("in a row");
+        File.ReadLines(temp.StepsFile()).Count(l => l.Contains("\"kind\":\"reader\"", StringComparison.Ordinal))
+            .ShouldBe(reads + 1);
+        Snapshot(window, "Light-English-history-folded");
+        Resize(window, 360);
+        Snapshot(window, "Light-English-360-history-folded");
+        Misfits(window).ShouldBeEmpty();
+    });
+
     /// <summary>The tones of the badges shown in <paramref name="list"/>.</summary>
     private static string[] Tones(Visual list) =>
         [.. list.GetVisualDescendants().OfType<Badge>().Where(b => b.IsEffectivelyVisible)

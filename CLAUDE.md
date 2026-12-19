@@ -142,7 +142,8 @@ bash packaging/android/package.sh                                               
    to the update (`MainViewModel.Back`, which on Preferences, at any time, goes back to the page shown before). History
    copies in the folders an older Gatesmith kept (`ImportLegacy`, as the CLI does) and reads the session store each time
    it is shown; the Reader page lists this run's last changes (`HistoryRow.ThisRun`). History shows: this run's writes
-   (`ReaderService.Sessions`), and the archive, a session opened as a timeline and exported as a zip; the record keeps
+   (`ReaderService.Sessions`), and the archive, a session opened as a timeline (`HistoryRow.Of`: reads in a row that
+   found the same are one line, which says how many; the record keeps each) and exported as a zip; the record keeps
    English text, which `RecordTexts` reads back into the app's words. Its restore stages the change back to a backup on
    the Settings page (`StageRestore`), only for a reader of the backup's model and firmware, checked again on Go on, and
    asks first unless the change's recorded read-back matches what the reader holds now. A change refuses while the last

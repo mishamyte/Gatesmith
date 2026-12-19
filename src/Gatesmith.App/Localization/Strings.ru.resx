@@ -843,6 +843,9 @@
   <data name="Event_Read" xml:space="preserve">
     <value>Считыватель прочитан</value>
   </data>
+  <data name="Event_ReadRepeated" xml:space="preserve">
+    <value>{0}, подряд: {1} (в последний раз в {2})</value>
+  </data>
   <data name="Event_Saved" xml:space="preserve">
     <value>Настройки сохранены перед изменением</value>
   </data>
