@@ -63,9 +63,9 @@ public sealed partial class SettingsPageViewModel : ConnectedPageViewModel
     /// <summary>The result of the last change is shown (a review of its undo or a restore shows instead).</summary>
     public bool IsResult => review is null && applied is not null;
 
-    /// <summary>The reader's mode and what it means; the mode is not set here.</summary>
-    public string? ModeNow => Last?.Params is { } p && ParamTexts.ModeHelp(p.Mode) is { } help
-        ? Localizer.Instance.Format("Settings_ModeNow", ParamTexts.Mode(p.Mode), help)
+    /// <summary>The reader's mode, which is not set here; the Reader page says what it means.</summary>
+    public string? ModeNow => Last?.Params is { } p
+        ? Localizer.Instance.Format("Settings_ModeNow", ParamTexts.Mode(p.Mode))
         : null;
 
     public IReadOnlyList<SettingRow> Rows { get; private set; } = [];

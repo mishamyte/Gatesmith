@@ -875,7 +875,6 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
         }
     });
 
-    /// <summary>Runs the UI thread's loop, timers too, for up to <paramref name="span"/>, or until done.</summary>
     /// <summary>WCAG's contrast ratio of two opaque colours, from 1 to 21.</summary>
     private static double Contrast(Color a, Color b)
     {
@@ -888,6 +887,7 @@ public sealed class ShellTests(UiSession ui) : UiTest(ui)
             channel / 255.0 is var v && v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
     }
 
+    /// <summary>Runs the UI thread's loop, timers too, for up to <paramref name="span"/>, or until done.</summary>
     private static void Pump(TimeSpan span, Func<bool>? done = null)
     {
         using var stop = new CancellationTokenSource(span);

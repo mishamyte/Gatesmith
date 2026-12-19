@@ -18,17 +18,24 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// <summary>How many of this run's changes the page lists.</summary>
     private const int RecentCount = 4;
 
+    /// <summary>Iron Logic's page for the Z-397 Guard, where its Windows driver is (in Russian, as Iron Logic has it).
+    /// </summary>
+    private static readonly Uri DriverPage = new("https://www.ironlogic.ru/il_new.nsf/htm/ru_z397guard");
+
     private readonly ReaderService reader;
     private readonly PreferencesViewModel preferences;
+    private readonly IPlatform platform;
     private readonly Action settings;
     private readonly Action filters;
     private readonly Action firmware;
     private readonly Action history;
     private ReaderPort? selected;
+    private bool driverNotOpened;
 
     public ReaderPageViewModel(
         ReaderService reader,
         PreferencesViewModel preferences,
+        IPlatform platform,
         Action settings,
         Action filters,
         Action firmware,
@@ -37,6 +44,7 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     {
         this.reader = reader;
         this.preferences = preferences;
+        this.platform = platform;
         this.settings = settings;
         this.filters = filters;
         this.firmware = firmware;
@@ -69,6 +77,15 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
     /// <summary>What to do with no converter plugged in.</summary>
     public IReadOnlyList<HelpStep> PlugSteps { get; } = [new(1, "Reader_PlugStep"), new(2, "Reader_WireStep")];
+
+    /// <summary>
+    /// No converter found where one needs a driver (<see cref="IPlatform.NeedsDriver"/>): the page says where to get
+    /// it.
+    /// </summary>
+    public bool OffersDriver => NoPorts && platform.NeedsDriver;
+
+    /// <summary>The browser did not open the driver page: where it is, to copy; null otherwise.</summary>
+    public string? DriverProblem => driverNotOpened ? L.Format("Reader_DriverNotOpened", DriverPage) : null;
 
     /// <summary>This run's last changes (since the app opened, on any connection), newest first.</summary>
     public IReadOnlyList<HistoryRow> Recent { get; private set; } = [];
@@ -202,12 +219,14 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     /// <summary>The Settings page can change this reader's settings.</summary>
     public bool CanChangeSettings => reader.Last is { } r && Offered(r).Length > 0;
 
-    /// <summary>How many filters are on and off, that none show, or that a Z-2 makes parameters cards.</summary>
+    /// <summary>
+    /// The filters in a few words (<see cref="FilterTexts.Summary"/>), that none show, or that a Z-2 makes parameters
+    /// cards.
+    /// </summary>
     public string? FiltersSummary => reader.Last is null ? null
         : MakesCards ? L["Reader_FiltersCard"]
-        : FilterSet is { } s && FilterFields.All.Count(s.Get) is var on
-            ? L.Format("Reader_FiltersOnOff", on, FilterFields.All.Length - on)
-            : L["Reader_FiltersNotShown"];
+        : FilterSet is { } s ? FilterTexts.Summary(s)
+        : L["Reader_FiltersNotShown"];
 
     /// <summary>How the filters change on this model, or where to see why none show.</summary>
     public string? FiltersDetail => reader.Last is not { } r ? null
@@ -228,6 +247,15 @@ public sealed partial class ReaderPageViewModel : PageViewModel
 
     /// <summary>Gatesmith knows the model and changes it: the list of what it holds leads to the pages.</summary>
     public bool CanChange => reader.Last is { Device.Model: not null, Capabilities.ReadsParams: true };
+
+    /// <summary>Gatesmith updates the reader's firmware: its row leads to the Firmware page.</summary>
+    public bool CanUpdate => CanChange && reader.Last is { Capabilities.UpdatesFirmware: true };
+
+    /// <summary>Where updates come from, or, for a reader of a known model, that Gatesmith does not update it yet.
+    /// </summary>
+    public string FirmwareDetail => L[reader.Last is { Device.Model: not null, Capabilities.UpdatesFirmware: false }
+        ? "Reader_FirmwareNotYet"
+        : "Reader_FirmwareFiles"];
 
     /// <summary>
     /// What to know about this read: an update running or unfinished, a reader not answering, out of date, settings not
@@ -418,6 +446,13 @@ public sealed partial class ReaderPageViewModel : PageViewModel
     {
         reader.ListPorts();
         return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private async Task OpenDriverPageAsync()
+    {
+        driverNotOpened = !await platform.OpenPageAsync(DriverPage);
+        OnPropertyChanged(nameof(DriverProblem));
     }
 
     [RelayCommand]

@@ -40,7 +40,8 @@ bash packaging/android/package.sh                                               
    `.rom` (trailer, banner, whole records of its family) and `Rom.fit` matches its banner's product whole against the
    reader: `Fits` only when its banner is made for that model alone (a "cpz2m" image over 16 KB is the CP-Z-2 MF-I's;
    one of 16 KB or less may be a CP-Z-2 MF's or an old Matrix-II MF-I's too, so `Unsure`, which the app and the CLI warn
-   about and install), and the 32-bit family and Z-2 desktop readers are `NotYet`. Diffs name fields by enum
+   about and install), and the 32-bit family and Z-2 desktop readers are `NotYet`, which
+   `Capabilities.UpdatesFirmware` tells from the model alone. Diffs name fields by enum
    (`ParamField`, `FilterField`) and hold values, not text; `ParamEdits` allows only the settings the original shows for
    the model and firmware, for the CLI and the app alike. `Boot` is the 8-bit family's bootloader without I/O: old-type
    records as the original sends them (the last one with its stale tail), the 4-byte answers, and `Boot.next`, the order
@@ -96,9 +97,11 @@ bash packaging/android/package.sh                                               
    without a session): the user's whatever the switch says, the automatic one while it is on. With two or more
    converters plugged in, the sidebar's status (compact: a port chip in the top bar) opens the port menu
    (`PortMenuView`, `MainViewModel.PortChoices`: each port with the reader read there this run), and picking one
-   connects to it. A link that says its device went away (unplugged, or its port failed) closes the connection at once
-   while no operation runs (`Error_LostIdle`: no change was cut off), as a port gone from the listing does. `PortWatch`
-   also asks the connected reader for its version every 5 s while idle (`ReaderService.CheckAsync`, one 28, not
+   connects to it. With no converter found where one needs a driver (`IPlatform.NeedsDriver`: Windows), the Reader
+   page opens Iron Logic's driver page (`IPlatform.OpenPageAsync`). A link that says its device went away
+   (unplugged, or its port failed) closes the connection at once while no operation runs (`Error_LostIdle`: no change
+   was cut off), as a port gone from the listing does. `PortWatch` also asks the connected reader for its version every
+   5 s while idle (`ReaderService.CheckAsync`, one 28, not
    logged): the traffic log notes only when it stops answering (two checks in a row) or starts again; meanwhile its
    state is `ReaderState.NotAnswering` (a hollow light, a notice on the Reader, Settings, Filters and Firmware pages; no
    change or update starts, and `ReaderService` refuses one under review), and once it answers it is read again. A
@@ -120,8 +123,10 @@ bash packaging/android/package.sh                                               
    models 1, 2, 15 and 16 (protected mode, master mode, or reading again), and a card on a CP-Z-2 MF-I asked in
    protected mode: read again, with automatic setup still offered, or, where the firmware refused them
    (`ReadResult.FirmwareRefusesFilters`), newer firmware and no automatic setup. The Firmware page checks a file against
-   the reader read last and installs it through `ReaderService.FlashAsync` (refused, and recorded, unless the read is up
-   to date and the file is for the reader or may be (`Unsure`); after an unfinished update the same reader may start
+   the reader read last (a reader Gatesmith does not update, `Capabilities.UpdatesFirmware`, is told so at once, and
+   the Reader page offers no update) and installs it through `ReaderService.FlashAsync` (refused, and recorded,
+   unless the read is up to date and the file is for the reader or may be (`Unsure`); after an unfinished update the
+   same reader may start
    again, as it may wait in update mode (`ReaderService.State`, which the Reader, Settings, Filters and Firmware pages
    show); a lost link closes the connection; `FlashRun` is the result). Closing the window during an update asks first
    (`MainViewModel.MayClose`, on `ReaderService.IsFlashing`); its Stop and close stops the update

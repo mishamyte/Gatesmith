@@ -357,25 +357,85 @@ public sealed class ReaderPageTests(UiSession ui) : UiTest(ui)
         Named<Border>(window, "Holds").IsEffectivelyVisible.ShouldBeTrue();
     });
 
+    /// <summary>
+    /// The filters row names them as the Filters page's presets do, and leads there; Gatesmith does not update a
+    /// Matrix-III NFC, so its firmware row says so and offers no update.
+    /// </summary>
     [Fact]
-    public Task The_filters_and_firmware_rows_sum_them_up_and_lead_to_their_pages() => Run(temp =>
+    public Task The_filters_row_sums_them_up_and_the_firmware_row_says_what_gatesmith_cannot_update() => Run(temp =>
     {
         var (window, vm, _) = Connect(temp, SimReader.NfcWithFilters());
         var filters = Named<HoldRow>(window, "FiltersRow");
 
-        filters.Value.ShouldBe("8 on, 9 off");
+        filters.Value.ShouldBe("Factory settings");
         filters.Detail.ShouldBeNull();
+        Named<HoldRow>(window, "FirmwareRow").Detail.ShouldBe("Gatesmith can't update this reader yet.");
+        Named<Button>(window, "UpdateFirmware").IsVisible.ShouldBeFalse();
         Click(window, Named<Button>(window, "SeeFilters"));
         vm.Current.ShouldBeSameAs(vm.FiltersNav.Page);
+    });
 
-        ShowReader(window);
+    [Theory]
+    [InlineData("00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00", "All off")]
+    [InlineData(
+        "00 00 10 00 00 00 02 00 00 00 00 00 00 00 30 34 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+        "Custom: 6 of 15 on")]
+    public Task The_filters_row_says_all_off_or_how_many_are_on(string body, string summary) => Run(temp =>
+    {
+        var nfc = new SimReader(SimReader.Nfc, SimReader.NfcParams) { Filters = "AA 55 " + body };
+        var (window, _, _) = Connect(temp, nfc);
+
+        Named<HoldRow>(window, "FiltersRow").Value.ShouldBe(summary);
+    });
+
+    [Fact]
+    public Task The_firmware_row_of_a_reader_gatesmith_updates_leads_to_its_page() => Run(temp =>
+    {
+        var (window, vm, _) = Connect(temp);
+
+        Named<HoldRow>(window, "FirmwareRow").Detail.ShouldBe("Updates come as .rom files from Iron Logic.");
         Click(window, Named<Button>(window, "UpdateFirmware"));
+
         vm.Current.ShouldBeSameAs(vm.FirmwareNav.Page);
+    });
+
+    /// <summary>
+    /// With no converter found where one needs a driver, the page says where to get it; when the browser does not
+    /// open, it gives the page to copy. Where none is needed, it says nothing of drivers.
+    /// </summary>
+    [Fact]
+    public Task Where_a_converter_needs_a_driver_the_page_says_where_it_is() => Run(temp =>
+    {
+        var platform = new FakePlatform();
+        var (window, _) = Open(temp, platform: platform);
+        var driver = Named<StackPanel>(window, "Driver");
+
+        driver.IsEffectivelyVisible.ShouldBeTrue();
+        Click(window, Named<Button>(window, "GetDriver"));
+        platform.Pages.ShouldBe([new Uri("https://www.ironlogic.ru/il_new.nsf/htm/ru_z397guard")]);
+        Named<SelectableTextBlock>(window, "DriverProblem").IsEffectivelyVisible.ShouldBeFalse();
+
+        platform.PagesFail = true;
+        Click(window, Named<Button>(window, "GetDriver"));
+        Named<SelectableTextBlock>(window, "DriverProblem").Text.ShouldBe(
+            "The browser did not open. The driver is on this page: "
+            + "https://www.ironlogic.ru/il_new.nsf/htm/ru_z397guard");
+        Misfits(window).ShouldBeEmpty();
+    });
+
+    [Fact]
+    public Task Where_no_driver_is_needed_the_page_says_nothing_of_drivers() => Run(temp =>
+    {
+        var (window, _) = Open(temp, platform: new FakePlatform { NeedsDriver = false });
+
+        Named<Border>(window, "NoPorts").IsEffectivelyVisible.ShouldBeTrue();
+        Named<StackPanel>(window, "Driver").IsEffectivelyVisible.ShouldBeFalse();
     });
 
     [Theory]
     [InlineData(false, "Not shown", "The Filters page says why.", "0.0.15")]
-    [InlineData(true, "6 on, 11 off", "The reader sets them itself, by automatic setup in master mode.", "1.7.28")]
+    [InlineData(
+        true, "Custom: 5 of 15 on", "The reader sets them itself, by automatic setup in master mode.", "1.7.28")]
     public Task The_filters_row_says_when_they_are_not_shown_or_set_by_the_reader(
         bool cpz2, string value, string detail, string firmware) => Run(temp =>
     {

@@ -46,7 +46,11 @@ internal static class ParamTexts
     public static string Held(ParamBlock p, ParamField field) =>
         Value(field, ParamFields.Value(p, field), p.WiegandNoParity);
 
-    /// <summary>What a setting does, in a line; null where no capture or document says it plainly.</summary>
+    /// <summary>
+    /// What a setting does, in a line; null where no capture or document says it plainly. The lock, its polarity and
+    /// open time, the reverse code and Convert for Z5000: Iron Logic's Matrix-III NFC manual and its instructions for
+    /// configuring Mifare readers.
+    /// </summary>
     public static string? Help(ParamField field) => field switch
     {
         ParamField.Protocol => L["Help_Protocol"],
@@ -54,6 +58,11 @@ internal static class ParamTexts
         ParamField.CodeType => L["Help_CodeType"],
         ParamField.WiegandNoParity => L["Help_WiegandNoParity"],
         ParamField.RestrictTm => L["Help_RestrictTm"],
+        ParamField.ReverseCode => L["Help_ReverseCode"],
+        ParamField.Lock => L["Help_Lock"],
+        ParamField.LockPolarity => L["Help_LockPolarity"],
+        ParamField.OpenTime => L["Help_OpenTime"],
+        ParamField.Bcc7Uid => L["Help_Bcc7Uid"],
         _ => null,
     };
 

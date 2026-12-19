@@ -45,7 +45,12 @@
                                                    IsVisible="{Binding IsTime}" Minimum="0"
                                                    Maximum="{Binding MaxMilliseconds}" Increment="100"
                                                    FormatString="0" Value="{Binding Milliseconds}"
-                                                   AutomationProperties.Name="{Binding Caption}"/>
+                                                   AutomationProperties.Name="{Binding Caption}">
+                                        <NumericUpDown.InnerRightContent>
+                                            <TextBlock Classes="muted" Text="{l:Tr Unit_Ms}"
+                                                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        </NumericUpDown.InnerRightContent>
+                                    </NumericUpDown>
                                 </Panel>
                             </c:FieldRow>
                         </DataTemplate>

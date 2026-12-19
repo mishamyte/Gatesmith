@@ -7,7 +7,20 @@ using Gatesmith.Protocol;
 /// <summary>Filter switches in the current language; card families (Zero, OTP, MF3, SMK) keep their names.</summary>
 internal static class FilterTexts
 {
+    /// <summary>The switches, as the Filters page lists them: all but the filter mode.</summary>
+    public static readonly FilterField[] Listed =
+        [.. FilterFields.All.Where(f => f is not (FilterField.Filter1 or FilterField.Filter2))];
+
     private static Localizer L => Localizer.Instance;
+
+    /// <summary>
+    /// What <paramref name="s"/> holds in a few words, by the names of the Filters page's presets: the factory
+    /// settings, all off, or how many switches are on.
+    /// </summary>
+    public static string Summary(FilterSet s) =>
+        s.Equals(FilterSet.Default) ? L["Filters_PresetFactory"]
+        : Listed.Count(s.Get) is var on && on == 0 ? L["Filters_PresetOff"]
+        : L.Format("Reader_FiltersCustom", on, Listed.Length);
 
     /// <summary>The filters as <paramref name="read"/> holds them, when they read as switches.</summary>
     public static FilterSet? AsRead(ReadResult? read) => read is { Filters: { HasValidHeader: true } f } r

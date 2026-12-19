@@ -44,8 +44,28 @@ public sealed class SettingsPageTests(UiSession ui) : UiTest(ui)
         captions.ShouldContain("Wiegand without parity");
         captions.ShouldNotContain("Lock");
         Named<TextBlock>(window, "PART_Subtitle").Text.ShouldBe("Matrix-II MF-I · Firmware 0.0.15");
-        Named<TextBlock>(window, "PART_Note").Text.ShouldStartWith(
-            "Mode now: Protected mode. Only cards prepared");
+        Named<TextBlock>(window, "PART_Note").Text.ShouldBe("Mode now: Protected mode.");
+    });
+
+    /// <summary>
+    /// A Matrix-III NFC's lock settings each say what they do, as its manual does, and the open time shows its unit.
+    /// </summary>
+    [Fact]
+    public Task The_lock_settings_say_what_they_do_and_the_open_time_its_unit() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, new SimReader(SimReader.Nfc, SimReader.NfcParams));
+        ShowSettings(window);
+
+        var texts = Texts(Named<ItemsControl>(window, "Rows"));
+
+        texts.ShouldContain("Lock");
+        texts.ShouldContain(
+            "In protected mode, a card that passes opens the lock through the DATA1 wire; DATA0 then sends the code "
+            + "as TM.");
+        texts.ShouldContain("How long DATA1 holds the lock open, in steps of 100 ms.");
+        texts.ShouldContain("Sends the code's bytes in reverse order: 123 goes out as 321.");
+        Texts(Number(window, "Open time")).ShouldContain("ms");
+        Misfits(window).ShouldBeEmpty();
     });
 
     [Fact]

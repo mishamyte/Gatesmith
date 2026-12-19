@@ -56,6 +56,33 @@ public sealed class FirmwarePageTests(UiSession ui) : UiTest(ui)
         vm.Current.ShouldBeSameAs(vm.ReaderNav.Page);
     });
 
+    /// <summary>
+    /// A reader Gatesmith does not update says so at once, instead of offering a file it could only refuse.
+    /// </summary>
+    [Fact]
+    public Task A_reader_gatesmith_does_not_update_says_so_before_any_file() => Run(temp =>
+    {
+        var nfc = new SimReader(SimReader.Nfc, SimReader.NfcParams);
+        var (window, _, _) = Connect(temp, nfc, flasher: new FakeFlasher());
+        ShowFirmware(window);
+
+        Named<NoticeCard>(window, "CannotUpdate").Text.ShouldBe(
+            "Gatesmith can't update the firmware of the Matrix-III NFC yet: this reader takes updates a newer way. "
+            + "Iron Logic's own configurator can update it.");
+        Named<PairPanel>(window, "Choose").IsEffectivelyVisible.ShouldBeFalse();
+        Misfits(window).ShouldBeEmpty();
+    });
+
+    [Fact]
+    public Task A_reader_gatesmith_updates_offers_a_file_without_that_notice() => Run(temp =>
+    {
+        var (window, _, _) = Connect(temp, flasher: new FakeFlasher());
+        ShowFirmware(window);
+
+        Named<NoticeCard>(window, "CannotUpdate").IsEffectivelyVisible.ShouldBeFalse();
+        Named<Button>(window, "ChooseFile").IsEffectivelyVisible.ShouldBeTrue();
+    });
+
     [Fact]
     public Task A_file_for_the_reader_installs_with_progress_and_time_left_and_the_new_version_shows() => Run(temp =>
     {

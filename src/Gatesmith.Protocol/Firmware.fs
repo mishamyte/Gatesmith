@@ -269,7 +269,7 @@ module Rom =
 
             if not (List.contains m models) then
                 RomFit.OtherProduct
-            elif p.Mode = BootMode.New || not (Capabilities.ofDevice device).ReadsParams then
+            elif not (Capabilities.ofDevice device).UpdatesFirmware then
                 RomFit.NotYet
             elif models = [ m ] then
                 RomFit.Fits

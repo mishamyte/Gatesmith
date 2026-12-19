@@ -182,6 +182,15 @@ let ``the 32-bit family and Z-2 desktop readers are not installed yet`` () =
     test <@ Rom.fit z2 z2Image = RomFit.NotYet @>
 
 [<Fact>]
+let ``a reader says before any file whether Gatesmith updates it: the 8-bit family only`` () =
+    let updates (d: DeviceInfo) =
+        (Capabilities.ofDevice d).UpdatesFirmware
+
+    test <@ updates cpz2mf && updates cpz2mfi && updates matrix2 @>
+    test <@ not (updates matrix3nfc) && not (updates z2) @>
+    test <@ not (updates (device "01 00 01 0D")) && not (updates (device "01 00 01 10")) @>
+
+[<Fact>]
 let ``the time estimate counts old-type records as a reader took them`` () =
     let i = image (rom cpz2m (223 * Rom.OldRecord))
     let seconds = (Rom.estimate i).TotalSeconds

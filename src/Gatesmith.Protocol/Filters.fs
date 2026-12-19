@@ -51,18 +51,19 @@ module FilterFields =
     [<CompiledName("All")>]
     let all: FilterField[] = [| for i in 0..16 -> enum<FilterField> i |]
 
-    /// The switches a Z-2 parameters card carries in Gatesmith (B §5.5), in display order: the original's six boxes
-    /// on a Z-2 (OTP 1, OTP 2, Only ILogic, Only MPlus and the two local filters) and five it hides there and always
-    /// sends as the defaults (OTP 2 Plus, MF3, Zero, SMK, SMK Plus), each switched alone on a CP-Z-2 1.7.20 by a card
-    /// (hardware, B §2.1). The filter mode and the counters stay as the original sends them.
+    /// The switches a Z-2 parameters card carries in Gatesmith (B §5.5), in display order, that of `all`: the
+    /// original's six boxes on a Z-2 (OTP 1, OTP 2, Only ILogic, Only MPlus and the two local filters) and five it
+    /// hides there and always sends as the defaults (Zero, OTP 2 Plus, MF3, SMK, SMK Plus), each switched alone on a
+    /// CP-Z-2 1.7.20 by a card (hardware, B §2.1). The filter mode and the counters stay as the original sends them.
+    /// The order shown is not the order sent (`FilterWrite.cardCodes`).
     [<CompiledName("OnCard")>]
     let onCard: FilterField[] =
         [|
+            FilterField.Zero
             FilterField.Otp1
             FilterField.Otp2
             FilterField.Otp2Plus
             FilterField.Mf3
-            FilterField.Zero
             FilterField.SmKey
             FilterField.SmKeyPlus
             FilterField.ILogic

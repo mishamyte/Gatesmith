@@ -11,6 +11,16 @@ on GitHub shows its version's section, and the development build the `[Unrelease
 
 ## [Unreleased]
 
+- App: on Windows, with no converter found, the Reader page says the converter needs Iron Logic's driver and opens its
+  page.
+- App: for a reader Gatesmith can't update yet (Matrix-III NFC, CP-Z-2 NFC, CP-Z-3 NFC, Matrix-II MF-K and the Z-2
+  desktop readers), the Reader page says so and offers no Update, and the Firmware page says so at once, before any
+  file is chosen.
+- App: Settings explains Lock, Lock polarity, Open time, Reverse code and Convert for Z5000, as Iron Logic's manuals
+  describe them, and shows the open time in ms. The header gives just the mode; the Reader page explains it.
+- App: the Reader page sums up the filters as Factory settings, All off, or how many are on, as the Filters presets
+  name them. A Z-2 parameters card lists its switches in the Filters page's order.
+
 ## [0.1.0] - 2026-12-19
 
 The first release.

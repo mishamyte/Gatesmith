@@ -16,10 +16,6 @@ using Gatesmith.Protocol;
 /// </summary>
 public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilterSwitches
 {
-    /// <summary>The switches listed one by one; Filter 1 and Filter 2 are the filter mode.</summary>
-    private static readonly FilterField[] Listed =
-        [.. FilterFields.All.Where(f => f is not (FilterField.Filter1 or FilterField.Filter2))];
-
     private readonly ReaderService reader;
     private FilterSet? edited;
     private DeviceInfo? editsFor;
@@ -44,7 +40,7 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
                 () => Shown is { Filter2: true },
                 () => Set(FilterField.Filter2, true)),
         ];
-        Rows = [.. Listed.Select(f => new FilterRow(this, f))];
+        Rows = [.. FilterTexts.Listed.Select(f => new FilterRow(this, f))];
         Presets =
         [
             new Choice(
@@ -54,8 +50,8 @@ public sealed partial class FiltersPageViewModel : ConnectedPageViewModel, IFilt
                 FilterTexts.FactoryHelp),
             new Choice(
                 () => L["Filters_PresetOff"],
-                () => Shown is { } s && Listed.All(f => !s.Get(f) || !Allows(s, f)),
-                () => SetAll(Shown is { } s ? FilterTexts.AllOff(s, Listed, Allows) : null),
+                () => Shown is { } s && FilterTexts.Listed.All(f => !s.Get(f) || !Allows(s, f)),
+                () => SetAll(Shown is { } s ? FilterTexts.AllOff(s, FilterTexts.Listed, Allows) : null),
                 () => L[Shown is { Filter2: true } ? "Filters_PresetOffFilter2" : "Filters_PresetOffHelp"]),
         ];
         Card = new ParametersCardViewModel(reader, () => Technical);

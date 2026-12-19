@@ -205,7 +205,7 @@
     <value>Как защищённый режим, но с собственным ключом вместо ключа с карты объекта Iron Logic.</value>
   </data>
   <data name="Settings_ModeNow" xml:space="preserve">
-    <value>Режим сейчас: {0}. {1}</value>
+    <value>Режим сейчас: {0}.</value>
   </data>
   <data name="Error_NoReply" xml:space="preserve">
     <value>Считыватель не ответил. Проверьте его питание 12 В и соединение с конвертером.</value>
@@ -424,7 +424,22 @@
     <value>Код Wiegand передаётся без битов чётности.</value>
   </data>
   <data name="Help_RestrictTm" xml:space="preserve">
-    <value>Код TM становится того же размера, что и код Wiegand.</value>
+    <value>TM (Touch Memory) передаёт столько байтов, сколько формат Wiegand, поэтому карта даёт один и тот же код на обоих.</value>
+  </data>
+  <data name="Help_ReverseCode" xml:space="preserve">
+    <value>Байты кода передаются в обратном порядке: 123 выходит как 321.</value>
+  </data>
+  <data name="Help_Lock" xml:space="preserve">
+    <value>В защищённом режиме карта, прошедшая проверку, открывает замок через провод DATA1; DATA0 тогда передаёт код как TM.</value>
+  </data>
+  <data name="Help_LockPolarity" xml:space="preserve">
+    <value>Выключено: DATA1 открывает замок замыканием на землю (до 30 мА). Включено: подачей +5 В через 10 кОм.</value>
+  </data>
+  <data name="Help_OpenTime" xml:space="preserve">
+    <value>Сколько DATA1 держит замок открытым, шагами по 100 мс.</value>
+  </data>
+  <data name="Help_Bcc7Uid" xml:space="preserve">
+    <value>Преобразует номер так, как его ждёт контроллер Z-5R (мод. 5000).</value>
   </data>
   <data name="Value_On" xml:space="preserve">
     <value>Вкл.</value>
@@ -434,6 +449,9 @@
   </data>
   <data name="Value_Ms" xml:space="preserve">
     <value>{0} мс</value>
+  </data>
+  <data name="Unit_Ms" xml:space="preserve">
+    <value>мс</value>
   </data>
   <data name="Value_Absent" xml:space="preserve">
     <value>нет</value>
@@ -900,6 +918,15 @@
   <data name="Reader_WireStep" xml:space="preserve">
     <value>Соедините считыватель с Z-397 и подайте на него питание.</value>
   </data>
+  <data name="Reader_DriverHelp" xml:space="preserve">
+    <value>Подключено, но не найдено? Windows нужен драйвер Iron Logic для конвертера.</value>
+  </data>
+  <data name="Reader_GetDriver" xml:space="preserve">
+    <value>Открыть страницу драйвера</value>
+  </data>
+  <data name="Reader_DriverNotOpened" xml:space="preserve">
+    <value>Браузер не открылся. Драйвер на этой странице: {0}</value>
+  </data>
   <data name="Reader_Z397" xml:space="preserve">
     <value>Конвертер Z-397 Guard</value>
   </data>
@@ -978,8 +1005,8 @@
   <data name="Reader_SwitchesOff" xml:space="preserve">
     <value>Все переключатели выключены.</value>
   </data>
-  <data name="Reader_FiltersOnOff" xml:space="preserve">
-    <value>Включено {0}, выключено {1}</value>
+  <data name="Reader_FiltersCustom" xml:space="preserve">
+    <value>Свои: включено {0} из {1}</value>
   </data>
   <data name="Reader_FiltersNotShown" xml:space="preserve">
     <value>Не показаны</value>
@@ -995,6 +1022,9 @@
   </data>
   <data name="Reader_FirmwareFiles" xml:space="preserve">
     <value>Обновления поставляются как файлы .rom от Iron Logic.</value>
+  </data>
+  <data name="Reader_FirmwareNotYet" xml:space="preserve">
+    <value>Gatesmith пока не обновляет этот считыватель.</value>
   </data>
   <data name="History_RestoreNotHere" xml:space="preserve">
     <value>Gatesmith не может менять настройки этого считывателя, поэтому не может их вернуть.</value>
@@ -1058,6 +1088,9 @@
   </data>
   <data name="Firmware_NotYetHelp" xml:space="preserve">
     <value>Файл для вашего считывателя, но такой тип прошивки пока не поддерживается.</value>
+  </data>
+  <data name="Firmware_CannotUpdate" xml:space="preserve">
+    <value>Gatesmith пока не обновляет прошивку {0}: этот считыватель обновляется более новым способом. Конфигуратор от Iron Logic умеет это.</value>
   </data>
   <data name="Firmware_Unknown" xml:space="preserve">
     <value>Gatesmith не знает, для какого считывателя этот файл</value>

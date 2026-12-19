@@ -278,10 +278,6 @@ public abstract class UiTest(UiSession ui)
     protected static string? Title(Visual root) => Named<TextBlock>(root, "PART_Title").Text;
 
     /// <summary>
-    /// The texts shown cut off: a line wider than its block, which happens when its column or button is narrower
-    /// than a word, or than a text that does not wrap.
-    /// </summary>
-    /// <summary>
     /// What does not fit on the page shown: a card squeezed into a column too narrow to read (the card class, a
     /// notice, the faceplate, or anything a PairPanel lays out), and text cut off.
     /// </summary>
@@ -292,6 +288,10 @@ public abstract class UiTest(UiSession ui)
             .Select(c => $"{c.Name ?? "a card"} {c.Bounds.Width:0} wide")
             .Concat(Clipped(root));
 
+    /// <summary>
+    /// The texts shown cut off: a line wider than its block, which happens when its column or button is narrower
+    /// than a word, or than a text that does not wrap.
+    /// </summary>
     protected static IEnumerable<string> Clipped(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>()
             .Where(t => t.IsEffectivelyVisible && t.TextLayout.TextLines.Any(l => l.Width > t.Bounds.Width + 0.5))
