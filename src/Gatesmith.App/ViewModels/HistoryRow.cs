@@ -103,10 +103,10 @@ public sealed partial class HistoryRow : LocalizedObject
     private Action<HistoryRow>? OnRestore { get; init; }
 
     /// <summary>
-    /// Every step of <paramref name="record"/>, a write's Sent and Result as one line; or, with
-    /// <paramref name="writesOnly"/>, the writes alone. A write whose settings can be set back offers it through
-    /// <paramref name="restore"/>. While the session is <paramref name="writing"/>, a backup with nothing after it is
-    /// that write, not one left unfinished.
+    /// Every step of <paramref name="record"/>, a write's Sent and Result as one line and reads in a row that found the
+    /// same as one; or, with <paramref name="writesOnly"/>, the writes alone. A write whose settings can be set back
+    /// offers it through <paramref name="restore"/>. While the session is <paramref name="writing"/>, a backup with
+    /// nothing after it is that write, not one left unfinished.
     /// </summary>
     internal static List<HistoryRow> Of(
         SessionRecord record,
@@ -272,14 +272,14 @@ public sealed partial class HistoryRow : LocalizedObject
         };
     }
 
-    /// <summary>
-    /// The file of <paramref name="backup"/> in <paramref name="record"/>'s folder; null when it was recorded as
-    /// unreadable (copied in), or names anything but a backup file right in that folder.
-    /// </summary>
     /// <summary>The data a write's result step recorded as read back, or null when it read nothing back.</summary>
     private static byte[]? ReadBackOf(SessionStep? result) =>
         result is { } r ? RecordTexts.Data("read back", r.Technical) : null;
 
+    /// <summary>
+    /// The file of <paramref name="backup"/> in <paramref name="record"/>'s folder; null when it was recorded as
+    /// unreadable (copied in), or names anything but a backup file right in that folder.
+    /// </summary>
     private static string? BackupIn(SessionRecord record, SessionStep? backup) =>
         backup is { File: { Length: > 0 } file, Text.Length: 0 } && Path.GetFileName(file) == file
             && file.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
@@ -361,7 +361,10 @@ public sealed partial class HistoryRow : LocalizedObject
         };
     }
 
-    /// <summary>Two reads found the same: the same reader, and the same bytes from each block read.</summary>
+    /// <summary>
+    /// Two reads found the same: the same reader, and the same answers recorded (28, and 2A and 2B where they came), so
+    /// a read that got the filters differs from one that did not.
+    /// </summary>
     private static bool Same(SessionStep read, SessionStep next) =>
         next.Kind == StepKind.ReaderRead && next.Reader == read.Reader && next.Technical == read.Technical;
 

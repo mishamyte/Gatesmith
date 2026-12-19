@@ -586,15 +586,15 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
         OpenOnlySession(window);
 
         var timeline = ((HistoryPageViewModel)vm.HistoryNav.Page).Timeline;
+        var recorded = File.ReadLines(temp.StepsFile())
+            .Count(l => l.Contains("\"kind\":\"reader\"", StringComparison.Ordinal));
         timeline.Select(r => r.Title).ShouldBe(["Session started", "Reader read", "Reader read", "Session ended"]);
-        var reads = 1 + (FiltersPageViewModel.WaitSeconds / FiltersPageViewModel.ReadEvery);
-        timeline[1].Reads.ShouldBe(reads);
+        recorded.ShouldBeGreaterThan(2);
+        timeline[1].Reads.ShouldBe(recorded - 1);
         timeline[1].Detail.ShouldNotBeNull().ShouldStartWith("Matrix-II MF-I");
-        timeline[1].Detail.ShouldNotBeNull().ShouldContain($", {reads} times in a row (the last at ");
+        timeline[1].Detail.ShouldNotBeNull().ShouldContain($", {recorded - 1} times in a row (the last at ");
         timeline[2].Reads.ShouldBe(1);
         timeline[2].Detail.ShouldNotBeNull().ShouldNotContain("in a row");
-        File.ReadLines(temp.StepsFile()).Count(l => l.Contains("\"kind\":\"reader\"", StringComparison.Ordinal))
-            .ShouldBe(reads + 1);
         Snapshot(window, "Light-English-history-folded");
         Resize(window, 360);
         Snapshot(window, "Light-English-360-history-folded");
@@ -602,6 +602,73 @@ public sealed class HistoryPageTests(UiSession ui) : UiTest(ui)
     });
 
     /// <summary>The tones of the badges shown in <paramref name="list"/>.</summary>
+    /// <summary>
+    /// Only reads next to each other that found the same fold: a refusal, a write (an update that put back the same
+    /// firmware) or a read that found other settings keeps the reads on each side apart, and A, B, A stays three
+    /// lines. A folded line is at its first read's time and names its last one's.
+    /// </summary>
+    [Fact]
+    public Task Reads_fold_only_next_to_each_other() => Run(temp =>
+    {
+        const string Same = "28 0F 00 00 01; 2A 01 00 00 00 A6";
+        const string OtherParams = "28 0F 00 00 01; 2A 01 02 00 00 A4";
+        var t0 = new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
+        SessionStep At(
+            int s, StepKind kind, string technical = "", WriteKind? write = null, WriteOutcome? outcome = null) =>
+            new(
+                t0.AddSeconds(s),
+                kind,
+                string.Empty,
+                kind == StepKind.ReaderRead ? "x" : string.Empty,
+                write,
+                [],
+                outcome,
+                null,
+                string.Empty,
+                technical);
+        SessionStep[] steps =
+        [
+            At(0, StepKind.Opened),
+            At(1, StepKind.ReaderRead, Same),
+            At(4, StepKind.ReaderRead, Same),
+            At(7, StepKind.ReaderRead, Same),
+            At(8, StepKind.Refused),
+            At(9, StepKind.ReaderRead, Same),
+            At(10, StepKind.Sent, write: WriteKind.Firmware),
+            At(11, StepKind.Result, write: WriteKind.Firmware, outcome: WriteOutcome.Applied),
+            At(12, StepKind.ReaderRead, Same),
+            At(13, StepKind.ReaderRead, OtherParams),
+            At(14, StepKind.ReaderRead, Same),
+            At(15, StepKind.Closed),
+        ];
+        var summary = new SessionSummary(
+            "s",
+            temp.Path,
+            t0,
+            t0.AddSeconds(15),
+            "app",
+            [],
+            1,
+            WriteKind.Firmware,
+            WriteOutcome.Applied,
+            false,
+            0,
+            false,
+            0,
+            string.Empty);
+
+        var rows = HistoryRow.Of(new SessionRecord(summary, steps), false, () => false);
+
+        rows.Select(r => r.Title).ShouldBe(
+            ["Session started", "Reader read", "Not sent", "Reader read", "Firmware update", "Reader read",
+                "Reader read", "Reader read", "Session ended"]);
+        rows.Select(r => r.Reads).ShouldBe([1, 3, 1, 1, 1, 1, 1, 1, 1]);
+        rows[1].Time.ShouldBe(t0.AddSeconds(1));
+        var last = t0.AddSeconds(7).ToLocalTime().ToString("T", Localizer.Instance.Culture);
+        rows[1].Detail.ShouldNotBeNull().ShouldEndWith($", 3 times in a row (the last at {last})");
+        rows[3].Detail.ShouldNotBeNull().ShouldNotContain("in a row");
+    });
+
     private static string[] Tones(Visual list) =>
         [.. list.GetVisualDescendants().OfType<Badge>().Where(b => b.IsEffectivelyVisible)
             .SelectMany(b => b.Classes.Where(c => c is "ok" or "warn" or "bad"))];

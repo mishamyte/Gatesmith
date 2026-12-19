@@ -23,8 +23,8 @@ on GitHub shows its version's section, and the development build the `[Unrelease
 - App: a reader that gives its filters only in master mode (Matrix-II and Matrix-III MF-I, Matrix-III NFC, CP-Z-3
   NFC) no longer needs Read again within its 15 seconds: press Wait for master mode, show the reader its Object card,
   and the Filters page reads it every few seconds for 30 seconds and shows the filters as soon as they come.
-- App: History shows reads in a row that found the same as one line, saying how many, so a wait for master mode or
-  repeated Read again does not fill a session's timeline.
+- App: in a session's timeline in History, reads in a row that found the same are one line that says how many, so a
+  wait for master mode or repeated Read again no longer fills it.
 
 ## [0.1.0] - 2026-12-19
 
